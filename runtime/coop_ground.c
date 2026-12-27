@@ -31,7 +31,7 @@ enum {
     SPARE = 8,            // entries left to the game's own caves and islands
     ASKS = 6,             // in one pass (the manager's queue holds 32)
     PASS_MS = 100, LINGER_MS = 3000, RETRY_MS = 8000, KNOWN_MS = 10000,
-    OTHERS = 4, ISLANDS = 128, OWN_SPAN = 4,
+    OTHERS = COOP_MAX_PLAYERS, ISLANDS = 128, OWN_SPAN = 4,
 };
 #define ISLAND_NEAR 250.0f   // metres from an island's box; its actors load at about that distance
 
@@ -47,6 +47,7 @@ typedef struct {
     enum { FREE, WANTED, ASKED, LOADED } state;
     int depths, is_island;
     enum { UNWANTED, NEEDED, GAMES_OWN } need;
+    int cell[2];   // X and Z in the grid; an island has none
     uint64_t needed_at, asked_at;
     Island island;
 } Piece;
@@ -109,11 +110,38 @@ static int ground_here(uint64_t manager) {
 }
 
 static const char *arg;   // the game reads a char * here
+// The last names asked for and dropped, for a crash's report (coop_ground_recent).
+static struct { char name[40]; char asked; uint64_t at; } recent[8];   // under lock
+static unsigned recent_n;
+static void note(const Piece *p, int asked) {
+    plat_mutex_lock(&lock);
+    unsigned i = recent_n++ % 8;
+    snprintf(recent[i].name, sizeof recent[i].name, "%s", p->name), recent[i].asked = (char)asked, recent[i].at = plat_now_ms();
+    plat_mutex_unlock(&lock);
+}
+size_t coop_ground_recent(char *out, size_t cap) {
+    size_t n = 0;
+    out[0] = 0;
+    uint64_t now = plat_now_ms();
+    plat_mutex_lock(&lock);
+    for (unsigned k = 0; k < 8 && k < recent_n && n < cap; k++) {
+        unsigned i = (recent_n - 1 - k) % 8;
+        int w = snprintf(out + n, cap - n, "%s%s %s %.1f s ago", k ? "; " : "", recent[i].name, recent[i].asked ? "asked" : "dropped",
+                         (double)(now - recent[i].at) / 1000.0);
+        if (w < 0) break;
+        n += (size_t)w;
+    }
+    plat_mutex_unlock(&lock);
+    return n < cap ? n : cap - 1;
+}
+
 static void ask(Cpu *c, uint64_t m, const Piece *p) {
+    note(p, 1);
     arg = p->name;
     rt_call(c, MAIN + 0x671140, 5, m, (uint64_t)(uintptr_t)&arg, (uint64_t)-1, (uint64_t)-1, (uint64_t)p->depths);
 }
 static void drop(Cpu *c, uint64_t m, const Piece *p) {
+    note(p, 0);
     arg = p->name;
     rt_call(c, MAIN + 0x1fcedd4, 2, m, (uint64_t)(uintptr_t)&arg);
 }
@@ -138,7 +166,7 @@ static Piece *need(const char *name, int depths, int game_has_it, uint64_t now) 
         p = room, held++;
         memset(p, 0, sizeof *p);
         snprintf(p->name, sizeof p->name, "%s", name);
-        p->state = WANTED, p->depths = depths;
+        p->state = WANTED, p->depths = depths, p->cell[0] = p->cell[1] = -1;
     }
     p->need = game_has_it ? GAMES_OWN : NEEDED, p->needed_at = now;
     return p;
@@ -166,7 +194,8 @@ static void need_around(const float pos[3], int depths, int cells, const Grid *g
     for (int i = x.from; i <= x.to; i++)
         for (int j = z.from; j <= z.to; j++) {
             snprintf(name, sizeof name, "%s_%c-%d_X%d_Z%d", depths ? "MinusField" : "MainField", 'A' + i / 4, j / 4 + 1, i % 4, j % 4);
-            need(name, depths, depths == my_depths && within(own_x, i) && within(own_z, j), now);
+            Piece *p = need(name, depths, depths == my_depths && within(own_x, i) && within(own_z, j), now);
+            if (p) p->cell[0] = i, p->cell[1] = j;
         }
     if (depths) return;
     for (const Island *i = islands; i < islands + island_n; i++) {
@@ -227,9 +256,17 @@ void coop_ground_tick(Cpu *c, uint64_t loader) {
     for (int i = 0; i < n; i++)
         need_around(other[i].pos, other[i].depths, n <= 2 ? 3 : 2, &g, mine, here == COOP_GROUND_DEPTHS, islands, island_n, now);
 
-    // A piece nobody needs stays a moment longer, so that walking along a cell's edge does not load it over and over.
-    for (Piece *p = piece; p < piece + PIECES; p++)
-        if (p->state != FREE && (p->need == GAMES_OWN || (p->need == UNWANTED && (!here || now - p->needed_at >= LINGER_MS)))) release(c, m, p, mine);
+    // A piece nobody needs stays a moment longer, so that walking along a cell's edge does not load it over and over. A cell that
+    // was asked for stays as long as it is one of the 4 x 4 the game loads around this Link: dropping its name let the game take it
+    // away under him, and the bodies on it kept the shapes of memory given back (the host crashed so twice, 2026-12-27 00:52 and
+    // 01:38, at speed 5, when player 1 had just moved on from where Link was going). It is let go once Link is past it.
+    Span own_x = span(&g, 0, mine[0], OWN_SPAN), own_z = span(&g, 1, mine[2], OWN_SPAN);
+    for (Piece *p = piece; p < piece + PIECES; p++) {
+        int under_link = here && p->state != WANTED && !p->is_island && p->cell[0] >= 0 && p->depths == (here == COOP_GROUND_DEPTHS) &&
+                         within(own_x, p->cell[0]) && within(own_z, p->cell[1]);
+        if (p->state != FREE && !under_link && (p->need == GAMES_OWN || (p->need == UNWANTED && (!here || now - p->needed_at >= LINGER_MS))))
+            release(c, m, p, mine);
+    }
 
     static unsigned pass;
     int look = ++pass % 5 == 0, room = (int)coop_get32(m + 0xbd0) - SPARE;

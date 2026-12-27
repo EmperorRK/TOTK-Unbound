@@ -27,7 +27,7 @@ int main(void) {
     assert(!trade_parse("T1 O 000012ab 5 Item_Ore_A extra", 0, &to, &op, &txid, &qty, item));
     assert(!trade_parse("T1 O 0 5 Item_Ore_A", 0, &to, &op, &txid, &qty, item));
     assert(!trade_parse("T1 A 000012ab 5 Item_Ore_A", 0, &to, &op, &txid, &qty, item));
-    assert(!trade_parse("T5 A 000012ab", 0, &to, &op, &txid, &qty, item));
+    assert(!trade_parse("T9 A 000012ab", 0, &to, &op, &txid, &qty, item));
 
     const char ops[] = "ADCRFQ";
     for (const char *p = ops; *p; p++) {

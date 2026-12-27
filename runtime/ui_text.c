@@ -1496,7 +1496,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_NOBODY] = "The other players show up here once you are in a room together.",
     [UI_MENU_GRP_COOP_EMOTES] = "Emotes",
     [UI_MENU_COOP_MODE] = "Co-op mode",
-    [UI_MENU_COOP_MODE_DESC] = "Off plays normal single player. Host starts a co-op session inside this game for up to 3 "
+    [UI_MENU_COOP_MODE_DESC] = "Off plays normal single player. Host starts a co-op session inside this game for up to 7 "
                                "guests. Join connects to a host or a standalone co-op server. Takes effect at the next start.",
     [UI_MENU_COOP_MODE_OFF] = "Off",
     [UI_MENU_COOP_MODE_HOST] = "Host",
@@ -1504,8 +1504,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_HOST] = "Server address",
     [UI_MENU_COOP_HOST_DESC] = "IPv4 address or hostname of the host or co-op server to join (for example 127.0.0.1 or a "
                                "Tailscale address). Takes effect at the next start.",
+    [UI_MENU_COOP_LIMIT] = "Player limit",
+    [UI_MENU_COOP_LIMIT_DESC] = "How many can play in the room you host, you included. 2 to 4 is recommended. 5 and 6 are experimental: they need more of the host's internet, and everyone's game has more to draw. 7 and 8 are very experimental: expect lower frame rates and more delay, above all in one place and with a 4K texture pack. The host should have this much upload free: 4 Mbit/s for 3 players, 8 for 4, 12 for 5, 16 for 6, 24 for 7 and 32 for 8. The world is loaded around the 3 friends nearest to you; one farther away is a name and a sign on the map. Only the host sets this. Takes effect at the next start.",
+    [UI_MENU_COOP_FAR_AREAS] = "Far loaded areas",
+    [UI_MENU_COOP_FAR_AREAS_DESC] = "How many far-away friends keep the world loaded around them on this PC (0 to 3, default 3). Lower this to 1 or 0 for less RAM use and fewer streaming stutters, especially with a 4K texture pack or larger groups. Players outside a loaded area still show as a name and map marker until they come near. Takes effect at the next start.",
     [UI_MENU_COOP_PORT] = "Port",
-    [UI_MENU_COOP_PORT_DESC] = "TCP port for hosting or joining a co-op session (default 5578). Takes effect at the next start.",
+    [UI_MENU_COOP_PORT_DESC] = "The port for hosting or joining a co-op session (default 5578), TCP and UDP. Movement and voice go by UDP where it gets through, which is smoother on a bad connection; without it everything goes by TCP. Takes effect at the next start.",
     [UI_MENU_COOP_PASSWORD] = "Room password",
     [UI_MENU_COOP_PASSWORD_DESC] = "Optional password checked when players join. Leave empty for an open room. Sent as a "
                                    "hash, never logged. Takes effect at the next start.",

@@ -15,7 +15,7 @@ This repository is public. Game data lives outside it and every derived file sta
 
 `refs/` holds the upstream checkouts (`tools/fetch_refs.sh` recreates it). Read-only.
 
-- Copy only MIT, BSD, ISC, zlib or Apache-2.0 code, keep its header, and add a row to `THIRD_PARTY_NOTICES.md`.
+- Copy only MIT, BSD, ISC, zlib or Apache-2.0 code, keep its header, and add a row to `THIRD_PARTY_NOTICES.md`. CC0 code is allowed too: keep its header, no row needed.
 - yuzu, suyu, OpenSmash-Ultimate and other GPL code: read for behaviour, write our own.
 - `tools/vendor/` stays byte-identical to upstream; Windows changes go in `tools/extract.py`.
 

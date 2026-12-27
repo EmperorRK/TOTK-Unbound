@@ -7,6 +7,7 @@ struct Cpu;
 // The session, any thread.
 void coop_progress_start(int hosting);
 void coop_progress_connected(void);                 // hosting: somebody came; joining: the connection is new
+void coop_progress_promote(void);                   // handover: this guest took over as host
 void coop_progress_line(const char *line);          // a G, S, A, M, Q, N or q line
 size_t coop_progress_lines(char *out, size_t cap);  // to send, whole ones
 void coop_progress_tick(struct Cpu *c);             // the game thread, every frame

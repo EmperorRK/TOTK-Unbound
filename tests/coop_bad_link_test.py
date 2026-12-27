@@ -1,30 +1,34 @@
 """Two players of whom one has a bad connection (tools/coop/bad_link.py), against the server program: does everything that
 happened arrive, once and in order, and how old is what is shown of the other player?
 
-  python tests/coop_bad_link_test.py <totk-coop-server.exe> [profile ...]     (all profiles at once, about 35 s)
+  python tests/coop_bad_link_test.py <totk-coop-server.exe> [profile ...]     (all at once, about 35 s)
 
-Both send poses and enemies 60 times a second, as large as real ones, and lines that must not be lost. The measured player is
+Each profile runs twice: with the poses by datagrams (runtime/coop_fast.h) and, `tcp`, with players that only know TCP. Both send poses and enemies 60 times a second, as large as real ones, and lines that must not be lost. The measured player is
 the one behind the bad line; `down` is what he sees, `up` what the other sees of him. Fails above LIMITS, which are the
 measured values of 2026-12-23 (co-op v24) with room for a busy computer. A build that is worse for the player fails.
 """
-import concurrent.futures, itertools, select, socket, subprocess, sys, tempfile, threading, time
+import concurrent.futures, itertools, select, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools' / 'coop'))
 from bad_link import BadLink, PROFILES
 
 SECONDS = 25
-HELLO = b'~proto 11 m=73bcb694 p=0000000000000000\n'
+HELLO = b'~proto 12 m=73bcb694 p=0000000000000000\n'
 POSE, ENEMIES, EVENTS = 2000, 5, 10      # bytes, how many, a second
 # ms: a pose's age when it comes, typically and one in twenty; the longest time without one (not counting what the profile
 # itself takes away); s until poses come again after `cut`
 LIMITS = {'good': (40, 80, 150), 'wifi': (60, 150, 600), 'bad': (1300, 1700, 900), 'dark': (60, 150, 150), 'cut': (60, 150, 150)}
+# the same by datagrams: what is lost holds nothing up. A stall or a full line does.
+FAST = {'good': (40, 80, 150), 'wifi': (45, 150, 420), 'bad': (170, 450, 500), 'dark': (60, 150, 150), 'cut': (60, 150, 150)}
 BACK_S = 3
 
 
 class Player:
     """Sends like a game, writes down what it hears, and joins again when the connection ends."""
-    def __init__(self, name, port, clock):
+    def __init__(self, name, port, clock, fast):
+        self.fast, self.udp, self.key, self.up, self.number, self.came, self.newest, self.theirs, self.by_datagram = fast, None, b'', 0, 0, 0, 0, (0, 0), 0
+        self.rate, self.budget, self.least, self.told = 128e3, 32e3, 1e9, (0, 0)
         self.name, self.port, self.clock, self.stop, self.sock, self.id = name, port, clock, False, None, None
         self.poses, self.events, self.sent, self.joined, self.lost_at, self.waits = [], [], 0, [], [], b''
         self.lock = threading.Lock()
@@ -48,6 +52,7 @@ class Player:
                     *full, buf = (buf + data).split(b'\n')
                     for l in full:
                         if l.startswith(b'I '): self.id = int(l.split()[1]); self.sock = s; self.joined.append(now)
+                        elif l.startswith(b'u ') and self.fast: self.open(int(l[2:], 16))
                         elif l.startswith(b'P\t'): self.poses.append((now, now - int(l.split(b'\t')[2])))
                         elif l.startswith(b'F n'): self.events.append(int(l.split()[1][1:]))
                         elif l.startswith(b'?'):
@@ -56,6 +61,48 @@ class Player:
             if not self.stop and self.sock: self.lost_at.append(self.clock())
             self.sock = None
             time.sleep(.5)
+
+    def open(self, key):
+        self.key, self.up, self.number, self.came, self.newest, self.theirs = struct.pack('<Q', key), 0, 0, 0, 0, (0, 0)
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(('127.0.0.1', 0))
+        threading.Thread(target=self.hear_datagrams, args=(self.udp,), daemon=True).start()
+
+    def datagram(self, kind, part, body):
+        self.number += 1
+        try: self.udp.sendto(b'tkf1' + bytes((kind, self.id, part, 0)) + struct.pack('<I', self.number) + self.key + body, ('127.0.0.1', self.port))
+        except OSError: pass
+
+    def beat(self):
+        now, (ms, at) = self.clock(), self.theirs
+        hears = at and now - at < 2000
+        self.datagram(0, 1, struct.pack('<6I', now, ms, now - at if hears else 0, self.newest, self.came, bool(hears)))
+
+    def hear_datagrams(self, udp):
+        parts, last = {}, 0
+        while not self.stop and udp is self.udp:
+            try: d = udp.recv(2048)
+            except ConnectionResetError: continue
+            except OSError: return
+            now, number = self.clock(), struct.unpack('<I', d[8:12])[0]
+            self.came += 1; self.newest = max(self.newest, number)
+            if d[4] == 0:
+                b = struct.unpack('<6I', d[20:])
+                self.theirs = (b[0], now)
+                if b[5]:
+                    self.up, rtt = now, now - b[1] - b[2]                # what the way carries: coop_fast_beaten_
+                    self.least, of, got = min(self.least, rtt), b[3] - self.told[0], b[4] - self.told[1]
+                    if of >= 20:
+                        self.told, lost = b[3:5], 100 * (of - got) / of
+                        if lost > 12 or rtt > self.least + 150: self.rate = max(16e3, self.rate * .7)
+                        elif lost < 6: self.rate = min(512e3, self.rate * 1.1)
+                continue
+            first, of = number - (d[6] >> 4), d[6] & 15
+            got = parts.setdefault(first, {}); got[d[6] >> 4] = d[20:]
+            if len(got) == of and first > last:
+                last, l = first, b''.join(got[k] for k in range(of))
+                self.poses.append((now, now - int(l.split(b'\t')[2]))); self.by_datagram += 1
+                parts = {k: v for k, v in parts.items() if k > first}
 
     def say(self):
         due = time.perf_counter()
@@ -66,6 +113,14 @@ class Player:
             if not self.sock: due = time.perf_counter(); continue
             ms = self.clock()
             out = b'P\t%d\t%d\t' % (self.id, ms) + b'x' * POSE + b'\n'
+            if self.key:
+                if i % 15 == 0: self.beat()
+                self.budget = min(self.rate / 4, self.budget + self.rate / 60)
+                if self.up and ms - self.up < 2000 and self.budget < len(out): out = b''
+                elif self.up and ms - self.up < 2000:
+                    self.budget -= len(out) + 96
+                    for k in range(0, len(out), 1180): self.datagram(1, k // 1180 << 4 | -(-len(out) // 1180), out[k:k + 1180])
+                    out = b''
             for e in range(ENEMIES if i % 2 else 0): out += b'E %x Enemy_Test %d ' % (0xe000 + 256 * self.id + e, ms) + b'z' * 150 + b'\n'
             event = b''
             if i % (60 // EVENTS) == 0 and 2000 < ms < SECONDS * 1000: event = b'F n%d ' % self.sent + b'y' * 60 + b'\n'; self.sent += 1
@@ -77,7 +132,7 @@ class Player:
                     while self.waits:
                         if not select.select([], [self.sock], [], 0)[1]: break
                         self.waits = self.waits[self.sock.send(self.waits[:4096]):]
-            except (OSError, AttributeError, ValueError): self.waits = b''
+            except (OSError, AttributeError, ValueError, TypeError): self.waits = b''
 
 
 def gaps(player, a, b, skip=None):
@@ -85,7 +140,7 @@ def gaps(player, a, b, skip=None):
     return max((y - x for x, y in zip(t, t[1:]) if not (skip and x < skip[1] and y > skip[0])), default=b - a)
 
 
-def run(exe, profile, port):
+def run(exe, profile, port, fast):
     p, say, bad = PROFILES[profile], [], []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         log = (Path(d) / 'log.txt').open('wb')
@@ -95,12 +150,12 @@ def run(exe, profile, port):
             with BadLink(p, port) as link:
                 t0 = time.perf_counter()
                 clock = lambda: int((time.perf_counter() - t0) * 1000)
-                other, me = Player('other', port, clock), Player('me', link.port, clock)
+                other, me = Player('other', port, clock, fast), Player('me', link.port, clock, fast)
                 time.sleep(SECONDS + 4)              # 4 s for what is still on its way
                 other.stop = me.stop = True
                 hole = p.get('dark') or p.get('cut')
                 skip = (hole[0] * 1000 - 300, (sum(hole) + 2 + BACK_S) * 1000) if hole else None
-                typical, high, silence = LIMITS[profile]
+                typical, high, silence = (FAST if fast else LIMITS)[profile]
                 for way, hears, speaks in (('down', me, other), ('up', other, me)):
                     ages = sorted(a for t, a in hears.poses if 3000 < t < SECONDS * 1000 and not (skip and skip[0] < t < skip[1]))
                     if len(ages) < 100: bad.append(f'{way}: only {len(ages)} poses came'); continue
@@ -118,18 +173,20 @@ def run(exe, profile, port):
                     if max(back) > BACK_S * 1000: bad.append('back too late')
                 elif len(me.joined) != 1: bad.append(f'the connection ended {len(me.joined) - 1} times')
                 if len(other.joined) != 1: bad.append('the other player lost his connection')
-                say.append(f'{link.lost} packets lost on the way')
+                say.append(f'{link.lost} packets and {link.dropped} datagrams lost on the way')
+                if fast and min(me.by_datagram, other.by_datagram) < 300: bad.append(f'only {me.by_datagram} and {other.by_datagram} poses came by datagrams')
         finally:
             srv.terminate(); srv.wait(10); log.close()
-    return profile, say, bad
+    return profile + ('' if fast else ' tcp'), say, bad
 
 
 def main():
     exe, names = str(Path(sys.argv[1]).resolve()), sys.argv[2:] or list(PROFILES)
+    names = [(n, fast) for n in names for fast in (1, 0)]
     held = [socket.create_server(('127.0.0.1', 0)) for _ in names]      # all at once: two profiles must not get the same port
     ports = [k.getsockname()[1] for k in held]
     for k in held: k.close()
-    with concurrent.futures.ThreadPoolExecutor(len(names)) as ex: results = list(ex.map(lambda n, p: run(exe, n, p), names, ports))
+    with concurrent.futures.ThreadPoolExecutor(len(names)) as ex: results = list(ex.map(lambda n, p: run(exe, n[0], p, n[1]), names, ports))
     for name, say, bad in results:
         print(f'{name}: {"FAILED" if bad else "ok"}')
         for l in say + ['! ' + b for b in bad]: print('  ', l)

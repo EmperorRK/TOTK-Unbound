@@ -35,6 +35,7 @@ uint64_t coop_linked(uint64_t link);
 int coop_links_open(void);                   // around a game's function that follows such references: they lead nowhere between two frames
 void coop_links_close(int opened);
 int coop_links_shut(int on);                 // the game's main thread, around its list of awaited actors: 0: open now, leave the list for the next frame
+int coop_links_by_us(void);                  // 1 while coop_links_open holds STATE_ALL on ACTOR_SYSTEM + 0x424
 
 double coop_now(void);             // the world's clock in seconds: stands still while the game does; below 0 with no world
 void coop_put(uint64_t at, const void *v, size_t n);   // writes game memory

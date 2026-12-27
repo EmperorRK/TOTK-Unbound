@@ -1,4 +1,5 @@
 #include "coop_items.h"
+#include "coop_mimic.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -429,6 +430,7 @@ void coop_items_line(const char *line) {
     const char *rest = line + n;
     double t = coop_now();
     if (kind == 'y') { if (owner != me) coop_ambush_line(owner, (unsigned)id, rest); return; }
+    if (kind == 'm') { if (owner != me) coop_mimic_line(owner, (uint64_t)id, rest); return; }
     if (kind == 'h' || kind == 'f') {   // here "id" is a player, or which of their hands
         if (owner != me) coop_shots_line(kind, owner, (unsigned)id, rest);
         return;

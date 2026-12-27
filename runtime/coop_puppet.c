@@ -11,7 +11,7 @@
 // (coop_hooks.c, job threads), and there a puppet's bones are written over.
 
 int slot_of(int id) { return id >= 0 && id < COOP_PLAYERS ? id % SLOTS : -1; }
-int id_of(int slot) { return slot ? slot : coop_player_seen(4) ? 4 : 0; }
+int id_of(int slot) { return slot ? slot : coop_player_seen(SLOTS) ? SLOTS : 0; }
 
 #define PUPPET_FAR_M 1500.0f    // farther from this Link: none
 #define PUPPET_WAIT_S 6.0       // not made by then: asked for again

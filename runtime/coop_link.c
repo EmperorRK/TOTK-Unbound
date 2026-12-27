@@ -131,7 +131,8 @@ int coop_diag(int id, CoopDiag *d) {
         d->direct = 1, d->in_kbs = rates[id].in_kbs, d->out_kbs = rates[id].out_kbs;
         d->replaced = rates[id].replaced, d->voice = rates[id].voice;
         plat_mutex_unlock(&lock);
-        d->waiting_kb = (int)(f.waiting >> 10), d->tcp_ms = (int)f.tcp.rtt_ms, d->resent_kb = (int)f.tcp.resent_kb;
+        d->waiting_kb = (int)(f.waiting >> 10), d->tcp_ms = (int)f.tcp.rtt_ms, d->resent_kb = (int)f.tcp.resent_kb,
+        d->fast = f.fast, d->lost = (int)f.lost;
     }
     return 1;
 }
@@ -163,11 +164,12 @@ static const char *diag_place(int id) {
     return names[k <= COOP_PLACE_OTHER ? k : 0];
 }
 static void diag_file_row(FILE *f, int id, const CoopDiag *d) {
-    fprintf(f, "%lld,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s\n", (long long)time(NULL), id, d->self ? "self" : "other",
+    fprintf(f, "%lld,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d\n", (long long)time(NULL), id, d->self ? "self" : "other",
             d->fps, d->net.known && !d->net.host ? d->net.rtt : -1, d->net.jitter, d->net.slow, d->net.stalled, d->direct ? d->tcp_ms : -1,
             d->direct ? d->resent_kb : -1, d->direct ? d->in_kbs : -1, d->direct ? d->out_kbs : -1, d->direct ? d->waiting_kb : -1,
             d->direct ? d->replaced : -1, d->direct ? d->voice : -1, d->self ? -1 : d->seen.updates, d->self ? -1 : d->seen.gap_ms,
-            d->self ? -1 : d->seen.late_ms, d->self ? -1 : d->seen.delay_ms, d->self ? -1 : d->seen.wait_kb, d->pass_ms, d->menu, diag_place(id));
+            d->self ? -1 : d->seen.late_ms, d->self ? -1 : d->seen.delay_ms, d->self ? -1 : d->seen.wait_kb, d->pass_ms, d->menu, diag_place(id),
+            d->direct ? d->fast : -1, d->direct && d->fast ? d->lost : -1);
 }
 
 // The last run's file is kept as coop-net.1.csv. TOTK_COOP_NET_FILE=<path>, a test: there instead, for games that share a folder.
@@ -186,7 +188,7 @@ static FILE *csv(void) {
     }
     if ((f = fopen(path, "w")))
         fputs("unix_time,player,row,fps,ping_ms,jitter_ms,slow_replies_min,stalled,network_ms,resent_kb_total,in_kb_s,out_kb_s,waiting_kb,"
-              "replaced_s,voice_skipped_s,updates_s,longest_gap_ms,late_ms,smoothing_ms,their_waiting_kb,held_up_ms,menu,place\n", f);
+              "replaced_s,voice_skipped_s,updates_s,longest_gap_ms,late_ms,smoothing_ms,their_waiting_kb,held_up_ms,menu,place,own_way,lost_percent\n", f);
     return f;
 }
 static unsigned take_rate(int id, uint64_t now) {   // from the counts; returns the KB that wait
@@ -244,6 +246,7 @@ size_t coop_diag_report(char *out, size_t cap) {
         else n += (size_t)snprintf(out + n, cap - n, "ping not known");
         if (d.direct) n += (size_t)snprintf(out + n, cap - n, "; network %d ms, %d KB resent; in %d, out %d KB/s, %d KB waiting, %d old updates and %d voice skipped/s",
                                             d.tcp_ms, d.resent_kb, d.in_kbs, d.out_kbs, d.waiting_kb, d.replaced, d.voice);
+        if (d.direct && d.fast) n += (size_t)snprintf(out + n, cap - n, "; movement and voice by datagrams, %d %% lost", d.lost);
         if (!d.self) n += (size_t)snprintf(out + n, cap - n, "; %d updates/s, longest gap %d ms, %d ms late, smoothing %d ms, %d KB waiting there", d.seen.updates,
                                            d.seen.gap_ms, d.seen.late_ms, d.seen.delay_ms, d.seen.wait_kb);
         coop_diag_advice(id, &d, why, sizeof why);

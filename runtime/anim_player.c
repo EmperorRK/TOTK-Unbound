@@ -29,6 +29,7 @@
 #include "actor_walk.h"
 #include "anim_player.h"
 #include "cfg.h"
+#include "coop_mimic.h"
 #include "garments.h"
 #include "host.h"
 #include "layout.h"
@@ -428,6 +429,7 @@ static void host_list(uint64_t ctl) {
 // animation chosen for Link by hand wins over it.
 static void at_hand_over(uint64_t ctl) {
     actor_walk_list(ctl);
+    coop_mimic_list(ctl);
     host_list(ctl);
 }
 void f_700472bdc0(Cpu *c) { at_hand_over(c->x[19]); }

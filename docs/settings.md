@@ -315,9 +315,11 @@ Not finished, so the released game does not have it: nothing in `totk.ini` turns
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
 | `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, in a build made for testing it. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
-| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts up to 3 guests on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
-| `coop_port` (default `5578`) | TCP port for hosting or joining a co-op session (1 to 65535). Takes effect at the next start. | Online co-op only. | Caution |
+| `coop_player_limit` (default `4`) | How many can play in the room this game hosts, the host included: `2` to `8`. Two to four is recommended, more is experimental. The host's upload should have 8 Mbit/s free for 4 players, 16 for 6 and 32 for 8 ([online.md](online.md)). Takes effect at the next start. | More players need more of the host's connection and of every game. Online co-op only. | Caution |
+| `coop_far_areas` (default `3`) | How many far-away friends keep the world loaded around them on this PC (`0` to `3`). Lowering this to `1` or `0` reduces memory use and streaming stutters, especially with a 4K texture pack or larger groups. Takes effect at the next start. | Players outside a loaded area show only as a name and map marker until near. Online co-op only. | Caution |
+| `coop_port` (default `5578`) | Port for hosting or joining a co-op session (1 to 65535), TCP, and UDP for movement and voice. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_name` (default `Player`) | Display name shown above your character to other players. | Online co-op only. | Caution |
 | `coop_name_color` (default `auto`) | Name and marker color as RRGGBB, or auto for a marker based on your name. | Online co-op only. | Caution |
 | `coop_voice` (default `0`) | Room voice. Enable to listen and hold Right Ctrl during gameplay to talk. | Online co-op only. | Caution |

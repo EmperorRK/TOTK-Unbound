@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "coop_fast.h"
 #include "coop_net.h"
 #include "coop_outq.h"
 
@@ -22,6 +23,7 @@
 #include "coop_foes.h"
 #include "coop_game.h"
 #include "coop_link.h"
+#include "coop_moves.h"
 #include "coop_places.h"
 #include "coop_player.h"
 #include "coop_relay.h"
@@ -31,7 +33,7 @@
 #include "host.h"
 #include "mods.h"
 
-enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, GUESTS = COOP_MAX_PLAYERS - 1, LINES = 1 << 17 };
+enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17 };
 
 static int role;                               // coop_role
 static volatile int listening;                 // hosting: the room is open
@@ -39,6 +41,9 @@ static volatile int joined, number = -1;       // joining: connected; the number
 static volatile int leader = -1, count;        // the "c" line's: who leads, how many play
 static volatile int trying;                    // no connection yet
 static const char *volatile refused;           // for the menu: why the room does not want this game; it does not ask again
+// Who opens the next room if the host is gone ("~host"), and what of this one goes on in it. See join().
+static struct { int id, port; char address[64]; } heir = {.id = -1};
+static struct { int number, players, moons, rests; } last = {.number = -1};
 
 int coop_role(void) { return role; }
 int coop_self(void) { return role == 1 ? 0 : role == 2 && joined ? number : -1; }
@@ -92,6 +97,10 @@ uint32_t coop_patch_signature(void) {   // of what they change in the game; only
 
 // ---- what this game says
 
+static int this_pc_only(void) {
+    const char *v = cfg_get("TOTK_COOP_LOCAL_ONLY");
+    return v && !strcmp(v, "1");
+}
 static size_t own_lines(char *out, size_t cap, int id) {
     size_t n = coop_player_lines(out, cap, id);
     n += coop_places_say(out + n, cap - n, id);
@@ -167,15 +176,17 @@ static void send_loop(void *arg) {
         if (took < SEND_MS) plat_sleep_ms((uint32_t)(SEND_MS - took));
     }
 }
-static void host(int port, const char *own_mods) {
-    const char *mods = cfg_get("TOTK_COOP_MODS_HASH"), *areas = cfg_get("TOTK_COOP_SOLO_FILE"), *local = cfg_get("TOTK_COOP_LOCAL_ONLY"),
+static void host(int port, const char *own_mods, int players, int moons, int rests) {   // until the game ends
+    const char *mods = cfg_get("TOTK_COOP_MODS_HASH"), *areas = cfg_get("TOTK_COOP_SOLO_FILE"),
                *password = cfg_get("TOTK_COOP_PASSWORD");
     if (!plat_thread_spawn(send_loop, NULL, "coop send", 0)) { rt_log("session: no thread to send from"); return; }
     if (!mods || !*mods) mods = own_mods;
-    rt_log("session: hosting on port %d, up to %d guests, mods %s, %s password", port, GUESTS, mods, password && *password ? "with a" : "no");
+    int most = coop_player_limit(), guests = (most > players ? most : players) - 1;
+    rt_log("session: hosting on port %d, up to %d guests, mods %s, %s password", port, guests, mods, password && *password ? "with a" : "no");
     listening = 1;
     relay_run(&(RelayOptions){.hooks = {.log = room_log, .joined = came, .left = went, .line = guest_said}, .port = port,
-                              .local_only = local && !strcmp(local, "1"), .first_id = 1, .players = GUESTS, .hosted = 1,
+                              .local_only = this_pc_only(), .first_id = 1, .players = guests, .hosted = 1,
+                              .initial_moons = moons, .initial_rests = rests,
                               .most_damage = COOP_LIFE_MOST, .password = password, .mods = mods, .areas = areas && *areas ? areas : "coop-solo-areas.txt"});
     listening = 0;
     rt_log("session: cannot listen on port %d", port);
@@ -186,6 +197,7 @@ static void host(int port, const char *own_mods) {
 static PlatMutex lock = PLAT_MUTEX_INIT;   // flow
 static CoopFlow flow;
 static struct { coop_sock fd; CoopOutq wait; char part[COOP_OUTQ_TAKE]; size_t at, n; } up;   // part: taken out of wait, being sent
+static struct { coop_sock fd; CoopFast way; } fast = {.fd = COOP_SOCK_BAD};   // poses and voice, while datagrams come through
 static int whole_weather;   // it leads, and somebody came
 static int beaten, broken;  // how much of what lasts this room was told (told_once)
 static uint64_t second;     // when the last whole second of saying was
@@ -202,6 +214,17 @@ static int queue(const char *s, size_t n) {
     rt_log("session: %zu KB wait for this slow connection; joining again to catch up", coop_outq_waiting(&up.wait) / 1024);
     return 0;
 }
+static int say_lines(const char *s, size_t n) {   // each its way
+    double now = coop_mono_s();
+    const char *slow = s, *end = s + n;
+    if (coop_fast_up(&fast.way, now))
+        for (const char *l = s, *nl; l < end && (nl = memchr(l, '\n', (size_t)(end - l))); l = nl + 1) {
+            if (!coop_fast_send(&fast.way, fast.fd, l, (size_t)(nl + 1 - l), now)) continue;
+            if (!queue(slow, (size_t)(l - slow))) return 0;
+            slow = nl + 1;
+        }
+    return queue(slow, (size_t)(end - slow));
+}
 static int push(void) {   // as much as the connection takes now
     size_t sent = 0;
     int ok;
@@ -212,7 +235,10 @@ static int push(void) {   // as much as the connection takes now
         sent += up.at - was;
     } while (ok && up.n && up.at == up.n);
     plat_mutex_lock(&lock);
-    flow.sent += sent, flow.waiting = (unsigned)(coop_outq_waiting(&up.wait) + up.n - up.at);
+    flow.sent += sent + fast.way.sent, fast.way.sent = 0;
+    flow.received += fast.way.received, fast.way.received = 0;
+    flow.fast = coop_fast_up(&fast.way, coop_mono_s()), flow.lost = fast.way.lost_percent;
+    flow.waiting = (unsigned)(coop_outq_waiting(&up.wait) + up.n - up.at);
     flow.replaced = up.wait.replaced, flow.voice = up.wait.voice;
     plat_mutex_unlock(&lock);
     return ok;
@@ -234,7 +260,7 @@ static void room_said(const char *line) {   // I, X, c and the world
             turn_away(VERSIONS, more);
         } else if (id > 0 && id < COOP_PLAYERS) {
             rt_log("session: this game is player %d", id);
-            number = id;
+            number = last.number = id, heir.id = -1;
             coop_player_connected();
         }
     } else if (*line == 'X') {
@@ -244,10 +270,16 @@ static void room_said(const char *line) {   // I, X, c and the world
         else if (!strncmp(line, "X mods", 6)) turn_away("Mods differ. Match the host's enabled mods and load order, then restart.", more);
         else rt_log("session: the room is full");
     } else if (*line == '~') {
+        int bid, bport;
+        char baddr[64];
         if (sscanf(line, COOP_WORLD_LINE "%x", &world) == 1) coop_rewards_world(world);
+        else if (sscanf(line, COOP_HOST_LINE "%d %63s %d", &bid, baddr, &bport) == 3 && bid > 0 && bid < COOP_PLAYERS && bport > 0 && bport <= 65535) {
+            heir.id = bid, heir.port = bport;
+            snprintf(heir.address, sizeof heir.address, "%s", baddr);
+        }
     } else if (sscanf(line, "c %d %d %d %d", &id, &moons, &rests, &players) == 4) {
         int was = leader;
-        count = players, leader = id;
+        count = players, leader = id, last.players = players, last.moons = moons, last.rests = rests;
         int now = leads();
         whole_weather |= now;   // said whenever somebody comes or goes
         if (id == was) return;
@@ -257,8 +289,18 @@ static void room_said(const char *line) {   // I, X, c and the world
         rt_log("session: %s leads the clock and the weather (player %d)", now ? "this game" : "another game", id);
     }
 }
+static void open_datagrams(const char *line) {   // "u <key>": the room takes them on its own port
+    unsigned long long key;
+    socklen_t n = sizeof fast.way.to;
+    struct sockaddr_in room;
+    if (number < 1 || getenv("TOTK_COOP_TCP_ONLY") || sscanf(line, "u %llx", &key) != 1 || !key || getpeername(up.fd, (struct sockaddr *)&room, &n)) return;
+    if (!coop_sock_ok(fast.fd) && !coop_sock_ok(fast.fd = coop_listen_udp(0, 0))) return;
+    coop_fast_open(&fast.way, key, number, coop_mono_s());
+    fast.way.to = room, fast.way.known = 1;
+}
 static void take(char *line) {
     char c = *line;
+    if (c == 'u') { open_datagrams(line); return; }
     if (c == 'I' || c == 'X' || c == 'c' || c == '~') room_said(line);
     else if ((c == 'P' || c == 'W') && atoi(line + 1) == number) return;   // its own from before it had this number
     else if (c == 'K' && leads()) return;
@@ -270,7 +312,7 @@ static int say(uint64_t now) {   // 0: the connection will not do any more
     if (number > 0) {
         size_t n = told_once(buf, sizeof buf / 2, &beaten, &broken, 1);
         n += own_lines(buf + n, sizeof buf - 1 - n, number);
-        if (!queue(buf, n)) return 0;
+        if (!say_lines(buf, n)) return 0;
         int all = whole_weather, due = now - second >= 1000;
         whole_weather = 0;
         if (leads() && (due || all) && !queue(buf, world_lines(buf, sizeof buf - 1, all))) return 0;
@@ -313,6 +355,31 @@ static int hear(char *buf, size_t cap, size_t *have) {
     if (*have == cap - 1) *have = 0;   // no line is that long
     return !refused;
 }
+static void hear_datagrams(void) {
+    static char d[COOP_FAST_MOST + 1], line[COOP_FAST_LINE + 1];
+    uint64_t since = plat_now_ms();
+    for (int i = 0; i < 400 && coop_sock_ok(fast.fd); i++) {
+        struct sockaddr_in from;
+        socklen_t k = sizeof from;
+        coop_ssize n = recvfrom(fast.fd, d, sizeof d, 0, (struct sockaddr *)&from, &k);
+        if (n < 0 && coop_would_block()) break;
+        int ours;
+        if (n <= 0 || from.sin_addr.s_addr != fast.way.to.sin_addr.s_addr || !coop_fast_take(&fast.way, d, (size_t)n, coop_mono_s(), line, &ours)) continue;
+        take(line);
+    }
+    static int was;
+    int now = coop_fast_up(&fast.way, coop_mono_s());
+    if (now != was) rt_log(now ? "session: movement and voice have their own way" : "session: movement and voice go with everything else");
+    was = now;
+    coop_link_held(since);
+}
+static int wait_for(int ms) {   // bit 0: something to read from the connection, bit 1: it takes more
+    CoopWait w[2] = {coop_wait_for(up.fd, up.at < up.n)};
+    int n = 1 + coop_sock_ok(fast.fd);
+    if (n > 1) w[1] = coop_wait_for(fast.fd, 0);
+    if (coop_wait(w, n, ms) <= 0) return 0;
+    return coop_can_read(&w[0]) | coop_can_write(&w[0]) << 1;
+}
 static void talk(void) {   // until the connection ends
     static char buf[1 << 16];
     size_t have = 0;
@@ -323,56 +390,122 @@ static void talk(void) {   // until the connection ends
         if (now >= next) {
             if (!say(now)) return;
             next = now + SEND_MS;
+            if (coop_sock_ok(fast.fd)) coop_fast_beat(&fast.way, fast.fd, coop_mono_s());
             now = plat_now_ms();
         }
         // It reads after every sending, also when that took longer than until the next: a slow game would else never hear anything.
-        int ready = coop_poll_rw(up.fd, up.at < up.n, now < next ? (int)(next - now) : 0);
+        int ready = wait_for(now < next ? (int)(next - now) : 0);
+        hear_datagrams();
+        if (refused) return;
         if ((ready & 2) && !push()) return;
         if (!(ready & 1)) continue;
         if (!hear(buf, sizeof buf, &have)) return;
         heard = plat_now_ms();
     }
 }
-static int introduce(const char *mods) {
-    char line[96];
-    size_t n = (size_t)snprintf(line, sizeof line, COOP_PROTO_LINE "%d m=%s p=%016llx\n", COOP_PROTO, mods, (unsigned long long)coop_password_hash(cfg_get("TOTK_COOP_PASSWORD")));
-    return queue(line, n);
+static size_t introduction(char *out, size_t cap, const char *mods) {
+    return (size_t)snprintf(out, cap, COOP_PROTO_LINE "%d m=%s p=%016llx\n", COOP_PROTO, mods, (unsigned long long)coop_password_hash(cfg_get("TOTK_COOP_PASSWORD")));
 }
 static void left(void) {
     int led = leads();
+    if (coop_sock_ok(fast.fd)) coop_sock_close(fast.fd), fast.fd = COOP_SOCK_BAD;
+    fast.way = (CoopFast){0};
     joined = 0, number = leader = -1, count = 0;
     coop_chat_reset();
     coop_clock_follow();
     if (led) coop_weather_role(0);
-    coop_weather_left(), coop_foes_left(), coop_target_off();
+    coop_weather_left(), coop_foes_left(), coop_moves_left(), coop_target_off();
+}
+
+// The host is gone, not only this game's connection to it, when another guest cannot reach it either. So the heir does not open
+// a room for itself: it waits at the room's port and still tries the host. When another guest of the same room knocks there, it
+// becomes the host; that guest tries again a second later and is let in. The others try the host and the heir in turn.
+static coop_sock door = COOP_SOCK_BAD;
+static void door_close(void) { if (coop_sock_ok(door)) coop_sock_close(door), door = COOP_SOCK_BAD; }
+static int knocked(const char *mods, int ms) {   // waits so long at the door; 1: somebody of this room was there
+    char want[96], got[128];
+    size_t n = introduction(want, sizeof want, mods);
+    CoopWait w = coop_wait_for(door, 0);
+    if (coop_wait(&w, 1, ms) <= 0) return 0;
+    coop_sock s = accept(door, NULL, NULL);
+    if (!coop_sock_ok(s)) return 0;
+    coop_nonblocking(s);
+    size_t have = 0;
+    while (have < n && coop_poll_rw(s, 0, 1000)) {
+        coop_ssize k = coop_recv(s, got + have, n - have);
+        if (k <= 0) break;
+        have += (size_t)k;
+    }
+    coop_sock_close(s);
+    return have == n && !memcmp(got, want, n);
+}
+static int own_door(coop_sock s) {   // the host was on this computer: the connection is to this game's own door
+    char here[64], there[64];
+    struct sockaddr_in a = {0};
+    socklen_t n = sizeof a;
+    if (!coop_sock_ok(door) || getsockname(s, (struct sockaddr *)&a, &n) || !inet_ntop(AF_INET, &a.sin_addr, here, sizeof here)) return 0;
+    coop_peer_name(s, there, sizeof there);
+    return !strcmp(here, there);
+}
+static void take_the_room(const char *mods) {
+    rt_log("session: the host is gone for others too: this game hosts now, on port %d", heir.port);
+    door_close();
+    role = 1, trying = 0;
+    coop_clock_lead(last.moons, last.rests);
+    coop_weather_role(1);
+    coop_progress_promote();
+    host(heir.port, mods, last.players, last.moons, last.rests);
 }
 static void join(const char *address, const char *mods) {
-    char where[128];
-    int hopeless;
+    char where[128], at[128];
     snprintf(where, sizeof where, "%s", address);
-    char *port = strrchr(where, ':');
-    if (!port) { rt_log("session: TOTK_COOP=join:<address>:<port>"); return; }
-    *port++ = 0;
+    char *colon = strrchr(where, ':');
+    if (!colon) { rt_log("session: TOTK_COOP=join:<address>:<port>"); return; }
+    *colon = 0;
+    int port = atoi(colon + 1), told = 0, turn = 0, hopeless;
+    uint64_t lost = 0;   // since when; 0: not connected yet, or connected
+    const char *v = getenv("TOTK_COOP_NO_HANDOVER");   // for tests
+    int handover = !v || *v != '1';
     while (!refused) {
+        int due = handover && lost && heir.id > 0 && plat_now_ms() - lost >= HANDOVER_MS, mine = due && heir.id == last.number;
+        int other = due && !mine && turn++ % 2, to = other ? heir.port : port;
+        snprintf(at, sizeof at, "%s", other ? heir.address : where);
+        if (due && !told++) rt_log("session: still no host; %s on port %d", mine ? "waiting for the others" : "also trying the guest who hosts next,", heir.port);
+        if (mine && !coop_sock_ok(door)) door = coop_listen_tcp(heir.port, this_pc_only());
         trying = 1;
-        up.fd = coop_connect_tcp(where, atoi(port), &hopeless);
-        if (hopeless) { trying = 0, rt_log("session: no such address: %s", where); return; }
-        if (!coop_sock_ok(up.fd)) { plat_sleep_ms(AGAIN_MS); continue; }
-        rt_log("session: connected to %s:%s, mods %s", where, port, mods);
-        coop_sockopt_int(up.fd, IPPROTO_TCP, TCP_NODELAY, 1);
+        up.fd = coop_connect_tcp(at, to, &hopeless);
+        if (hopeless && !lost) { trying = 0, rt_log("session: no such address: %s", at); return; }
+        if (coop_sock_ok(up.fd) && to == heir.port && own_door(up.fd)) coop_sock_close(up.fd), up.fd = COOP_SOCK_BAD;
+        if (!coop_sock_ok(up.fd)) {
+            if (!coop_sock_ok(door)) plat_sleep_ms(AGAIN_MS);
+            else if (knocked(mods, AGAIN_MS)) { take_the_room(mods); return; }
+            continue;
+        }
+        if (!due || told < 3) told += due, rt_log("session: connected to %s:%d, mods %s", at, to, mods);
         coop_sock_session(up.fd);
         plat_mutex_lock(&lock);
         flow = (CoopFlow){0};
         plat_mutex_unlock(&lock);
         up.at = up.n = 0, second = 0, beaten = broken = 0;
-        if (!coop_outq_init(&up.wait) || !introduce(mods)) { rt_log("session: no memory for the connection"); coop_sock_close(up.fd); return; }
+        char line[96];
+        size_t n = introduction(line, sizeof line, mods);
+        if (!coop_outq_init(&up.wait) || !queue(line, n)) { rt_log("session: no memory for the connection"); coop_sock_close(up.fd); return; }
         coop_link_start(0);
         coop_player_connected(), coop_progress_connected();
         joined = 1, trying = 0;
         talk();
+        int was_in = number >= 0;
         left();
         coop_sock_close(up.fd);
-        if (!refused) rt_log("session: the connection is lost; trying again"), plat_sleep_ms(AGAIN_MS);
+        if (refused) return;
+        if (was_in) {   // the door is of the room before; the heir's room, once it let this game in, is the one to come back to
+            memcpy(where, at, sizeof where), port = to;
+            lost = plat_now_ms(), told = turn = 0;
+            door_close();
+        }
+        if (was_in || !lost) rt_log("session: the connection is lost; trying again");
+        if (!coop_sock_ok(door)) plat_sleep_ms(AGAIN_MS);
+        else if (knocked(mods, AGAIN_MS)) { take_the_room(mods); return; }
     }
 }
 
@@ -384,7 +517,7 @@ static void run(void *arg) {
     coop_mods_hash_str(mods);
     plat_thread_priority(PLAT_PRIO_ABOVE_NORMAL);
     if (!coop_net_init()) rt_log("session: no network");
-    else if (role == 1) host(atoi(what + 5), mods);
+    else if (role == 1) host(atoi(what + 5), mods, 0, 0, 0);
     else join(what + 5, mods);
 }
 void coop_session_start(int as) {

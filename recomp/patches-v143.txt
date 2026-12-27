@@ -1823,7 +1823,7 @@ site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8,
 site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp
 
 # ---- Online co-op (runtime/coop*.c). The sites call runtime/coop_hooks.c, which has the reasons, through the patch page: +0x1400 to
-# +0x1900, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
+# +0x1960, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
 set coop     TOTK_COOP_PATCH     1
 # Whom enemies see, and where he is (coop_target.c).
 site coop main 43ae48 940099ae @host:1da0   # bl 0x461500 -> +0x1da0: a target record is brought up to date
@@ -1870,6 +1870,7 @@ site coop main 245654 9400472f @host:1470   # bl 0x257310 -> +0x1470: an actor's
 site coop main 28b5fc 97ff2f45 @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
 site coop main 2afaa54 975d722f @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
 site coop main 752910 94000320 @host:18c0   # bl 0x753590 -> +0x18c0: the list of awaited actors (coop_actors.c)
+site coop main 1b0a8c b944254a @host:1920   # ldr w10, [x10, #0x424] -> +0x1920: ActorLink::getActor: hide our temporary STATE_ALL
 # Shots (coop_shots.c) and hits.
 site coop main 1bfbb20 94000049 @host:1520   # bl 0x1bfbc44 -> +0x1520: something is shot
 site coop main 1bf8ffc 94000b12 @host:1520   # bl 0x1bfbc44 -> +0x1520: something is shot
@@ -1885,12 +1886,20 @@ site coop main 1a57148 97ffed00 @host:17a0   # bl 0x1a52548 -> +0x17a0: may this
 site coop main 43642c 94006bd9 @host:14e0   # bl 0x451390 -> +0x14e0: a model's bones are final
 site coop main 245964 94001cb3 @host:14f0   # bl 0x24cc30 -> +0x14f0: the same, for actors in the world
 site coop main 340bd8 f9400028 @host:18a0   # ldr x8, [x1] -> +0x18a0: an effect or a sound starts (coop_effects.c)
+site coop main 9bcfe0 94000130 @host:1930   # bl 0x9bd4a0 -> +0x1930: SoundInstance unlink holds emitter+0x1d0 mutex
+site coop main 289e0f8 97847cea @host:1930   # bl 0x9bd4a0 -> +0x1930: the same, on emitter reassign
+site coop main 289e134 97847cdb @host:1930   # bl 0x9bd4a0 -> +0x1930: the same, on pool clear
+site coop main 966654 f940754d @host:1940   # ldr x13, [x10, #0xe8] -> +0x1940: a listed child without its sound ends the walk
+site coop main 1f4f120 f9401808 @host:1950   # ldr x8, [x0, #0x30] -> +0x1950: a body whose last part has no rigid body takes the early way out in states 1, 2, 6
+site coop main 197f50 aa0103f6 @host:1960   # mov x22, x1 -> +0x1960: a rigid body's new shape whose memory was given back is none (coop_hooks.c body_shape_read)
 site coop main 7c4d10 9400015a @host:18b0   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
 site coop main 2b4f034 9771d891 @host:18b0   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
 site coop main 67a370 bd4033e9 @host:1550   # ldr s9, [sp, #0x30] -> +0x1550: the battery on a belt
 site coop main 23f96fc 978b0c87 @host:1800   # bl 0x6bc918 -> +0x1800: a glider opens
 site coop main 23fa500 978b0906 @host:1810   # bl 0x6bc918 -> +0x1810: and closes
 site coop main 2791910 94000174 @host:16f0   # bl 0x2791ee0 -> +0x16f0: an AI that wears what is in the pouch
+site coop main 2526eac 979e643d @host:1910   # bl 0x0cbffa0 -> +0x1910: OneShotEquipmentUserRequestCreateStaticEquipment: not on a figure
+site coop main 25270ac 979e63bd @host:1910   # bl 0x0cbffa0 -> +0x1910: the same, by blackboard
 site coop main a09bec 94000181 @host:1570   # bl 0xa0a1f0 -> +0x1570: the animations of an actor are joined (char_model.c)
 # ZGW's look and sheathed weapons, for each player as they set it: ZGW's two animation nodes, and where a weapon on a back sits.
 site coop main 2228f24 97914ad5 @host:1860   # bl 0x67ba78 -> +0x1860: ExecuteASSetAndSetFrame

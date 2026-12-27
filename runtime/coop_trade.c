@@ -60,7 +60,7 @@ static void trade_ensure_locked(void) {
         int peer = -1, state = 0, qty = 0;
         char item[TRADE_NAME] = "";
         if (sscanf(line, "tx %x %d %d %d %47s", &txid, &peer, &state, &qty, item) != 5) continue;
-        if (!trade_txid_valid(txid) || peer < 0 || peer > 4 || !trade_qty_valid(qty) || !trade_item_valid(item)) continue;
+        if (!trade_txid_valid(txid) || peer < 0 || peer >= COOP_PLAYERS || !trade_qty_valid(qty) || !trade_item_valid(item)) continue;
         if (state != TRADE_OUT_DEDUCTED && state != TRADE_OUT_DONE && state != TRADE_IN_DONE) continue;
         Trade *t = &tr.t[tr.n++];
         memset(t, 0, sizeof *t);
@@ -177,7 +177,7 @@ int coop_trade_materials(int index, char name[64], int *count) {
 }
 
 int coop_trade_offer(int peer, const char *item, int qty) {
-    if (!cfg_bool("TOTK_COOP_TRADING") || peer < 0 || peer > 4 || peer == coop_self() || !trade_item_valid(item) ||
+    if (!cfg_bool("TOTK_COOP_TRADING") || peer < 0 || peer >= COOP_PLAYERS || peer == coop_self() || !trade_item_valid(item) ||
         !trade_qty_valid(qty))
         return 0;
     int players = 0, me = coop_self();

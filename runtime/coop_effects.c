@@ -31,7 +31,7 @@
 #define SHOW_HIT 0x7002b4f008ull       // (the game's hits, &hit)
 enum { HITS = 0x395f518, VALUE_IDS = 0x3a20a50 };   // in MAIN: the hits; which of an actor's values say how a hit on or by it is
 enum { PART_LINKS = 0x68, PART_VALUES = 0x80, EVENTS = 0x28 };
-enum { PLACES = 6, KEY = 48, VALUES = 12, LASTING = 24, WAITING = 64, LINE = 400, A_SECOND = 80 };
+enum { PLACES = 6, KEY = 48, VALUES = 12, LASTING = 64, WAITING = 64, LINE = 400, A_SECOND = 80 };
 #define LASTS 0.5   // seconds: what lives longer than this is ended by its player
 
 static int logs(void) {
@@ -52,10 +52,23 @@ static uint64_t values_of(uint64_t actor) { uint64_t p = actor ? coop_actor_part
 
 static volatile uint64_t g_list[PLACES][2], g_values[PLACES];
 
+static unsigned char lo(char c) { return (c >= 'A' && c <= 'Z') ? (unsigned char)(c + 32) : (unsigned char)c; }
+static int has_ci(const char *s, const char *sub) {
+    for (; *s; s++) {
+        const char *a = s, *b = sub;
+        while (*b && lo(*a) == lo(*b)) a++, b++;
+        if (!*b) return 1;
+    }
+    return 0;
+}
+static int is_loop_key(const char *key) { return has_ci(key, "_lp") || has_ci(key, "loop"); }
 static int left_out(const char *key) {
     static const char *const kNot[] = {"Dm", "Modoreco", "Tooreroof", "toreroof", "WarpHeight", "UltraHand", "AutoBuilder", "ScraBuild", "Assassin_", "Magic",
         "SageRing", "CallSage", "Common_Ready", "FollowSphere", "Item", "TalkHand", "Get", "MaterialEnv", "FieldEnv", "HeatArea", "Miasma_Status", "WindDirect"};
+    // Power sounds and effects can carry a prefix like Fol_Pl_Toreroof_Ground_lp_00 or lowercase spelling (Scrabuild).
+    static const char *const kSub[] = {"tooreroof", "toreroof", "ultrahand", "autobuilder", "scrabuild", "modoreco", "warpheight", "specialpower"};
     for (size_t i = 0; i < sizeof kNot / sizeof *kNot; i++) if (!strncmp(key, kNot[i], strlen(kNot[i]))) return 1;
+    for (size_t i = 0; i < sizeof kSub / sizeof *kSub; i++) if (has_ci(key, kSub[i])) return 1;
     if (!*key) return 1;
     for (const char *s = key; *s; s++) if (*s <= ' ' || *s > '~') return 1;
     return 0;
@@ -110,7 +123,7 @@ static void lasting(double t) {
         char line[96];
         int again = 0;   // another of the same still plays
         for (int k = 0; k < LASTING; k++) again |= g[k].seen && g[k].place == g[i].place && g[k].sound == g[i].sound && !strcmp(g[k].key, g[i].key);
-        if (!again && t - g[i].since > LASTS && !left_out(g[i].key) && coop_self() >= 0) {
+        if (!again && (t - g[i].since > LASTS || is_loop_key(g[i].key)) && !left_out(g[i].key) && coop_self() >= 0) {
             snprintf(line, sizeof line, "x %d %d%c- %s\n", coop_self(), g[i].place, g[i].sound ? 's' : 'e', g[i].key);
             say(line);
         }
@@ -186,6 +199,12 @@ void coop_effects_line(char *line) {
 typedef union { struct { int8_t a, b; int16_t c; uint32_t id; } is; uint64_t whole; } Handle;
 static struct { uint64_t piece; int sound; char key[KEY]; Handle h; } g_playing[SLOTS][LASTING];
 
+static void stop_slot(Cpu *c, int slot, int i) {
+    if (!g_playing[slot][i].piece) return;
+    if (g_playing[slot][i].sound) rt_call(c, END_SOUND, 2, (uint64_t)(uintptr_t)&g_playing[slot][i].h, (uint64_t)0xffffffff);
+    else rt_call(c, END_EFFECT, 1, (uint64_t)(uintptr_t)&g_playing[slot][i].h);
+    g_playing[slot][i].piece = 0;
+}
 static void played(Cpu *c, int id, int place, int sound, int start, const char *key) {
     int slot = slot_of(id);
     uint64_t figure = slot >= 0 ? figure_actor(slot) : 0, piece = figure ? part_of(figure, place) : 0, list = list_of(piece, sound);
@@ -194,13 +213,17 @@ static void played(Cpu *c, int id, int place, int sound, int start, const char *
     int i = 0;
     for (; i < LASTING; i++) if (g_playing[slot][i].piece == piece && g_playing[slot][i].sound == sound && !strcmp(g_playing[slot][i].key, key)) break;
     if (!start) {
-        if (i == LASTING) return;
-        if (sound) rt_call(c, END_SOUND, 2, (uint64_t)(uintptr_t)&g_playing[slot][i].h, (uint64_t)0xffffffff);
-        else rt_call(c, END_EFFECT, 1, (uint64_t)(uintptr_t)&g_playing[slot][i].h);
-        g_playing[slot][i].piece = 0;
+        if (i < LASTING) stop_slot(c, slot, i);
         return;
     }
-    if (i == LASTING) i = next[slot], next[slot] = (i + 1) % LASTING;
+    if (i < LASTING) stop_slot(c, slot, i);   // restarting a looping sound must release the previous handle first
+    else {
+        int free_i = -1;
+        for (int k = 0; k < LASTING && free_i < 0; k++) if (!g_playing[slot][k].piece) free_i = k;
+        i = free_i >= 0 ? free_i : next[slot];
+        if (free_i < 0) next[slot] = (i + 1) % LASTING;
+        if (g_playing[slot][i].piece) stop_slot(c, slot, i);
+    }
     g_playing[slot][i].piece = piece, g_playing[slot][i].sound = sound;
     snprintf(g_playing[slot][i].key, KEY, "%s", key);
     g_playing[slot][i].h = (Handle){.is = {.a = -1, .c = -1}};
@@ -240,6 +263,9 @@ void coop_effects_tick(Cpu *c, double t) {
     memcpy(now, g_waiting, sizeof *now * (size_t)n), g_waiting_n = 0;
     plat_mutex_unlock(&g_lock);
     if (!link) return;
+    for (int s = 0; s < SLOTS; s++)
+        if (!figure_actor(s))
+            for (int i = 0; i < LASTING; i++) if (g_playing[s][i].piece) stop_slot(c, s, i);
     int open = n ? coop_links_open() : 0;
     for (int i = 0; i < n; i++) {
         int id, place;

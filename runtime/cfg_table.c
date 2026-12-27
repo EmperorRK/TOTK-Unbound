@@ -102,6 +102,8 @@ const CfgMeta cfg_rows[] = {
     {"ONLINE_TAB", "0", "0|1", RESTART, NULL},   // cfg_online: online co-op, which is not finished
     {"COOP_MODE", "off", "off|host|join", RESTART, NULL},   // Online tab: off, host:<port>, or join:<host>:<port>
     {"COOP_HOST", "127.0.0.1", NULL, RESTART, NULL},   // Online tab: server/host IPv4 or hostname
+    {"COOP_PLAYER_LIMIT", "4", "2..8", RESTART, NULL},   // Online tab: a hosting game's room, its own player included
+    {"COOP_FAR_AREAS", "3", "0..3", RESTART, NULL},   // Online tab: far friends' areas kept loaded on this PC (0 saves RAM and stutters)
     {"COOP_PORT", "5578", "1..65535", RESTART, NULL},   // Online tab: TCP port
     {"COOP_NAME_COLOR", "auto", NULL, LIVE, NULL},
     {"COOP_MIC", "", NULL, LIVE, NULL},
