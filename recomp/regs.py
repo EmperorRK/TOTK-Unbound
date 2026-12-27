@@ -11,7 +11,8 @@ a call it loads only the registers a callee may change: AAPCS64 makes it preserv
 main and subsdk0 import neither longjmp nor the C++ unwinder, nothing calls sdk's longjmp, __cxa_throw and _Unwind_*
 directly, and the runtime changes no register above X3 of a running thread except X30, which rt_call puts back
 (runtime/hostfn.c). A guest fiber runs on a host fiber with a Cpu of its own (runtime/kernel.c), and ExitThread leaves
-through longjmp and does not come back. gen.py --no-callee-saved-trust loads those registers too.
+through longjmp and does not come back. gen.py --no-callee-saved-trust loads those registers too. So does a
+patch's call in place of an instruction that sets one of them (emit.py _Function._call).
 
 plan() finds what each spill has to store: a register is dirty at an instruction when some path from the function's entry
 or from the last sync writes it. Storing a clean register costs time and changes nothing (it equals the Cpu), so

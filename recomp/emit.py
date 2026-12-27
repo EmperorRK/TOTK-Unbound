@@ -449,12 +449,15 @@ class _Function:
         return f'{give}{before}{calling(call)}{reload}{take}'
 
     def _call(self, i, a):
-        """To the address a and back."""
+        """To the address a and back. A hook in place of an instruction that sets a register a call preserves sets it for
+        that instruction, so there every register is loaded again."""
         link = f'c->x[30] = {number(self._at(i) + 4)}; {self.spill}'
+        stands_for = regs.written(self.insns[i].open_v) if i in self.sites and self.insns[i].kind == 'op' else set()
+        reload = self.reload if stands_for & self.e.kept else self.reload_call
         if self._named(a):
-            return self._around(i, link, f'{fname(a)}(CPUB(c));', self.reload_call)
+            return self._around(i, link, f'{fname(a)}(CPUB(c));', reload)
         self.stats['external_calls'] += 1
-        return self._around(i, f'{link}c->pc = {number(a)}; ', DISPATCH, self.reload_call)
+        return self._around(i, f'{link}c->pc = {number(a)}; ', DISPATCH, reload)
 
     def _condition(self, i, insn):
         """When the conditional branch insn is taken. Behind an FCMP it compares the operands (flags.fcmp_cond), provided
