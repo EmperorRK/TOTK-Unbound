@@ -65,6 +65,39 @@ int main() {
     CHECK(find(all, worn) == -1 && find(all, names("Helmet", "Plate", "Greaves")) == 0 && find(all, names("Hat", "Coat", "Boots")) == 1);
     CHECK(same(picks_of(all[1], worn), names("", "Coat", "")));
 
+    // A mix of worn and previewed pieces goes beside the visible series, even with a higher rank in the pouch.
+    std::vector<Outfit> outfits(4);
+    outfits[0].set = 0, outfits[0].wear = names("Hood", "Shirt", "Boots");
+    outfits[1].series = "Ice", outfits[1].wear = names("Cap", "Coat", "Shoes");
+    outfits[2].series = "Rain", outfits[2].wear = names("Helm", "Shirt2", "Boots");
+    outfits[3].series = "Fire", outfits[3].wear = names("Mask", "Vest", "Greaves");
+    const Names mix = names("Hair", "", "");
+    const char *series[] = {"Fire", "Rain", "Rain"};
+    const std::vector<int> order = {0, 1, 2, 3};
+    std::vector<int> circle = order;
+    int at = outfit_position(outfits, circle, -1, worn, mix, series);
+    CHECK(at == -1 && circle == std::vector<int>({2, 3, 0, 1}));
+    CHECK(circle[beside(4, at, 1, 3)] == 2 && circle[flip(4, at, -1)] == 1 && circle[flip(4, at, 2)] == 3);
+    CHECK(same(shown(worn, mix), names("Hair", "Shirt", "Boots")));
+    const int next = circle[flip(4, at, 1)];
+    circle = order;
+    series[0] = "Rain";
+    CHECK(outfit_position(outfits, circle, next, worn, picks_of(outfits[next], worn), series) == 2 && circle == order);
+    // An exact saved mix wins. When two entries match, keep the one the player navigated to.
+    series[0] = "Fire";
+    outfits[0].wear = shown(worn, mix);
+    CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == 0 && circle == order);
+    outfits[0].wear = outfits[2].wear;
+    CHECK(outfit_position(outfits, circle, 2, worn, picks_of(outfits[2], worn), series) == 2);
+    // A filtered-out series, an empty search and a single matching piece all leave the order alone.
+    circle = {3, 0, 1};
+    CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == -1 && circle == std::vector<int>({3, 0, 1}));
+    circle.clear();
+    CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == -1 && circle.empty());
+    circle = order;
+    series[2] = nullptr;
+    CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == -1 && circle == order);
+
     // armor that comes apart
     std::set<std::string> groups;
     int splits = 0;

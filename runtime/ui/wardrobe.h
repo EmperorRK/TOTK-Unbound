@@ -121,6 +121,11 @@ inline std::string title(const Group &g, const ArmorPiece *pieces) {
         }
     }
     const std::string result = spaced(g.title);
+    // The Lightning Helm breaks the shared prefix of the Gerudo Royal pieces.
+    if (result == "Thunder Helm" && count > 1)
+        for (int p : {ARMOR_UPPER, ARMOR_LOWER})
+            if (g.best[p] >= 0 && !strncmp(pieces[g.best[p]].name, "Gerudo Royal ", sizeof("Gerudo Royal ") - 1))
+                return "Gerudo Royal";
     if (result == "Climb") return "Climbing";
     if (result == "Rito") return "Snowquill";
     if (result == "Desert Sand") return "Desert Voe";
