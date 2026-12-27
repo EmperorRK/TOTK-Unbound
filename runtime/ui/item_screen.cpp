@@ -827,6 +827,7 @@ static void draw_system(float dt) {
         if (*l.key) {
             if (at_y > 206) at_y += 10;
             if (l.key[1] > 'Z') cross(x + 20, at_y - 6, l.key);   // "up", "down", "sides"
+            else if (!l.key[1] && (*l.key == 'L' || *l.key == 'R')) bumper(x, at_y, *l.key == 'R');
             else {
                 const float w = l.key[1] ? 40 : 26;
                 dl->AddRectFilled(at(x + 20 - w / 2, at_y - 19), at(x + 20 + w / 2, at_y + 7), color(INK), (l.key[1] ? 8 : 13) * S);
