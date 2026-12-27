@@ -167,11 +167,16 @@ Companion.page('map', {
       } catch (e) { status.textContent = e.message; }
     } }, 'Choose RomFS…');
     // Offered after a failed ZGW load: opens vanilla for this session and keeps the stored choice.
-    const vanillaButton = h('button', { hidden: true, onclick: () => open({ source: 'vanilla', remember: false }) }, 'Open vanilla map');
+    // A RomFS folder picked on the failed attempt stays on the retry so a renamed install does not loop.
+    let pendingFolder = null;
+    const vanillaButton = h('button', { hidden: true, onclick: () => open(pendingFolder
+      ? { folder: pendingFolder, source: 'vanilla', remember: false }
+      : { source: 'vanilla', remember: false }) }, 'Open vanilla map');
     const root = h('div', { class: 'cm' }, h('main', { class: 'cm-stage' }, curtain));
     let seq = 0, dispose = () => {}, keepId = null, keepTab = null;
     async function open(request) {
       const current = ++seq;
+      pendingFolder = null;
       const text = request.zgw || request.source === 'zgw' ? 'Reading vanilla and ZGW map data…' : 'Reading vanilla map…';
       status.textContent = text;
       curtainText.textContent = text;
@@ -190,7 +195,9 @@ Companion.page('map', {
         if (current === seq) {
           // The working map stays; only the message changes.
           status.textContent = e.message;
-          vanillaButton.hidden = !/ZGW/.test(e.message);
+          const offerVanilla = /ZGW/.test(e.message);
+          vanillaButton.hidden = !offerVanilla;
+          pendingFolder = offerVanilla && request.folder ? request.folder : null;
           if (!root.querySelector('.cm-map'))
             root.replaceChildren(h('div', { class: 'cm-start' }, h('h1', null, 'Compendium'), h('p', null, e.message), h('div', { class: 'row' }, choose, vanillaButton)));
         }
