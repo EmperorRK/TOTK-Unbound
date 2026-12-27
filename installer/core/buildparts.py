@@ -55,6 +55,33 @@ def cpu_level():
     return 'v2' if flags >= {'sse4_2', 'popcnt', 'ssse3'} else None
 
 
+def default_jobs(cpus=None):
+    """Leave one or two logical processors free for the PC when it has more than four."""
+    cpus = max(1, (os.cpu_count() if cpus is None else cpus) or 1)
+    if cpus <= 4:
+        return cpus
+    return cpus - (1 if cpus <= 8 else 2)
+
+
+def estimate_minutes(jobs, level=None):
+    """Rough clean translate + compile time in minutes for this thread count and CPU ISA level.
+    Calibrated to ~4 min on 24 threads (docs/building.md) on x86-64-v3, slower on x86-64-v2."""
+    jobs = max(1, jobs)
+    level = cpu_level() if level is None else level
+    parallel, serial = (7500, 50) if level == 'v2' else (4500, 30)
+    return max(1, round((serial + parallel / jobs) / 60))
+
+
+def thread_choices(cpus=None, level=None):
+    """Selectable thread counts for Setup, fastest first, with their rough build time in minutes."""
+    cpus = max(1, (os.cpu_count() if cpus is None else cpus) or 1)
+    rec = default_jobs(cpus)
+    level = cpu_level() if level is None else level
+    base = (1, 2, 3, 4) if cpus <= 6 else (1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 48, 64)
+    steps = {cpus, rec, max(1, cpus // 2), *(n for n in base if n < cpus)}
+    return [{'jobs': n, 'minutes': estimate_minutes(n, level), 'recommended': n == rec} for n in sorted(steps, reverse=True)]
+
+
 class Kit:
     """The tools of a release and how to start them. source: where they come from, when root is the game folder's copy of
     them that does not exist yet; what a part is made from is read there."""
@@ -219,9 +246,10 @@ def plugins_of(folder):
 class _Code(_Build):
     """What translating and compiling share: a mod's plugin has to run once in a build of its own before the last one."""
 
-    def __init__(self, kit, version, language, folder):
+    def __init__(self, kit, version, language, folder, jobs=None):
         super().__init__(kit, version, language)
         self.folder = Path(folder)
+        self.jobs = jobs
         self.gen, self.out = WORK / 'gen' / self.tag, WORK / self.tag
         self.left_out = WORK / 'gen' / (self.tag + '-left-out.txt')
 
@@ -279,6 +307,8 @@ class _Code(_Build):
         out = job.folder / self.gen
         out.mkdir(parents=True, exist_ok=True)
         arguments = ['--exefs', job.folder / 'exefs', '--out', out, '--patches', changes, *more]
+        if self.jobs:
+            arguments += ['--jobs', str(self.jobs)]
         if plugins:
             arguments += ['--plugins', ','.join(map(str, plugins))]
         code, last = self.kit.tool(job, 'recomp/gen.py', *arguments)
@@ -298,15 +328,17 @@ class _Code(_Build):
                      '--deps', kit / 'runtime/deps', '--runtime-lib', self.library(), '--portable', *self.profile(kit.root)]
         if not WINDOWS:
             arguments += ['--sysroot', kit / 'llvm/sysroot']
+        first = [*arguments, '--jobs', str(self.jobs)] if self.jobs else arguments
 
         def line(text):
             step = re.match(r'\[(\d+)/(\d+)\]', text)
             if step:
                 job.progress(int(step[1]), int(step[2]), 'steps')
-        code, last = kit.tool(job, 'tools/build_game.py', *arguments, line=line)
-        if code:    # a compiler that ran out of memory: once more with half the jobs, what is compiled stays
+        code, last = kit.tool(job, 'tools/build_game.py', *first, line=line)
+        if code:    # a compiler that ran out of memory: once more with fewer jobs, what is compiled stays
             job.log('compiling again with fewer jobs')
-            code, last = kit.tool(job, 'tools/build_game.py', *arguments, '--jobs', max((os.cpu_count() or 4) // 4, 1), line=line)
+            fewer = max((self.jobs // 2) if self.jobs else (os.cpu_count() or 4) // 4, 1)
+            code, last = kit.tool(job, 'tools/build_game.py', *arguments, '--jobs', fewer, line=line)
         if code:
             raise Failed('compile', '\n'.join(last[-3:]))
         if not (job.folder / self.out / GAME).is_file():

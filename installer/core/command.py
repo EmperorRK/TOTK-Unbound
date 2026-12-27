@@ -106,6 +106,8 @@ def run(options, folder, write, state=None):
                                 else buildparts.setting(folder / 'totk.ini', 'lang') or window.default_language())
     setup = Quiet(state or paths.state_dir().parent / 'setup-command', folder, language,
                   [name for name in ('dlss', 'fsr') if getattr(options, name) and sys.platform == 'win32'])
+    if getattr(options, 'jobs', None):
+        setup.jobs = options.jobs
     setup.firmware = options.firmware
     wrong = setup.choose_files({kind: getattr(options, kind) for kind in INPUTS})
     if wrong:
@@ -145,7 +147,10 @@ def main(argv=None):
     ap.add_argument('--lang', help='the game language, for example en-US or ja')
     ap.add_argument('--dlss', action='store_true', help='download NVIDIA DLSS')
     ap.add_argument('--fsr', action='store_true', help='download AMD FSR 4')
+    ap.add_argument('--jobs', type=int, help='CPU threads to use when building (default: leaves 1-2 free on >4 threads)')
     options = ap.parse_args(argv)
+    if options.jobs is not None and options.jobs < 1:
+        ap.error('--jobs: must be at least 1')
     if options.lang and options.lang not in (*window.LANGUAGES, 'pt', 'pt-BR'):
         ap.error('--lang: one of ' + ', '.join(window.LANGUAGES))
     folder = options.dest or Path(__file__).resolve().parents[2] / 'game'

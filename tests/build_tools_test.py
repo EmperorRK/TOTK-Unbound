@@ -171,6 +171,9 @@ def budget():
         if len(wrong) > 5:
             break
     need(600 << 20 < job <= gib, 'the largest file takes 568 MiB to compile')
+    for cpus, want in ((1, 1), (2, 2), (4, 4), (5, 4), (6, 5), (8, 7), (9, 7), (12, 10), (16, 14), (24, 22)):
+        got = build_game.hostmem.default_jobs(cpus)
+        need(got == want, f'default_jobs({cpus}) = {got}, expected {want}')
 
 
 # ---- pgo
