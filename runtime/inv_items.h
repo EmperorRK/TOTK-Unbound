@@ -7,6 +7,8 @@ extern "C" {
 #endif
 
 void inv_items_point(int slot);     // the screen's item in hand, by its place in the pouch: the game's cursor follows
+int inv_items_at_target(void);     // a visible item is selected and the game's cursor has reached it
+void inv_items_confirm(void);      // confirm the selected original slot only while it remains selected
 int inv_items_cursor(void);         // where the game's cursor is now, -1 unknown
 int inv_items_popup(void);          // the game's window over the item (Equip, Drop, ...) is open: out of the picture, we draw it
 
@@ -44,7 +46,6 @@ void inv_items_choose(int i);       // as if the cursor went there and A was pre
 void inv_items_step(uint64_t screen, int32_t cursor, int gear);
 void inv_items_switch(int system);  // moved to another item/system tab without flashing the game's windows back
 void inv_items_leave(void);         // no item tab is up any more
-void inv_items_confirm(void);       // A was pressed: the game gets it once its cursor is on the item
 int inv_items_pressing(void);       // the game gets A now
 
 #ifdef __cplusplus

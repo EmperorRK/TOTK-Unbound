@@ -919,6 +919,8 @@ static void watch_tab(uint64_t buttons) {
         atomic_store(&tab_open, 1);
     }
     if (atomic_exchange(&item_tab, items) != items) {
+        inv_armor_query_clear();
+        atomic_store(&screen_back, 0);
         // An empty pouch never requests a replacement model. Retire the last one before the new tab draws.
         inv_item3d_want("");
         if (items >= 0) inv_items_switch(items == ITEM_SYSTEM), atomic_store(&leaving_until, 0);
@@ -997,6 +999,18 @@ void inv_armor_query_clear(void) {
     plat_mutex_unlock(&search_lock);
 }
 
+void inv_item_search_begin(void) {
+    plat_mutex_lock(&search_lock);
+    editing = 1;
+    plat_mutex_unlock(&search_lock);
+}
+
+void inv_item_search_end(void) {
+    plat_mutex_lock(&search_lock);
+    editing = 0;
+    plat_mutex_unlock(&search_lock);
+}
+
 void inv_armor_pointer(float x, float y, int left) {
     static int last;
     plat_mutex_lock(&search_lock);
@@ -1014,6 +1028,15 @@ int inv_armor_click(float *x, float *y) {
 }
 
 int inv_armor_close(void) {
+    if (inv_items_drawn()) {
+        plat_mutex_lock(&search_lock);
+        const int active = editing || search[0];
+        editing = 0;
+        search[0] = 0;
+        plat_mutex_unlock(&search_lock);
+        if (!active) leave();
+        return active;
+    }
     const int mine = atomic_load(&screen_back);
     if (mine) act(ARMOR_ACT_BACK);
     else leave();
@@ -1024,14 +1047,20 @@ void inv_armor_wheel(int notches) {
     for (int i = 0; i < abs(notches) && i < ACTS; i++) act(notches > 0 ? ARMOR_ACT_LEFT : ARMOR_ACT_RIGHT);
 }
 
-// Ctrl+F types the words to search, as Y does from the keyboard. The arrows go on to the rows.
+// Ctrl+F starts a search. On armor, Y does too. The arrows go on to the rows.
 void inv_armor_keys(uint8_t *down) {
     static uint8_t last[KEY_COUNT], consumed[KEY_COUNT];
-    int open = inv_armor_drawn(), todo[ACTS], n_todo = 0;
-    const int name = open && atomic_load(&naming), upper = down[KEY_LSHIFT] || down[KEY_RSHIFT];
+    static int pending_ctrl;
+    const int armor = inv_armor_drawn();
+    const int items = inv_items_drawn() && inv_items_tab() != ITEM_SYSTEM && !inv_items_popup() && !inv_look_open();
+    int open = armor || items, todo[ACTS], n_todo = 0;
+    const int name = armor && atomic_load(&naming), upper = down[KEY_LSHIFT] || down[KEY_RSHIFT];
     if (open) plat_mutex_lock(&search_lock);
-    int begin = open && !name && !editing && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
-    if (begin) editing = 1, todo[n_todo++] = ARMOR_ACT_FIND;
+    int begin = open && !name && (!editing || items) && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
+    if (begin) {
+        editing = 1;
+        if (armor) todo[n_todo++] = ARMOR_ACT_FIND;
+    }
     for (int k = 1; k < KEY_COUNT; k++) {
         int fresh = down[k] && !last[k];
         last[k] = down[k];
@@ -1043,11 +1072,15 @@ void inv_armor_keys(uint8_t *down) {
             const int does = c ? ARMOR_ACT_CHAR + c : k == KEY_LEFT ? ARMOR_ACT_LEFT : k == KEY_RIGHT ? ARMOR_ACT_RIGHT : k == KEY_UP ? ARMOR_ACT_UP :
                              k == KEY_DOWN ? ARMOR_ACT_DOWN : ARMOR_ACT_NONE;
             if (fresh && does && n_todo < ACTS) todo[n_todo++] = does;
-        } else if (open && editing && down[k]) {
+        } else if (open && editing && down[k] && !(items && k >= KEY_MOUSE_L && k <= KEY_MOUSE_X2)) {
             consumed[k] = 1;
             if (fresh && !begin) {
                 size_t n = strlen(search);
-                if (k == KEY_ENTER) editing = 0, todo[n_todo++ % ACTS] = ARMOR_ACT_WEAR;
+                if (k == KEY_ENTER) {
+                    editing = 0;
+                    if (armor) todo[n_todo++ % ACTS] = ARMOR_ACT_WEAR;
+                } else if (items && k == KEY_UP) todo[n_todo++ % ACTS] = ARMOR_ACT_UP;
+                else if (items && k == KEY_DOWN) todo[n_todo++ % ACTS] = ARMOR_ACT_DOWN;
                 else if (k == KEY_LEFT) todo[n_todo++ % ACTS] = ARMOR_ACT_LEFT;
                 else if (k == KEY_RIGHT) todo[n_todo++ % ACTS] = ARMOR_ACT_RIGHT;
                 else if (k == KEY_BACKSPACE && n) search[n-1] = 0;
@@ -1061,6 +1094,10 @@ void inv_armor_keys(uint8_t *down) {
         }
         if (consumed[k]) down[k] = 0;
     }
+    // Left Ctrl alone opens Look mode. Wait for release so a slower Ctrl+F chord can still reach the field.
+    if (!items || editing) pending_ctrl = 0;
+    else if (down[KEY_LCTRL]) pending_ctrl = 1, down[KEY_LCTRL] = 0;
+    else if (pending_ctrl) pending_ctrl = 0, down[KEY_LCTRL] = 1;
     if (open) plat_mutex_unlock(&search_lock);
     for (int i = 0; i < n_todo && i < ACTS; i++) act(todo[i]);
 }
@@ -1223,7 +1260,9 @@ int inv_material_scroll(void) { return atomic_load(&material_scroll); }
 // The item screens: the directions, ZL and ZR choose the item, A goes to the game once its cursor is there too, and what
 // the screen has no use for (X, Y, L, R, B) is the game's own.
 static void items_input(uint64_t *buttons, uint64_t raw, uint64_t press, uint64_t *held) {
-    const uint64_t mine = DIRECTIONS | BIT(B_A) | BIT(B_ZL) | BIT(B_ZR) | BIT(B_STICK_L) | BIT(B_STICK_R);
+    uint64_t mine = DIRECTIONS | BIT(B_A) | BIT(B_ZL) | BIT(B_ZR) | BIT(B_STICK_L) | BIT(B_STICK_R);
+    // X acts directly on the game's cursor. Keep it away from a hidden item while the cursor catches up.
+    if (!inv_items_at_target()) mine |= BIT(B_X);
     if (press & BIT(B_A)) inv_items_confirm();
     if (press & BIT(B_ZL)) act(ARMOR_ACT_KIND_BACK);
     if (press & BIT(B_ZR)) act(ARMOR_ACT_KIND_ON);
@@ -1283,8 +1322,15 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     }
     if (!open) return;
     if (popup) {   // the game's window has the pad
+        inv_item_search_end();
         if (inv_items_pressing()) *buttons |= BIT(B_A);
         return;
+    }
+    if (items && (press & BIT(B_B))) {
+        if (!inv_armor_close()) return;
+        held |= BIT(B_B);
+        *buttons &= ~held;
+        press &= ~BIT(B_B);
     }
     const uint64_t closes = BIT(B_PLUS) | BIT(B_MINUS) | (atomic_load(&screen_back) ? 0 : BIT(B_B)), to_game = closes | BIT(B_L) | BIT(B_R);
     if (press & closes) {

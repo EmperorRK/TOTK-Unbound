@@ -19,6 +19,7 @@ TESTS = {
     'script': [],
     'choices': [],
     'material_scroll': [],
+    'item_search': [],
     'perf': [],
     'mod_text': ['ui/mod_text.cpp', 'CATALOG'],
     'language': ['CATALOG'],
