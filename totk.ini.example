@@ -203,6 +203,8 @@
 # report_guard = 1
 # An Autobuild preview of a blueprint holding an actor (such as Ganondorf) skips a flag it has no object for.
 # autobuild_guard = 1
+# A multi-part ragdoll update skips its position query when the last part has no rigid body (prevents a crash hitting spikes at high speed).
+# body_parts_guard = 1
 
 # Render fixes.
 # Wait for the game to finish rewriting level-of-detail data before the GPU reads it: stops objects flashing in the

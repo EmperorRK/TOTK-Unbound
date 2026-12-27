@@ -454,22 +454,6 @@ static void body_shape_read(Cpu *c) {
     X(22) = shape;
 }
 
-// An update of a body of parts (main+0x1f4f0e8, vtable main+0x36cecc8) keeps at +0x30 its list of parts and at +0x38 the rigid
-// body of the last one (main+0x1f4ea24 and main+0x1f4ee40 copy it there). That body can be missing: the update itself copes with it
-// further on, but in its states 1, 2 and 6 it asks for +0x38's place (main+0x29a8f60) unchecked. The host read address 0x60 there
-// (2026-12-27 01:03, Link fast into spikes). This is its first look at +0x30 (ldr x8, [x0, #0x30]); 0 takes its own early way out,
-// as when it has no parts, which only skips this update.
-static void body_parts_read(Cpu *c) {
-    uint64_t parts = LD64(X(0) + 0x30);
-    uint32_t state = LD32(X(0) + 0x14c);
-    static int told;
-    if (parts && state <= 6 && (0x46u >> state & 1) && !LD64(X(0) + 0x38)) {
-        parts = 0;
-        if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED)) rt_log("coop: a body's last part had no rigid body in state %u; its update was skipped", state);
-    }
-    X(8) = parts;
-}
-
 // ---- weapon pictures (coop_icons.c)
 static void hand_to_slot(Cpu *c) {
     uint64_t data = X(0), entry = X(1), gear = X(27);
@@ -501,7 +485,7 @@ static const struct { uint16_t at; void (*hook)(Cpu *c); } kHooks[] = {   // on 
     {0x17d0, dead_hands_open}, {0x17e0, logic_made}, {0x17f0, logic_gone}, {0x1800, glider_opens}, {0x1810, glider_closes},
     {0x1820, travelers}, {0x1830, dragons}, {0x1850, link_is_hit}, {0x1860, zgw_frame}, {0x1870, zgw_float}, {0x1880, sheathed_place},
     {0x1890, sheathed_turn}, {0x18a0, effect_starts}, {0x18b0, hit_shown}, {0x18c0, awaited_actors}, {0x18d0, text_kept_1}, {0x18e0, text_kept_2},
-    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1910, figure_static_equip}, {0x1920, link_state_read}, {0x1930, sound_emitter_unlink}, {0x1940, sound_child_read}, {0x1950, body_parts_read}, {0x1960, body_shape_read}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
+    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1910, figure_static_equip}, {0x1920, link_state_read}, {0x1930, sound_emitter_unlink}, {0x1940, sound_child_read}, {0x1960, body_shape_read}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
 };
 __attribute__((constructor)) static void coop_hooks(void) {
     for (size_t i = 0; i < sizeof kHooks / sizeof *kHooks; i++) rt_register_host(RT_PATCH_PAGE + kHooks[i].at, kHooks[i].hook);
