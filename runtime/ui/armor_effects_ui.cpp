@@ -118,7 +118,9 @@ void armor_effects_draw(const MenuTarget *t) {
         const ArmorEffectRow &row = v.row[i];
         const float cx = x0 + v.x * pw, cy = y0 + v.y * ph + (v.above + i) * step * uy;
         dl->AddRectFilled(ImVec2(cx - box * ux, cy - box * uy), ImVec2(cx + box * ux, cy + box * uy), IM_COL32(16, 24, 28, a * 200 / 255), 3 * k * uy);
-        icon(row.effect, cx, cy - 2 * k * uy, 74 * k * uy, v.row_alpha);
+        // Fall back to the game's generic special-effect star (StalDisguise = 34 -> I_NOMARK) so unmapped effects do not leave an empty box
+        if (!icon(row.effect, cx, cy - 2 * k * uy, 74 * k * uy, v.row_alpha))
+            icon(34, cx, cy - 2 * k * uy, 74 * k * uy, v.row_alpha);
         for (int b = 0; b < 3 && row.level; b++) {   // the level, as the game's three bars
             const float bx = cx + (17 * (b - 1) - 7) * k * ux, by = cy + 22 * k * uy;
             dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + 14 * k * ux, by + 4 * k * uy),

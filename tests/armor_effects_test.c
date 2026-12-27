@@ -36,6 +36,7 @@ int inv_armor_rows(void) { return 0; }
 int menu_ui_map(uint64_t s, float m[4]) { (void)s, (void)m; return 0; }
 uint64_t menu_ui_find(uint64_t s, const char *part, const char *n) { (void)s, (void)part, (void)n; return 0; }
 int menu_ui_focus(char *s, size_t n, uint64_t *k) { (void)s, (void)n, (void)k; return 0; }
+uint64_t menu_ui_screen(const char *l) { (void)l; return 0; }
 int mem_guest_readable(uint64_t a, uint64_t n) { return a && n; }
 uint64_t rt_call(Cpu *c, uint64_t f, int n, ...) { (void)c, (void)f, (void)n; return 0; }
 void rt_register_host(uint64_t a, void (*f)(Cpu *)) { (void)a, (void)f; }
@@ -97,7 +98,7 @@ int main(void) {
         CHECK(icon < ICONS && (!armor_effect_native(i) || icon >= 0 || (i >= 35 && i <= 39)));
     }
 
-    // cover_box walks the parent chain and hides the box when any ancestor is invisible or faded out
+    // cover_box and pane_chain_alpha walk the parent chain and hide/fade when any ancestor is invisible or faded
     static uint8_t parent[0xb0], child[0xb0];
     const float map[4] = {1.f / 1920, .5f, -1.f / 1080, .5f};
     float box[4];
@@ -108,10 +109,13 @@ int main(void) {
     float *m = (float *)(child + PANE_MTX);
     m[0] = 1, m[5] = 1, m[3] = 0, m[7] = 0;
     CHECK(cover_box((uintptr_t)child, map, box) && fabsf(box[0] - (960 - 100) / 1920.f) < 1e-5f);
+    CHECK(fabsf(pane_chain_alpha((uintptr_t)child) - 1.f) < 1e-5f);
+    parent[PANE_ALPHA] = 128;
+    CHECK(fabsf(pane_chain_alpha((uintptr_t)child) - 128.f / 255.f) < 1e-5f);
     parent[PANE_ALPHA] = 0;
-    CHECK(!cover_box((uintptr_t)child, map, box));
+    CHECK(!cover_box((uintptr_t)child, map, box) && pane_chain_alpha((uintptr_t)child) == 0.f);
     parent[PANE_ALPHA] = 255, parent[PANE_FLAGS] = 0;
-    CHECK(!cover_box((uintptr_t)child, map, box));
+    CHECK(!cover_box((uintptr_t)child, map, box) && pane_chain_alpha((uintptr_t)child) == 0.f);
     // the last view goes with the screen, however fresh it is
     static uint8_t screen[SCR_STATE + 1];
     CHECK(!armor_effects_live());
