@@ -16,6 +16,7 @@ struct Outfit {
     std::string title, search;
     Names wear;
     int set = -1;   // the number of the saved set, -1: a series
+    std::string series;   // empty for saved sets
 };
 
 // An effect as the screen shows it: its words, its sign (game_art's number) and how many of the pieces give it.
@@ -94,6 +95,31 @@ inline Names picks_of(const Outfit &o, const Names &worn) {
     for (int p = 0; p < ARMOR_PARTS; p++)
         if (!strcmp(pick.actor[p], worn.actor[p])) pick.actor[p][0] = 0;
     return pick;
+}
+
+// Keep an exact selection, including a saved outfit with the same pieces as a series.
+// For a mix, -1 puts the first visible outfit on the right. Rotate the circle so
+// that one step reaches the matching series, even if its pieces have more stars.
+inline int outfit_position(const std::vector<Outfit> &all, std::vector<int> &circle, int kept,
+                           const Names &worn, const Names &pick, const char *const series[ARMOR_PARTS]) {
+    int exact = -1;
+    for (int i = 0; i < (int)circle.size(); i++) {
+        const int id = circle[i];
+        if (same(picks_of(all[id], worn), pick) && (exact < 0 || id == kept)) exact = i;
+    }
+    if (exact >= 0) return exact;
+    for (auto it = circle.begin(); it != circle.end(); ++it) {
+        const Outfit &o = all[*it];
+        if (o.set >= 0 || o.series.empty()) continue;
+        int matches = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++)
+            if (o.wear.actor[p][0] && series[p] && o.series == series[p]) matches++;
+        if (matches >= 2) {
+            std::rotate(circle.begin(), it, circle.end());
+            break;
+        }
+    }
+    return -1;
 }
 
 // A name no other outfit has: the same one gets a number. `set` is the one being named.

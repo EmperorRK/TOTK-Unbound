@@ -297,6 +297,8 @@ static const char *heir(const char *actor, int part) {
 
 // The player's saved sets first, as they are numbered, then every series he has two or more parts of.
 static void make_outfits(void) {
+    v.outfit = -1;
+    v.circle.clear();
     v.all.clear();
     {
         static ArmorState st;   // ARMOR_SETS sets: kept off the stack
@@ -332,6 +334,7 @@ static void make_outfits(void) {
                 if (g.best[p] >= 0 && part_of(g.best[p]) == p) memcpy(o.wear.actor[p], stock.pouch.actor[g.best[p]], ARMOR_ACTOR), parts++;
             if (parts < 2) continue;
             o.title = g.title;
+            o.series = stock.pieces[g.items.front()].series;
             v.all.push_back(o);
         }
     for (Outfit &o : v.all) {
@@ -369,7 +372,7 @@ static void make_lists(const char *query) {
         }
     }
     if (!v.outfits) return;
-    const std::string kept = v.outfit >= 0 && v.outfit < (int)v.circle.size() ? v.all[v.circle[v.outfit]].title : "";
+    const int kept = v.outfit >= 0 ? v.circle[v.outfit] : -1;
     std::vector<Hit> found;
     for (int i = 0; i < (int)v.all.size(); i++) {
         const int score = *query ? wardrobe::match(v.all[i].search, query) : 0;
@@ -380,12 +383,13 @@ static void make_lists(const char *query) {
     }
     if (*query) std::stable_sort(found.begin(), found.end(), [](Hit a, Hit b) { return a.score < b.score; });
     v.circle.clear();
-    v.outfit = -1;
-    for (Hit h : found) {
-        const Names pick = armor_rows::picks_of(v.all[h.i], worn());
-        if (armor_rows::same(pick, v.pick) && (v.outfit < 0 || v.all[h.i].title == kept)) v.outfit = (int)v.circle.size();
-        v.circle.push_back(h.i);
-    }
+    for (Hit h : found) v.circle.push_back(h.i);
+    // The preview can include worn pieces hidden by a search. A costume covers all three slots.
+    const char *series[ARMOR_PARTS] = {};
+    if (std::none_of(on.actor, on.actor + ARMOR_PARTS, costume))
+        for (int p = 0; p < ARMOR_PARTS; p++)
+            if (int i = place(on.actor[p]); i >= 0) series[p] = stock.pieces[i].series;
+    v.outfit = armor_rows::outfit_position(v.all, v.circle, kept, worn(), v.pick, series);
 }
 
 static void go(int row, int by, uint64_t now) {
@@ -524,7 +528,7 @@ static void act(int what, uint64_t now) {
         break;
     case ARMOR_ACT_OUTFITS:
         v.outfits = !v.outfits;
-        if (v.outfits) make_outfits(), v.before = v.pick, v.outfit = -1;
+        if (v.outfits) make_outfits(), v.before = v.pick;
         break;
     case ARMOR_ACT_FIND: v.find = true; break;
     case ARMOR_ACT_SAVE: begin_name(); break;
@@ -972,7 +976,7 @@ void draw(const MenuTarget *t, bool looking) {
             const ImVec2 c(cx * t->width, cy * t->height);
             for (const Hit &h : hits)
                 if (c.x >= h.a.x && c.x < h.b.x && c.y >= h.a.y && c.y < h.b.y) {
-                    if (h.act) act(h.act, now);
+                    if (h.act) act(h.act, now), make_lists(query);
                     else go(h.row, h.by, now);
                     break;
                 }
