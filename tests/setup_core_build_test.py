@@ -169,7 +169,7 @@ class BuildTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         kit, folder, runs = Path(tmp.name, 'kit'), Path(tmp.name, 'game'), []
-        for name in ('tools/coop/build_mod.py', 'tools/coop/online', 'bin/' + modparts.Coop.SERVER):
+        for name in ('tools/coop/build_mod.py', 'bin/' + modparts.Coop.SERVER):
             (kit / name).parent.mkdir(parents=True, exist_ok=True)
             (kit / name).write_text('x')
         (folder / 'romfs').mkdir(parents=True)
@@ -197,7 +197,7 @@ class BuildTest(unittest.TestCase):
         self.addCleanup(merged.stop)
         return kit, folder, runs, part, lambda: Engine(folder, [Given('data'), part]).run()
 
-    def test_coop_only_in_its_own_setup(self):
+    def test_coop_only_for_its_version_and_kit(self):
         kit, folder, *_ = self.coop()
         found = {'version': '1.4.3', 'keys': None}
 
@@ -209,7 +209,7 @@ class BuildTest(unittest.TestCase):
         with_it = names('1.4.3')
         self.assertIn('coop', with_it)
         self.assertNotIn('coop', names('1.2.1'))
-        (kit / modparts.Coop.MARKER).unlink()
+        (kit / modparts.Coop.TOOL).unlink()
         self.assertEqual(names('1.4.3'), [n for n in with_it if n != 'coop'])
 
     def test_coop_makes_the_mod_once(self):

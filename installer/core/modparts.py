@@ -361,10 +361,10 @@ class Ground(_ModPatch):
 class Coop(_Build):
     """The mod with the other players for online co-op, made from the player's own game files and ZGW's, and the server program.
 
-    Only in a Setup for testing online co-op (tools/make_custom_setup.py --online), whose kit has the file MARKER, and only
-    for the game version online co-op is written for. Any other Setup has no such part."""
+    Only for the game version online co-op is written for, and only in a Setup that has the server program: the Linux one
+    has neither it nor tools/coop."""
     name, needs, after, optional, heavy = 'coop', ('data',), ('kit', 'mods', 'settings'), True, True
-    TOOL, MARKER, VERSION = 'tools/coop/build_mod.py', 'tools/coop/online', '1.4.3'
+    TOOL, VERSION = 'tools/coop/build_mod.py', '1.4.3'
     MOD, MARK = 'CoopPeer', '.coop-peer.stamp'      # MARK: in the mod Setup made; a folder without it is the player's own
     SERVER = 'totk-coop-server' + EXE
     USED = ('Pack/Actor/Player.pack.zs', 'Model/Link.Link_RaulSkin.bfres.mc')      # of ZGW, beside its actor tables
@@ -375,7 +375,7 @@ class Coop(_Build):
 
     @classmethod
     def wanted(cls, kit, version):
-        return version == cls.VERSION and all((Path(kit) / f).is_file() for f in (cls.TOOL, cls.MARKER))
+        return version == cls.VERSION and (Path(kit) / cls.TOOL).is_file()
 
     @property
     def outputs(self):

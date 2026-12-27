@@ -31,8 +31,6 @@ OVERVIEW = DOCS / 'settings-menu.md'
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_links import slugs as markdown_anchors  # the anchor rule the link checker uses
 
-# Online co-op, which players are not offered yet (runtime/cfg.c cfg_online)
-HIDDEN_TABS = {'UI_MENU_TAB_ONLINE', 'UI_MENU_COOP_PAGE_PLAYERS', 'UI_MENU_COOP_PAGE_TRADING', 'UI_MENU_COOP_PAGE_CONNECTION'}
 # Tabs whose function is not called after the label id
 TAB_FUNC = {'online': 'coop_menu_tab', 'color_hdr': 'tab_color', 'camera_photo': 'tab_camera'}
 # A block of rows a page draws through a function of its own (rows_upscaling); its rows count as the page's.
@@ -102,9 +100,9 @@ def defaults():
             out.setdefault(m.group(1), quoted.group(1) if quoted else m.group(2).partition('#')[0].strip())
     # Advanced options can have their only documented default in the settings reference.
     for line in SETTINGS.read_text(encoding='utf-8').splitlines():
-        m = re.match(r'^\| `([a-z0-9_]+)` \(default `([^`]+)`\)', line)
+        m = re.match(r'^\| `([a-z0-9_]+)` \(default (?:`([^`]+)`|empty)\)', line)
         if m:
-            out.setdefault(m.group(1), m.group(2))
+            out.setdefault(m.group(1), m.group(2) or '')
     return out
 
 
@@ -233,8 +231,7 @@ def dock_plan():
             span = (g[4], '' if g[5] in (None, 'nullptr') else g[5].strip('"'), g[6] or '') if g[4] else None
             groups.append(('' if g[1] == 'kNoText' else g[1], ['TOTK_' + k for k in g[2].split() if k[0] != '#'], g[3] == 'true', span))
         own = re.search(r'\{\}, \d+, (TAB_\w+)\}', m[3])
-        if m[1] not in HIDDEN_TABS:
-            out.append((m[1], m[2], groups, own.group(1) if own else ''))
+        out.append((m[1], m[2], groups, own.group(1) if own else ''))
     names = {'TOTK_' + k: i for k, i in re.findall(r'\{"(\w+)", (UI_\w+)', src[src.index('kDockNames[] = {'):src.index('kDockNeeds[] = {')])}
     needs = {'TOTK_' + k for k in re.findall(r'\{"(\w+)", "\w+"\}', src[src.index('kDockNeeds[] = {'):src.index('kDockStart[]')])}
     start = ['TOTK_' + k for k in re.search(r'kDockStart\[\] = "([^"]*)"', src).group(1).split()]
@@ -277,7 +274,7 @@ def pages_of(src):
                 got = [row(k) for k in keys]
             if title and (got or not span):
                 items.append(('group', title, fold))
-            items += [it for it in got if it[0] == 'group' or not it[1].startswith('TOTK_COOP_')]   # HIDDEN_TABS' chat keys
+            items += got
         # a heading with nothing under it holds actions only, which have no key
         items = [it for i, it in enumerate(items) if it[0] == 'row' or (i + 1 < len(items) and items[i + 1][0] == 'row')]
         if not out or out[-1][0] != tab:

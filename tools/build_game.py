@@ -87,7 +87,6 @@ def options():
     add('--ninja', type=Path, help='the Ninja to run')
     switch('--portable', "no whole paths in build.ninja, so that the kit's folder can move")
     add('--cpu', choices=('v2', 'v3'), default='v3', help='v2: for processors without AVX2; slower')
-    switch('--online', 'with online co-op, which is not finished (docs/online.md)')
     switch('--make-runtime-lib', f'make {LIBRARY} of runtime/ and nothing else')
     add('--runtime-lib', type=Path, help=f'link this {LIBRARY} and compile of runtime/ only what needs headers of the game')
     add('--pgo', metavar='gen|FILE', help='gen: an exe that counts what runs; FILE: compile with that profile (docs/pgo.md)')

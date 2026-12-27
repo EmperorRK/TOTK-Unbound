@@ -2,7 +2,7 @@
 
 **F1** opens the menu. A row marked ↳ belongs to the setting above it and shows only while that one is on.
 
-[← previous tab](graphics.md) · [All tabs](../settings-menu.md) · [next tab →](controls.md)
+[← previous tab](graphics.md) · [All tabs](../settings-menu.md) · [next tab →](online.md)
 
 ## Quality of life
 

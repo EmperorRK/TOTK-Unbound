@@ -13,6 +13,8 @@
 #include "platform/platform.h"
 
 const int rt_game_version = 143;
+static int version = 143;
+const int *test_version(void) { return &version; }     // what cfg.c takes for the game's
 static int fails, checks;
 static char logged[1 << 16];
 static size_t logged_n;
@@ -353,7 +355,10 @@ static void order(void) {
     load("");
     IS(cfg_scene_upscaler(), "off");
     plat_setenv("TOTK_COOP", "host:1");
-    IS(cfg_get("TOTK_COOP"), RT_ONLINE ? "host:1" : NULL);
+    IS(cfg_get("TOTK_COOP"), "host:1");
+    version = 121;      // online co-op is written for 1.4.3
+    IS(cfg_get("TOTK_COOP"), NULL);
+    version = 143;
     plat_setenv("TOTK_COOP", NULL);
 }
 

@@ -20,7 +20,7 @@ RUNTIME = ROOT / 'runtime'
 OURS = ['cfg.c', 'cfg_ini.c', 'cfg_device.c', 'cfg_table.c']
 # The machine is made up: these calls of the settings go to the test.
 RENAMES = {
-    'cfg.c': '#include "platform/platform.h"\nint test_exe(char *out, size_t cap);\n#define plat_exe_path test_exe\n',
+    'cfg.c': '#include "platform/platform.h"\nint test_exe(char *out, size_t cap);\n#define plat_exe_path test_exe\n#define rt_game_version (*test_version())\n',
     'cfg_device.c': '#include <stdio.h>\n#include "platform/platform.h"\nint test_screen(int *w, int *h);\n'
                     '#define plat_screen_size test_screen\n'
                     + ('#include <windows.h>\nFARPROC test_proc(HMODULE m, const char *name);\n#define GetProcAddress test_proc\n'
@@ -62,7 +62,7 @@ MUTANTS = [
     ('cfg.c', 'return v ? v : cfg_device_default(key);', 'return v;'),
     ('cfg.c', 'if (v && *v) return v;\n    if (!s', 'if (v) return v;\n    if (!s'),
     ('cfg.c', 'if (on && !strcmp(on, "0")) return "0";', '(void)on;'),
-    ('cfg.c', 'if (!RT_ONLINE) return NULL;', ''),
+    ('cfg.c', 'if (!RT_V143) return NULL;', ''),
     ('cfg.c', 'return s && s->bypassed ? s->bypassed : cfg_own_value(name);', 'return s && s->bypassed && !over(s) ? s->bypassed : cfg_own_value(name);'),
     ('cfg.c', 'return o ? strcmp(o, cfg_meta(name)->def) != 0 : cfg_stored_is_set(name);', 'return o || cfg_stored_is_set(name);'),
     ('cfg.c', '&& isfinite(d)) return d;', ') return d;'),

@@ -99,7 +99,7 @@ const CfgMeta cfg_rows[] = {
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART, "language"},
     {"ASSUME_FOCUS", "1", "0|1", LIVE, "display"},   // asked whenever the focus changes
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
-    {"ONLINE_TAB", "0", "0|1", RESTART, NULL},   // cfg_online: online co-op, which is not finished
+    {"ONLINE_TAB", "0", "0|1", RESTART, NULL},   // cfg_online; Setup turns it on once it has made the mod with the other players
     {"COOP_MODE", "off", "off|host|join", RESTART, NULL},   // Online tab: off, host:<port>, or join:<host>:<port>
     {"COOP_HOST", "127.0.0.1", NULL, RESTART, NULL},   // Online tab: server/host IPv4 or hostname
     {"COOP_PLAYER_LIMIT", "4", "2..8", RESTART, NULL},   // Online tab: a hosting game's room, its own player included

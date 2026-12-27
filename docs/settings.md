@@ -310,11 +310,11 @@ The built-in Descend, on game versions 1.2.1 and 1.4.3 (QOL tab). While aiming A
 
 ## Online co-op
 
-Not finished, so the released game does not have it: nothing in `totk.ini` turns it on, and none of the settings below do anything. They work only in a build made for testing it, on 1.4.3: [online.md](online.md).
+A beta, for game version 1.4.3 only; on 1.2.1 and 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
-| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, in a build made for testing it. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
 | `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_player_limit` (default `4`) | How many can play in the room this game hosts, the host included: `2` to `8`. Two to four is recommended, more is experimental. The host's upload should have 8 Mbit/s free for 4 players, 16 for 6 and 32 for 8 ([online.md](online.md)). Takes effect at the next start. | More players need more of the host's connection and of every game. Online co-op only. | Caution |
@@ -347,10 +347,10 @@ Not finished, so the released game does not have it: nothing in `totk.ini` turns
 | `coop_duel` (default `0`) | Player duels (experimental): other players' melee strikes and arrows hurt this Link, with shield blocks and no deaths. Only this game's setting counts: a player without it cannot be hit. Both players must enable it to hit each other. | Online co-op only. | Caution |
 | `coop_team` (default `none`) | Team: players of the same one cannot hurt each other in duels, wear its color on their names and map markers, and have a chat of their own. none, red, blue, green or yellow. | Online co-op only. | Caution |
 | `coop_bump` (default `0`) | Player bumping (experimental): other players' copies block this Link, so you can bump into each other. Both players must enable it for mutual bumping. | Online co-op only. | Caution |
-| `coop_mic` | Voice device names. Empty uses the system default. Game sound has its own output. | Online co-op only. | Caution |
-| `coop_output` | Goes with `coop_mic`. | Online co-op only. | Caution |
+| `coop_mic` (default empty) | Voice device names. Empty uses the system default. Game sound has its own output. | Online co-op only. | Caution |
+| `coop_output` (default empty) | Goes with `coop_mic`. | Online co-op only. | Caution |
 | `coop_character` (default `link`) | Character other players see you as (and you play as when character models are installed): link, zelda, zelda_dress, riju, tulin, purah, teba, yona or mineru. | Online co-op only. | Caution |
-| `coop_password` | Optional room password checked on join (hashed before sending, never logged). Leave empty for no password. | Online co-op only. | Caution |
+| `coop_password` (default empty) | Optional room password checked on join (hashed before sending, never logged). Leave empty for no password. | Online co-op only. | Caution |
 | `coop_local_only` (default `0`) | When hosting, bind only to 127.0.0.1 so only local games on this PC can connect (1 = loopback only, 0 = all interfaces). | Online co-op only. | Caution |
 
 ## Input
