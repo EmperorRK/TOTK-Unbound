@@ -87,6 +87,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
   tabs).
 
+## Unreleased
+
+- **Ragdoll spike crash guard on 1.2.1 and 1.4.3:** moved the null-body guard for multi-part ragdoll updates out of the 1.4.3 co-op set into its own patch set covering both game versions (`TOTK_BODY_PARTS_GUARD`, on by default).
+
 ## 2.0.0 — 2026-12-27
 
 In short: The port is now TOTK: Unbound, with online co-op on game 1.4.3 (beta), new inventory screens and a rewritten core.

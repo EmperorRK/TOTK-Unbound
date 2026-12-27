@@ -396,6 +396,7 @@ const CfgMeta cfg_rows[] = {
     {"ABILITY_GUARD", "1", "0|1", RESTART, "performance"},
     {"REPORT_GUARD", "1", "0|1", RESTART, "performance"},
     {"AUTOBUILD_GUARD", "1", "0|1", RESTART, "performance"},
+    {"BODY_PARTS_GUARD", "1", "0|1", RESTART, "performance"},
     // ---- corrections in the renderer
     {"LOD_GUARD", "1", "0|1", RESTART, "performance"},
     {"FIX_C0", "1", "0|1", RESTART, "performance"},
