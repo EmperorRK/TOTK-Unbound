@@ -2,7 +2,7 @@
 
 **Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.8.0/docs/settings-gallery.md).
 
-The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black. In play the game stays in view beside the menu.
+The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**, the only one that has them. In play the game stays in view beside the menu.
 
 Press **F1** to open settings. Change tab with **Q / E** or **LB / RB** and page with **PgUp / PgDn** or **LT / RT**. Select any
 picture to open it at full resolution. Hardware and installed files can change which rows appear.
@@ -14,6 +14,8 @@ picture to open it at full resolution. Hardware and installed files can change w
 **[Graphics](#graphics)** · [Screen](#screen) · [Frame rate](#frame-rate) · [Image quality](#image-quality) · [Cel shading](#cel-shading) · [Lighting](#lighting) · [Placed lights](#placed-lights) · [Ray tracing](#ray-tracing) · [Sky and weather](#sky-and-weather) · [Particles](#particles) · [Effects](#effects) · [Color](#color) · [Look presets](#look-presets) · [Shader manager](#shader-manager)
 
 **[Game](#game)** · [Quality of life](#quality-of-life) · [Teleport](#teleport) · [Gear](#gear) · [Inventory](#inventory) · [HUD](#hud) · [Saves](#saves) · [Cheats](#cheats) · [Amiibo](#amiibo) · [Autobuild](#autobuild) · [Actors](#actors)
+
+**[Online](#online)** · [Room](#room) · [Players](#players) · [You](#you) · [Voice chat](#voice-chat) · [Playing together](#playing-together) · [Trading](#trading) · [Connection](#connection)
 
 **[Controls](#controls)** · [Controller](#controller) · [Motion and rumble](#motion-and-rumble) · [Mouse](#mouse) · [Wheels and map](#wheels-and-map) · [Keybinds](#keybinds)
 
@@ -376,6 +378,50 @@ Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and t
 [![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
 
 Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
+
+## Online
+
+### Room
+
+Online co-op is a beta for game version 1.4.3. Choose **Host** or **Join**, type the host's address, and set a password and the player limit. The first row reminds you to copy your save; [the guide](online.md) has the steps, the known problems and what each option does to a save. [Rows and defaults](settings-menu/online.md#room)
+
+[![Room page](images/tabs/room.png)](images/tabs/room.png)
+
+### Players
+
+While you play together: who is in the room, how good their connection is, teleport requests, pings, room chat and emotes. [Rows and defaults](settings-menu/online.md#players)
+
+[![Players page](images/tabs/players.png)](images/tabs/players.png)
+
+### You
+
+Your name, its color, and the character the others see. [Rows and defaults](settings-menu/online.md#you)
+
+[![You page](images/tabs/you.png)](images/tabs/you.png)
+
+### Voice chat
+
+Microphone, gain, noise gate, voice activation and the output for the others' voices. Off until you turn it on. [Rows and defaults](settings-menu/online.md#voice-chat)
+
+[![Voice chat page](images/tabs/voice-chat.png)](images/tabs/voice-chat.png)
+
+### Playing together
+
+Shared progress, which [changes your save for good](online.md#each-option), teammate rescue, teams, duels, bumping, and what the screen shows of the others. [Rows and defaults](settings-menu/online.md#playing-together)
+
+[![Playing together page](images/tabs/playing-together.png)](images/tabs/playing-together.png)
+
+### Trading
+
+Offer materials to another player; both confirm before anything moves. [Rows and defaults](settings-menu/online.md#trading)
+
+[![Trading page](images/tabs/trading.png)](images/tabs/trading.png)
+
+### Connection
+
+Ping, jitter and lost replies for each player, and what a problem usually means. [Rows and defaults](settings-menu/online.md#connection)
+
+[![Connection page](images/tabs/connection.png)](images/tabs/connection.png)
 
 ## Controls
 

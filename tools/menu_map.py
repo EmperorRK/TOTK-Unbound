@@ -100,9 +100,9 @@ def defaults():
             out.setdefault(m.group(1), quoted.group(1) if quoted else m.group(2).partition('#')[0].strip())
     # Advanced options can have their only documented default in the settings reference.
     for line in SETTINGS.read_text(encoding='utf-8').splitlines():
-        m = re.match(r'^\| `([a-z0-9_]+)` \(default `([^`]+)`\)', line)
+        m = re.match(r'^\| `([a-z0-9_]+)` \(default (?:`([^`]+)`|empty)\)', line)
         if m:
-            out.setdefault(m.group(1), m.group(2))
+            out.setdefault(m.group(1), m.group(2) or '')
     return out
 
 
