@@ -17,7 +17,7 @@ enum { MODE_PLAY,               // the game for a player
 const Mode *cmdline_read(int argc, char **argv, RtConfig *c);
 
 // Where the files are when the command line does not say. Each: the setting (TOTK_EXEFS, TOTK_ROMFS, TOTK_PROFILE_DIR), which
-// counts from exe's folder; or a folder beside exe if it looks right; or what c has, the place the build was made with. So an
-// installed game can be moved.
+// counts from exe's folder; or a folder beside exe if it looks right (profile is also beside exe when both exefs and romfs are);
+// or what c has, the place the build was made with. So an installed game can be moved.
 void cmdline_folders(const char *exe, RtConfig *c);
 #endif
