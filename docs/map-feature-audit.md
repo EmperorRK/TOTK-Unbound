@@ -1,6 +1,6 @@
 # Companion map audit
 
-Inspected [the fork](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS) at
+Inspected [the fork](https://github.com/EmperorRK/TOTK-Unbound) at
 `89231f5a9e21ac3a9abd08d7f5b762b7ec2452ab`. The legacy entry point in the README runs
 `tools/compendium-patcher/Compendium-Patcher.cmd`. Its PowerShell script unpacks the player's
 ZGW 1.0.8 portable executable, checks and patches the files listed by the payload, rebuilds

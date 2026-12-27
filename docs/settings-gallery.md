@@ -1,6 +1,6 @@
 # Settings gallery
 
-**Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.8.0/docs/settings-gallery.md).
+**Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/TOTK-Unbound/blob/v1.8.0/docs/settings-gallery.md).
 
 The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**, the only one that has them. In play the game stays in view beside the menu.
 

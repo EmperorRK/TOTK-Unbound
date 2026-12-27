@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        The [roadmap](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/main/ROADMAP.md) shows what is planned and what is being made. New features start switched off, so an idea does not have to suit everybody.
+        The [roadmap](https://github.com/EmperorRK/TOTK-Unbound/blob/main/ROADMAP.md) shows what is planned and what is being made. New features start switched off, so an idea does not have to suit everybody.
   - type: checkboxes
     id: known
     attributes:
       label: "Already there?"
       options:
-        - label: "It is not on the roadmap, and I found no [issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue) about it."
+        - label: "It is not on the roadmap, and I found no [issue](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue) about it."
           required: true
   - type: dropdown
     id: area

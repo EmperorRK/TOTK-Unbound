@@ -29,7 +29,7 @@ Use the issue form. Include the port version and game update from the General ta
 
 ## Suggesting features
 
-Ideas and feature requests are welcome: use the [Feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml) issue form. Check [ROADMAP.md](ROADMAP.md) and [open feature requests](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue+label%3Aenhancement) first to see whether the idea is already tracked.
+Ideas and feature requests are welcome: use the [Feature request](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml) issue form. Check [ROADMAP.md](ROADMAP.md) and [open feature requests](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue+label%3Aenhancement) first to see whether the idea is already tracked.
 
 ## Pull requests
 

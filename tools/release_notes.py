@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = 'https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS'
+REPO = 'https://github.com/EmperorRK/TOTK-Unbound'
 
 
 def section(text, version):

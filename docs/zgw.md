@@ -42,9 +42,9 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
   ([what is shipped and what is not](../tools/compendium-patcher/README.md#what-this-patcher-contains-and-what-it-does-not)).
 - Which port builds it works on, and what the build-file patch changes: [supported builds](#which-builds-work).
 
-[converter-zip]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter.zip
-[converter-appimage]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter-x86_64.AppImage
-[patcher-zip]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Compendium-Patcher.zip
+[converter-zip]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter.zip
+[converter-appimage]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter-x86_64.AppImage
+[patcher-zip]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Compendium-Patcher.zip
 
 ## It is one mod among several
 

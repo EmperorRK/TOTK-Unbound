@@ -2,7 +2,7 @@
 
 What is planned, grouped by area, with where each item stands. It is a plan, not a promise: an item can move,
 change shape or be dropped once the game's code has been studied. The [feature table](README.md#features-at-a-glance) lists defaults. What has already shipped is in the [changelog](CHANGELOG.md). Feature ideas and requests
-are welcome — [open a feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml)
+are welcome — [open a feature request](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml)
 if something you want is not listed below.
 
 **Status:** **Done** means merged into `main`. A listed release number tells you when it shipped. **Testing**: built, being checked in the game. **In progress**: research or code under way.
@@ -104,11 +104,11 @@ but has no motion data for animated objects. [Measurements and limitations](docs
 ## Compatibility requests
 
 The Windows setup supports game updates 1.2.1 and 1.4.3 and accepts untested 1.1.0 dumps.
-[Game 1.5.0](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52) is unsupported.
+[Game 1.5.0](https://github.com/EmperorRK/TOTK-Unbound/issues/52) is unsupported.
 
 An [experimental Linux AppImage](README.md#linux-experimental) is available and players run it, Steam Deck included
 (run setup in Desktop Mode). Report problems in a
-[bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose).
+[bug report](https://github.com/EmperorRK/TOTK-Unbound/issues/new/choose).
 [Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.
 
 ## Releases
@@ -126,4 +126,4 @@ An [experimental Linux AppImage](README.md#linux-experimental) is available and 
 | PlayStation button prompts on an Xbox layout | Not a bug: the Xbox layout already shows the right symbols. |
 | SSAO, and moistman7's RTAO/RTGI | Our own XeGTAO, RTAO and GI cover them. |
 
-Ideas and requests are welcome — [suggest a feature](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml) or browse [existing requests](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue+label%3Aenhancement).
+Ideas and requests are welcome — [suggest a feature](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml) or browse [existing requests](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue+label%3Aenhancement).
