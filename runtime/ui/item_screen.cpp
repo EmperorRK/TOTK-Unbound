@@ -14,6 +14,7 @@
 #include <unordered_set>
 
 #include "ui/armor_screen.h"
+#include "ui/gear_row.h"
 #include "ui/item_search.h"
 #include "ui/material_scroll.h"
 #include "ui/menu_bg.h"
@@ -454,22 +455,6 @@ static bool follow(int tab, const char *query) {
 
 // ---- what is said about an item
 
-// The number the game shows: the weapon's own (what it gives as a fused part, for a melee weapon), its bonus, and the
-// fused part's.
-static int strength(const Item &it) {
-    const Known *k = about(it.actor), *part = it.part[0] ? about(it.part) : nullptr;
-    if (!k || k->data.power < 0) return -1;
-    const char *bonus = item_word(it.bonus);
-    int n = v.tab == ITEM_WEAPON && k->data.fuse_power > 0 ? k->data.fuse_power : k->data.power;
-    if (!strncmp(bonus, "AttackUp", 8) || !strncmp(bonus, "GuardUp", 7)) n += it.bonus_value;
-    if (part && v.tab == ITEM_WEAPON) n += (int)(part->data.fuse_power * k->data.fuse_times);
-    return n;
-}
-static float uses(const Item &it) {   // 0 to 1, -1 unknown
-    const Known *k = about(it.actor);
-    const int most = k && k->data.life > 0 ? k->data.life + it.life_more : 0;
-    return it.life < 0 || most <= 0 ? -1 : std::clamp((float)it.life / most, 0.f, 1.f);
-}
 static Sign sign_for(const char *word) {
     static const struct { const char *word; Sign sign; } signs[] = {
         {"AttackUpPlus", game_art::SIGN_ATTACK_MORE}, {"DurabilityUp", game_art::SIGN_DURABLE}, {"DurabilityUpPlus", game_art::SIGN_DURABLE_MORE},
@@ -511,17 +496,16 @@ static std::string effect_text(const char *word) {
     return armor_fx_text(word, buf, sizeof buf);
 }
 
-static std::vector<Fact> gear_facts(const Item &it) {
+static std::vector<Fact> gear_facts(const Item &it, const char *bonus, const ItemData *part, int attached) {
     std::vector<Fact> all;
-    const char *bonus = item_word(it.bonus);
     if (*bonus) {
         const Sign s = sign_for(bonus);
         const bool number = !strncmp(bonus, "AttackUp", 8) || !strncmp(bonus, "GuardUp", 7) || !strncmp(bonus, "Durability", 10);
         all.push_back({s, number ? "+" + std::to_string(it.bonus_value) : s == game_art::SIGN_NONE ? effect_text(bonus) : "", INK});
     }
-    if (const Known *part = it.part[0] ? about(it.part) : nullptr) {
-        std::string name = part->data.name;
-        if (part->data.fuse_power > 0 && v.tab == ITEM_WEAPON) name += " +" + std::to_string((int)(part->data.fuse_power * about_or(it.actor).data.fuse_times));
+    if (part) {
+        std::string name = part->name;
+        if (part->fuse_power > 0 && v.tab == ITEM_WEAPON) name += " +" + std::to_string(attached);
         all.push_back({game_art::SIGN_NONE, name, DIM});
     }
     return all;
@@ -667,7 +651,7 @@ static void draw_gear(float step) {
         const float f = v.focus[i], h = low + more * f, a = edge_alpha(y, y + h) * (i == v.at ? 1 : others()), mid = y + h / 2;
         y += h;
         if (a <= .01f) continue;
-        const float was = A, size = mix(64, 100, f), x = 172;
+        const float was = A, size = mix(64, 100, f), x = gear_row::left;
         if (window.open && i == v.at) window_y = mid;
         A *= a;
         if (f > .05f) {
@@ -679,33 +663,49 @@ static void draw_gear(float step) {
         if (own != taken.end()) picture_of(own->second, 98, mid, size * 1.1f, mix(.92f, 1, f));
         else if (!it.part[0]) picture(it.actor, 98, mid, size, mix(.92f, 1, f));
         if (i == v.pouch.equipped) check(98 - size * .4f, mid + size * .3f, 15);
-        const Known &k = about_or(it.actor);
-        const float name = mid - mix(0, 14, f);
-        say(x, name, mix(20, 24, f), INK, it.name[0] ? it.name : k.data.name, f > .5f, 0, 300);
-        const float left = uses(it), w = mix(150, 210, f), bar = name + mix(12, 14, f), thick = mix(4, 6, f);
-        if (left >= 0) {
+        const ItemData &item = about_or(it.actor).data;
+        const Known *known_part = it.part[0] ? about(it.part) : nullptr;
+        const ItemData *part = known_part ? &known_part->data : nullptr;
+        const char *bonus = item_word(it.bonus);
+        const auto power = gear_row::strength(v.tab, item, part, bonus, it.bonus_value);
+        // Move the title and total up together so both detail lines can use the full row width.
+        const float lift = power.show_base ? 12 * f : 0, name = mid - 14 * f - lift;
+        const char *title = it.name[0] ? it.name : item.name;
+        const int most = item.life > 0 ? item.life + it.life_more : 0;
+        const bool durability = it.life >= 0 && most > 0;
+        const std::string count = durability && f > .01f ? std::to_string(it.life) + " / " + std::to_string(most) : "";
+        const std::string total = power.total >= 0 ? std::to_string(power.total) : "";
+        const auto col = gear_row::columns(f, title, count.c_str(), total.c_str(), wide);
+        say(x, name, col.title_size, INK, title, f > .5f);
+        const float w = col.bar, bar = name + mix(12, 14, f), thick = mix(4, 6, f);
+        if (durability) {
+            const float left = std::min((float)it.life / most, 1.f);
             dl->AddRectFilled(at(x, bar), at(x + w, bar + thick), color(LOW, .45f), 3 * S);
             dl->AddRectFilled(at(x, bar), at(x + w * left, bar + thick), color(left > .2f ? INK : 0xFF8A66), 3 * S);
             if (f > .5f) {
                 A = was * a * (f * 2 - 1);
-                const std::string words = std::to_string(it.life) + " / " + std::to_string(k.data.life + it.life_more);
-                say(x + w + 12, bar + 8, 16, DIM, words.c_str());
+                say(x + w + gear_row::gap, bar + 8, col.uses_size, DIM, count.c_str());
                 A = was * a;
             }
         }
-        const std::vector<Fact> about_it = gear_facts(it);
+        const std::vector<Fact> about_it = gear_facts(it, bonus, part, power.attached);
         if (f > .5f) {
             A = was * a * (f * 2 - 1);
             const float need = facts(about_it, 0, 0, 18, false);
-            facts(about_it, x, name + 46, need > 376 ? 18 * 376 / need : 18, true);
+            facts(about_it, x, name + 46, gear_row::fit(18, need, 376), true);
+            if (power.show_base && f > .75f) {
+                A = was * a * (f * 4 - 3);
+                const std::string line = std::string(item.name) + "  " + std::to_string(power.base);
+                say(x, name + 68, gear_row::fit(18, wide(line.c_str(), 18), 376), DIM, line.c_str());
+            }
             A = was * a;
         } else if (!about_it.empty() && about_it[0].sign != game_art::SIGN_NONE) {
             sign(about_it[0].sign, x + w + 22, bar + 1, 30, INK, .85f * (1 - f * 2));
         }
-        if (const int s = strength(it); s >= 0) {
-            say(536, mid + mix(9, 14, f), mix(25, 40, f), INK, std::to_string(s).c_str(), true, 1);
+        if (!total.empty()) {
+            say(gear_row::right, mid + mix(9, 14, f) - lift, col.strength_size, INK, total.c_str(), true, 1);
             const Type t = type_of(it);
-            sign(t.sign, 556, mid + 1, mix(24, 32, f), t.rgb);
+            sign(t.sign, 556, mid + 1 - lift, mix(24, 32, f), t.rgb);
         }
         A = was;
         hits.push_back({at(40, mid - h / 2), at(574, mid + h / 2), 0, 0, HIT_ITEM + i});

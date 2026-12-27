@@ -17,7 +17,7 @@ Turn on **F1 → Game → Inventory → New inventory screens**. This option is 
 
 On **Materials** and the other item tabs, press **Ctrl+F** or click **Find** at the top right. Type part of a name to narrow the list. **Enter** keeps the results and returns the keyboard to the game. Press **B**, right-click or change tabs to clear the search. Results follow the game's sort order. On Materials, the right stick scrolls through matching rows. Tapping Left Ctrl by itself opens Look mode on release.
 
-- **Bows, Shields and Weapons** show equipment alongside Link. Fused gear uses the game's combined name and picture. The first time the game draws a new combination, Inventory+ saves its picture in the profile cache for later visits.
+- **Bows, Shields and Weapons** show equipment alongside Link. Fused gear uses the game's combined name and picture. Select a fused weapon to see the original weapon's name and base damage below the attached material. Attack bonuses are shown separately. The first time the game draws a new combination, Inventory+ saves its picture in the profile cache for later visits.
 - **Materials** lets you hold the right stick up or down to scroll quickly through rows, or move it left or right to turn the model. Fast scrolling stops at the first and last rows. **ZL** and **ZR** jump by type. Choose **Hold** to see Link carrying the items alongside the grid. Press **A** to add another and **X** to put one back.
 - **Food** shows a picture and the meal's effects. **Zonai Devices** lets you turn the device itself.
 - **Key Items** shows the abilities you have unlocked before the items in your pouch. The Travel Medallion, Light of Blessing and Sage's Will have animated icons. Items without a model use a picture.
