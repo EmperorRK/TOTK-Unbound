@@ -381,17 +381,26 @@ static int pane_place(uint64_t pane, const float map[4], float at[4], float *alp
     return isfinite(at[0]) && isfinite(at[1]) && at[2] > 0 && at[3] > 0;
 }
 
+// Effective opacity of a pane, walking its ancestor chain: 0 if any ancestor is hidden or faded out.
+// A_Bonus_00 has influencedAlpha=0, so its own PANE_ALPHA stays 255 even when N_DisplayPlayerStatus_00 or
+// N_InOutSystem_00 hides or fades it on other tabs; the minimum global alpha along the chain catches both.
+static float pane_chain_alpha(uint64_t pane) {
+    float alpha = 1.f;
+    for (int up = 0; up < 24 && pane >= 0x10000 && mem_guest_readable(pane, PANE_MTX); up++, pane = ptr(pane + PANE_PARENT)) {
+        if (!(*(const uint8_t *)(uintptr_t)(pane + PANE_FLAGS) & 1)) return 0.f;
+        float a = *(const uint8_t *)(uintptr_t)(pane + PANE_ALPHA) / 255.f;
+        if (a < alpha) alpha = a;
+        if (alpha <= 0.f) return 0.f;
+    }
+    return alpha;
+}
+
 // The box of a window or banner drawn over the grid (sort banner, action window) while it is visible. base: its
 // background pane. Walks the ancestor chain because Pa_ActionWindow_00 hides and fades through N_InOut_00 several
 // levels above P_Base_00.
 static int cover_box(uint64_t base, const float map[4], float box[4]) {
     float at[4], a;
-    if (!pane_place(base, map, at, &a)) return 0;
-    uint64_t pane = base;
-    for (int up = 0; up < 24 && pane >= 0x10000 && mem_guest_readable(pane, PANE_MTX); up++, pane = ptr(pane + PANE_PARENT)) {
-        if (!(*(const uint8_t *)(uintptr_t)(pane + PANE_FLAGS) & 1)) return 0;
-        if (*(const uint8_t *)(uintptr_t)(pane + PANE_ALPHA) < 5) return 0;
-    }
+    if (!pane_place(base, map, at, &a) || pane_chain_alpha(base) < 5.f / 255.f) return 0;
     const float *size = (const float *)(uintptr_t)(base + PANE_SIZE);
     const float w = size[0] / 2 * at[2], h = size[1] / 2 * at[3];
     if (!(w > 0 && h > 0)) return 0;
@@ -461,7 +470,8 @@ static void frame_hook(Cpu *c) {
         return;
     }
     // While the list scrolls nothing has the focus, for as long as the button is held: the icons follow the cells then too.
-    if (menu_ui_focus(on, sizeof on, &node) && strcmp(on, "Pouch_00")) {
+    // RecipeCard_00 opens on top of Pouch_00 (with Pouch_00 still blurred behind it) and may leave focus empty.
+    if ((menu_ui_focus(on, sizeof on, &node) && strcmp(on, "Pouch_00")) || menu_ui_screen("RecipeCard_00")) {
         atomic_store(&view_ns, 0);
         return;
     }
@@ -475,9 +485,12 @@ static void frame_hook(Cpu *c) {
     // the grid's window in the layout: below the tabs, above the key hints
     v.clip[0] = -960 * map[0] + map[1], v.clip[1] = 420 * map[2] + map[3], v.clip[2] = map[1], v.clip[3] = -468 * map[2] + map[3];
     if (pane_place(bonus, map, at, &alpha)) {
-        enum { FIRST_X = 15, FIRST_Y = 112 };            // the first row's icon, from the list's own origin
-        v.x = at[0] + FIRST_X * at[2], v.y = at[1] - FIRST_Y * at[3], v.ux = at[2], v.uy = at[3];
-        v.row_alpha = alpha;
+        alpha = pane_chain_alpha(bonus);
+        if (alpha > 0.f) {
+            enum { FIRST_X = 15, FIRST_Y = 112 };            // the first row's icon, from the list's own origin
+            v.x = at[0] + FIRST_X * at[2], v.y = at[1] - FIRST_Y * at[3], v.ux = at[2], v.uy = at[3];
+            v.row_alpha = alpha;
+        }
     }
     plat_mutex_lock(&lock);
     v.rows = view.rows, v.above = view.above;
@@ -485,7 +498,7 @@ static void frame_hook(Cpu *c) {
     view = v;
     plat_mutex_unlock(&lock);
     atomic_store(&view_scr, scr);
-    if (v.rows || v.cells) atomic_store(&view_ns, now);
+    if ((v.rows && v.row_alpha > 0.f) || (v.cells && v.cell_alpha > 0.f)) atomic_store(&view_ns, now);
     else atomic_store(&view_ns, 0);
 }
 
