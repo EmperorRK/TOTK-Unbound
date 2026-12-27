@@ -2909,6 +2909,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_AUTO_HOOD] = "Hood follows the weather",
     [UI_MENU_MODS_AUTO_HOOD_DESC] = "The Hylian Hood goes up in rain, snow and cold, and down when that is over. In between, the hood key "
                                     "(Keybinds) still moves it. Other headgear stays as it is. Applies at once.",
+    [UI_MENU_MODS_ZORA_WATERFALL] = "Zora Royal Sash climbs waterfalls",
+    [UI_MENU_MODS_ZORA_WATERFALL_DESC] = "Lets ZGW's Zora Royal Sash swim up waterfalls like the Zora Armor, across every upgrade rank. "
+                                         "Applies at the next start.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "

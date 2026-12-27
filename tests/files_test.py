@@ -34,6 +34,7 @@ TESTS = {
     'save_backup': (['sha256.c', 'dirtree.c'], True),
     'save_store': (['sha256.c'], True),
     'save_live': (['sha256.c', 'dirtree.c', 'save_backup.c', 'save_store.c'], True),
+    'zgw_armor': ([], False),
 }
 
 

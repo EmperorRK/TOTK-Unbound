@@ -417,7 +417,7 @@ int mods_changed(void) {
         const ModInfo *m = &mod_list.at[i];
         if (m->start_place != i || m->start_enabled != m->enabled || m->start_no_code != m->no_code) return 1;
         for (int k = 0; k < m->patch_count; k++)
-            if (!m->patches[k].code && m->patches[k].state != m->patches[k].start_state) return 1;
+            if ((!m->patches[k].code || m->patches[k].restart) && m->patches[k].state != m->patches[k].start_state) return 1;
     }
     return 0;
 }

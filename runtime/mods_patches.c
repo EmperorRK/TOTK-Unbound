@@ -230,19 +230,20 @@ static _Atomic unsigned code_on;     // bit ModPatch.code: switched on
 
 int mods_code_patch_on(int code) { return (atomic_load(&code_live) & atomic_load(&code_on)) >> code & 1; }
 
-static const struct { int code; const char *id, *set; } code_patches[] = {   // set: the code sites it needs, NULL none
-    {MOD_PATCH_POSE_WHEEL, "zgw-pose-wheel", "zgw_wheel"},
-    {MOD_PATCH_POSE_PLAY, "zgw-pose-play", "anim_player"},
-    {MOD_PATCH_FACE_PLAY, "zgw-face-play", "anim_player"},
-    {MOD_PATCH_IDLE_POSES, "zgw-idle-poses", "anim_player"},
-    {MOD_PATCH_AUTO_GEAR, "zgw-auto-gear", NULL},
-    {MOD_PATCH_AUTO_HOOD, "zgw-auto-hood", "armor_sets"},
+static const struct { int code; const char *id, *set; int restart; } code_patches[] = {   // set: the code sites it needs, NULL none
+    {MOD_PATCH_POSE_WHEEL, "zgw-pose-wheel", "zgw_wheel", 0},
+    {MOD_PATCH_POSE_PLAY, "zgw-pose-play", "anim_player", 0},
+    {MOD_PATCH_FACE_PLAY, "zgw-face-play", "anim_player", 0},
+    {MOD_PATCH_IDLE_POSES, "zgw-idle-poses", "anim_player", 0},
+    {MOD_PATCH_AUTO_GEAR, "zgw-auto-gear", NULL, 0},
+    {MOD_PATCH_AUTO_HOOD, "zgw-auto-hood", "armor_sets", 0},
+    {MOD_PATCH_ZORA_WATERFALL, "zgw-zora-waterfall", NULL, 1},
 };
 
 static char zgw_poses[2200];
 const char *mods_zgw_poses(void) { return zgw_poses[0] ? zgw_poses : NULL; }
 
-static void code_patch_add(ModInfo *m, int code, const char *id) {
+static void code_patch_add(ModInfo *m, int code, const char *id, int restart) {
     if (m->patch_count >= MOD_PATCHES_MAX) return;
     ModPatch *grown = realloc(m->patches, (size_t)(m->patch_count + 1) * sizeof *grown);
     if (!grown) return;
@@ -252,6 +253,7 @@ static void code_patch_add(ModInfo *m, int code, const char *id) {
     snprintf(p->id, sizeof p->id, "%s", id);
     snprintf(p->label, sizeof p->label, "%s", id);   // the menu has its own text for it
     p->code = code;
+    p->restart = restart;
     p->default_off = 1;
     p->want = patch_wanted(p->id, 1);
     p->state = p->start_state = p->want ? MOD_PATCH_ON : MOD_PATCH_OFF;
@@ -272,7 +274,7 @@ static void code_patches_scan(void) {
         if (!zgw_poses[0] && m->enabled && m->problem == MOD_OK) snprintf(zgw_poses, sizeof zgw_poses, "%s", path);
         for (size_t k = 0; k < sizeof code_patches / sizeof *code_patches; k++)
             if (!code_patches[k].set || rt_patch_set(code_patches[k].set) >= 0)   // built for this game version
-                code_patch_add(m, code_patches[k].code, code_patches[k].id);
+                code_patch_add(m, code_patches[k].code, code_patches[k].id, code_patches[k].restart);
     }
 }
 
