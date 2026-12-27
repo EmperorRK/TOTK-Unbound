@@ -14,6 +14,7 @@ int inv_armor_rows(void);   // our armour screen (ui/armor_screen.cpp) stands in
 int inv_armor_drawn(void);  // it is also drawn and has the pad: not after a press that closes the inventory
 int inv_items_tab(void);    // the item tab our item screen (ui/item_screen.cpp) stands in, ITEM_* of item_pouch.h, -1 none
 int inv_items_drawn(void);  // it is also drawn and has the pad, as inv_armor_drawn
+int inv_material_scroll(void);   // right stick on the Materials grid: -1 up, 1 down, 0 at rest
 unsigned inv_armor_opened(void);   // goes up each time the armour tab, or the screen in it, comes up
 struct Cpu;
 void inv_cam_item_step(struct Cpu *c);   // each frame: the camera on the item in hand where the game leaves it alone

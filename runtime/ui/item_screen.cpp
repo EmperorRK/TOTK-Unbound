@@ -14,6 +14,7 @@
 #include <unordered_set>
 
 #include "ui/armor_screen.h"
+#include "ui/material_scroll.h"
 #include "ui/menu_bg.h"
 #include "ui/pouch_draw.h"
 
@@ -967,6 +968,10 @@ void draw(const MenuTarget *t, bool looking) {
     }
     while (int what = inv_armor_action())
         if (have && !up) act(what);
+    static MaterialScroll scroll;
+    const int dir = tab == ITEM_MATERIAL && have && !up && !looking ? inv_material_scroll() : 0;
+    const int to = scroll.step(now, dir, v.at, v.pouch.count, COLUMNS);
+    if (to != v.at) go(to);
     hits.clear();
     if (looking) return;
 

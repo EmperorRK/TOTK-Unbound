@@ -16,7 +16,7 @@ The sort and item menus have a frame while they are open. While the new armor sc
 Turn on **F1 → Game → Inventory → New inventory screens**. This option is off by default. It changes all nine tabs together. Press **R3** to switch between the new screens and the game's own inventory. **L** and **R** change tabs.
 
 - **Bows, Shields and Weapons** show equipment alongside Link. Fused gear uses the game's combined name and picture. The first time the game draws a new combination, Inventory+ saves its picture in the profile cache for later visits.
-- **Materials** lets you turn a model with the right stick. Choose **Hold** to see Link carrying the items alongside the grid. Press **A** to add another and **X** to put one back.
+- **Materials** lets you hold the right stick up or down to scroll quickly through rows, or move it left or right to turn the model. Fast scrolling stops at the first and last rows. **ZL** and **ZR** jump by type. Choose **Hold** to see Link carrying the items alongside the grid. Press **A** to add another and **X** to put one back.
 - **Food** shows a picture and the meal's effects. **Zonai Devices** lets you turn the device itself.
 - **Key Items** shows the abilities you have unlocked before the items in your pouch. The Travel Medallion, Light of Blessing and Sage's Will have animated icons. Items without a model use a picture.
 - **System** opens the game's own dialogs for actions such as saving, loading and changing options. Press **B** to return.
