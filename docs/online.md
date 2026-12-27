@@ -1,34 +1,101 @@
-# Local co-op test on 1.4.3
+# Online co-op (beta)
 
-Online co-op is not finished, so releases do not have it: no setting and no environment variable turns it on there. Only a game built with `tools/build_game.py --online`, or by a Setup packed with `tools/make_custom_setup.py --online`, can use it. In such a build the Online tab and the chat keys are in the menu with `online_tab = 1` in `totk.ini`. That Setup also makes the mod it needs (CoopPeer), turns the tab on and brings the server program.
+Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online; everything else works there as before.
 
-This is an experimental build. Use separate copies of the profile and save for every game. Keep testing on loopback while the relay lacks authentication and the mod compatibility check is incomplete.
+**This is a beta.** It can crash, things can look different for each player, and it can change your save in ways you cannot undo. Copy your save before you start, and read [what it does to your save](#what-it-does-to-your-save) and the [known problems](#known-problems) first.
 
-## Before launch
+On this page: [Before you start](#before-you-start) · [Host a room](#host-a-room) · [Join a room](#join-a-room) · [What it does to your save](#what-it-does-to-your-save) · [Known problems](#known-problems) · [If something goes wrong](#if-something-goes-wrong) · [More about each part](#characters) · [Testing with two games on one PC](#testing-with-two-games-on-one-pc)
 
-Build both games from the same 1.4.3 build with ZGW. Use the same mod order in both windows. Generate CoopPeer from the local RomFS with Python 3.14 and place it above ZGW in the mod list.
+## Before you start
 
-    python tools/coop/build_mod.py --over <ZGW-romfs> <game-romfs> <output>/mods/CoopPeer
+- **Everyone needs** the same version of the port, their own copy of the game at 1.4.3, ZGW in the same version, and the same mods in the same order. Mods that only hold textures may differ.
+- **Copy your save.** In the Companion, open **Saves** and export the slot you play, or make a snapshot. Better still: play online with a copy of the game folder and leave your normal one alone.
+- **Connect safely.** The connection is not encrypted yet: chat, voice and the room's password can be read on the way. Use [Tailscale](https://tailscale.com) (free; everybody joins the same Tailscale network) or one home network. Do not open a port on your router.
+- Windows may ask whether the game may use the network. Allow it, or nobody can join you.
 
-Use a fresh output directory for generation. The game log should list both mods as enabled and CoopPeer overriding ZGW. Regenerate it when the base game or ZGW changes.
+## Host a room
 
-## Start a session
+1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Host**.
+2. Set a **password** if you like, and the **player limit** on the Connection page (4 is the default; two to four is recommended).
+3. Choose the options on **Playing together**. Everything that changes a save or a fight is off at first; see [the table](#each-option).
+4. Close the game, start it again and load your save. The room opens once you are in the world.
+5. Give your friends your address: with Tailscale the one that begins with `100.`, at home your PC's address in the home network.
 
-For a standalone relay, run the following command and keep its console open.
+## Join a room
 
-    totk-coop-server.exe --local-only --stdin-control --port 25578
+1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Join** and type the host's address under **Server address**, and the password if there is one.
+2. Close the game, start it again and load your save, after the host is in the world.
+3. The host's name shows on the map and on the **Players** page. **Request teleport** there takes you to them once they accept.
 
-The local switch binds the game socket to 127.0.0.1 and disables the status and control sockets. Set TOTK_COOP=join:127.0.0.1:25578 for each client. Enter stop in the relay console after closing both games.
+To play alone again, set **Co-op mode** to **Off** and start the game again.
 
-For an in-game host, omit the standalone server. Give the first process TOTK_COOP=host:25578 and TOTK_COOP_LOCAL_ONLY=1. The second uses the same join setting as above. The host starts listening after entering the world.
+## What it does to your save
 
-Give each process a different TOTK_COOP_NAME and a different --profile folder. For two controllers, set TOTK_PAD_PATH to the exact SDL_GetGamepadPathForID result for that player's controller. Set TOTK_GAMEPAD_ONLY=1, TOTK_PAD_BACKGROUND=1 and TOTK_ASSUME_FOCUS=1 for both. The assigned path applies to motion as well as buttons. A disconnected controller may get a new path when plugged back in. Restart with the new paths if needed.
+Every player keeps their own save, with their own hearts, stamina, weapons, armor, food and rupees. Nobody's save is copied to another player. But what happens in the world while you play together is saved in **your** save too.
 
-## Check the session
+### Always, also with every option off
 
-Load the same save in both windows. Walk one player forward and sideways while the other stands still. Both characters should appear in the stationary player's view. Check the logs for a received pose and a peer actor with mapped bones. A changed player count alone only proves the relay connection.
+| In the session | In your save afterwards |
+|---|---|
+| Any player beats an enemy of the map | It counts as beaten for you too, until the next Blood Moon. Camps emptied together are empty, and their chests are open to you |
+| Any player breaks a thing that stays broken | It is gone in your world too |
+| Any player mines an ore deposit | You get the same ores, if your pouch has room |
+| Any player opens a shared door, gate or water level | It can stay open for you |
+| The clock, resting, the weather and Blood Moons | They follow one player's game, as a rule the host's; the time you save with is the room's |
+| You die and press **Continue** | You come back at your last save's place and keep what you found since. The game does not go back to the last save |
 
-For a solo run, leave TOTK_COOP unset. Keep the two-player test saves separate from regular play.
+Quick save and quick load are off in a session, because loading would put an older world back under everyone. Save in the game's own menu.
+
+### Each option
+
+These are under **F1 › Online › Playing together**. All are off at first.
+
+| Option | What it does to your save | Can you go back? |
+|---|---|---|
+| **Shared progress** | **The biggest change.** Quests, shrines, Lightroots, Koroks, story items, abilities, Sage's Wills, map stamps and pins of all players become one, with the rewards. It starts the moment you join: if a friend is further, their finished quests and shrines become finished in your save, and you miss playing them yourself. Everyone has to turn it on | **No.** Only by loading a copy of your save from before. Turning it off later keeps everything you got |
+| **Material trading** | Takes the materials you give out of your pouch and adds what you get. If a game closes in the middle of a trade, or you load an older save after one, materials can be lost or doubled | No, but only materials can change |
+| **Teammate rescue** | Nothing. A teammate can help you up instead of a Game Over. Everyone has to turn it on | Not needed |
+| **Player duels**, **Team** | Nothing lasting. Other players can hurt you, but not kill you | Not needed |
+| **Player bumping** | Nothing | Not needed |
+| Character, name, color, chat, voice, arrows, Party HUD, ping | Nothing | Not needed |
+
+**Our advice:** the first few times, leave Shared progress off. Turn it on only for a save that you all begin together, or for a copy.
+
+### Going back to an older save
+
+The game makes a backup before every save. Close the game, open the Companion, go to **Saves**, and pick a backup from before the session under **Backups**. It keeps a limited number of them, so export the save you care about before you play.
+
+## Known problems
+
+This is what we know of. The list is updated with every version.
+
+**Crashes**
+- The host's game can stop while someone moves very fast: diving or gliding with raised speed settings, or several fast travels in a row. A guard against it is in this version, but it has not been proven in long play. Lower speed settings, and **Far loaded areas** at 0 (*Online › Connection*), make it less likely.
+- Rarely, the game stops without a clear reason in a long session. Save often.
+
+**Not the same for every player**
+- **Boss fights are separate.** Everyone fights their own copy of a boss, and only its health is one.
+- **People and animals are not shared.** They can stand somewhere else, or be missing, in another player's game.
+- **Sages and quest companions** (Yunobo, Tulin, Sidon, Riju, Mineru's construct) are seen only by their own player, and so is what they do.
+- **Enemies** can stand in a slightly different place or move differently, most of all in busy fights and when cutscenes begin.
+- **Cutscenes** play only for the player who starts them.
+- Arrows, Brightblooms and picked up stones do not always look right in the other game.
+- **Other players' horses** cannot be bumped into.
+- **ZGW's chest mimics:** after one swallows you, other players can look undressed or wrong until they change clothes.
+
+**Connection**
+- With some connections a guest stands still for 7 to 9 seconds every few minutes. We do not know the cause yet.
+- With five or more players it has not been tested in real play.
+- The connection is not encrypted (see [Before you start](#before-you-start)).
+
+**Speed and memory**
+- Each player nearby costs some frames per second, and each far-away friend up to three costs memory. With 16 GB of RAM or a 4K texture pack, set **Far loaded areas** to 0 or 1.
+
+## If something goes wrong
+
+- **Nobody can join:** check that all have the same version and mods (the message says which one differs), that the host is already in the world, and that Windows Firewall lets the game through.
+- **A crash, a freeze or something that looks wrong:** press **Ctrl+F8** right away, on every PC. It makes a report with a short video. Send the reports, the time it happened and what each of you saw.
+- **Your save is not as you want it:** see [Going back to an older save](#going-back-to-an-older-save).
 
 ## Characters
 
@@ -154,3 +221,33 @@ Hold Right Alt during focused online play and press 1–5 for the emote wheel: W
 ### Material trading (experimental)
 
 Material trading is off by default (`coop_trading = 0`). When enabled for everyone, F1 → Online → Trading lists stackable materials and quantities from your pouch. Sending an offer shows it to the other player for review; they accept or decline, and the sender must confirm before items move. The sender removes the offered count, the receiver uses the game's own pouch add after its room check, and the receiver returns a receipt. A rejection after deduction returns the items. Trades use unique transaction IDs and a durable journal in `<profile>/coop-trades.txt`; interrupted deductions are queried again when the peer is online. Keep profile/save backups until live inventory and rollback checks have been completed. Weapons, armour and fused equipment are not traded.
+
+## Testing with two games on one PC
+
+For developers. Use a separate copy of the profile and save for every game, and keep the room on loopback.
+
+### Before launch
+
+Build both games from the same 1.4.3 build with ZGW. Use the same mod order in both windows. Generate CoopPeer from the local RomFS with Python 3.14 and place it above ZGW in the mod list.
+
+    python tools/coop/build_mod.py --over <ZGW-romfs> <game-romfs> <output>/mods/CoopPeer
+
+Use a fresh output directory for generation. The game log should list both mods as enabled and CoopPeer overriding ZGW. Regenerate it when the base game or ZGW changes.
+
+### Start a session
+
+For a standalone relay, run the following command and keep its console open.
+
+    totk-coop-server.exe --local-only --stdin-control --port 25578
+
+The local switch binds the game socket to 127.0.0.1 and disables the status and control sockets. Set TOTK_COOP=join:127.0.0.1:25578 for each client. Enter stop in the relay console after closing both games.
+
+For an in-game host, omit the standalone server. Give the first process TOTK_COOP=host:25578 and TOTK_COOP_LOCAL_ONLY=1. The second uses the same join setting as above. The host starts listening after entering the world.
+
+Give each process a different TOTK_COOP_NAME and a different --profile folder. For two controllers, set TOTK_PAD_PATH to the exact SDL_GetGamepadPathForID result for that player's controller. Set TOTK_GAMEPAD_ONLY=1, TOTK_PAD_BACKGROUND=1 and TOTK_ASSUME_FOCUS=1 for both. The assigned path applies to motion as well as buttons. A disconnected controller may get a new path when plugged back in. Restart with the new paths if needed.
+
+### Check the session
+
+Load the same save in both windows. Walk one player forward and sideways while the other stands still. Both characters should appear in the stationary player's view. Check the logs for a received pose and a peer actor with mapped bones. A changed player count alone only proves the relay connection.
+
+For a solo run, leave TOTK_COOP unset. Keep the two-player test saves separate from regular play.
