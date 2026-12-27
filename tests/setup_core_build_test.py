@@ -33,6 +33,15 @@ class Given(Part):
 
 
 class BuildTest(unittest.TestCase):
+    def test_default_jobs_and_estimates(self):
+        for cpus, want in ((1, 1), (2, 2), (4, 4), (6, 5), (8, 7), (12, 10), (16, 14), (24, 22)):
+            self.assertEqual(buildparts.default_jobs(cpus), want)
+        choices = buildparts.thread_choices(16, 'v3')
+        self.assertEqual([c['jobs'] for c in choices], [16, 14, 12, 8, 6, 4, 2, 1])
+        self.assertTrue(all(a['minutes'] <= b['minutes'] for a, b in zip(choices, choices[1:])))
+        self.assertGreater(buildparts.estimate_minutes(8, 'v2'), buildparts.estimate_minutes(8, 'v3'))
+        self.assertEqual(buildparts.estimate_minutes(24, 'v3'), 4)
+
     def test_language(self):
         example = (ROOT / 'totk.ini.example').read_text(encoding='utf-8')
         new = buildparts.with_language(example, 'ja')

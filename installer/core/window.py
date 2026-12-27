@@ -44,12 +44,24 @@ def parts_for(setup):
         if part is modparts.Coop and not part.wanted(setup.kit, version):
             continue
         place = (dest,) if issubclass(part, (buildparts._Code, modparts._ModPatch, modparts.Coop, shapes.Shapes)) else ()
-        parts.append(part(kit, version, setup.language, *place))
+        extra = (getattr(setup, 'jobs', None),) if issubclass(part, buildparts._Code) else ()
+        parts.append(part(kit, version, setup.language, *place, *extra))
     if setup.language in fontparts.NEED or setup.firmware:
         parts.append(fontparts.Fonts(setup.firmware, setup.found.get('keys')))
     parts += [part() for name, part in (('dlss', finishparts.Dlss), ('fsr', finishparts.Fsr)) if setup.extras.get(name)]
     return [*parts, finishparts.Verify(find.expected(version)['romfs']),
             finishparts.Finish(kit, version, setup.language, setup.found)]
+
+
+def _valid_jobs(value):
+    cpus = max(1, os.cpu_count() or 1)
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    if not 1 <= n <= cpus or n == buildparts.default_jobs(cpus):
+        return None
+    return n
 
 
 class Setup:
@@ -63,6 +75,7 @@ class Setup:
         self.dest = saved.get('dest') or str(default_folder())
         self.language = saved.get('language') if saved.get('language') in LANGUAGES else default_language()
         self.extras = {**default_extras(), **{k: bool(v) for k, v in (saved.get('extras') or {}).items() if k in EXTRAS}}
+        self.jobs = _valid_jobs(saved.get('jobs'))
         self.rows, self.engine, self.image, self.warnings = {}, None, None, []
         self.changed = self.watch = lambda *_: None
         self.firmware = saved.get('firmware')
@@ -71,9 +84,12 @@ class Setup:
     def view(self):
         with self.guard:
             found = self.found or {}
+            cpus = max(1, os.cpu_count() or 1)
             return {'page': self.page, 'busy': self.busy, 'places': self.places, 'dest': self.dest,
                     'language': self.language, 'languages': {k: v[0] for k, v in LANGUAGES.items()},
-                    'extras': self.extras, 'version': found.get('version'), 'versions': list(found.get('updates') or {}),
+                    'extras': self.extras, 'threads': self.jobs or buildparts.default_jobs(cpus),
+                    'thread_choices': buildparts.thread_choices(cpus),
+                    'version': found.get('version'), 'versions': list(found.get('updates') or {}),
                     'files': {k: found.get(k) for k in ('base', 'update', 'keys')}, 'problem': self.problem,
                     'fonts': self.fonts(), 'firmware': self.firmware, 'cover': bool(self.image), 'parts': list(self.rows.values()), 'warnings': self.warnings}
 
@@ -88,7 +104,7 @@ class Setup:
 
     def remember(self):
         write_json(self.state / 'setup.json', {'places': self.places, 'dest': self.dest, 'language': self.language,
-                                               'extras': self.extras, 'firmware': self.firmware})
+                                               'extras': self.extras, 'firmware': self.firmware, 'jobs': self.jobs})
 
     # ---- what the player does
 
@@ -119,7 +135,7 @@ class Setup:
                 self.busy = False
             self.changed()
 
-    def choose(self, dest=None, language=None, version=None, extras=None, firmware=None):
+    def choose(self, dest=None, language=None, version=None, extras=None, firmware=None, jobs=None):
         with self.guard:
             if self.page == 'work':
                 return
@@ -132,6 +148,14 @@ class Setup:
             for name, on in (extras or {}).items():
                 if name in self.extras:
                     self.extras[name] = bool(on)
+            if jobs is not None:
+                cpus = max(1, os.cpu_count() or 1)
+                try:
+                    n = int(jobs)
+                except (TypeError, ValueError):
+                    n = 0
+                if 1 <= n <= cpus:
+                    self.jobs = None if n == buildparts.default_jobs(cpus) else n
             if version and self.found and version in self.found['updates']:
                 self.found.update(version=version, update=self.found['updates'][version])
             self.remember()
@@ -213,6 +237,8 @@ class Rebuild(Setup):
 
     def __init__(self, state, folder, start=True, update=False):
         super().__init__(state)
+        if self.jobs is None:
+            self.jobs = _valid_jobs(read_json(self.state.with_name('setup-window') / 'setup.json').get('jobs'))
         self.dest, self.start, self.update, self.left = str(folder), start, update, None
         self.found = installed(folder)
         if self.found:
@@ -500,7 +526,8 @@ def _do(app, query, body):
     elif what == 'again':
         threading.Thread(target=setup.look, args=(list(setup.places),), daemon=True).start()
     elif what == 'choose':
-        setup.choose(language=body.get('language'), version=body.get('version'), extras=body.get('extras'))
+        jobs = body.get('threads') if body.get('threads') is not None else body.get('jobs')
+        setup.choose(language=body.get('language'), version=body.get('version'), extras=body.get('extras'), jobs=jobs)
     elif what in ('start', 'files'):
         setup.go_to(what)
     elif what == 'play' and (setup.page == 'done' or isinstance(setup, Rebuild) and setup.page == 'bad'):

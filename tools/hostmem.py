@@ -57,6 +57,14 @@ def total_ram():
     return _u64(status, STATUS_ALL_RAM)
 
 
+def default_jobs(cpus):
+    """Leave one or two logical processors free for the PC when it has more than four."""
+    cpus = max(1, cpus or 1)
+    if cpus <= 4:
+        return cpus
+    return cpus - (1 if cpus <= 8 else 2)
+
+
 # ---- a command with all it starts
 def run_measured(command, cwd, env):
     """Runs a command. Returns (exit code, seconds, most bytes one of its processes had, most bytes all had at once). Windows only

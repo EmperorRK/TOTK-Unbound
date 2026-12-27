@@ -257,6 +257,30 @@ class WindowTest(unittest.TestCase):
                 self.assertEqual((type(text[key]), marks(text[key])), (type(words), marks(words)), f'{name} {key}')
                 self.assertTrue(all(text[key]) and (isinstance(words, str) or len(text[key]) == 2), f'{name} {key}')
 
+    def test_threads_choice_and_rebuild_inheritance(self):
+        with mock.patch('os.cpu_count', return_value=16):
+            self.look()
+            view = self.until('files')
+            self.assertEqual(view['threads'], 14)
+            self.assertEqual([c['jobs'] for c in view['thread_choices']], [16, 14, 12, 8, 6, 4, 2, 1])
+            self.assertEqual([c['jobs'] for c in view['thread_choices'] if c['recommended']], [14])
+            # Choosing a non-default thread count persists and is inherited by Rebuild
+            chosen = self.call('/do', {'what': 'choose', 'threads': '8'})
+            self.assertEqual(chosen['threads'], 8)
+            self.assertEqual(window.Setup(self.tmp / 'state').jobs, 8)
+            # Selecting the recommended count clears the override back to automatic
+            reset = self.call('/do', {'what': 'choose', 'threads': '14'})
+            self.assertEqual(reset['threads'], 14)
+            self.assertIsNone(window.Setup(self.tmp / 'state').jobs)
+            # Save a custom count in setup-window and verify Rebuild picks it up
+            setup_state = self.tmp / 'setup-window'
+            window.Setup(setup_state).choose(jobs=6)
+            game = self.tmp / 'game'
+            game.mkdir(exist_ok=True)
+            (game / 'totk-install.json').write_text(json.dumps({'version': '1.2.1', 'lang': 'en-US'}))
+            rb = window.Rebuild(self.tmp / 'rebuild-window', game, start=False)
+            self.assertEqual(rb.jobs, 6)
+
     def test_the_language_of_the_texts(self):
         for asked, got in {'de-AT': 'de', 'pt-PT': 'pt-BR', 'zh-TW': 'zh-Hans', 'zh-Hans': 'zh-Hans', 'xx': 'en', '../en': 'en', '': 'en'}.items():
             self.assertEqual(window.words(asked)['lang'], got, asked)

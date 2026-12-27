@@ -91,6 +91,17 @@ function extra([name, on]) {
   return el('label', 'tick', box, say('extra_' + name));
 }
 
+function formatTime(minutes) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h ? say('time_hm', { h, m }) : say('time_m', { m });
+}
+
+function threadLabel(option) {
+  const time = formatTime(option.minutes);
+  if (option.recommended && option.jobs > 1) return say('threads_recommended', { n: option.jobs, time });
+  return option.jobs === 1 ? say('threads_option_one', { time }) : say('threads_option', { n: option.jobs, time });
+}
+
 const rebuildWords = {
   mods: () => [say('mods_head'), say(view.starts ? 'mods_text' : 'mods_text_only')],
   update: () => [say('update_head'), say('update_text')],
@@ -112,6 +123,8 @@ const pages = {
       view.versions.length > 1 ? row('version', choice('version', view.versions.map(v => [v, v]), view.version)) : null,
       row('dest', view.dest, button('link', 'change', () => pick('dest'), 'dest')),
       row('language', choice('language', Object.entries(view.languages), view.language)),
+      view.thread_choices && view.thread_choices.length > 1
+        ? row('threads', choice('threads', view.thread_choices.map(o => [String(o.jobs), threadLabel(o)]), String(view.threads))) : null,
       ['missing', 'wrong'].includes(view.fonts) ? row('fonts', say('fonts_' + view.fonts), null, 'warn')
         : view.fonts === 'firmware' ? row('fonts', view.firmware, button('link', 'change', () => pick('firmware'), 'fonts')) : null,
       row('extras', Object.entries(view.extras).map(extra)))],

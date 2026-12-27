@@ -321,9 +321,10 @@ class Build:
         self.look()
         cpus, free = os.cpu_count() or 1, hostmem.available_ram()
         budget = compile_budget(hostmem.total_ram(), free)
-        self.jobs = self.o.jobs or max(1, min(cpus, budget // JOB_MEM))
+        use = hostmem.default_jobs(cpus)
+        self.jobs = self.o.jobs or max(1, min(use, budget // JOB_MEM))
         if not self.o.jobs:
-            print(f'build_game: {cpus} CPUs, {mib(budget)} for compile jobs' + ('' if free is None else f' ({mib(free)} free memory)'), flush=True)
+            print(f'build_game: {use} of {cpus} CPUs, {mib(budget)} for compile jobs' + ('' if free is None else f' ({mib(free)} free memory)'), flush=True)
         self.write_parts()
         self.write_ninja(self.jobs)
         lifted = [] if self.o.make_runtime_lib else self.linked

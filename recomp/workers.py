@@ -58,10 +58,11 @@ def pick_jobs(asked):
     if set_to:
         print(f'ignoring TOTK_LIFT_JOBS={set_to!r}: not a positive integer', file=sys.stderr, flush=True)
     cpus, free = os.cpu_count() or 4, hostmem.available_ram()
+    use = hostmem.default_jobs(cpus)
     if free is None:
-        return cpus, f'{cpus} CPUs, free memory unknown'
+        return use, f'{use} of {cpus} CPUs, free memory unknown'
     fit = max(1, int(free * MEMORY_SHARE) // WORKER_MEMORY)
-    return min(cpus, fit), f'{cpus} CPUs, {free / 2**30:.1f} GiB free memory allows {fit}'
+    return min(use, fit), f'{use} of {cpus} CPUs, {free / 2**30:.1f} GiB free memory allows {fit}'
 
 
 # ---------------------------------------------------------------- in a worker
