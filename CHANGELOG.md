@@ -87,6 +87,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
   tabs).
 
+## Unreleased
+
+- **High-FPS camera follow on 1.2.1 and 1.4.3:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).
+
 ## 2.0.0 — 2026-12-27
 
 In short: The port is now TOTK: Unbound, with online co-op on game 1.4.3 (beta), new inventory screens and a rewritten core.
