@@ -336,6 +336,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHOT_CROP_9X16] = "Phone 9:16",
     [UI_MENU_SHOT_CROP_4X3] = "Classic 4:3",
     [UI_MENU_SHOT_CROP_21X9] = "Cinema 21:9",
+    [UI_MENU_SHOT_CLIPS] = "Gameplay clips",
+    [UI_MENU_SHOT_CLIPS_DESC] = "Keeps up to 20 seconds of video and game audio in memory. Tap the screenshot button for a photo or hold it for half a second to save an AVI in clips/.",
+    [UI_CLIP_SAVED] = "Clip saved in clips/",
+    [UI_CLIP_EMPTY] = "No video yet. Try again in a moment.",
+    [UI_CLIP_FAILED] = "Could not save the clip",
+    [UI_CLIP_BUSY] = "A clip is already being saved",
     [UI_MENU_SHOT_TIMER] = "Self-timer",
     [UI_MENU_SHOT_TIMER_DESC] =
         "Seconds between pressing the photo button and the photo, with a countdown at the top. Time to lock the "

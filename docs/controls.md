@@ -464,6 +464,16 @@ The keys are `quicksave_key` and `quickload_key` (`TOTK_QUICKSAVE_KEY`, `TOTK_QU
 
 ## Screenshots
 
+Enable **F1 → Camera → Photos → Gameplay clips** (`screenshot_clips = 1`, off by default) to keep the last
+20 seconds of gameplay and game audio in memory. Tap the screenshot key or controller combination for a
+normal screenshot on release. Hold it for half a second to save one video in `clips/clip-YYYYMMDD-HHMMSS.avi`
+beside `totk.exe`. With clips off, screenshots still trigger immediately on press.
+
+Clips use the same recorder as problem reports (up to 854×480 at 15 fps, MJPEG with mono game audio).
+It runs in the background while enabled. Saving a clip leaves the history available for another clip.
+If recording has just started or the recorded picture changed size, the clip can be shorter. The
+**Problem recorder** switch still controls whether Ctrl+F8 includes video in a report.
+
 A press of the screenshot gamepad button (`screenshot_pad`, default `guide` — the Home / Guide button) or key
 (`screenshot_key`, default `none`) saves the next presented frame into `screenshots/<date>_<time>.png` next to
 `totk.exe` (`runtime/screenshot.c`, `runtime/gfx_present.c`). The image is taken from the swapchain, so it matches what

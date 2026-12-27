@@ -11,6 +11,8 @@
 #include "freecam_input.h"
 #include "host.h"
 #include "input.h"
+#include "platform/platform.h"
+#include "problem_report.h"
 #include "ragdoll.h"
 #include "screenshot.h"
 #include "spawner.h"
@@ -122,9 +124,37 @@ static Hotkey table[] = {
     {KEYS("PAUSE"),          HOT_PLAY,   PAUSE,   true_pause_toggle, STATE},
 };
 enum { ROWS = sizeof table / sizeof *table };
-_Static_assert(ROWS <= 32, "hotkeys_run gives a bit to each");
+_Static_assert(ROWS < 32, "one bit per hotkey plus the screenshot hold");
+#define CLIP_BIT (1u << ROWS)
+
+// Only the screenshot binding distinguishes a tap from a hold. Remember which device started
+// the press so a different button, or a combo claimed by the free camera, cannot extend it.
+static int picture_key, picture_pad;
+static uint64_t picture_since;
+
+static uint32_t picture_press(Hotkey *h, int fresh, int blocked, uint32_t tap) {
+    if (blocked || (!picture_key && !picture_pad && !fresh)) {
+        picture_key = picture_pad = 0;
+        return 0;
+    }
+    if (!cfg_bool("TOTK_SCREENSHOT_CLIPS")) {
+        picture_key = picture_pad = 0;
+        return fresh ? tap : 0;
+    }
+    if (!picture_key && !picture_pad) {
+        picture_key = (fresh & 1) != 0;
+        picture_pad = !picture_key;
+        picture_since = plat_now_ns();
+        return 0;
+    }
+    int held = picture_key ? h->key_held : h->whole;
+    if (held && plat_now_ns() - picture_since < 500000000ull) return 0;
+    picture_key = picture_pad = 0;
+    return held ? CLIP_BIT : tap;
+}
 
 void hotkeys_take(uint8_t *down) {
+    if (!down) picture_key = 0;   // losing focus is not a tap
     int talk = coop_chat_ready();
     for (Hotkey *h = table; h < table + ROWS; h++) {
         h->key_down = 0;
@@ -146,7 +176,7 @@ static int follow(Hotkey *h, const HotInput *in, int off_limits, uint64_t *butto
     if (h->is & HIDES && h->hiding) *buttons &= ~combo_buttons(combo, in->layout);
     // Home can be the button for pictures and the free camera's too: then it is the camera's
     if (h->is & PICTURE && by_combo && freecam_input_claims(combo)) by_combo = 0;
-    return by_key || by_combo;
+    return by_key | (by_combo << 1);
 }
 
 // While the world is paused, and after the combination that pauses it until everything is up, the game gets no buttons:
@@ -167,7 +197,9 @@ uint32_t hotkeys_run(int stage, const HotInput *in, int off_limits, uint64_t *bu
         for (int i = 0; i < ROWS; i++) {
             Hotkey *h = &table[i];
             if (h->stage != stage || !(h->is & CHAT) != !chat) continue;
-            if (follow(h, in, no, buttons)) pressed |= 1u << i;
+            int fresh = follow(h, in, no, buttons);
+            if (h->is & PICTURE) pressed |= picture_press(h, fresh, no, 1u << i);
+            else if (fresh) pressed |= 1u << i;
             if (h->is & PAUSE) pause_input(h, buttons, left);
         }
     }
@@ -175,6 +207,7 @@ uint32_t hotkeys_run(int stage, const HotInput *in, int off_limits, uint64_t *bu
 }
 
 void hotkeys_act(uint32_t pressed) {
+    if (pressed & CLIP_BIT) gameplay_clip_request();
     int outfits = armor_sets_live();   // asked at every poll: this is what puts its patches in and out with the setting
     for (int i = 0; i < ROWS; i++)
         if (pressed >> i & 1 && table[i].act && (outfits || !(table[i].is & OUTFIT))) table[i].act();

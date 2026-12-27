@@ -217,6 +217,7 @@ const CfgMeta cfg_rows[] = {
     {"SCREENSHOT_SIZE", "window", "window|game", LIVE, "input"},
     {"SCREENSHOT_CROP", "off", "off|square|4x5|9x16|4x3|21x9", LIVE, "input"},
     {"SCREENSHOT_TIMER", "0", "0..10", LIVE, "input"},
+    {"SCREENSHOT_CLIPS", "0", "0|1", LIVE, "input"},
     {"SCREENSHOT_CLEAN", "1", "0|1", LIVE, "input"},
     {"SCREENSHOT_HIDE_HUD", "0", "0|1", LIVE, "input"},
     {"PAD_PHOTO_FULL", "0", "0|1", LIVE, "input"},
