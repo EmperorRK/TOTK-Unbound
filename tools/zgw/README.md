@@ -243,10 +243,6 @@ hooks its plugin runs. `build-cache\plugins.status` in the game folder should re
 (**103** on game 1.2.1, **142** on 1.4.3 on releases before 1.3.5.6, **146** on 1.3.5.6 and later, where the mimics'
 AI hook installs).
 
-![The Mods tab with ZGW on: the pane says it replaces 12,500 game files, adds 24,691, and its plugin runs 142 hooks into the game code](images/mods-tab.png)
-
-*A working install on game 1.4.3 (SLOPPY ADDITIONS 1.3.2): ZGW on, its plugin running 142 hooks.*
-
 Restart the game once more. ZGW replaces the game's UI layout file, and the port reapplies its own 60 fps fixes to it
 in the background for the next start.
 

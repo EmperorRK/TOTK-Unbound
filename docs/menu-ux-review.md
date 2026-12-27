@@ -35,7 +35,7 @@ below come from screenshots and source inspection. The proposed player tests hav
   and the help pane leaves the setting visible while explaining it. Keep the typography, palette, and adjustable split.
 - [Menu backgrounds](images/focus/background.png) keep the image outside the reading area. The dark panel still
   works on a bright background. Keep **Continue** prominent and separated from Restart and Quit.
-- [Descend](images/focus/descend-conflict.png) is still selectable when blocked. Its help names the conflicting
+- Descend is still selectable when blocked. Its help names the conflicting
   mod and explains the remedy. Use this pattern for missing hardware, game versions and prerequisites.
 - Free camera displays its current shortcut and links to the binding. Use the same
   pattern wherever a feature and its shortcut live apart.
