@@ -631,12 +631,14 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 <!-- BENCH_TABLE_START -->
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low |
 |---|---|---|---|---|---|---|---:|---:|
+| AMD Radeon RX 9060 XT | 1920x1080 | AMD Ryzen 7 3700X 8-Core Processor (16 threads) | 2.0.0-custom+119c26a49 / 1.2.1 | Mid-range desktop (game) | off | 8 active (includes ZGW) | 58.4 | 48.8 / 44.9 |
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 59.8 | 44.4 / 41.2 |
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 60.0 | 50.0 / 47.1 |
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 55.3 | 38.5 / 30.3 |
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 51.0 | 35.7 / 26.3 |
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 57.1 / 54.8 |
 | NVIDIA GeForce RTX 4090 | 3840x2160 | AMD Ryzen 9 9900X 12-Core Processor (24 threads) | 1.4.5-custom+68a006ef / 1.2.1 | High-end desktop (100) | off | 3 active (includes ZGW) | 95.4 | 60.6 / 53.3 |
+| NVIDIA GeForce RTX 5060 Ti | 1920x1080 | AMD Ryzen 7 7700X 8-Core Processor (16 threads) | 2.0.0-custom+119c26a4 / 1.2.1 | Mid-range desktop (100) | off | 9 active (includes ZGW) | 100.0 | 76.9 / 70.2 |
 
 <details>
 <summary>Nonstandard, frame-generation, or shader-warmup runs</summary>
@@ -646,6 +648,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 52.6 / 50.0 | shader warm-up |
 | NVIDIA GeForce RTX 4070 Ti SUPER | 2560x1440 | AMD Ryzen 7 9800X3D 8-Core Processor (16 threads) | 1.4.7-custom+d5a9c59d / 1.2.1 | Mid-range desktop (100) | off | 4 active (includes ZGW) | 119.9 | 85.1 / 74.1 | scene: location unconfirmed |
 | NVIDIA GeForce RTX 5060 Ti | 2560x1440 | Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Mid-range desktop (100) | off | 3 active (includes ZGW) | 58.7 | 47.6 / 41.7 | scene: location unconfirmed |
+| NVIDIA GeForce RTX 5090 D v2 | 3840x2160 | AMD Ryzen 7 9700X 8-Core Processor (16 threads) | 2.0.0-custom+119c26a49 / 1.4.3 | High-end desktop (100) | off | 5 active (includes ZGW) | 89.7 | 75.5 / 71.4 | scene: location unconfirmed |
 
 </details>
 <!-- BENCH_TABLE_END -->

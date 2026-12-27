@@ -1897,7 +1897,6 @@ site coop main 9bcfe0 94000130 @host:1930   # bl 0x9bd4a0 -> +0x1930: SoundInsta
 site coop main 289e0f8 97847cea @host:1930   # bl 0x9bd4a0 -> +0x1930: the same, on emitter reassign
 site coop main 289e134 97847cdb @host:1930   # bl 0x9bd4a0 -> +0x1930: the same, on pool clear
 site coop main 966654 f940754d @host:1940   # ldr x13, [x10, #0xe8] -> +0x1940: a listed child without its sound ends the walk
-site coop main 1f4f120 f9401808 @host:1950   # ldr x8, [x0, #0x30] -> +0x1950: a body whose last part has no rigid body takes the early way out in states 1, 2, 6
 site coop main 197f50 aa0103f6 @host:1960   # mov x22, x1 -> +0x1960: a rigid body's new shape whose memory was given back is none (coop_hooks.c body_shape_read)
 site coop main 7c4d10 9400015a @host:18b0   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
 site coop main 2b4f034 9771d891 @host:18b0   # bl 0x7c5278 -> +0x18b0: something hit something: its spark and its sound
@@ -2051,3 +2050,10 @@ site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800
 # Lens flare strength on 1.4.3 (see patches-v121.txt): the same start value of an element's brightness.
 set lens_flare TOTK_LENS_FLARE_SET 0
 site lens_flare main 13bdf0 52a7f008 @load:w8+108   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]
+
+# A crash when a multi-part ragdoll body (such as Link hitting spikes at high speed) reaches states 1, 2 or 6 without a
+# rigid body on its last part (this+0x38), as in patches-v121.txt. Mask the state test in main+0x1f4f0e8 with
+# (this+0x38 != 0) so the following b.eq skips the block to 0x1f4f4b8 whenever this+0x38 is null, avoiding the unchecked
+# position query (main+0x29a8f60) reading 0x60. x8 and x9 are dead on both paths after tst w8, w9.
+set bodyparts TOTK_BODY_PARTS_GUARD 1
+site bodyparts main 1f4f2f4 6a09011f 0a090108 f9401e69 dac01129 d346fd29 d1000529 6a09011f   # tst w8, w9 -> and w8, w8, w9; ldr x9, [x19, #0x38]; clz x9, x9; lsr x9, x9, #6; sub x9, x9, #1; tst w8, w9
