@@ -16,3 +16,4 @@ typedef struct { uint64_t key, actor; int whose, moves; } CoopMoving;
 int coop_moves_list(CoopMoving *out, int most);      // all of it, for the tests
 void coop_moves_died(uint64_t actor, int reason);    // the game's death request, any reason
 void coop_moves_made(uint64_t actor);            // any thread: the game made an actor
+void coop_moves_left(void);                      // the connection ended: drop stale remote follows

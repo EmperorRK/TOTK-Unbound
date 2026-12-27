@@ -19,6 +19,7 @@ const Foe *coop_foes_here(int *n);               // the game thread: as of the l
 int coop_foe_owner(uint64_t place, const float pos[3]);   // the player whose game runs that one of the map, -1 not settled yet
 int coop_foe_shared(uint64_t actor);             // this game's own and near somebody else
 uint64_t coop_foe_copy(uint64_t id);             // the copy here of what is `id` in its own game, 0 none
+uint64_t coop_foe_copy_id(uint64_t actor);       // the owner's id for a local copy actor, 0 none
 int coop_foe_from(uint64_t id);                  // whose
 
 int coop_hands_of(uint64_t who, uint64_t *out, int most);   // what an enemy, or Link, has in its hands

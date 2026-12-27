@@ -142,9 +142,11 @@ static void bones_text(char *out, const PoseBone *b, int n, WholeBones *whole, u
 static int bones_from(const char *text, PoseBone *b, int n, PoseHeard *heard, int part) {
     if (*text != '*') {
         if (bytes64(text, (uint8_t *)b, (size_t)n * sizeof *b) != (size_t)n * sizeof *b) return 0;
+        int id = bones_id(b, n);
+        for (int i = 0; i < 2; i++) if (heard->last[part][i].bones == n && heard->last[part][i].id == id) return 1;   // they come both ways (coop_fast.h)
         WholeBones *w = &heard->last[part][heard->next[part]];
         heard->next[part] ^= 1;
-        memcpy(w->bone, b, (size_t)n * sizeof *b), w->bones = n, w->id = bones_id(b, n);
+        memcpy(w->bone, b, (size_t)n * sizeof *b), w->bones = n, w->id = (uint16_t)id;
         return 1;
     }
     uint8_t buf[PACKED_MOST];
@@ -198,8 +200,10 @@ size_t pose_write(char *out, size_t cap, int id, const Pose *p, PoseSent *sent, 
     put(&o, "\t");
     if (p->rescue) put(&o, "R%08x", p->down);
     put(&o, "\t");
-    if (p->rescue && !id && (p->approval[0] | p->approval[1] | p->approval[2] | p->approval[3]))
-        for (int i = 0; i < 4; i++) put(&o, "%08x", p->approval[i]);
+    unsigned any = 0;
+    for (int i = 0; i < 8; i++) any |= p->approval[i];
+    if (p->rescue && !id && any)
+        for (int i = 0; i < 8; i++) put(&o, "%08x", p->approval[i]);
     put(&o, "\t%s\t", bones[POSE_LINK]);
     const PoseGear *g = &p->gear;
     if (g->known)
@@ -305,7 +309,7 @@ int pose_read(char *line, Pose *p, PoseHeard *heard) {
     p->stamina = stamina >= 1000 && stamina <= 3000 ? stamina : 0;
     if (*f[9] == 'R' && only(f[9] + 1, kHex, 8)) {
         p->rescue = 1, p->down = (unsigned)strtoul(f[9] + 1, NULL, 16);
-        for (int i = 0; i < 4 && only(f[10] + 8 * i, kHex, 32u - 8u * (unsigned)i); i++) {
+        for (int i = 0; i < 8 && only(f[10] + 8 * i, kHex, 64u - 8u * (unsigned)i); i++) {
             char one[9] = "";
             memcpy(one, f[10] + 8 * i, 8);
             p->approval[i] = (unsigned)strtoul(one, NULL, 16);

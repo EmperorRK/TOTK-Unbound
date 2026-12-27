@@ -49,6 +49,9 @@ int main(void) {
     // items: two authors may use the same number
     put("i o 1 7 a\ni o 2 7 b\ni o 1 7 c\ni t 1 7\ni o 1 7 d\n");
     IS("i o 1 7 c\ni o 2 7 b\ni t 1 7\ni o 1 7 d\n");
+    // mimic animation state coalesces per author and key
+    put("i m 1 a0 0 1 2 3 0 0 0 1 1 2.0 -1 0 1\ni m 2 a0 0 1 2 3 0 0 0 1 1 2.0 -1 0 1\ni m 1 a0 0 1 2 3 0 0 0 1 1 5.0 -1 0 1\n");
+    IS("i m 1 a0 0 1 2 3 0 0 0 1 1 5.0 -1 0 1\ni m 2 a0 0 1 2 3 0 0 0 1 1 2.0 -1 0 1\n");
 
     // ten minutes of sixty enemies on a connection that takes nothing: each waits once, and every event is still there
     char line[256];

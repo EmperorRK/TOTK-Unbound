@@ -229,6 +229,8 @@ extern "C" void coop_menu_tab(float scale) {
         if (port < 1 || port > 65535) port = 5578;
         opt_number_entry("TOTK_COOP_PORT", "TOTK_COOP_PORT", UI_MENU_COOP_PORT, UI_MENU_COOP_PORT_DESC, 1, 65535, port, "%d");
     }
+    opt_slider("TOTK_COOP_PLAYER_LIMIT", UI_MENU_COOP_LIMIT, 2, 8, UI_MENU_COOP_LIMIT_DESC, 1, "%.0f");
+    opt_slider("TOTK_COOP_FAR_AREAS", UI_MENU_COOP_FAR_AREAS, 0, 3, UI_MENU_COOP_FAR_AREAS_DESC, 1, "%.0f");
     {
         const char *pw = cfg_get("TOTK_COOP_PASSWORD");
         bool has_pw = pw && *pw;
@@ -362,7 +364,7 @@ extern "C" void coop_menu_players(float scale) {
     CoopTag roster[COOP_PLAYERS];
     int n = coop_player_tags(roster, COOP_PLAYERS);
     if (!n) opt_text(UI_MENU_COOP_NOBODY);
-    static float volume[COOP_PLAYERS] = {100,100,100,100,100};
+    static float volume[COOP_PLAYERS] = {100,100,100,100,100,100,100,100,100};
     static bool mute[COOP_PLAYERS];
     for (int j = 0; j < n; j++) {
         int id = roster[j].id;

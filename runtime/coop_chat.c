@@ -123,7 +123,7 @@ void coop_chat_set_channel(char to) {
 // The private key goes through the others one by one, and then back to everyone.
 static char next_private(char now) {
     CoopTag tags[COOP_PLAYERS];
-    int n = coop_player_tags(tags, COOP_PLAYERS), after = now >= '0' && now <= '4' ? now - '0' : -1, next = COOP_PLAYERS;
+    int n = coop_player_tags(tags, COOP_PLAYERS), after = now >= '0' && now < '0' + COOP_PLAYERS ? now - '0' : -1, next = COOP_PLAYERS;
     for (int i = 0; i < n; i++)
         if (tags[i].id > after && tags[i].id < next) next = tags[i].id;
     return next < COOP_PLAYERS ? (char)('0' + next) : CHAT_ALL;
@@ -165,7 +165,7 @@ void coop_chat_send(const char *msg) {
     plat_mutex_unlock(&lk);
 }
 void coop_chat_receive(const char *line) {
-    if (strlen(line) < 4 || line[1] < '0' || line[1] > '4') return;
+    if (strlen(line) < 4 || line[1] < '0' || line[1] >= '0' + COOP_PLAYERS) return;
     int id = line[1] - '0', near;
     char to = line[2], name[COOP_NAME], who[COOP_NAME + 16];
     if (to != CHAT_ALL && (*line == '%' || (to != CHAT_LOCAL && to != CHAT_TEAM && to != '0' + coop_self()))) return;
@@ -263,7 +263,7 @@ static int device_channels(SDL_AudioDeviceID id) {
     if (!id || !SDL_GetAudioDeviceFormat(id, &spec, &frames) || spec.channels < 1 || spec.channels > 8) return 1;
     return spec.channels;
 }
-static float gain[COOP_PLAYERS] = {1,1,1,1,1}, peak;
+static float gain[COOP_PLAYERS] = {1,1,1,1,1,1,1,1,1}, peak;
 static uint64_t speaking[COOP_PLAYERS], monitor_end;
 void coop_monitor(int active) { monitor_end = active ? plat_now_ms() + 15000 : 0; }
 float coop_peak(void) { return monitor_end ? peak : -1; }
@@ -391,7 +391,7 @@ int coop_chat_frame(CoopChat *view) {
     if (coop_chat_channel() == CHAT_TEAM && !team()) coop_chat_set_channel(CHAT_ALL);   // left the team
     char to = coop_chat_channel(), to_name[COOP_NAME] = "";
     int near_them;
-    if (to >= '0' && to <= '4') name_of(to - '0', to_name, &near_them);
+    if (to >= '0' && to < '0' + COOP_PLAYERS) name_of(to - '0', to_name, &near_them);
     int enabled = online && players > 1 && cfg_bool("TOTK_COOP_VOICE");
     static SDL_AudioDeviceID input, output;
     static int input_channels = 1;

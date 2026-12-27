@@ -131,7 +131,7 @@ static inline int coop_poll_rw(coop_sock s, int want_write, int ms) {   // one s
 // A player's connection. The system holds only a little of what is sent, so on a slow connection the newest positions are
 // chosen late instead of queueing behind old ones. Winsock takes a whole send, however large, whenever its buffer has any
 // room: hence the small pieces.
-enum { COOP_SEND_CHUNK = 8192, COOP_SEND_BUFFER = 32768 };
+enum { COOP_CONNECT_MS = 5000, COOP_SEND_CHUNK = 8192, COOP_SEND_BUFFER = 32768 };
 static inline void coop_sock_session(coop_sock s) {
     coop_sockopt_int(s, IPPROTO_TCP, TCP_NODELAY, 1);
     coop_sockopt_int(s, SOL_SOCKET, SO_SNDBUF, COOP_SEND_BUFFER);
@@ -168,6 +168,34 @@ static inline coop_sock coop_listen_tcp(int port, int this_computer_only) {
     coop_sock_close(s);
     return COOP_SOCK_BAD;
 }
+// Datagrams on port (0: any), from this computer only or from everyone; COOP_SOCK_BAD when it cannot. Reading does not block.
+static inline coop_sock coop_listen_udp(int port, int this_computer_only) {
+    struct sockaddr_in a = coop_ipv4(this_computer_only ? INADDR_LOOPBACK : INADDR_ANY, port);
+    coop_sock s = coop_net_init() ? socket(AF_INET, SOCK_DGRAM, 0) : COOP_SOCK_BAD;
+    if (!coop_sock_ok(s)) return s;
+#ifdef _WIN32   // without it a datagram nobody was there for makes the next read fail (SIO_UDP_CONNRESET)
+    BOOL no = FALSE;
+    DWORD got;
+    WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &no, sizeof no, NULL, 0, &got, NULL, NULL);
+#endif
+    coop_sockopt_int(s, SOL_SOCKET, SO_RCVBUF, 1 << 18);
+    coop_nonblocking(s);
+    if (!bind(s, (struct sockaddr *)&a, sizeof a)) return s;
+    coop_sock_close(s);
+    return COOP_SOCK_BAD;
+}
+// As connect, but gives up after ms: to a computer that is gone the system alone tries for 20 s. The socket does not block then.
+static inline int coop_connect_within(coop_sock s, const struct sockaddr *to, socklen_t n, int ms) {   // 1: connected
+    coop_nonblocking(s);
+    if (!connect(s, to, n)) return 1;
+#ifndef _WIN32
+    if (errno != EINPROGRESS) return 0;
+#endif
+    if (!(coop_poll_rw(s, 1, ms) & 2)) return 0;
+    int why = 0;
+    socklen_t k = sizeof why;
+    return !getsockopt(s, SOL_SOCKET, SO_ERROR, (char *)&why, &k) && !why;
+}
 // Connects to an IPv4 address or a host name; COOP_SOCK_BAD when that fails now. *hopeless: it never will (no such name).
 static inline coop_sock coop_connect_tcp(const char *host, int port, int *hopeless) {
     struct addrinfo want = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *found = NULL;
@@ -179,7 +207,7 @@ static inline coop_sock coop_connect_tcp(const char *host, int port, int *hopele
     coop_sock s = COOP_SOCK_BAD;
     for (struct addrinfo *a = found; a && !coop_sock_ok(s); a = a->ai_next) {
         s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-        if (coop_sock_ok(s) && connect(s, a->ai_addr, (socklen_t)a->ai_addrlen)) coop_sock_close(s), s = COOP_SOCK_BAD;
+        if (coop_sock_ok(s) && !coop_connect_within(s, a->ai_addr, (socklen_t)a->ai_addrlen, COOP_CONNECT_MS)) coop_sock_close(s), s = COOP_SOCK_BAD;
     }
     freeaddrinfo(found);
     return s;
@@ -215,7 +243,8 @@ static inline int coop_tcp_info(coop_sock s, CoopTcp *out) {
 }
 
 // One connection's traffic since it began, for the connection details (coop_link.c).
-typedef struct CoopFlow_ { uint64_t sent, received; unsigned waiting, replaced, voice; CoopTcp tcp; } CoopFlow;
+// fast: poses and voice have their own way (coop_fast.h), lost: of a hundred of this side's datagrams.
+typedef struct CoopFlow_ { uint64_t sent, received; unsigned waiting, replaced, voice; CoopTcp tcp; int fast; unsigned lost; } CoopFlow;
 
 // Takes the complete ping lines ("?" or "=" and 8 hex digits) out of b[0..*n), so they are answered before the lines around
 // them: those may wait for the game. Each goes to probe[] with a 0 at its end; returns how many.

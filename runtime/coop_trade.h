@@ -54,7 +54,7 @@ static inline int trade_txid_valid(unsigned txid) { return txid != 0; }
 // Validates bounds and rejects trailing fields. O carries qty and item.
 static inline int trade_parse(const char *s, int from, int *target, char *op, unsigned *txid, int *qty,
                               char item[TRADE_NAME]) {
-    if (!s || !*s || from < 0 || from > 4 || strlen(s) < 6 || s[0] != 'T' || s[1] < '0' || s[1] > '4' ||
+    if (!s || !*s || from < 0 || from > 8 || strlen(s) < 6 || s[0] != 'T' || s[1] < '0' || s[1] > '8' ||
         s[2] != ' ')
         return 0;
     int to = s[1] - '0';

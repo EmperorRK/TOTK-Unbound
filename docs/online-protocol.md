@@ -1,14 +1,14 @@
 # The co-op's lines
 
-What games and servers of a session say to each other, and what the room (`runtime/coop_relay.c`) does with it. The room runs in a hosting game, which is player 0 and has guests 1 to 3, or as the server program (`server/`), which has players 1 to 4 and keeps a world (`runtime/coop_world.c`).
+What games and servers of a session say to each other, and what the room (`runtime/coop_relay.c`) does with it. The room runs in a hosting game, which is player 0 and has guests 1 to 7, or as the server program (`server/`), which has players 1 to 8 and keeps a world (`runtime/coop_world.c`).
 
-A connection is TCP. Everything on it is lines of at most 8189 bytes that end in a newline; a tab is the only control character. The first character is the line's type. A type the room does not know is not passed on.
+A connection is TCP, with [datagrams](#datagrams) beside it where they get through. Everything on it is lines of at most 8189 bytes that end in a newline; a tab is the only control character. The first character is the line's type. A type the room does not know is not passed on.
 
 ## Coming in
 
-1. The room says `I <number> - v11`: the player's number. When all places are taken it says `X full` and ends the connection.
-2. The game says `~proto 11 m=<mods> p=<password>` within five seconds. `mods` is a hash of the enabled mods. `password` is the FNV-1a 64 of `totk-coop-pw:` and the password, in hex, or 0.
-3. The room refuses with `X version 11`, `X password` or `X mods <hash it wants>`, or lets the player in. Only then does the player get other players' lines, and they get theirs.
+1. The room says `I <number> - v12`: the player's number. How many may play is the host's to set (`coop_player_limit`, `--players`: 2 to 8, 4 by default, the host's own player counted). When all places are taken it says `X full` and ends the connection.
+2. The game says `~proto 12 m=<mods> p=<password>` within five seconds. `mods` is a hash of the enabled mods. `password` is the FNV-1a 64 of `totk-coop-pw:` and the password, in hex, or 0.
+3. The room refuses with `X version 12`, `X password` or `X mods <hash it wants>`, or lets the player in. Only then does the player get other players' lines, and they get theirs.
 
 The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off. The password hash keeps strangers out of a room; it is not encryption, and neither is anything else here.
 
@@ -22,9 +22,18 @@ Everyone in a session has the same version (`COOP_PROTO`). Raise it when an olde
 | --- | --- |
 | `c <player> <moons> <rests> <players>` | whose clock and weather count (-1: nobody's), its Blood Moons and rests so far, how many play. After every arrival and departure. |
 | `~world <id>` | a server's world, 8 hex digits, before the world itself. A reset gives a new one. |
-| `G?` | a server to its first player: send all your progress. It ends in `G!`. |
+| `~host <player> <address> <port>` | in a player-hosted room: which guest has been there longest, and at what address and port. It opens the next room when the host is gone ([online.md](online.md), "When the host leaves"). |
+| `G?` | a server to its first player: send all your progress. It ends in `G!`. A game with Shared progress off answers `G-`, and the next player is asked. |
 | `a ...` | the areas where everyone plays alone (`runtime/coop_areas.c`). |
 | `?<8 hex digits>`, `=<the same>` | a ping and its answer. Both sides ask; at most 8 a second are answered, before the lines around them. |
+
+## Datagrams
+
+In TCP one lost packet holds up everything behind it. So poses (`P`) and voice (`@`), which are only worth something while they are new, also go by UDP (`runtime/coop_fast.h`), on the room's own port. Everything that happened stays with TCP.
+
+After letting a player in, the room says `u <16 hex digits>`: a random key for that player's datagrams. One without the right key gets no answer. A datagram is `tkf1`, then a byte each for its kind (0 a beat, 1 a line), the player, the part of the line and 0, then its number and the key, then the text, at most 1180 bytes. A line longer than that goes in up to three parts and counts only when all have come.
+
+Each side sends a beat four times a second with what it has received, so the other knows the round trip, the loss, and that datagrams come through. After two seconds without that, everything goes by TCP until they do again: a router or firewall that stops UDP costs nothing but smoothness. A side sends between 16 and 512 KB a second and lowers that when more than an eighth is lost or the round trip grows by 150 ms. What does not fit is left out, poses without bones first. Whole bones go both ways, since the changes after them count from them. A pose older than the newest one is dropped.
 
 ## From players
 
@@ -108,6 +117,7 @@ What a player lets go of, drops, throws or shoots is that player's (`runtime/coo
 | `i b <owner> <id> <actor> <x y z> <turn>` | the light a Bright Bloom seed left |
 | `i h`, `i f` | a hit that is another player's to feel; what was fused to a weapon or shield went off |
 | `i y <player> <kind> <x y z>` | a disguised Yiga gave himself away there (0 a traveler, 1 a heap of leaves): for everybody within 150 m he does (`runtime/coop_ambush.c`) |
+| `i m <player> <key> <place> <x y z> <qx qy qz qw> <sk_clip> <sk_frame> <mt_clip> <mt_frame> <active>` | ZGW chest mimic animation clip, frame and facing while a player triggers or is caught by one (`runtime/coop_mimic.c`) |
 
 ## The lines of broken things
 
@@ -152,7 +162,7 @@ while it stands. `<ms>` is the sender's clock, by which the copy is held a momen
 | 1, 2 | the player's number; when the pose is from, in ms of the sender's clock |
 | 3 to 6 | x, y, z; the rotation as a quaternion `x,y,z,w` |
 | 7, 8 | the animation and its frame `<name>:<frame>`; the most stamina |
-| 9, 10 | `R<8 hex digits>`: rescues are on, and the number of this fall. The hosting game's answers to players 1 to 4, left out while there are none |
+| 9, 10 | `R<8 hex digits>`: rescues are on, and the number of this fall. The hosting game's answers to players 1 to 8, 8 hex digits each, left out while there are none |
 | 11 | Link's 127 bones, or empty: every second pose has them |
 | 12 | `weapon,bow,shield,charge,arrow,device,device,energy,most energy`; 1 drawn, 2 put away, 3 thrown |
 | 13 | the horse: `name,colour,feet,nature,mane,reins,saddle,ridden,x,y,z,x,y,z,w,47,<bones>,<place on the saddle>,<hands on the reins>` |

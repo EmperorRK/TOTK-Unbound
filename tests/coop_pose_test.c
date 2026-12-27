@@ -53,7 +53,7 @@ int main(void) {
     static PoseSent sent;
     static PoseHeard heard;
     static char line[POSE_TEXT], copy[POSE_TEXT];
-    p = (Pose){.t = 1234567890123, .pos = {-1234.5f, 88.25f, 4000.125f}, .frame = 12.5f, .stamina = 2000, .rescue = 1, .down = 0xdeadbeef, .approval = {1, 0, 3, 0xffffffff},
+    p = (Pose){.t = 1234567890123, .pos = {-1234.5f, 88.25f, 4000.125f}, .frame = 12.5f, .stamina = 2000, .rescue = 1, .down = 0xdeadbeef, .approval = {1, 0, 3, 0xffffffff, 0, 6, 0, 0x80000008},
                .vitals = {13, 40, 1}, .teleport = 1, .net = {1, 0, 45, 3, 2, 0}, .fps = 60, .wait_kb = 3, .pass_ms = 7, .menu = 1, .level = POSE_LEVEL,
                .gear = {1, 1, 2, 0, 1, {1, 0}, 0.75f, {2500, 8000}}, .horse = {"GameRomHorse00L", {"Mane_1", "", "Saddle_1"}, 3, 2, 1, 1, 1, {1, 2, 3}, 2},
                .hung = "Weapon_L", .hang = {0.5f, -1}};

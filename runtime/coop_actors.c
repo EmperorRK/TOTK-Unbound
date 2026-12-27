@@ -97,7 +97,7 @@ static uint8_t *system_state(void) {
     return coop_object(s) ? (uint8_t *)(uintptr_t)(s + SYSTEM_STATE) : NULL;
 }
 enum { GATE_FREE, GATE_LINKS, GATE_LIST, GATE_WAIT_NS = 500000 };
-static int gate;
+static int gate, links_by_us;
 static int gate_take(int whose) {
     int free = GATE_FREE;
     return __atomic_compare_exchange_n(&gate, &free, whose, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
@@ -107,6 +107,7 @@ int coop_links_shut(int on) {
     __atomic_store_n(&gate, GATE_FREE, __ATOMIC_RELEASE);
     return 1;
 }
+int coop_links_by_us(void) { return __atomic_load_n(&links_by_us, __ATOMIC_ACQUIRE); }
 static int links_open(void) {
     uint8_t *state = system_state(), idle = STATE_IDLE;
     return state && __atomic_compare_exchange_n(state, &idle, STATE_ALL, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
@@ -117,14 +118,19 @@ int coop_links_open(void) {
         if (plat_now_ns() - began > GATE_WAIT_NS) return 0;
         plat_yield();
     }
+    __atomic_store_n(&links_by_us, 1, __ATOMIC_RELEASE);
     if (links_open()) return 1;
+    __atomic_store_n(&links_by_us, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&gate, GATE_FREE, __ATOMIC_RELEASE);
     return 0;
 }
 void coop_links_close(int opened) {
     uint8_t *state = opened ? system_state() : NULL, all = STATE_ALL;
     if (state) __atomic_compare_exchange_n(state, &all, STATE_IDLE, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
-    if (opened) __atomic_store_n(&gate, GATE_FREE, __ATOMIC_RELEASE);
+    if (opened) {
+        __atomic_store_n(&links_by_us, 0, __ATOMIC_RELEASE);
+        __atomic_store_n(&gate, GATE_FREE, __ATOMIC_RELEASE);
+    }
 }
 void coop_ref_set(CoopRef *r, uint64_t actor) {
     r->actor = r->data = 0;

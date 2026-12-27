@@ -70,7 +70,8 @@ enum { FLAGS = COOP_COUNT(kProgressOnce) + COOP_COUNT(kProgressSeeds) + COOP_COU
        SLICES = 16, SETTLE_MS = 2000, SLICE_MOST = 40, LOOK_MS = 1000, SCREENS_MS = 100,
        OFTEN = 6, OFTEN_MS = 60000,        // a flag that changes more often than this says so once a minute
        SAMPLE = 64, SAMPLE_LEAST = 4, EMPTY_MS = 60000,
-       CLASH_MS = 2000, MOVE_MS = 10000, MOVE_TRIES = 3, STEPS_A_FRAME = 32, TEXT_MOST = 8 << 20 };
+       CLASH_MS = 2000, MOVE_MS = 10000, MOVE_TRIES = 3, STEPS_A_FRAME = 4, SAY_SLICE = 2048,
+       TAKE_BUDGET_NS = 1500000, TEXT_MOST = 8 << 20 };
 
 #define TAKE_STEP 0x7001a43d9cull   // (book of quests, quest, step, without a banner, 1, also one that is refused in play)
 #define BOOK_OF_QUESTS 0x7003a59c40ull
@@ -87,9 +88,9 @@ static Flag flag[FLAGS];           // by hash
 static struct {
     int on, have, synced, free;
     unsigned seen;                 // of `connections`
-    int say_all;                   // the others need everything
+    int say_all, say_pos;          // the others need everything, sent in chunks so one frame never stalls
     int collecting;                // the session's values come in, until "G!"
-    int ndue, slice;
+    int ndue, slice, take_pos, look_phase;
     uint64_t take_at;
     uint64_t base[3];              // the game's flag tables when the addresses were looked up
     uint64_t link, settle_at, look_at;
@@ -123,8 +124,12 @@ __attribute__((format(printf, 1, 2))) static void say(const char *fmt, ...) {
     plat_mutex_unlock(&lock);
 }
 
+static int declined;   // a server asked for the progress this game does not share
 void coop_progress_line(const char *line) {
-    if (!S.on) return;
+    if (!S.on) {
+        if (!strcmp(line, "G?")) __atomic_store_n(&declined, 1, __ATOMIC_RELEASE);
+        return;
+    }
     if (*line == 'q') { coop_rewards_line(line); return; }
     plat_mutex_lock(&lock);
     add_text(&heard, line, strlen(line)), add_text(&heard, "\n", 1);
@@ -137,8 +142,13 @@ void coop_progress_connected(void) {
     plat_mutex_unlock(&lock);
     coop_rewards_connected();
 }
+void coop_progress_promote(void) {
+    plat_mutex_lock(&lock);
+    hosts = 1, connections++;
+    plat_mutex_unlock(&lock);
+}
 size_t coop_progress_lines(char *out, size_t cap) {
-    if (!S.on) return 0;
+    if (!S.on) return cap >= 3 && __atomic_exchange_n(&declined, 0, __ATOMIC_ACQ_REL) ? memcpy(out, "G-\n", 3), 3 : 0;
     plat_mutex_lock(&lock);
     size_t n = to_say.n < cap ? to_say.n : cap;
     if (n < to_say.n) while (n && to_say.text[n - 1] != '\n') n--;
@@ -266,16 +276,23 @@ static void settle_all(int joined) {   // against `theirs` of a join, or against
     rt_log("coop: progress: %s: %d flags to take over, %d to tell the others", joined ? "joined" : "a save was loaded", S.ndue, sent);
 }
 static void say_all(void) {
-    for (const Flag *f = flag; f < flag + FLAGS; f++)
+    int end = S.say_pos + SAY_SLICE;
+    if (end > FLAGS) end = FLAGS;
+    for (int i = S.say_pos; i < end; i++) {
+        const Flag *f = &flag[i];
         if (f->at && is_shared(f, f->known) && (f->rule >= FREE || f->known != beginning(f))) tell(f);
-    say("G!\n");
-    S.say_all = 0;
-    rt_log("coop: progress: all of it told");
+    }
+    S.say_pos = end;
+    if (S.say_pos >= FLAGS) {
+        say("G!\n");
+        S.say_all = 0, S.say_pos = 0;
+        rt_log("coop: progress: all of it told");
+    }
 }
 static void new_connection(int hosting) {
-    if (hosting) S.say_all = 1;
+    if (hosting) S.synced |= S.have, S.say_all = 1, S.say_pos = 0;   // a guest that hosts now may not have been through with the old host's
     else {
-        S.synced = 0, S.say_all = 0;
+        S.synced = 0, S.say_all = 0, S.say_pos = 0;
         for (Flag *f = flag; f < flag + FLAGS; f++) f->came = 0;
     }
     if (hosting) story_tell_all(), marks_tell_all();
@@ -284,7 +301,7 @@ static void caught_up(int first) {   // first: nobody was there before this game
     if (S.synced || hosts) return;
     if (first) {
         for (Flag *f = flag; f < flag + FLAGS; f++) if (f->at) f->known = read_here(f), f->moving = 0, set_due(f, 0);
-        S.say_all = 1;
+        S.say_all = 1, S.say_pos = 0;
     } else settle_all(1);
     S.synced = 1;
     story_tell_all(), marks_tell_all(), story_sword();
@@ -385,11 +402,15 @@ static void light_the_depths(Cpu *c) {   // the map of the Depths, and its darkn
 }
 static void take_over(Cpu *c, uint64_t now) {
     if (!S.ndue || now < S.take_at) return;
+    uint64_t deadline = plat_now_ns() + TAKE_BUDGET_NS;
     uint32_t inside = shrine_here();
     uint64_t book = coop_get64(BOOK_OF_QUESTS);
-    int gifts[GIFT_KINDS] = {0}, roots = 0, taken = 0, steps = 0;
+    int gifts[GIFT_KINDS] = {0}, roots = 0, taken = 0, steps = 0, checked = 0, cut = 0;
     Flag *moved[STEPS_A_FRAME];
-    for (Flag *f = flag; f < flag + FLAGS && S.ndue; f++) {
+    int pos = S.take_pos % FLAGS;
+    for (int i = 0; i < FLAGS && S.ndue; i++) {
+        Flag *f = &flag[pos];
+        pos = (pos + 1) % FLAGS;
         if (!f->due) continue;
         int32_t here = f->at ? read_here(f) : f->known;
         int further = f->rule <= MOST && is_shared(f, here) && stage(f, here) > stage(f, f->known);
@@ -406,12 +427,14 @@ static void take_over(Cpu *c, uint64_t now) {
         if (f->hash == SWORD_PULLED) story_sword();
         if (f->rule == STEP) moved[steps++] = f;
         if (taken <= 10) rt_log("coop: progress: %08x is %d now, as the others have it", f->hash, f->known);
+        if ((++checked & 31) == 0 && plat_now_ns() >= deadline) { cut = 1; break; }
     }
-    if (!taken) S.take_at = now + 500;   // what is left waits for something
+    S.take_pos = pos;
+    if (!taken && !cut) S.take_at = now + 500;   // what is left waits for something
     for (int i = 0; i < steps; i++) {
         uint32_t quest = kQuests[moved[i]->quest].quest, step = (uint32_t)moved[i]->known;
         moved[i]->moving = now + MOVE_MS;
-        rt_call(c, TAKE_STEP, 6, book, (uint64_t)quest, (uint64_t)step, (uint64_t)(steps > 3), (uint64_t)1, (uint64_t)1);
+        rt_call(c, TAKE_STEP, 6, book, (uint64_t)quest, (uint64_t)step, (uint64_t)(steps > 3 || S.ndue > 3), (uint64_t)1, (uint64_t)1);
         if (step == COMPLETE_STEP) coop_rewards_other(quest);
     }
     if (roots) light_the_depths(c);
@@ -439,14 +462,14 @@ void coop_progress_tick(Cpu *c) {
     if (!S.on || !link) return;
     uint32_t loads = fs_save_load_count();
     if (link != S.link || loads != S.loads) {   // the game reads a save's flags again a moment after Link is back
-        S.link = link, S.loads = loads, S.settle_at = now + SETTLE_MS, S.loaded = S.looked_loaded = 1;
+        S.link = link, S.loads = loads, S.settle_at = now + SETTLE_MS, S.loaded = S.looked_loaded = 1, S.look_phase = 0;
     }
     uint64_t base[3], size[3];
     int tables = game_flag_tables(base, size), same = tables && S.have && !memcmp(base, S.base, sizeof base);
     if (same && emptied()) {
         if (!S.empty_ms) S.empty_ms = now, S.empty_link = link, rt_log("coop: progress: the game empties its flags: a save is coming");
         // An older save has not all of the sample: once another Link is there it is what it is.
-        if (link == S.empty_link && now - S.empty_ms < EMPTY_MS) S.settle_at = now + SETTLE_MS, S.loaded = S.looked_loaded = 1;
+        if (link == S.empty_link && now - S.empty_ms < EMPTY_MS) S.settle_at = now + SETTLE_MS, S.loaded = S.looked_loaded = 1, S.look_phase = 0;   // all three looks hear of it
     } else S.empty_ms = 0;
     int settled = now >= S.settle_at;
     S.free = settled && nothing_open(now);
@@ -460,9 +483,11 @@ void coop_progress_tick(Cpu *c) {
     if (S.loaded || (S.samples < SAMPLE && now >= S.sample_at)) choose_sample(now), S.empty_ms = 0;
     S.loaded = 0;
     if (now >= S.look_at) {
-        S.look_at = now + LOOK_MS;
-        story_look(c, S.looked_loaded), marks_look(S.looked_loaded), tallies_look(S.looked_loaded);
-        S.looked_loaded = 0;
+        S.look_at = now + LOOK_MS / 3;
+        int phase = S.look_phase++ % 3;
+        if (phase == 0) story_look(c, S.looked_loaded);
+        else if (phase == 1) marks_look(S.looked_loaded);
+        else tallies_look(S.looked_loaded), S.looked_loaded = 0;
     }
     listen(now);
     if (!S.synced) return;

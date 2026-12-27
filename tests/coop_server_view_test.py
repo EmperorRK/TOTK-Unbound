@@ -19,7 +19,7 @@ def until(what, seconds=8, every=lambda: time.sleep(.05)):
 
 def join(port, password):
     s = socket.create_connection(('127.0.0.1', port), 5)
-    s.sendall(b'~proto 11 m=00000001' + (b' p=%016x' % password if password else b'') + b'\n')
+    s.sendall(b'~proto 12 m=00000001' + (b' p=%016x' % password if password else b'') + b'\n')
     return s
 
 

@@ -1,0 +1,124 @@
+// Servers: run a local totk-coop-server from the launcher and track saved rooms ("My servers").
+// Listed only for an install that has the server program, which is one made for online co-op.
+'use strict';
+Companion.page('servers', {
+  title: 'Servers', order: 3.8, hidden: true,
+  async render(c) {
+    const { h, get, post } = c;
+    const msg = h('p', null);
+    const say = (cls, text) => msg.replaceChildren(h('span', { class: cls }, text));
+    const localBox = h('div', { class: 'card' });
+    const listBox = h('div', { class: 'mcards' });
+
+    const sName = h('input', { value: 'My Co-op Server', placeholder: 'Server name', 'aria-label': 'Server name' });
+    const sPort = h('input', { type: 'number', value: '5578', min: 1, max: 65533, style: 'width:90px', 'aria-label': 'Port' });
+    const sLimit = h('input', { type: 'number', value: '4', min: 2, max: 8, style: 'width:70px', 'aria-label': 'Player limit' });
+    const sPass = h('input', { type: 'password', placeholder: 'Optional password', 'aria-label': 'Password' });
+
+    const addName = h('input', { placeholder: 'Nickname (optional)', 'aria-label': 'Server nickname' });
+    const addAddr = h('input', { placeholder: 'Invite link or host:port (e.g. 100.64.0.5:5578)', style: 'min-width:280px', 'aria-label': 'Server address' });
+
+    async function refresh() {
+      try {
+        const data = await get('/api/servers');
+        drawLocal(data);
+        drawList(data.servers || []);
+      } catch (e) { say('bad', e.message); }
+    }
+
+    function drawLocal(data) {
+      const l = data.local || {};
+      if (!data.available) {
+        localBox.replaceChildren(
+          h('h2', null, 'Run my own server'),
+          h('p', { class: 'dim' }, 'totk-coop-server is not in this install folder. Install an online co-op build to run a dedicated server here.'));
+        return;
+      }
+      if (l.running) {
+        const players = (l.status && l.status.players) || [];
+        const who = players.length ? players.map(p => p.name).join(', ') : 'Nobody connected yet';
+        const copyBtn = h('button', { onclick: async () => {
+          try { await navigator.clipboard.writeText(l.invite); say('ok', 'Invite link copied: ' + l.invite); }
+          catch (e) { say('bad', 'Copy failed: ' + e.message); }
+        } }, 'Copy invite');
+        const stopBtn = h('button', { onclick: async () => {
+          await post('/api/servers/stop');
+          say('dim', 'Server stopped and world saved.');
+          refresh();
+        } }, 'Stop server');
+        localBox.replaceChildren(
+          h('h2', null, 'Run my own server — Running'),
+          h('p', null, `${l.name} on port ${l.port} (up to ${l.players} players${l.has_password ? ', password set' : ''}).`),
+          h('p', { class: 'dim' }, `Online (${players.length}/${l.players}): ${who}`),
+          h('div', { class: 'row' }, h('code', null, l.invite), copyBtn, stopBtn));
+      } else {
+        const startBtn = h('button', { class: 'primary', onclick: async () => {
+          try {
+            await post('/api/servers/start', {
+              name: sName.value,
+              port: Number(sPort.value) || 5578,
+              players: Number(sLimit.value) || 4,
+              password: sPass.value,
+            });
+            say('ok', 'Server started.');
+            refresh();
+          } catch (e) { say('bad', e.message); }
+        } }, 'Start server');
+        localBox.replaceChildren(
+          h('h2', null, 'Run my own server'),
+          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Friends join at the address in the invite; use Tailscale or your home network, because the connection is not encrypted yet. Windows may ask to let the server through the firewall.'),
+          h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn));
+      }
+    }
+
+    function drawList(servers) {
+      if (!servers.length) {
+        listBox.replaceChildren(h('p', { class: 'dim' }, 'No saved servers yet. Paste an invite link or host:port above to keep a server here.'));
+        return;
+      }
+      listBox.replaceChildren(...servers.map(s => {
+        const p = s.probe || {};
+        const statusText = p.online
+          ? `Online · ${p.players.length}/${p.limit || '?'} players · ${p.ping_ms} ms`
+          : 'Offline or status port closed';
+        const names = p.online && p.players.length ? 'Playing: ' + p.players.map(x => x.name).join(', ') : '';
+        const useBtn = h('button', { class: 'primary', onclick: async () => {
+          try {
+            await post('/api/servers/use', { address: `${s.host}:${s.port}` });
+            say('ok', `Set game to join ${s.host}:${s.port}. Start the game from Play.`);
+          } catch (e) { say('bad', e.message); }
+        } }, 'Join in game');
+        const rmBtn = h('button', { onclick: async () => {
+          await post('/api/servers/remove', { id: s.id });
+          refresh();
+        } }, 'Remove');
+        return h('div', { class: 'mcard' },
+          h('b', null, s.name),
+          h('span', { class: 'dim' }, `${s.host}:${s.port}`),
+          h('span', { class: p.online ? 'ok' : 'dim' }, statusText),
+          names ? h('span', { class: 'dim' }, names) : null,
+          h('div', { class: 'row' }, useBtn, rmBtn));
+      }));
+    }
+
+    const addBtn = h('button', { class: 'primary', onclick: async () => {
+      try {
+        await post('/api/servers/add', { name: addName.value, address: addAddr.value });
+        addAddr.value = '';
+        addName.value = '';
+        say('ok', 'Server saved.');
+        refresh();
+      } catch (e) { say('bad', e.message); }
+    } }, 'Add server');
+
+    refresh();
+    return h('div', { class: 'wide' },
+      h('h1', null, 'Co-op Servers'),
+      msg,
+      localBox,
+      h('h2', null, 'My servers'),
+      h('div', { class: 'row' }, addAddr, addName, addBtn, h('button', { onclick: refresh }, 'Refresh')),
+      listBox);
+  },
+});
+Companion.get('/api/servers?probe=0').then(d => Companion.setHidden('servers', !d.available), () => {});

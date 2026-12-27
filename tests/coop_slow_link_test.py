@@ -18,7 +18,7 @@ def join(name):
     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32768)
     s.connect(('127.0.0.1', PORT))
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    s.sendall(b'~proto 11 m=73bcb694 p=0000000000000000\n')
+    s.sendall(b'~proto 12 m=73bcb694 p=0000000000000000\n')
     hello = s.recv(64)
     return s, int(hello.split()[1])
 
@@ -83,14 +83,18 @@ def main():
             ts = [threading.Thread(target=f, args=x, daemon=True) for f, x in
                   ((fast_send, ()), (slow_send, ()), (lines, (fast, 0, on_fast)), (lines, (slow, RATE, on_slow)))]
             for t in ts: t.start()
-            time.sleep(SECONDS + 3)      # 3 s for what still waits
+            time.sleep(SECONDS)
+            while sent[0] < 60 * SECONDS and time.monotonic() - t0 < 3 * SECONDS: time.sleep(.1)   # a busy PC sends slower
+            took = time.monotonic() - t0
+            time.sleep(3)                # for what still waits
             stop.set()
             gaps.append(time.monotonic() - last[0])
             for t in ts: t.join(3)
             fast.close(), slow.close()
             missing = sent[0] - len(set(got))
             tail = sorted(delay[len(delay) // 2:]) or [float('inf')]
-            print(f'lines sent {sent[0]}, missing at the slow player {missing}, in order {got == sorted(got)}')
+            print(f'lines sent {sent[0]}, missing at the slow player {missing}, in order {got == sorted(got)}, '
+                  f'last one there {max(got, default=-1)}, sent in {took:.1f} s')
             print(f'poses at the slow player {len(delay)}, typical delay {tail[len(tail) // 2]:.2f} s, worst {tail[-1]:.2f} s')
             first = [d for t, d in enemy if 4 < t < 10] or [float('inf')]
             late = [d for t, d in enemy if SECONDS - 5 < t < SECONDS] or [float('inf')]

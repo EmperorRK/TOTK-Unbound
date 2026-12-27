@@ -11,7 +11,7 @@
 #include <string.h>
 
 enum { COOP_OUTQ_LIMIT = 1 << 20, COOP_OUTQ_ARENA = 3 << 19, COOP_OUTQ_ENTS = 8192, COOP_OUTQ_MAP = 4096,
-       COOP_OUTQ_POSES = 5, COOP_OUTQ_LINE = 8192, COOP_OUTQ_TAKE = 6 * COOP_OUTQ_LINE, COOP_OUTQ_VOICE = 32768 };   // voice behind more than this would only play late
+       COOP_OUTQ_POSES = 9, COOP_OUTQ_LINE = 8192, COOP_OUTQ_TAKE = 6 * COOP_OUTQ_LINE, COOP_OUTQ_VOICE = 32768 };   // voice behind more than this would only play late
 
 typedef struct { uint32_t off, len; uint8_t state; } CoopOutEnt;
 typedef struct {
@@ -86,9 +86,9 @@ static inline uint64_t coop_outq_key_(CoopOutq *q, const char *s, size_t n) {
         h = coop_outq_hash_(coop_outq_hash_(h, f2, l2 + 1), nm, l3);
         break;
     }
-    case 'i': {                                                       // an item lying (o) or flying (w): author, id
+    case 'i': {                                                       // an item lying (o), flying (w), or mimic animation (m): author, id
         const char *f2 = coop_outq_field_(s, n, 2, &l2), *f3 = coop_outq_field_(s, n, 3, &l4);
-        if (l1 != 1 || (*f1 != 'o' && *f1 != 'w') || !f2 || !f3) return 0;
+        if (l1 != 1 || (*f1 != 'o' && *f1 != 'w' && *f1 != 'm') || !f2 || !f3) return 0;
         h = coop_outq_hash_(h, f2, l2 + 1), f1 = f3, l1 = l4;
         break;
     }

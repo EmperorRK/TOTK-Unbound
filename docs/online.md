@@ -48,11 +48,31 @@ With another player connected, open F1 → Online → Players → Room chat, typ
 
 Both text and voice go to whoever you are talking to: everyone, players near you (within 60 m, on the same map), your team, or one player. `K` turns local chat on and off, and `P` goes through the other players one by one and back to everyone. `O` turns team chat on and off. Talk to on the Players page does the same. While you are not talking to everyone, a line on screen says who hears you. A private message or word is sent only to that player, and the hosting game or server passes it on. Change the keys under Controls → Keybinds (`coop_chat_key`, `coop_local_key`, `coop_private_key`, `coop_team_key`). The same page has gamepad combos, off by default: `coop_local_pad`, `coop_private_pad`, `coop_team_pad`, and `coop_quick_pad`, which opens a list of ready-made messages (up and down choose, A sends, B leaves). They act only while another player is in the room; otherwise the keys keep their normal binding.
 
-Voice chat defaults to off. Enable it on both PCs and hold Right Ctrl with the game focused and F1 closed to speak. Choose Microphone and Voice output in F1 → Online → Voice chat or leave each on the system default. Game audio stays separate. If a selected microphone disconnects, transmission stops until it returns or you choose another input. Text and voice use the existing room connection. Use a private network with trusted players. The relay does not encrypt these messages. A delay on the TCP connection can delay audio too.
+Voice chat defaults to off. Enable it on both PCs and hold Right Ctrl with the game focused and F1 closed to speak. Choose Microphone and Voice output in F1 → Online → Voice chat or leave each on the system default. Game audio stays separate. If a selected microphone disconnects, transmission stops until it returns or you choose another input. Text and voice use the existing room connection. Use a private network with trusted players. The relay does not encrypt these messages. Where voice cannot go by UDP, a delay on the TCP connection delays it too.
 
 F1 → Online → Connection shows connection health per guest on the host and for the server on each guest. One probe per second measures round-trip time (RTT), jitter (smoothed changes in RTT) and the age of the last reply. Warnings begin at 150 ms RTT, 40 ms jitter or three seconds without a reply after measurement starts. An older endpoint may never reply. These readings include game and relay delays and cannot measure packet loss directly.
 
 Remote pose interpolation uses a bounded adaptive delay: it starts at 90 ms, drains toward 65 ms when arrival timing is steady and grows up to 160 ms during bursts. Fast travel and long gaps reset it to 90 ms. All peer timelines (actors, tags, mounts, gliders) use the same delay. The 200 ms extrapolation limit is unchanged.
+
+### Movement and voice by UDP
+
+Poses and voice go by UDP beside the TCP connection, on the same port, so a lost packet costs one pose instead of holding up all that follow. On a line with 3 % loss and a round trip of 140 ms, in the test, movement was about 0.1 s old instead of 0.85 s. The host's firewall (and a forwarded port, without Tailscale) has to let UDP through on `coop_port`; Tailscale does. When it does not get through, everything goes by TCP as before. The connection report and its csv say which way was used and how much was lost. `TOTK_COOP_TCP_ONLY=1` turns UDP off, for comparing.
+
+### How many can play
+
+`coop_player_limit` (the Player limit row in F1 → Online → Connection) is how many can play in a room this game hosts, the host included: 4 by default, 2 to 8. The server program has `--players`. Two to four is recommended, five and six are experimental, seven and eight very experimental: neither has been played yet with that many people. The host sends everyone's movement to everyone else, so its upload grows roughly with the square of the players. Upload to have free: 2 Mbit/s for 2 players, 4 for 3, 8 for 4, 12 for 5, 16 for 6, 24 for 7, 32 for 8. A guest needs little upload, whatever the limit.
+
+More players also cost every game: each one nearby is a dressed figure to draw and animate. The world is kept loaded around at most `coop_far_areas` friends who are away from you (default `3`, `0` to `3` in F1 → Online → Connection), choosing the nearest ones; whoever is farther has a name and a map marker, and their fights are not shown until they come nearer. Lowering `coop_far_areas` to `1` or `0` saves memory and streaming stutters on heavier setups (such as a 4K texture pack or 5–8 players). The memory needed is the same with four players and with eight.
+
+### When the host leaves
+
+A room that a player hosts goes on without its host. The guest that has been there longest opens it again on the same port number, with its own progress, and the others join there by themselves. Nobody has to do anything. In the tests without the game this took about 11 seconds.
+
+- One guest whose own connection fails does not start a second room: the longest-standing guest opens one only when the host has been gone for 10 seconds and another guest, who lost the host too, comes to its door. With two players there is nobody to come, so the guest keeps trying the old host.
+- The others have to reach the new host: its firewall must let `coop_port` through, TCP and UDP. With Tailscale or on one home network that is the same as for any host. Until then everyone keeps trying both, the old host too.
+- So that they can find it, every guest is told that one guest's address. A room on a server program (`server/`) never moves and tells no addresses.
+- A host that comes back starts a room of its own. To play with the others again it has to join the new host.
+- `TOTK_COOP_NO_HANDOVER=1` turns it off, for tests.
 
 ### Slow connections
 

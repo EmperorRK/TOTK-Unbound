@@ -29,11 +29,11 @@ WEB = Path(__file__).resolve().parent / 'web'
 IDLE_EXIT = 20
 FIRST_WINDOW = 90
 TITLE = 'TotK Companion'
-PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds')
+PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers')   # each registers its calls with @route when imported
 
 
 def version():
@@ -120,6 +120,9 @@ class App:
         now = time.monotonic()
         if self.closing:
             return True
+        server = self.data.get('coop_server')   # api_servers.py: friends play on it, and it ends with this process
+        if server and server.poll() is None:
+            return False
         with self.lock:
             if self.clients:
                 return False

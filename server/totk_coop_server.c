@@ -8,7 +8,7 @@
 #include <signal.h>
 #endif
 
-enum { PORT = 5578, PLAYERS = 4, MOST_DAMAGE = 1000000 };
+enum { PORT = 5578, PLAYERS = 4, PLAYERS_MOST = 8, MOST_DAMAGE = 1000000 };
 static volatile int ended;   // the world is saved
 
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -44,11 +44,11 @@ static COOP_THREAD read_orders(void *unused) {
 }
 
 int main(int argc, char **argv) {
-    const char *port = getenv("TOTK_COOP_SERVER_PORT"), *status = NULL, *control = NULL;
+    const char *port = getenv("TOTK_COOP_SERVER_PORT"), *status = NULL, *control = NULL, *players = getenv("TOTK_COOP_PLAYER_LIMIT");
     const char *state = getenv("STATE_DIRECTORY"), *password = getenv("TOTK_COOP_PASSWORD"), *mods = getenv("TOTK_COOP_MODS_HASH");
     int local_only = 0, orders = 0;
     const struct { const char *name, **value; int *on; } option[] = {
-        {"--port", &port, 0}, {"--status-port", &status, 0}, {"--control-port", &control, 0}, {"--state-dir", &state, 0},
+        {"--port", &port, 0}, {"--players", &players, 0}, {"--status-port", &status, 0}, {"--control-port", &control, 0}, {"--state-dir", &state, 0},
         {"--password", &password, 0}, {"--mods-hash", &mods, 0}, {"--local-only", 0, &local_only}, {"--stdin-control", 0, &orders}};
     enum { OPTIONS = sizeof option / sizeof *option };
     for (int i = 1; i < argc; i++) {
@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
         if (k < OPTIONS && option[k].on) *option[k].on = 1;
         else if (k < OPTIONS && i + 1 < argc) *option[k].value = argv[++i];
         else {
-            fprintf(stderr, "usage: totk-coop-server [--port N] [--status-port N] [--control-port N] [--state-dir DIR] [--password PW]\n"
+            fprintf(stderr, "usage: totk-coop-server [--port N] [--players 2-8] [--status-port N] [--control-port N] [--state-dir DIR] [--password PW]\n"
                             "                        [--mods-hash HEX|any] [--local-only] [--stdin-control] [--version]\n");
             return 2;
         }
@@ -67,6 +67,9 @@ int main(int argc, char **argv) {
     int s = local_only ? 0 : status ? atoi(status) : p + 1;
     int c = local_only ? 0 : control ? atoi(control) : s ? s + 1 : 0;
     if (p < 1 || p > 65535 || s < 0 || s > 65535 || c < 0 || c > 65535) { fprintf(stderr, "a port is a number from 1 to 65535\n"); return 2; }
+
+    int most = players && *players ? atoi(players) : PLAYERS;
+    if (most < 2 || most > PLAYERS_MOST) { fprintf(stderr, "--players is a number from 2 to %d\n", PLAYERS_MOST); return 2; }
 
     char folder[480] = "", areas[512];
 #ifdef _WIN32
@@ -78,10 +81,10 @@ int main(int argc, char **argv) {
 #endif
     snprintf(areas, sizeof areas, "%s/solo-areas.txt", folder);
     if (orders && !coop_thread_start(read_orders, NULL)) { say("coop server: no thread for stdin"); return 1; }
-    say("coop server: co-op version %d, port %d, up to %d players; password %s, mods %s", COOP_PROTO, p, PLAYERS, password && *password ? "set" : "none",
+    say("coop server: co-op version %d, port %d, up to %d players; password %s, mods %s", COOP_PROTO, p, most, password && *password ? "set" : "none",
         mods && *mods ? mods : "as the first player's");
     if (!*folder) say("coop server: no --state-dir: the world ends with the server");
-    int ok = relay_run(&(RelayOptions){.hooks = {.log = say}, .port = p, .local_only = local_only, .first_id = 1, .players = PLAYERS,
+    int ok = relay_run(&(RelayOptions){.hooks = {.log = say}, .port = p, .local_only = local_only, .first_id = 1, .players = most,
                                        .most_damage = MOST_DAMAGE, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
                                        .state_dir = *folder ? folder : NULL, .status_port = s, .control_port = c});
     say(ok ? "coop server: stopped" : "coop server: cannot listen on port %d", p);

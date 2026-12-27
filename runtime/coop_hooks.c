@@ -21,6 +21,7 @@
 #include "coop_figures.h"
 #include "coop_game.h"
 #include "coop_glue.h"
+#include "coop_ground.h"
 #include "coop_hooked.h"
 #include "coop_known.h"
 #include "coop_menus.h"
@@ -32,6 +33,8 @@
 #include "coop_weather.h"
 #include "cpu.h"
 #include "host.h"
+#include "memory.h"
+#include "platform/platform.h"
 
 #if __has_include("patches.h")
 #include "patches.h"
@@ -206,6 +209,7 @@ static void glider(Cpu *c, int open) {
 static void glider_opens(Cpu *c) { glider(c, 1); }
 static void glider_closes(Cpu *c) { glider(c, 0); }
 static void pouch_worn(Cpu *c) { if (coop_figure_player(node_actor(X(0))) < 0) go_on(c, 0x2791ee0); }   // a figure wears its own player's
+static void figure_static_equip(Cpu *c) { if (coop_figure_player(X(0)) >= 0) { X(0) = 0; return; } go_on(c, 0x0cbffa0); }   // ZGW's PouchPlayer slime head must not dress a figure
 // The animations of one actor come from up to 32 files, each with the skeleton it was made for where the bones are to be fitted. A
 // cutscene's own animations have none: they are made for Link. When Link is drawn as somebody else, they get his other files' one.
 static void animations_joined(Cpu *c) {
@@ -387,6 +391,84 @@ static void awaited_actors(Cpu *c) {   // coop_actors.c coop_links_open
     as_was(c, 0x753590);
     coop_links_shut(0);
 }
+// ActorLink::getActor (main+0x1b0950) rejects ACTOR_SYSTEM state 4, which coop_links_open temporarily writes on the render thread
+// while the game's real state is 0 (IDLE). Masking our own STATE_ALL back to 0 prevents EventMgr::calc (main+0x96bb7c) from
+// resolving an actor to NULL and crashing in main+0x2b3bd18 when starting dialogue or events.
+static void link_state_read(Cpu *c) {
+    uint32_t v = LD32(X(10) + 0x424);
+    if ((v & 0xff) == 4 && coop_links_by_us()) v &= ~0xffu;
+    X(10) = v;
+}
+// Unlinking a finished SoundInstance from emitter+0x1b8 (main+0x9bd4a0) does not lock emitter+0x1d0, while starting a sound
+// (main+0x965e54, main+0x9665a4) locks emitter+0x1d0 to add or walk that list. Emitting remote sounds on the present thread
+// (coop_effects.c) can race with audio-thread teardown and leave main+0x9665a4 walking a moved node; hold emitter+0x1d0 here.
+static void sound_emitter_unlink(Cpu *c) {
+    uint64_t em = X(0), inst = X(1);
+    if (!em || !inst) return;
+    rt_call(c, GAME(0x2bb7a60), 1, em + 0x1d0);
+    rt_call(c, GAME(0x9bd4a0), 2, em, inst);
+    rt_call(c, GAME(0x2bb7a70), 1, em + 0x1d0);
+}
+// Starting a sound (main+0x9665a4) first walks emitter+0x1b8 for a child already playing the same sound: x10 is the child, x9 the
+// offset of its list node, x12 the list's head less that offset, and the child's sound is at +0xe8. Twice (sessions of 2026-12-25
+// 23:08 and 2026-12-26 01:04) a co-op sound on a figure met a child on that list with no sound at +0xe8, its memory already
+// reused, and the walk read address 0x8. Such a child gets a stand-in sound whose id matches nothing, and the walk ends after it:
+// the next pointer of a reused child cannot be trusted. Not finding a sound that already plays only starts it again.
+static void sound_child_read(Cpu *c) {
+    uint64_t sound = LD64(X(10) + 0xe8);
+    if (sound) { X(13) = sound; return; }
+    static __thread uint64_t sound_of[2], info[8], id[6], child[0x60];
+    static int told;
+    info[0x30 / 8] = (uint64_t)(uintptr_t)id, ((uint32_t *)id)[0x28 / 4] = 0xffffffffu;   // +0x39 bit 5 clear: the id at +0x30 -> +0x28
+    sound_of[1] = (uint64_t)(uintptr_t)info;
+    X(13) = (uint64_t)(uintptr_t)sound_of;
+    uint64_t node = X(9);
+    if (node + 16 <= sizeof child) {
+        child[(node + 8) / 8] = X(12) + node;   // its next node is the head: the walk is over
+        X(10) = (uint64_t)(uintptr_t)child;
+    }
+    if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED)) rt_log("coop: a sound's emitter listed a child without a sound; the search stopped there");
+}
+
+// A rigid body takes another shape (main+0x197f2c: x0 the body, x1 the shape; it hands x1 to its vfunc 0x20, main+0x99f9d8, which
+// asks the shape for vfunc 0x98). Twice (2026-12-27 00:52 and 01:38) the shape was in memory a streamed map section had given
+// back, and that first read crashed the host. This is the body's first look at x1 (mov x22, x1). A shape whose memory is gone is
+// handed on as none, which the game's own code takes (main+0x99fa00 cbz x21: the body keeps no shape and is marked to be brought
+// up to date), and the body forgets it, so that main+0x197f90 does not read it either.
+static void body_shape_read(Cpu *c) {
+    uint64_t shape = X(1);
+    const RtRange *alias = &mem_layout()->alias;   // the memory the game maps and gives back (MapPhysicalMemory); the heap stays
+    if (shape - alias->base < alias->size && !plat_mem_readable(shape, 16)) {
+        static int told;
+        if (__atomic_fetch_add(&told, 1, __ATOMIC_RELAXED) < 20) {
+            char ground[480];
+            coop_ground_recent(ground, sizeof ground);
+            uint64_t body = X(21), vt = plat_mem_readable(body, 8) ? LD64(body) : 0;
+            rt_log("coop: a body (%#llx, vtable main+%#llx, +0x70 %#llx) was to take the shape at %#llx, whose memory is gone; it takes none."
+                   " Ground lately: %s", (unsigned long long)body, (unsigned long long)(vt ? vt - 0x7000000000ull : 0),
+                   (unsigned long long)(plat_mem_readable(body + 0x70, 8) ? LD64(body + 0x70) : 0), (unsigned long long)shape, *ground ? ground : "none");
+        }
+        if (LD64(X(21) + 0x28) == shape) ST64(X(21) + 0x28, 0);
+        shape = 0;
+    }
+    X(22) = shape;
+}
+
+// An update of a body of parts (main+0x1f4f0e8, vtable main+0x36cecc8) keeps at +0x30 its list of parts and at +0x38 the rigid
+// body of the last one (main+0x1f4ea24 and main+0x1f4ee40 copy it there). That body can be missing: the update itself copes with it
+// further on, but in its states 1, 2 and 6 it asks for +0x38's place (main+0x29a8f60) unchecked. The host read address 0x60 there
+// (2026-12-27 01:03, Link fast into spikes). This is its first look at +0x30 (ldr x8, [x0, #0x30]); 0 takes its own early way out,
+// as when it has no parts, which only skips this update.
+static void body_parts_read(Cpu *c) {
+    uint64_t parts = LD64(X(0) + 0x30);
+    uint32_t state = LD32(X(0) + 0x14c);
+    static int told;
+    if (parts && state <= 6 && (0x46u >> state & 1) && !LD64(X(0) + 0x38)) {
+        parts = 0;
+        if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED)) rt_log("coop: a body's last part had no rigid body in state %u; its update was skipped", state);
+    }
+    X(8) = parts;
+}
 
 // ---- weapon pictures (coop_icons.c)
 static void hand_to_slot(Cpu *c) {
@@ -419,7 +501,7 @@ static const struct { uint16_t at; void (*hook)(Cpu *c); } kHooks[] = {   // on 
     {0x17d0, dead_hands_open}, {0x17e0, logic_made}, {0x17f0, logic_gone}, {0x1800, glider_opens}, {0x1810, glider_closes},
     {0x1820, travelers}, {0x1830, dragons}, {0x1850, link_is_hit}, {0x1860, zgw_frame}, {0x1870, zgw_float}, {0x1880, sheathed_place},
     {0x1890, sheathed_turn}, {0x18a0, effect_starts}, {0x18b0, hit_shown}, {0x18c0, awaited_actors}, {0x18d0, text_kept_1}, {0x18e0, text_kept_2},
-    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
+    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1910, figure_static_equip}, {0x1920, link_state_read}, {0x1930, sound_emitter_unlink}, {0x1940, sound_child_read}, {0x1950, body_parts_read}, {0x1960, body_shape_read}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
 };
 __attribute__((constructor)) static void coop_hooks(void) {
     for (size_t i = 0; i < sizeof kHooks / sizeof *kHooks; i++) rt_register_host(RT_PATCH_PAGE + kHooks[i].at, kHooks[i].hook);
