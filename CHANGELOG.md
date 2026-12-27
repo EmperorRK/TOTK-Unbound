@@ -87,8 +87,27 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Quick fast travel, a ragdoll button and pickup popup switches,** each off by default (Quality of life and Keybinds
   tabs).
 
-## Unreleased
+## 2.0.0 — 2026-12-27
 
+In short: The port is now TOTK: Unbound, with online co-op on game 1.4.3 (beta), new inventory screens and a rewritten core.
+
+Highlights:
+
+- **New name:** the port is called **TOTK: Unbound**. Your install folder, saves, settings and mods stay as they are.
+- **Online co-op (beta, game 1.4.3 on Windows only):** play in one world with friends (*F1 › Online*). Copy your save first and read [the guide](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/main/docs/online.md).
+- **Online, known problems:** crashes at very high speed, differences in boss fights and cutscenes, and no encryption. What happens in a room stays in your save.
+- **New inventory screens:** a fitting room for armor, search, whole outfits and items in 3D (*F1 › Game › Inventory*, off at first).
+- **Placed lights:** up to 32 lights and spotlights in any color (*F1 › Graphics › Placed lights*).
+- **Ray tracing:** light in the shade comes from the surroundings, and it uses less graphics memory.
+- **Rewritten core:** the translator, the system services, the renderer and Setup are now largely our own code.
+
+- **New name, TOTK: Unbound:** the menu, Setup, the companion, the shortcuts and the downloads carry it. Setup replaces the
+  old desktop and Start menu shortcuts. The program is still `totk.exe`, and your install folder keeps its name. The project
+  began as a fork of [TotK Recomp](https://github.com/valentderah/totk-pc-recomp) by valentderah.
+- **Menu languages:** new settings show in English for now in the other languages. The translations come with the next update.
+- **Rewritten core:** most of what runs under the game is now our own code: the translator, files and saves, controls, sound,
+  the clock, system services, the renderer and Setup. It should play as before. If something worked in 1.9.3 and does not
+  now, please [report it](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose).
 - **Online co-op (beta), for game version 1.4.3 only:** play in one world with friends, two to four people and up to eight
   as an experiment. One player hosts, the others join by address (*F1 › Online*); chat, voice chat, map markers, pings,
   shared enemies and, if you want, shared quests and shrines come with it. On 1.2.1, 1.1.0 and Linux there is no online.

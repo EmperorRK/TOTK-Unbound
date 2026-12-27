@@ -162,7 +162,7 @@ Companion.page('map', {
     const curtain = h('div', { class: 'cm-loading' }, h('div', { class: 'cm-loading-box' }, h('img', { src: 'icon.svg', alt: '' }), curtainText));
     const choose = h('button', { onclick: async () => {
       try {
-        const path = await pickPath('romfs', 'the romfs folder of your TotK Recomp install');
+        const path = await pickPath('romfs', 'the romfs folder of your TOTK: Unbound install');
         if (path && !stale()) open({ folder: path });
       } catch (e) { status.textContent = e.message; }
     } }, 'Choose RomFS…');
@@ -1142,7 +1142,7 @@ Companion.page('map', {
             h('div', { class: 'cm-row-sub' }, layerName(pts[i][2]) + ' · ' + pts[i][0] + ', ' + pts[i][1]))))) : null];
       }
       function liveTab() {
-        return [h('p', { class: 'dim' }, "Follows Link while TotK Recomp runs on this PC, from the game's position feed. The map switches layer with him."),
+        return [h('p', { class: 'dim' }, "Follows Link while TOTK: Unbound runs on this PC, from the game's position feed. The map switches layer with him."),
           toggle('Follow live position', st.live, setLive),
           toggle('Keep Link centred', st.follow, v => { st.follow = v; }),
           toggle('Switch Sky, Surface and Depths with Link', st.liveLayer, v => { st.liveLayer = v; }),
@@ -1157,10 +1157,10 @@ Companion.page('map', {
           h('div', { class: 'cm-card' }, h('div', { class: 'cm-part' }, 'Map'), source, story, h('small', { class: 'dim' }, status),
             // Where each choice points, so ZGW markers are not looked for under the old map's import below.
             data.source === 'ZGW' ? null : h('p', { class: 'dim' }, 'For ZGW markers, choose Add ZGW from its romfs folder… above and pick ' +
-              'the romfs folder inside the ZGW mod, usually mods/ZGW/romfs in your TotK Recomp folder. If TKMM packed ZGW as a ' +
+              'the romfs folder inside the ZGW mod, usually mods/ZGW/romfs in your TOTK: Unbound folder. If TKMM packed ZGW as a ' +
               '.tkcl file, choose Add ZGW from its .tkcl file (TKMM)… and pick that file in your mods folder.'),
             h('div', { class: 'row' }, choose, vanillaButton),
-            h('small', { class: 'dim' }, 'Choose RomFS… is only for the vanilla game data: the romfs folder of a TotK Recomp install, ' +
+            h('small', { class: 'dim' }, 'Choose RomFS… is only for the vanilla game data: the romfs folder of a TOTK: Unbound install, ' +
               'which holds index.json and romfs.bin.')),
           h('div', { class: 'cm-card' }, h('div', { class: 'cm-part' }, 'Old ZGW Complete Map'),
             h('p', { class: 'dim' }, 'Only for players of the old ZGW Complete Map, the Windows app the Compendium Patcher built: ' +

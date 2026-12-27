@@ -100,7 +100,7 @@ def main() -> None:
     if os.environ.get("EDIT_MESSAGE"):
         url, method = f"{url}/messages/{os.environ['EDIT_MESSAGE']}", "PATCH"
     else:
-        msg["username"] = "SLOPPY ADDITIONS"
+        msg["username"] = "TOTK: Unbound"
     req = urllib.request.Request(url, data=json.dumps(msg).encode(), method=method,
                                  headers={"Content-Type": "application/json", "User-Agent": "release-post"})
     urllib.request.urlopen(req).read()

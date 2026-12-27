@@ -235,7 +235,7 @@ class WindowTest(unittest.TestCase):
         empty.mkdir()
         full.mkdir()
         (full / 'a').write_text('')
-        self.assertEqual(window.own_folder(full), full / window.NAME)
+        self.assertEqual(window.own_folder(full), full / window.FOLDER)
         self.assertEqual(window.own_folder(empty), empty)
 
     def test_every_text_the_page_uses(self):

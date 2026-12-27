@@ -18,13 +18,13 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "TotK Recomp SLOPPY ADDITIONS (open source)"
+            VALUE "CompanyName", "TOTK: Unbound (open source)"
             VALUE "FileDescription", TOTK_FILE_DESCRIPTION
             VALUE "FileVersion", TOTK_VERSION_TEXT
             VALUE "InternalName", TOTK_INTERNAL_NAME
-            VALUE "LegalCopyright", "MIT License, TotK Recomp contributors"
+            VALUE "LegalCopyright", "MIT License, TOTK: Unbound contributors"
             VALUE "OriginalFilename", TOTK_ORIGINAL_FILENAME
-            VALUE "ProductName", "TotK Recomp SLOPPY ADDITIONS"
+            VALUE "ProductName", "TOTK: Unbound"
             VALUE "ProductVersion", TOTK_VERSION_TEXT
             VALUE "Comments", "https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS"
         END

@@ -1,4 +1,4 @@
-# ZGW on TotK Recomp
+# ZGW on TOTK: Unbound
 
 > [!TIP]
 > **Just want to install ZGW?** Follow the simple 4-step [Quick start](../tools/zgw/README.md#quick-start-the-easy-way)
@@ -19,7 +19,7 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
 - **Install (TKMM merge):** put TKMM's export, the folder with `RomfsLiteEX` and `exefs`, into `mods\ZGW` and start the
   game. The setup joins the parts; see [mods.md](mods.md#tkmm-merges-in-parts-romfsliteex).
 - **Install (no manual copying):** merge your mods in TKMM as usual, unzip the [converter zip][converter-zip],
-  double-click `ZGW-GUI.cmd`, pick your TKMM merge folder and your TotK Recomp folder, and press *Install ZGW*. Simple
+  double-click `ZGW-GUI.cmd`, pick your TKMM merge folder and your TOTK: Unbound folder, and press *Install ZGW*. Simple
   4-step guide with pictures: [tools/zgw/README.md](../tools/zgw/README.md). On Linux, start the
   [converter AppImage][converter-appimage] instead
   ([Linux steps](../tools/zgw/README.md#on-linux-the-appimage)).
@@ -143,7 +143,7 @@ With the plugin in, the mod's romfs mounts as well: `RomFS ready: 304243 files, 
 mounts the same 37,191 files and then crashes the game at `main+0x1d4200` during boot. Either both parts are in, or the
 mod stays off.
 
-## After a TotK Recomp update
+## After a TOTK: Unbound update
 
 `runtime/plugin_env.c`, `plugin_init.c`, `plugin_record.c` and `tools/exefs_plugins.py` are fork files. Run `tools/zgw/1-Build-ZGW-Mod.ps1 -Check "<install>"`:
 the build-files line says which of the four states the install is in, and the `Next:` line says what to do. When the port

@@ -553,7 +553,7 @@ static int make_window(void) {
     const RECT *room = &screen.rcWork;
     g.dpi = GetDpiForSystem();
     int w = px(WIDTH), h = height_now();
-    g.hwnd = CreateWindowExW(WS_EX_APPWINDOW | (g.background ? WS_EX_NOACTIVATE : 0), kind.lpszClassName, L"TotK Recomp",
+    g.hwnd = CreateWindowExW(WS_EX_APPWINDOW | (g.background ? WS_EX_NOACTIVATE : 0), kind.lpszClassName, L"TOTK: Unbound",
                              WS_POPUP | WS_CLIPCHILDREN | WS_SYSMENU | WS_MINIMIZEBOX, (room->left + room->right - w) / 2,
                              (room->top + room->bottom - h) / 2, w, h, NULL, NULL, kind.hInstance, NULL);
     if (!g.hwnd) {

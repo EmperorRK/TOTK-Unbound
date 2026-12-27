@@ -152,7 +152,7 @@ RECOMPLAUNCHER_CMD = (
     '@echo off\n'
     'if not exist "%~dp0python\\python.exe" (\n'
     '  echo This folder is missing python\\python.exe; unpack the full release archive.\n'
-    '  echo Download SLOPPY-ADDITIONS-{version}-windows.zip from the release page.\n'
+    '  echo Download TOTK-Unbound-{version}-windows.zip from the release page.\n'
     '  exit /b {missing}\n'
     ')\n'
     '"%~dp0python\\python.exe" -m installer.core.command %*\n'

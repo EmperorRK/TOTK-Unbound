@@ -1,4 +1,4 @@
-# TotK Recomp — SLOPPY ADDITIONS
+# TOTK: Unbound
 
 Play *Tears of the Kingdom* as a native x86-64 program with Vulkan. It has a free camera, photo mode,
 graphics controls, mod merging and gameplay options. [How it works](docs/architecture.md)
@@ -13,7 +13,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
-> **1.2.1** is the most tested. **1.4.3** also works. Setup accepts **1.1.0**, which is untested here.
+> **1.2.1** is the most tested. **1.4.3** also works, and is the version for online co-op (beta). Setup accepts **1.1.0**, which is untested here.
 > The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
@@ -22,27 +22,33 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 1.9.3
+## What's in 2.0.0
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-1.9.3 fixes dream homes of more than 31 rooms, saves held open by backup tools, ZGW's two-colored skin and a calf shadow. New in 1.9.2:
+The port has a new name, **TOTK: Unbound**. Your install, saves, settings and mods stay as they are.
 
-- **Outfit cards:** a portrait of Link that carries his outfit in the picture. Share it, or load someone else's
-  (*F1 › Game › Outfits*).
-- **[Sound and effect mods together](docs/mods.md#mods-that-change-the-same-files):** the setup combines what each mod changes.
-- **Gloss** for each type of item, or for the one surface you look at (*F1 › Graphics › Cel shading*).
-- **ZGW:** gear that hides by itself, a hood that follows the weather, chest mimics and poses on a key (*F1 › Mods*).
-- **[Shore foam and light through waves](docs/graphics-suite.md#realistic-water)**, and smoother ray-traced shadows on faces.
-- **[The companion](docs/companion.md)** shares mod lists, makes desktop shortcuts and works with a controller.
+- **[Online co-op (beta)](docs/online.md):** play in one world with friends (*F1 › Online*). **Only on game 1.4.3, on Windows.**
+- **[New inventory screens](docs/inventory-plus.md#new-inventory-screens):** a fitting room for armor, search, whole outfits and
+  items in 3D (*F1 › Game › Inventory*, off at first).
+- **[Placed lights](docs/settings-gallery.md#placed-lights):** up to 32 lights and spotlights in any color.
+- **Ray tracing:** light in the shade comes from the surroundings, and it uses less graphics memory.
+- **Rewritten core:** the translator, the system services, the renderer and Setup are now largely our own code.
+
+> [!WARNING]
+> **Online co-op is a beta. Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
+> it for good. The game can crash at very high speed, boss fights and cutscenes differ between players, and the connection is
+> not encrypted. Read [how to play](docs/online.md), [what each option does to your save](docs/online.md#what-it-does-to-your-save)
+> and the [known problems](docs/online.md#known-problems).
 
 > [!NOTE]
-> Update with Setup or from inside the game. The first update to 1.9.3 builds the game's code again, which takes about as long
+> Update with Setup or from inside the game. The first update to 2.0.0 builds the game's code again, which takes about as long
 > as a first install.
 
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[1.9.3](CHANGELOG.md#193--2026-12-26)** fixed dream homes of more than 31 rooms, saves held open by backup tools and a calf shadow.
 - **[1.9.2](CHANGELOG.md#192--2026-12-25)** added outfit cards, sound and effect mods together, gloss per item type and more ZGW options.
 - **[1.9.1](CHANGELOG.md#191--2026-12-25)** repaired Setup on Linux and in-game updates that got stuck.
 - **[1.9.0](CHANGELOG.md#190--2026-12-25)** added the new settings menu, weather and water, look presets, a stronger free camera and the actor randomizer.
@@ -69,7 +75,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Graphics → Ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 1.9.3 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.9.3/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 2.0.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v2.0.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search every page.
 
@@ -87,7 +93,7 @@ Press **Ctrl+F** to search every page.
 Vulkan 1.3 (`VK_EXT_external_memory_host` recommended: without it the game copies its memory pools and runs slower), and
 about 36 GiB free during setup (20 GiB after). For Linux see [Linux (experimental)](#linux-experimental).
 
-1. Download `SLOPPY-ADDITIONS-<version>-windows.zip` from the [latest release][latest-release] and unpack it.
+1. Download `TOTK-Unbound-<version>-windows.zip` from the [latest release][latest-release] and unpack it.
 2. Start `TotK-Setup.exe`. If SmartScreen warns about an unsigned app, choose *More info*, then *Run anyway*. If an
    antivirus program reports a trojan, see [Antivirus warnings](#antivirus-warnings).
 3. Pick your game files (**1.2.1** or **1.4.3** recommended, **1.1.0** untested), the language and an install folder, and
@@ -108,7 +114,7 @@ about 36 GiB free during setup (20 GiB after). For Linux see [Linux (experimenta
 **Requirements:** x86-64 Linux 6.7 or later (SteamOS 3.8 qualifies), glibc 2.34 or later, a Vulkan 1.3 driver (Mesa
 RADV or NVIDIA) and the same disk space as on Windows.
 
-1. Download `SLOPPY-ADDITIONS-<version>-linux-x86_64.AppImage` from the [latest release][latest-release].
+1. Download `TOTK-Unbound-<version>-linux-x86_64.AppImage` from the [latest release][latest-release].
 2. Make it executable (`chmod +x`, or *Properties › Allow executing*) and start it from a desktop session. On a Steam
    Deck, use Desktop Mode.
 3. Pick the game files and an install folder as on Windows. The setup builds the game there; start `totk` in that folder.
@@ -117,12 +123,13 @@ RADV or NVIDIA) and the same disk space as on Windows.
 
 - **In-game updates.** *F1 › System › General* says updates are not supported. To update, download the new AppImage
   and run it on your existing install folder. Saves, settings and mods are kept.
+- **[Online co-op](docs/online.md).** It is Windows only for now.
 - **FSR 4.** AMD ships its FSR 4 library for Windows only, so the upscaler turns itself off. FSR 3 is unaffected.
 - **DLSS download.** The setup does not fetch NVIDIA DLSS on Linux. DLSS works only if you place
   `libnvidia-ngx-dlss.so.<version>` beside `totk` yourself.
 - **AMD GPU readings** (temperature, clocks) in the performance overlay. NVIDIA readings and frame times work.
 - **The loading window** the game shows while it starts is Windows only; on Linux the game window opens when it is ready.
-- **Unverified:** the Steam Deck itself, HDR, long play sessions, and the fork's newer features (graphics suite, free
+- **Unverified:** the Steam Deck itself, HDR, long play sessions, and the newer features (graphics suite, free
   camera, frame generation) on Linux drivers.
 
 Building from source instead: [docs/building.md](docs/building.md#linux-in-progress).
@@ -149,7 +156,7 @@ includes it) when you ask for help.
 
 <img src="docs/images/tabs/general.png" width="560" alt="The General page: updates, what's new and how the game behaves in the background">
 
-**With the download:** unpack `SLOPPY-ADDITIONS-<version>-windows.zip` into a new folder, start its
+**With the download:** unpack `TOTK-Unbound-<version>-windows.zip` into a new folder, start its
 `TotK-Setup.exe` and pick your existing install folder. Unpacking it over the folder of an earlier download works too.
 
 On 1.3.7 or earlier, the in-game update knew only the small `-update-windows.zip` that releases up to 1.3.7 carried,
@@ -190,12 +197,12 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 1.9.3](#whats-in-193) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 2.0.0](#whats-in-200) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [Also included](#also-included). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
 
-## What this fork adds
+## What TOTK: Unbound adds
 
 ### Features at a glance
 
@@ -374,7 +381,7 @@ selected input size. You can leave **Dynamic resolution** on without the picture
 <details>
 <summary>Graphics options and costs</summary>
 
-The fork's passes sit at the scene stage, before the HUD is drawn, so the interface keeps its own colour and only the
+These passes sit at the scene stage, before the HUD is drawn, so the interface keeps its own colour and only the
 game's picture changes. [Performance](#performance) lists the costs.
 
 - **Colour grading:** Game / Filmic / AgX curves, 10-bit SDR output with dither, `.cube` 3D LUTs and clarity.
@@ -600,7 +607,7 @@ GPU time of one frame of the cave test scene on an RTX 4090 at native 3840×2160
 
 | Scenario | GPU ms at 4K | What it adds |
 |---|---:|---|
-| **Base port**, every fork option off | **5.30** | — |
+| **Every added option off** | **5.30** | — |
 | **+ SSR/SSGI, XeGTAO, SMAA and colour grading** | **10.51** | +5.21 ms |
 
 MSAA is left out on purpose: 4x costs 8.52 ms, more than the screen-space techniques combined. These are GPU times only;
@@ -650,7 +657,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
   [What still needs testing](ROADMAP.md#ray-tracing)
 - **The graphics suite costs frame time.** Turn on what you use, one option at a time.
 - **The game's memory is a hard limit.** A high `output_res` with high `shadow_res`/`shadow_scale` and a large
-  `grass_range` can exhaust the memory the game boots with. The fork clamps those combinations so they degrade instead
+  `grass_range` can exhaust the memory the game boots with. The port clamps those combinations so they degrade instead
   of crashing, but the limit is real.
 - **Native cheats:** all 37 work on 1.2.1 and 1.4.3. Game 1.1.0 lacks the required patches.
 - **ZGW is per game update.** A merge made for one update will not load on another; `tools/zgw` detects and warns.
@@ -682,10 +689,9 @@ Open an [issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/iss
 - the port version and game update (*System › General* in the menu);
 - your GPU and driver (*Copy system info* in the menu);
 - the log, `logs\totk.log` next to `totk.exe` (after a crash, copy it before starting the game again);
-- the steps to reproduce, and which of the fork's options were on.
+- the steps to reproduce, and which of the added graphics options were on.
 
-Most visual bugs come from one of the fork's options, so turn them off one at a time first. A problem that also happens
-on the [upstream port](https://github.com/valentderah/totk-pc-recomp) with every fork option off belongs there.
+Most visual bugs come from one of the graphics options, so turn them off one at a time first.
 For setup questions, ask in `#recomp-help` on the [Discord server](https://discord.gg/SwQAXwrNHd).
 Testers: [docs/tester-guide.md](docs/tester-guide.md). Contributors: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -694,27 +700,28 @@ Testers: [docs/tester-guide.md](docs/tester-guide.md). Contributors: [CONTRIBUTI
 | Path | What it holds |
 |---|---|
 | [`docs/`](docs/README.md) | every document, indexed by reader in [docs/README.md](docs/README.md) |
-| [`runtime/`](runtime) | the port's runtime in C and C++: the Vulkan renderer, the in-game menu, this fork's passes and switches |
+| [`runtime/`](runtime) | the port's runtime in C and C++: the Vulkan renderer, the in-game menu, the graphics passes and switches |
 | [`recomp/`](recomp) | the static recompiler (Python) and one patch set per game update |
 | [`installer/`](installer) | the setup application |
 | [`tools/`](tools) | build and packaging scripts, the [ZGW converter](tools/zgw/README.md), the [Compendium Patcher](tools/compendium-patcher/README.md) |
 | [`tests/`](tests) | the checks a change has to pass |
 | [`totk.ini.example`](totk.ini.example) | every player setting with its default; copy lines into `totk.ini` next to `totk.exe` |
-| [`CHANGELOG.md`](CHANGELOG.md) | the fork's releases |
-| [`ROADMAP.md`](ROADMAP.md) | what the fork plans to add next, by area and status |
+| [`CHANGELOG.md`](CHANGELOG.md) | the releases |
+| [`ROADMAP.md`](ROADMAP.md) | what is planned next, by area and status |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | the code taken from other projects, with its licence |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to report bugs and prepare pull requests |
 | `config.example.toml` | for building from source: copy to `config.local.toml` and set your game and key paths ([docs/building.md](docs/building.md)) |
-| `recomplauncher.json` | the manifest [RecompLauncher](https://recomplauncher.com) reads from a release; named for this fork (`name` and `repo`) ([docs/installer.md](docs/installer.md)) |
-| `VERSION` | the fork's version, stamped into the setup |
+| `recomplauncher.json` | the manifest [RecompLauncher](https://recomplauncher.com) reads from a release; its `name` and `repo` are ours ([docs/installer.md](docs/installer.md)) |
+| `VERSION` | the port's version, stamped into the setup |
 | `AGENTS.md`, `CLAUDE.md` | instructions for AI coding agents working on the repo |
 
 ## Support the project
 
-If you enjoy SLOPPY ADDITIONS, you can [leave EmperorRK a tip on DonationAlerts](https://www.donationalerts.com/r/emperorrk)
+If you enjoy TOTK: Unbound, you can [leave EmperorRK a tip on DonationAlerts](https://www.donationalerts.com/r/emperorrk)
 to support development, testing and documentation. Tips are optional. All features remain free.
 
 ## License
 
+TOTK: Unbound began as a fork of [TotK Recomp](https://github.com/valentderah/totk-pc-recomp) by valentderah.
 The code is under the [MIT License](LICENSE). Code from other projects keeps its own licence, listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

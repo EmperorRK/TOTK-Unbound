@@ -13,10 +13,10 @@ from the desktop. To update, run the new AppImage on the same game folder.
 
 ### Windows setup
 
-1. Unpack `SLOPPY-ADDITIONS-<version>-windows.zip` and start `TotK-Setup.exe`.
+1. Unpack `TOTK-Unbound-<version>-windows.zip` and start `TotK-Setup.exe`.
 2. Choose the folder with your game files, or the files: the base game (XCI or NSP), the update (NSP) and `prod.keys`.
    Compressed files (NSZ, XCZ) work as they are. Setup tells the files apart by what is in them, not by their names.
-   Game updates **1.2.1** and **1.4.3** are recommended. **1.1.0** is accepted and untested on this fork.
+   Game updates **1.2.1** and **1.4.3** are recommended. **1.1.0** is accepted and untested.
 3. Choose the game language and the game folder. Chinese and Korean text needs the console's fonts from a firmware
    folder; Setup looks for one beside the game files and asks for it otherwise ([fonts](#switch-system-fonts)).
 4. Wait for it to finish, then start the game from the Start menu, the desktop or `totk.exe` in the game folder. Keep
@@ -28,9 +28,9 @@ first part that is not finished.
 ### Shortcuts
 
 After an install or update from the window, Setup makes Start menu entries for the game
-(**TotK Recomp SLOPPY ADDITIONS**) and for the [companion](companion.md) (**TotK Companion**), and with **Desktop
+(**TOTK Unbound**) and for the [companion](companion.md) (**TotK Companion**), and with **Desktop
 shortcut** ticked one for the game on the desktop (`installer/core/finishparts.py`, `shortcuts`). On Linux these are
-`totk-sloppy-additions.desktop` and `totk-companion.desktop` in `~/.local/share/applications` and the desktop folder.
+`totk-unbound.desktop` and `totk-companion.desktop` in `~/.local/share/applications` and the desktop folder.
 The name differs from the original TotK Recomp's, so its install on the same PC keeps its own.
 
 - Rebuilds for mods and updates from the game leave shortcuts alone: one the player deleted stays away.

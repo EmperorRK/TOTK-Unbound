@@ -19,7 +19,8 @@ from ..companion.server import Raw, route
 from . import buildparts, checks, find, finishparts, fontparts, gameparts, modparts, pickers, shapes
 from .engine import LOG, RECORD, Engine, Failed, Stopped, read_json, write_json
 
-NAME = 'TotK Recomp'
+NAME, FOLDER = 'TOTK: Unbound', 'TOTK Unbound'       # a folder's name takes no colon on Windows
+OLD_FOLDER = 'TotK Recomp'     # the folder Setup proposed up to 1.9.3: a game there is updated, not installed a second time
 TEXT = Path(__file__).resolve().parent / 'text'
 LANGUAGES = {      # the codes the game takes (runtime/sys_text.c); any other stops it. The second value names the cover's file
     'en-GB': ('English (UK)', 'BritishEnglish'), 'en-US': ('English (US)', 'AmericanEnglish'),
@@ -318,19 +319,22 @@ def default_extras():
 def default_folder():
     """Where a game goes unless the player says otherwise: the fixed place with the most free space on Windows."""
     if sys.platform != 'win32':
-        return Path.home() / 'Games' / NAME
+        old = Path.home() / 'Games' / OLD_FOLDER
+        return old if paths.is_install(old) else Path.home() / 'Games' / FOLDER
     import ctypes
     best, most = Path(os.environ.get('SystemDrive', 'C:') + '\\'), -1
     for letter in 'CDEFGHIJKLMNOPQRSTUVWXYZ':
         root = f'{letter}:\\'
         if ctypes.windll.kernel32.GetDriveTypeW(root) == 3:     # a fixed disk
+            if paths.is_install(Path(root) / 'Games' / OLD_FOLDER):
+                return Path(root) / 'Games' / OLD_FOLDER
             try:
                 free = shutil.disk_usage(root).free
             except OSError:
                 continue
             if free > most:
                 best, most = Path(root), free
-    return best / 'Games' / NAME
+    return best / 'Games' / FOLDER
 
 
 def own_folder(chosen):
@@ -338,7 +342,7 @@ def own_folder(chosen):
     chosen = Path(chosen)
     try:
         ours = paths.is_install(chosen) or (chosen / 'build-cache' / 'parts.json').is_file()
-        return chosen if ours or not chosen.is_dir() or not any(chosen.iterdir()) else chosen / NAME
+        return chosen if ours or not chosen.is_dir() or not any(chosen.iterdir()) else chosen / FOLDER
     except OSError:
         return chosen
 

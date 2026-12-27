@@ -1,6 +1,6 @@
 # Roadmap
 
-What the fork plans to add, grouped by area, with where each item stands. It is a plan, not a promise: an item can move,
+What is planned, grouped by area, with where each item stands. It is a plan, not a promise: an item can move,
 change shape or be dropped once the game's code has been studied. The [feature table](README.md#features-at-a-glance) lists defaults. What has already shipped is in the [changelog](CHANGELOG.md). Feature ideas and requests
 are welcome — [open a feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml)
 if something you want is not listed below.
@@ -123,7 +123,7 @@ An [experimental Linux AppImage](README.md#linux-experimental) is available and 
 | Idea | Why not |
 |---|---|
 | A larger game memory pool (above 2 GiB) | Blocked for now. |
-| PlayStation button prompts on an Xbox layout | Not a bug in this fork: its Xbox layout already shows the right symbols. |
-| SSAO, and moistman7's RTAO/RTGI | The fork's own XeGTAO, RTAO and GI cover them. |
+| PlayStation button prompts on an Xbox layout | Not a bug: the Xbox layout already shows the right symbols. |
+| SSAO, and moistman7's RTAO/RTGI | Our own XeGTAO, RTAO and GI cover them. |
 
 Ideas and requests are welcome — [suggest a feature](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml) or browse [existing requests](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue+label%3Aenhancement).

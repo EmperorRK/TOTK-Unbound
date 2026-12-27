@@ -18,8 +18,9 @@ from .engine import RECORD, Failed, Part, read_json, replace, write_json
 KIT = 'build-kit'
 KIT_ITEMS = ('python', 'llvm', 'runtime', 'bin', 'recomp', 'tools', 'data', 'installer', 'licenses', 'VERSION',
              'THIRD_PARTY_NOTICES.md', 'LICENSE', 'totk.ini.example', 'release-files.json')
-SHORTCUT = 'TotK Recomp SLOPPY ADDITIONS'       # differs from the original project's, whose game may be here too
-DESKTOP_FILE = 'totk-sloppy-additions.desktop'
+SHORTCUT = 'TOTK Unbound'       # a file name: Windows takes no colon in it
+DESKTOP_FILE = 'totk-unbound.desktop'
+OLD_SHORTCUTS = ('TotK Recomp SLOPPY ADDITIONS.lnk', 'totk-sloppy-additions.desktop')      # what Setup made up to 1.9.3
 COMPANION, COMPANION_FILE = 'TotK Companion', 'totk-companion.desktop'
 # Our parts under the names the Companion, the mod merge and the problem report look for
 OLD_NAMES = {'code-files': 'extract', 'translate': 'lift', 'compile': 'compile', 'patches': 'romfs_patches',
@@ -225,7 +226,11 @@ def shortcuts(folder, desktop=True):
         wanted.append((_menu, COMPANION, COMPANION_FILE, companion))
     if desktop:
         wanted.append((_desktop, SHORTCUT, DESKTOP_FILE, [folder / GAME]))
-    return [_shortcut(place(), label, file, command, folder, icon) for place, label, file, command in wanted]
+    made = [_shortcut(place(), label, file, command, folder, icon) for place, label, file, command in wanted]
+    for place in {_menu, _desktop} if desktop else {_menu}:     # the new ones take the place of those of the old name
+        for name in OLD_SHORTCUTS:
+            (place() / name).unlink(missing_ok=True)
+    return made
 
 
 def desktop_shortcut(folder, label, command):

@@ -41,7 +41,7 @@ def main():
         errors.append(f"The {version} changelog entry needs a Highlights: list of 5 to 8 one-line items.")
     elif f"**In short:** {summary}" not in body:
         errors.append("The release body must carry the entry's In short: line.")
-    if f"SLOPPY-ADDITIONS-{version}-windows.zip" not in body:
+    if f"TOTK-Unbound-{version}-windows.zip" not in body:
         errors.append("The release body must name the installer.")
     items = re.findall(r"^- ", body.split("## Install or update")[0], re.M)
     if not re.search(r"^## Highlights\n\n- ", body, re.M) or not 5 <= len(items) <= release_notes.MAX_HIGHLIGHTS:

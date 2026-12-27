@@ -1,18 +1,18 @@
 # Documentation
 
-Every document in this folder, grouped by who it is for. Start at the [main README](../README.md) for what the fork is
+Every document in this folder, grouped by who it is for. Start at the [main README](../README.md) for what the port is
 and how to install it.
 
 ## Playing
 
 | Document | What it covers |
 |---|---|
-| [Features at a glance](../README.md#features-at-a-glance) | Every feature the fork adds: where it is in the menu, the game updates it works on, its default |
+| [Features at a glance](../README.md#features-at-a-glance) | Every feature: where it is in the menu, the game updates it works on, its default |
 | [TotK Companion](companion.md) | [Edit saves](companion.md#edit-a-save), [configure mods](companion.md#mod-options), explore temple floors and preview reports |
 | [Photo controls](../README.md#free-camera-and-photo-mode) | Lock focus with F5 or [teleport to the free camera](settings-gallery.md#teleport-to-the-camera) with T |
 | [Lighting and colour](../README.md#lighting-and-colour) | [Placed lights](settings-gallery.md#placed-lights), fog, light beams, motion blur, clouds and SDR film effects |
 | [Settings gallery](settings-gallery.md) | Every F1 page on `main` and the [1.8.0 release gallery](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v1.8.0/docs/settings-gallery.md) |
-| [What's in 1.9.3](../README.md#whats-in-193) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
+| [What's in 2.0.0](../README.md#whats-in-200) | Recent highlights. [CHANGELOG.md](../CHANGELOG.md) has each release's changes |
 | [Windows and Linux downloads](../README.md#installing) | Choose the Windows setup or experimental Linux AppImage and [update an existing install](../README.md#updating) |
 | [Texture packs](mods.md#hd-texture-packs) | Import HDPacks, run it alongside ZGW and check which mod wins a conflict |
 | [Menu themes](settings-gallery.md#menu-themes) and [backgrounds](settings-gallery.md#menu-backgrounds) | Pick a colour theme or your own colours and font, or a picture of your own with fit, brightness and blur |
@@ -26,8 +26,8 @@ and how to install it.
 | [autobuild-codes.md](autobuild-codes.md) | Sharing Zonai builds: share codes and `.cai` files in and out of your Autobuild History |
 | [cheats.md](cheats.md) | Atmosphère cheat files, and how they sit beside the port's own switches |
 | [zgw.md](zgw.md) | Running the ZGW mod: which builds work and what the build-file patch changes (the step-by-step guide is [tools/zgw/README.md](../tools/zgw/README.md)) |
-| [graphics-suite.md](graphics-suite.md) | The fork's graphics options: what each does, what it costs, the known issues |
-| [frame-times.md](frame-times.md) | What the fork's options cost in milliseconds per frame, and how to estimate it for your card |
+| [graphics-suite.md](graphics-suite.md) | The graphics options: what each does, what it costs, the known issues |
+| [frame-times.md](frame-times.md) | What the options cost in milliseconds per frame, and how to estimate it for your card |
 
 For defaults see the [tab reference](settings-menu.md) and [example configuration](../totk.ini.example).
 Those pages follow the source branch. The [settings gallery](settings-gallery.md) shows every page and the [ray tracing levels](settings-gallery.md#hardware-ray-tracing).
@@ -50,7 +50,7 @@ What is coming next: [ROADMAP.md](../ROADMAP.md). What has shipped: [CHANGELOG.m
 | [building.md](building.md) | Toolchain, setup, the extract, lift and link steps, build variants and the checks |
 | [native-functions.md](native-functions.md) | Running our own C in place of a game function: the patch line, the switch, the check of both versions and its limits |
 | [maxwell.md](maxwell.md) | The Maxwell / NVN GPU behaviour the Vulkan renderer must match, and the TotK bugs other ports fixed |
-| [graphics-suite-devlog.md](graphics-suite-devlog.md) | How the fork's graphics suite was built: milestones, measurements, dated findings and open faults |
+| [graphics-suite-devlog.md](graphics-suite-devlog.md) | How the graphics suite was built: milestones, measurements, dated findings and open faults |
 | [cheats-native.md](cheats-native.md) | How the native cheat switches were found and reviewed, site by site |
 | [patches-v110.md](patches-v110.md) | Which patch sets cover game 1.1.0, and where |
 | [pgo.md](pgo.md) | Profile-guided builds: training, invalidation and release packaging |

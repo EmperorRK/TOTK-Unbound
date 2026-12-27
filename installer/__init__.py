@@ -1,4 +1,4 @@
-"""TotK Recomp Setup, Companion, and updater package.
+"""TOTK: Unbound Setup, Companion, and updater package.
 
     python -m installer.core.window       web-based Setup window
     python -m installer.core.command      windowless CLI and RecompLauncher entry

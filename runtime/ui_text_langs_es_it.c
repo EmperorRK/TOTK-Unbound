@@ -42,7 +42,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "tras reiniciar",
     [UI_MENU_SET_BY_ENV] = "fijado por una variable de entorno",
     [UI_MENU_SAVE_FAILED] = "no se pudieron guardar los ajustes",
-    [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, juego %s",
+    [UI_MENU_VERSION] = "TOTK: Unbound %s, juego %s",
     [UI_MENU_FULLSCREEN] = "Pantalla completa",
     [UI_MENU_WINDOW_MODE] = "Modo de ventana",
     [UI_MENU_WINDOW_MODE_DESC] = "En ventana usa el tamaño de abajo. La pantalla completa sin bordes llena la pantalla y cambia rápido a otras ventanas. La pantalla completa exclusiva toma el control de la pantalla, lo que puede ayudar si sin bordes hay tirones o retraso; si no está disponible, sigue sin bordes. F11 alterna entre ventana y pantalla completa.",
@@ -679,7 +679,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_LANG_DESC] = "Idioma de este menú y del indicador de rendimiento.",
     [UI_MENU_MENU_LANG_AUTO] = "Automático (según Windows)",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
-    [UI_MENU_DISCORD_RPC_DESC] = "Muestra \"Jugando a TotK Recomp\" con el tiempo de juego en tu estado de Discord "
+    [UI_MENU_DISCORD_RPC_DESC] = "Muestra \"Jugando a TOTK: Unbound\" con el tiempo de juego en tu estado de Discord "
                                  "mientras el juego está abierto. discord_app_id y discord_image en totk.ini eligen "
                                  "la aplicación.",
     [UI_MENU_ADV_WARNING] = "Estos ajustes son para pruebas y resolución de problemas. Cámbialos solo si sabes por "
@@ -3468,7 +3468,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "dopo il riavvio",
     [UI_MENU_SET_BY_ENV] = "impostato da una variabile d'ambiente",
     [UI_MENU_SAVE_FAILED] = "impossibile salvare le impostazioni",
-    [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, gioco %s",
+    [UI_MENU_VERSION] = "TOTK: Unbound %s, gioco %s",
     [UI_MENU_FULLSCREEN] = "Schermo intero",
     [UI_MENU_WINDOW_MODE] = "Modalità finestra",
     [UI_MENU_WINDOW_MODE_DESC] = "In finestra usa la dimensione qui sotto. Lo schermo intero senza bordi riempie lo schermo e passa in fretta ad altre finestre. Lo schermo intero esclusivo prende il controllo dello schermo e può aiutare se senza bordi ci sono scatti o ritardi; se non è disponibile, resta senza bordi. F11 passa da finestra a schermo intero.",
@@ -4108,7 +4108,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_LANG_DESC] = "Lingua di questo menu e dell'indicatore prestazioni.",
     [UI_MENU_MENU_LANG_AUTO] = "Automatica (da Windows)",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
-    [UI_MENU_DISCORD_RPC_DESC] = "Mostra \"Sta giocando a TotK Recomp\" con il tempo di gioco nel tuo stato Discord "
+    [UI_MENU_DISCORD_RPC_DESC] = "Mostra \"Sta giocando a TOTK: Unbound\" con il tempo di gioco nel tuo stato Discord "
                                  "mentre il gioco è in esecuzione. discord_app_id e discord_image in totk.ini "
                                  "scelgono l'applicazione.",
     [UI_MENU_ADV_WARNING] = "Queste impostazioni servono per test e risoluzione dei problemi. Cambiale solo se sai "

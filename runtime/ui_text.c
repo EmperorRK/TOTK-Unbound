@@ -619,7 +619,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
     [UI_MENU_SAVE_FAILED] = "could not save settings",
-    [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, game %s",
+    [UI_MENU_VERSION] = "TOTK: Unbound %s, game %s",
 
     [UI_MENU_FULLSCREEN] = "Fullscreen",
     [UI_MENU_WINDOW_MODE] = "Window mode",
@@ -2552,7 +2552,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_LANG] = "Menu language", [UI_MENU_MENU_LANG_DESC] = "Language of this menu and the overlay.",
     [UI_MENU_MENU_LANG_AUTO] = "Automatic (from Windows)",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
-    [UI_MENU_DISCORD_RPC_DESC] = "Your friends on Discord see \"Playing TotK Recomp\" and for how long, while the "
+    [UI_MENU_DISCORD_RPC_DESC] = "Your friends on Discord see \"Playing TOTK: Unbound\" and for how long, while the "
                                  "game is open. To use another Discord application, set discord_app_id and "
                                  "discord_image in totk.ini.",
     [UI_MENU_TAB_COMPANION] = "Companion",
@@ -2602,7 +2602,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "minutes otherwise) and starts it again. Saves, settings and mods are kept. Off: "
                                  "nothing is checked unless you press Check for updates.",
     [UI_MENU_UPDATE_STATUS] = "Status",
-    [UI_MENU_UPDATE_STATUS_DESC] = "What the last check or download found. The check asks GitHub for this fork's latest "
+    [UI_MENU_UPDATE_STATUS_DESC] = "What the last check or download found. The check asks GitHub for the latest "
                                    "release and sends nothing about you or your game. The download is checked against "
                                    "the size and SHA-256 GitHub lists for it.",
     [UI_MENU_UPDATE_NEVER] = "Not checked yet",
