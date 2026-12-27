@@ -1215,6 +1215,11 @@ static void screen_poses(uint64_t raw) {
 
 #define BIT(b) (1ull << (b))
 #define DIRECTIONS (BIT(B_UP) | BIT(B_DOWN) | BIT(B_LEFT) | BIT(B_RIGHT))
+
+// The grid samples the held direction each frame so repeats cannot queue up during a slow frame.
+static atomic_int material_scroll;
+int inv_material_scroll(void) { return atomic_load(&material_scroll); }
+
 // The item screens: the directions, ZL and ZR choose the item, A goes to the game once its cursor is there too, and what
 // the screen has no use for (X, Y, L, R, B) is the game's own.
 static void items_input(uint64_t *buttons, uint64_t raw, uint64_t press, uint64_t *held) {
@@ -1242,18 +1247,25 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     if (!ours) inv_look_turn_end();
     const uint64_t before = *buttons;
     int items = inv_items_drawn(), open = inv_armor_drawn() || items;
-    if (inv_look_input(buttons, stick, right, up)) {
+    uint64_t raw = before;
+    if (stick[1] > 16000) raw |= BIT(B_UP);
+    if (stick[1] < -16000) raw |= BIT(B_DOWN);
+    if (stick[0] > 16000) raw |= BIT(B_RIGHT);
+    if (stick[0] < -16000) raw |= BIT(B_LEFT);
+    const int looking = inv_look_input(buttons, stick, right, up);
+    const int popup = items && inv_items_popup();
+    // Let buttons and the left stick take priority. A sideways tilt turns the preview without moving the cursor.
+    int scroll = 0;
+    if (items && inv_items_tab() == ITEM_MATERIAL && !looking && !popup && !raw && abs(right[1]) > abs(right[0]))
+        scroll = right[1] > 16000 ? -1 : right[1] < -16000 ? 1 : 0;
+    atomic_store_explicit(&material_scroll, scroll, memory_order_relaxed);
+    if (looking) {
         screen_directions(open ? before & DIRECTIONS : 0);
         if (open) *buttons &= ~DIRECTIONS;
         previous = ~0ull;   // what is held when Look mode ends is no new press here
         pose_keys = 3;
         return;
     }
-    uint64_t raw = before;
-    if (stick[1] > 16000) raw |= BIT(B_UP);
-    if (stick[1] < -16000) raw |= BIT(B_DOWN);
-    if (stick[0] > 16000) raw |= BIT(B_RIGHT);
-    if (stick[0] < -16000) raw |= BIT(B_LEFT);
     uint64_t press = raw & ~previous;
     previous = raw;
     held &= raw;
@@ -1270,7 +1282,7 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
         return;
     }
     if (!open) return;
-    if (items && inv_items_popup()) {   // the game's window has the pad
+    if (popup) {   // the game's window has the pad
         if (inv_items_pressing()) *buttons |= BIT(B_A);
         return;
     }
