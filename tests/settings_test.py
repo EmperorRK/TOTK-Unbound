@@ -20,7 +20,7 @@ RUNTIME = ROOT / 'runtime'
 OURS = ['cfg.c', 'cfg_ini.c', 'cfg_device.c', 'cfg_table.c']
 # The machine is made up: these calls of the settings go to the test.
 RENAMES = {
-    'cfg.c': '#include "platform/platform.h"\nint test_exe(char *out, size_t cap);\n#define plat_exe_path test_exe\n',
+    'cfg.c': '#include "platform/platform.h"\nint test_exe(char *out, size_t cap);\n#define plat_exe_path test_exe\n#define rt_game_version (*test_version())\n',
     'cfg_device.c': '#include <stdio.h>\n#include "platform/platform.h"\nint test_screen(int *w, int *h);\n'
                     '#define plat_screen_size test_screen\n'
                     + ('#include <windows.h>\nFARPROC test_proc(HMODULE m, const char *name);\n#define GetProcAddress test_proc\n'
