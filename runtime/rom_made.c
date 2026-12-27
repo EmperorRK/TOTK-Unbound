@@ -19,6 +19,7 @@
 #include "rom_start.h"
 #include "sarc.h"
 #include "scenery.h"
+#include "zgw_armor.h"
 #include "zgw_wheel.h"
 
 #define DICTIONARIES "Pack/ZsDic.pack.zs"
@@ -331,6 +332,35 @@ static void zgw_logo(void) {
            (double)(plat_now_ns() - t0) / 1e6);
 }
 
+// ---- ZGW's Zora Royal Sash climbs waterfalls (zgw_armor.c): adds ClimbWaterfall to the shared ArmorParam bundled in
+// the base piece and each Great Fairy rank, when the built-in ZGW patch is switched on.
+static void zgw_zora_waterfall(void) {
+    static const char *const packs[] = {
+        "Pack/Actor/Armor_ZoraSwimsuit_Upper.pack.zs",  "Pack/Actor/Armor_ZoraSwimsuit1_Upper.pack.zs",
+        "Pack/Actor/Armor_ZoraSwimsuit2_Upper.pack.zs", "Pack/Actor/Armor_ZoraSwimsuit3_Upper.pack.zs",
+        "Pack/Actor/Armor_ZoraSwimsuit4_Upper.pack.zs",
+    };
+    static const char keeps[] = "the Zora Royal Sash keeps ZGW's effects";
+    if (!mods_code_patch_on(MOD_PATCH_ZORA_WATERFALL)) return;
+    size_t dn = 0;
+    void *dic = rom_served(DICTIONARIES, &dn, keeps);
+    if (!dic) return;
+    int changed = 0;
+    for (size_t i = 0; i < sizeof packs / sizeof *packs; i++) {
+        size_t n = 0, out_n = 0;
+        void *in = rom_served(packs[i], &n, NULL), *out = NULL;
+        if (!in) continue;
+        if (zgw_zora_waterfall_pack(in, n, dic, dn, &out, &out_n)) {
+            Overlay *o = rom_make(packs[i], out, out_n, "zgw", "Zora Royal Sash climbs waterfalls", keeps);
+            grown(o);
+            if (o) changed++;
+        }
+        free(in);
+    }
+    free(dic);
+    if (changed) rt_log("zgw: Zora Royal Sash climbs waterfalls: patched %d actor packs", changed);
+}
+
 // ---- in order. Where two change one file, the later works on the earlier one's: the player's pack is first the
 // character's, then gets the gear lights, then the fading.
 #define PLAYER "Pack/Actor/Player.pack.zs"
@@ -341,6 +371,7 @@ void rom_made_grown(void) {
         grown(change(NAMES(PLAYER), char_model_pack, "characters", "the chosen character",
                      "the character has Link's proportions"));
     zgw_logo();
+    zgw_zora_waterfall();
     scenery();
     // the larger Dream Home (dream_home.c): the list that lays out the save; without it the house stays the game's
     Overlay *list = change(NAMES("GameData/GameDataList.Product.140.byml.zs", "GameData/GameDataList.Product.110.byml.zs"),

@@ -1756,6 +1756,7 @@ peek Main used: /game/mods/Main used/romfs
 peek ZGW: /game/mods/ZGW/romfs
 textures of the patches: 0 KiB
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -1777,6 +1778,7 @@ folder /game/mods
   set 895F7E08
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -1871,6 +1873,7 @@ setting TOTK_MOD_PATCHES_ON =
 on 0 1 0: changed 1, cel 0, ZGW 1
 ---- the next start
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -1888,6 +1891,7 @@ log: mods: 9 folders in /game/mods
   code "" unsupported 0 other 0 note "" pending 1 678BC374 data 0 overrides ""
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -1941,6 +1945,7 @@ peek Main used: /game/mods/Main used/romfs
 peek ZGW: /game/mods/ZGW/romfs
 textures of the patches: 0 KiB
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -1962,6 +1967,7 @@ folder /game/mods
   set 895F7E08
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2066,6 +2072,7 @@ setting TOTK_MOD_PATCHES_ON =
 on 0 1 0: changed 0, cel 0, ZGW 1
 ---- the next start
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2083,6 +2090,7 @@ log: mods: 9 folders in /game/mods
   code "" unsupported 0 other 0 note "" pending 1 678BC374 data 0 overrides ""
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2136,6 +2144,7 @@ peek Main used: /game/mods/Main used/romfs
 peek ZGW: /game/mods/ZGW/romfs
 textures of the patches: 0 KiB
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2157,6 +2166,7 @@ folder /game/mods
   set 895F7E08
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2253,6 +2263,7 @@ setting TOTK_MOD_PATCHES_ON =
 on 0 1 0: changed 1, cel 0, ZGW 1
 ---- the next start
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
+log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2270,6 +2281,7 @@ log: mods: 9 folders in /game/mods
   code "" unsupported 0 other 0 note "" pending 1 678BC374 data 0 overrides ""
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
+  patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""

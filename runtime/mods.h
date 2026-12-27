@@ -19,7 +19,7 @@
 
 // ---- a mod patch: files the setup made from a mod's own, or code of the port, for one mod (mods_patches.c)
 enum { MOD_PATCH_ON, MOD_PATCH_OFF, MOD_PATCH_STALE };   // STALE: made from files the mod no longer has; not used
-enum {                             // ModPatch.code. They switch at once; files wait for the next start.
+enum {                             // ModPatch.code. Most switch at once; ones with restart wait for the next start, as files do.
     MOD_PATCH_POSE_WHEEL = 1,      // zgw_wheel.c: ZGW's pose menu in the Map slot of the ability wheel
     // zgw_play.c
     MOD_PATCH_POSE_PLAY = 2,       // the pose picked there is held in normal play
@@ -27,6 +27,8 @@ enum {                             // ModPatch.code. They switch at once; files 
     MOD_PATCH_AUTO_GEAR,           // the gear Link carries hides while nothing is going on
     MOD_PATCH_AUTO_HOOD,           // the hood goes up in rain, snow and cold
     MOD_PATCH_IDLE_POSES,          // a pose now and then while he is left alone
+    // zgw_armor.c (rom_made.c)
+    MOD_PATCH_ZORA_WATERFALL,      // ZGW's Zora Royal Sash climbs waterfalls (all upgrade ranks)
 };
 enum { MOD_PATCHES_MAX = 30 };     // for one mod
 typedef struct {
@@ -34,6 +36,7 @@ typedef struct {
     char desc[512];                // for the menu; "" shows the general text
     char romfs[2048];              // its files; "" for code
     int code;                      // which code of the port; 0 for files
+    int restart;                   // 1 when a built-in patch takes effect at the next start rather than live
     int order;                     // among the patches of the mod: the higher one wins
     int state, start_state;        // MOD_PATCH_*, now and at the start
     int want, default_off;         // the player's switch, which a stale patch keeps, and what it is by default

@@ -545,9 +545,9 @@ static void probe_patches(const char *root) {
         check(m && m->patch_count == NMADE && m->patches[1].state == MOD_PATCH_OFF && m->patches[2].state == MOD_PATCH_ON,
               "the switches hold at the next start");
     }
-    // The port's own code patches for ZGW (the higher id is the later one): listed by the mod's files, whatever its name, never a restart
+    // The port's own built-in patches for ZGW (the higher id is the later one): listed by the mod's files, whatever its name
     if (rt_patch_set("zgw_wheel") >= 0 && rt_patch_set("anim_player") >= 0 && rt_patch_set("armor_sets") >= 0) {
-        enum { NCODE = 6 };
+        enum { NCODE = 7 };
         put(root, "Merged/romfs/PoseWheel/zgw-pose-wheel.json");
         put(root, "Files/romfs/PoseWheel/zgw-pose-wheel.json");
         put(root, "Merged/exefs/subsdk2");
@@ -555,15 +555,21 @@ static void probe_patches(const char *root) {
         mods_rescan();
         mods_scan();
         const ModInfo *z = by_name("Merged"), *files = by_name("Files");
-        check(z && z->patch_count == NCODE && same(z->patches[0].id, "zgw-auto-gear") && same(z->patches[NCODE - 1].id, "zgw-pose-wheel") &&
-                  z->patches[0].state == MOD_PATCH_OFF && z->patches[NCODE - 1].state == MOD_PATCH_OFF,
+        check(z && z->patch_count == NCODE && same(z->patches[0].id, "zgw-auto-gear") && same(z->patches[NCODE - 2].id, "zgw-pose-wheel") &&
+                  same(z->patches[NCODE - 1].id, "zgw-zora-waterfall") && z->patches[0].state == MOD_PATCH_OFF &&
+                  z->patches[NCODE - 2].state == MOD_PATCH_OFF && z->patches[NCODE - 1].state == MOD_PATCH_OFF,
               "the code patches: under a mod with ZGW's pose menu, off by default");
         check(files && !files->patch_count, "not under one without its plugin");
         for (int i = 0; z && z->patch_count == NCODE && i < mods_count(); i++)
-            if (mods_at(i) == z) mods_set_patch(i, NCODE - 1, 1);
-        check(z && z->patch_count == NCODE && z->patches[NCODE - 1].state == MOD_PATCH_ON && z->patches[0].state == MOD_PATCH_OFF && !mods_changed(),
+            if (mods_at(i) == z) mods_set_patch(i, NCODE - 2, 1);
+        check(z && z->patch_count == NCODE && z->patches[NCODE - 2].state == MOD_PATCH_ON && z->patches[0].state == MOD_PATCH_OFF && !mods_changed(),
               "one switches without the other and without a restart");
         check(same(cfg_get("TOTK_MOD_PATCHES_ON"), "zgw-pose-wheel"), "mod_patches_on names it");
+        for (int i = 0; z && z->patch_count == NCODE && i < mods_count(); i++)
+            if (mods_at(i) == z) mods_set_patch(i, NCODE - 1, 1);
+        check(z && z->patch_count == NCODE && z->patches[NCODE - 1].state == MOD_PATCH_ON && mods_changed(),
+              "a start-time built-in patch marks a restart needed");
+        check(same(cfg_get("TOTK_MOD_PATCHES_ON"), "zgw-pose-wheel|zgw-zora-waterfall"), "mod_patches_on keeps both");
         // ZGW merged into one mod and switched off on its own: one set of switches in the menu, under the one that is on
         put(root, "Alone/romfs/PoseWheel/zgw-pose-wheel.json");
         put(root, "Alone/exefs/subsdk2");
