@@ -99,10 +99,24 @@ inline void arrow(float x, float y, int side, float a) {
     dl->AddPolyline(tip, 3, color(GOLD, a), 0, 5.5f * S);
 }
 
+// A shoulder bumper prompt (L / R): wider than a face button, with the outer top corner curved like a gamepad bumper.
+inline void bumper(float x, float y, bool right) {
+    const float w = 40, x0 = x, x1 = x + w, y0 = y - 18, y1 = y + 6;
+    const float r_tl = right ? 4.f : 13.f, r_tr = right ? 13.f : 4.f, r_b = 4.f;
+    const float pi = (float)M_PI;
+    dl->PathClear();
+    dl->PathArcTo(at(x0 + r_tl, y0 + r_tl), r_tl * S, pi, 1.5f * pi);
+    dl->PathArcTo(at(x1 - r_tr, y0 + r_tr), r_tr * S, 1.5f * pi, 2.f * pi);
+    dl->PathArcTo(at(x1 - r_b, y1 - r_b), r_b * S, 0.f, .5f * pi);
+    dl->PathArcTo(at(x0 + r_b, y1 - r_b), r_b * S, .5f * pi, pi);
+    dl->PathFillConvex(color(INK));
+    say(x + w / 2 + (right ? -1.f : 1.f), y - .6f, 15, NIGHT, right ? "R" : "L", true, .5f);
+}
+
 // The inventory's tabs, the open one solid. L and R go to the one beside it.
 inline void tabs(int open) {
     float x = 640 - 4 * 58;
-    key(x - 62, 57, "L", "", 0), key(x + 8 * 58 + 36, 57, "R", "", 0);
+    bumper(x - 76, 57, false), bumper(x + 8 * 58 + 36, 57, true);
     for (int i = 0; i < 9; i++, x += 58) sign((game_art::Sign)(game_art::SIGN_ARMOR + i), x, 49, 36, INK, i == open ? 1 : .36f);
 }
 
