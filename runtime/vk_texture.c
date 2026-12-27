@@ -975,6 +975,28 @@ int vk_texture_slot_astc(int id, uint8_t *blocks, size_t room) {
     return side;
 }
 
+size_t vk_texture_slot_copy(int id, uint8_t *dst, size_t room, int *w, int *h, int *format) {
+    lock();
+    const Slot *s = slot_at(id);
+    tex_t t;
+    if (s) t = s->t;
+    unlock();
+    if (w) *w = s ? (int)t.d.width : 0;
+    if (h) *h = s ? (int)t.d.height : 0;
+    if (format) *format = s ? (int)t.d.format : 0;
+    if (!s || !t.d.width || !t.d.height || t.d.width > 2048 || t.d.height > 2048) return 0;
+    int bw = 1, bh = 1;
+    const int bpb = nvn_fmt_bpb((int)t.d.format, &bw, &bh);
+    if (!bpb) return 0;
+    const uint64_t bx = ((uint64_t)t.d.width + (uint64_t)bw - 1) / (uint64_t)bw;
+    const uint64_t by = ((uint64_t)t.d.height + (uint64_t)bh - 1) / (uint64_t)bh;
+    const uint64_t row = bx * (uint64_t)bpb, bytes = row * by;
+    if (!bytes || bytes > room) return 0;
+    const NVNcopyRegion r = {0, 0, 0, (int)t.d.width, (int)t.d.height, 1};
+    vk_read_texels(&t, NULL, &r, dst, row, bytes);
+    return (size_t)bytes;
+}
+
 int vk_texture_slot_swz(int id, uint8_t swz[4]) {
     lock();
     const Slot *s = slot_at(id);

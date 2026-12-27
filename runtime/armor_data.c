@@ -19,6 +19,7 @@
 #include "armor_sets.h"
 #include "tex.h"
 #include "bc3_decode.h"
+#include "bc_decode.h"
 #include "fs.h"
 #include "gamefile.h"
 #include "host.h"
@@ -28,71 +29,163 @@
 
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // sarc.c
 
-// A BC7 block of mode 6, one pair of end colors with four bits per pixel, which is what ZGW's own icons use.
-static void bc7_mode6(const uint8_t *block, uint8_t out[16][4]) {
-    static const uint8_t weight[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
-    memset(out, 0, 64);
-    if ((block[0] & 0x7f) != 0x40) return;
-    int at = 7, ends[8];
-    for (int i = 0; i < 8; i++, at += 7) ends[i] = (block[at >> 3] | block[(at >> 3) + 1] << 8) >> (at & 7) & 0x7f;   // red from, to, green from, ...
-    for (int i = 0; i < 8; i++) ends[i] = ends[i] << 1 | (block[(at + i % 2) >> 3] >> ((at + i % 2) & 7) & 1);
-    at += 2;
-    for (int p = 0; p < 16; p++) {
-        const int n = p ? 4 : 3, w = weight[(block[at >> 3] | (at < 120 ? block[(at >> 3) + 1] << 8 : 0)) >> (at & 7) & ((1 << n) - 1)];
-        at += n;
-        for (int k = 0; k < 4; k++) out[p][k] = (uint8_t)((ends[2 * k] * (64 - w) + ends[2 * k + 1] * w + 32) >> 6);
+// Formats that decode_icon and armor_picture_nvn understand.
+enum { ICON_NONE, ICON_RGBA8, ICON_BGRA8, ICON_BC1, ICON_BC2, ICON_BC3, ICON_BC4, ICON_BC7, ICON_ASTC };
+typedef struct { int kind, bw, bh, bpb, srgb, alpha_one; } IconFmt;
+
+static const uint8_t ASTC_SIZES[14][2] = {
+    {4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {8, 5}, {8, 6},
+    {8, 8}, {10, 5}, {10, 6}, {10, 8}, {10, 10}, {12, 10}, {12, 12},
+};
+
+static IconFmt bntx_fmt(uint32_t raw) {
+    const uint32_t code = raw >> 8, type = raw & 0xff;
+    const int srgb = type == 6;
+    if (code == 0x0b) return (IconFmt){ICON_RGBA8, 1, 1, 4, srgb, 0};
+    if (code == 0x0c) return (IconFmt){ICON_BGRA8, 1, 1, 4, srgb, 0};
+    if (code == 0x1a) return (IconFmt){ICON_BC1, 4, 4, 8, srgb, 0};
+    if (code == 0x1b) return (IconFmt){ICON_BC2, 4, 4, 16, srgb, 0};
+    if (code == 0x1c) return (IconFmt){ICON_BC3, 4, 4, 16, srgb, 0};
+    if (code == 0x1d) return (IconFmt){ICON_BC4, 4, 4, 8, srgb, 0};
+    if (code == 0x20) return (IconFmt){ICON_BC7, 4, 4, 16, srgb, 0};
+    if (code >= 0x2d && code < 0x2d + 14) {
+        const uint8_t *sz = ASTC_SIZES[code - 0x2d];
+        return (IconFmt){ICON_ASTC, sz[0], sz[1], 16, srgb, 0};
+    }
+    return (IconFmt){0};
+}
+
+static IconFmt nvn_fmt(int f) {
+    switch (f) {
+    case NVN_FORMAT_RGBA8: case NVN_FORMAT_RGBA8_SRGB: return (IconFmt){ICON_RGBA8, 1, 1, 4, f == NVN_FORMAT_RGBA8_SRGB, 0};
+    case NVN_FORMAT_RGBX8: case NVN_FORMAT_RGBX8_SRGB: return (IconFmt){ICON_RGBA8, 1, 1, 4, f == NVN_FORMAT_RGBX8_SRGB, 1};
+    case NVN_FORMAT_BGRA8: case NVN_FORMAT_BGRA8_SRGB: return (IconFmt){ICON_BGRA8, 1, 1, 4, f == NVN_FORMAT_BGRA8_SRGB, 0};
+    case NVN_FORMAT_BGRX8: case NVN_FORMAT_BGRX8_SRGB: return (IconFmt){ICON_BGRA8, 1, 1, 4, f == NVN_FORMAT_BGRX8_SRGB, 1};
+    case 0x41: case 0x45: return (IconFmt){ICON_BC1, 4, 4, 8, f == 0x45, 1};
+    case 0x42: case 0x46: return (IconFmt){ICON_BC1, 4, 4, 8, f == 0x46, 0};
+    case 0x43: case 0x47: return (IconFmt){ICON_BC2, 4, 4, 16, f == 0x47, 0};
+    case 0x44: case 0x48: return (IconFmt){ICON_BC3, 4, 4, 16, f == 0x48, 0};
+    case 0x49: return (IconFmt){ICON_BC4, 4, 4, 8, 0, 0};
+    case 0x4d: case 0x4e: return (IconFmt){ICON_BC7, 4, 4, 16, f == 0x4e, 0};
+    default: break;
+    }
+    if (f >= 0x79 && f < 0x79 + 28) {
+        const int srgb = f >= 0x87;
+        const uint8_t *sz = ASTC_SIZES[(f - 0x79) % 14];
+        return (IconFmt){ICON_ASTC, sz[0], sz[1], 16, srgb, 0};
+    }
+    return (IconFmt){0};
+}
+
+static void decode_block(const IconFmt *f, const uint8_t *block, uint8_t rgba[144][4]) {
+    uint8_t ep[2][3];
+    int pos[16];
+    switch (f->kind) {
+    case ICON_RGBA8:
+        rgba[0][0] = block[0], rgba[0][1] = block[1], rgba[0][2] = block[2], rgba[0][3] = f->alpha_one ? 255 : block[3];
+        break;
+    case ICON_BGRA8:
+        rgba[0][0] = block[2], rgba[0][1] = block[1], rgba[0][2] = block[0], rgba[0][3] = f->alpha_one ? 255 : block[3];
+        break;
+    case ICON_BC1:
+        bc1_decode(block, rgba);
+        if (f->alpha_one) for (int i = 0; i < 16; i++) rgba[i][3] = 255;
+        break;
+    case ICON_BC2: bc2_decode(block, rgba); break;
+    case ICON_BC3: bc3_decode(block, rgba, ep, pos); break;
+    case ICON_BC4: {
+        uint8_t bc[16] = {0};
+        memcpy(bc, block, 8);
+        bc3_decode(bc, rgba, ep, pos);
+        for (int i = 0; i < 16; i++) rgba[i][0] = rgba[i][1] = rgba[i][2] = rgba[i][3], rgba[i][3] = 255;
+        break;
+    }
+    case ICON_BC7: bc7_decode(block, rgba); break;
+    case ICON_ASTC:
+        if (!astc_decode_block(block, (uint32_t)f->bw, (uint32_t)f->bh, f->srgb != 0, &rgba[0][0]))
+            memset(rgba, 0, (size_t)f->bw * (size_t)f->bh * 4);
+        break;
+    default: break;
     }
 }
 
-// One square pouch icon: 256 pixels, 266 for the dishes, 144 for the arrows. Follow the first BRTI and mip pointers in
-// the served BNTX. Returns its side, 0 when it is none.
-#define ICON_MOST 288
-static int decode_icon(const uint8_t *file, size_t n, uint8_t (*out)[4]) {
-    if (n < 0x30 || memcmp(file, "BNTX", 4)) return 0;
-    uint32_t table = u32le(file + 0x28);
-    if (table > n - 8) return 0;
-    uint32_t header = u32le(file + table);
-    if (n < 0x78 || header > n - 0x78) return 0;
+// One pouch icon (256 px normally, 266 for dishes, 144 for arrows, up to 2048 for high-res armor or mod icons).
+// Follows the first BRTI and mip pointer in the served BNTX. Returns a newly allocated RGBA buffer (w x h) or NULL.
+#define ICON_MOST 2048
+static uint8_t (*decode_icon(const uint8_t *file, size_t n, int *out_w, int *out_h, const char **reason))[4] {
+    if (n < 0x30 || memcmp(file, "BNTX", 4)) { *reason = "not a BNTX"; return NULL; }
+    const uint32_t table = u32le(file + 0x28);
+    if (table > n - 8) { *reason = "truncated texture table"; return NULL; }
+    const uint32_t header = u32le(file + table);
+    if (n < 0x78 || header > n - 0x78) { *reason = "truncated BRTI header"; return NULL; }
     const uint8_t *h = file + header;
-    if (memcmp(h, "BRTI", 4) || u32le(h + 0x24) != u32le(h + 0x28) || u32le(h + 0x24) - 16 > ICON_MOST - 16) return 0;
-    const int side = (int)u32le(h + 0x24), blocks = (side + 3) / 4;
-    uint32_t mips = u32le(h + 0x70), format = u32le(h + 0x1c) >> 8, th = u32le(h + 0x34) & 7;
-    if (mips > n - 8 || th > 3 || (format != 0x2d && format != 0x1c && format != 0x20)) return 0;
-    uint32_t data = u32le(file + mips);
-    const uint32_t row = ((uint32_t)blocks * 16 + 63) & ~63u, rows = ((uint32_t)blocks + (8u << th) - 1) & ~((8u << th) - 1);
-    if (data > n || n - data < (size_t)row * rows) return 0;
-    for (int y = 0; y < blocks; y++) {
-        for (int x = 0; x < blocks; x++) {
-            const uint8_t *block = file + data + nvn_bl_offset(x * 16, y, 0, blocks * 16, blocks, th, 0);
-            uint8_t rgba[16][4], ep[2][3];
-            int pos[16];
-            if (format == 0x1c) bc3_decode(block, rgba, ep, pos);
-            else if (format == 0x20) bc7_mode6(block, rgba);
-            else if (!astc_decode_block(block, 4, 4, h[0x1c] == 6, &rgba[0][0])) memset(rgba, 0, sizeof rgba);
-            const int across = side - x * 4 < 4 ? side - x * 4 : 4;
-            for (int i = 0; i < 4 && y * 4 + i < side; i++) memcpy(out[(y * 4 + i) * side + x * 4], rgba[i * 4], (size_t)across * 4);
+    if (memcmp(h, "BRTI", 4)) { *reason = "missing BRTI magic"; return NULL; }
+    const uint32_t w = u32le(h + 0x24), hgt = u32le(h + 0x28);
+    if (w < 16 || w > ICON_MOST || hgt < 16 || hgt > ICON_MOST) { *reason = "dimensions out of range"; return NULL; }
+    const uint32_t raw_fmt = u32le(h + 0x1c), tile_mode = h[0x12] | (uint32_t)h[0x13] << 8;
+    const uint32_t mips = u32le(h + 0x70), th = u32le(h + 0x34) & 7;
+    const IconFmt f = bntx_fmt(raw_fmt);
+    if (!f.kind) { *reason = "unsupported format"; return NULL; }
+    if (tile_mode > 1) { *reason = "unsupported tile mode"; return NULL; }
+    if (!tile_mode && th > 5) { *reason = "unsupported block height"; return NULL; }
+    if (mips > n - 8) { *reason = "truncated mip table"; return NULL; }
+    const uint32_t data = u32le(file + mips);
+    const uint32_t bx = (w + (uint32_t)f.bw - 1) / (uint32_t)f.bw, by = (hgt + (uint32_t)f.bh - 1) / (uint32_t)f.bh;
+    unsigned eff_th = th;
+    while (!tile_mode && eff_th > 0 && (8u << (eff_th - 1)) >= by) eff_th--;
+    if (data >= n) { *reason = "mip data past EOF"; return NULL; }
+    const size_t min_bytes = tile_mode ? (size_t)bx * by * (size_t)f.bpb
+                                       : (size_t)((bx * (uint32_t)f.bpb + 63u) & ~63u) *
+                                         ((by + (8u << eff_th) - 1u) & ~((8u << eff_th) - 1u));
+    if (n - data < min_bytes) { *reason = "truncated image data"; return NULL; }
+    uint8_t (*out)[4] = malloc((size_t)w * hgt * 4);
+    if (!out) { *reason = "out of memory"; return NULL; }
+    const uint8_t swz[4] = {h[0x58], h[0x59], h[0x5a], h[0x5b]};
+    const int custom_swz = (swz[0] <= 5 && swz[1] <= 5 && swz[2] <= 5 && swz[3] <= 5) &&
+                           (swz[0] != 2 || swz[1] != 3 || swz[2] != 4 || swz[3] != 5);
+    for (uint32_t y = 0; y < by; y++) {
+        for (uint32_t x = 0; x < bx; x++) {
+            const uint64_t off = tile_mode ? ((uint64_t)y * bx + x) * (uint64_t)f.bpb
+                                           : nvn_bl_offset(x * (uint32_t)f.bpb, y, 0, bx * (uint32_t)f.bpb, by, eff_th, 0);
+            if (off > n - data - (size_t)f.bpb) continue;
+            uint8_t rgba[144][4];
+            decode_block(&f, file + data + off, rgba);
+            const uint32_t across = w - x * (uint32_t)f.bw < (uint32_t)f.bw ? w - x * (uint32_t)f.bw : (uint32_t)f.bw;
+            for (uint32_t i = 0; i < (uint32_t)f.bh && y * (uint32_t)f.bh + i < hgt; i++) {
+                uint8_t (*dst)[4] = &out[(y * (uint32_t)f.bh + i) * w + x * (uint32_t)f.bw];
+                const uint8_t (*src)[4] = &rgba[i * (uint32_t)f.bw];
+                if (!custom_swz) memcpy(dst, src, (size_t)across * 4);
+                else for (uint32_t j = 0; j < across; j++)
+                    for (int c = 0; c < 4; c++)
+                        dst[j][c] = swz[c] == 0 ? 0 : swz[c] == 1 ? 255 : src[j][swz[c] - 2];
+            }
         }
     }
-    return side;
+    *out_w = (int)w, *out_h = (int)hgt;
+    return out;
 }
 
-// Shrinks the icon to size x size: every pixel is the average of the part of the picture it covers, weighted by alpha.
-static void shrink_icon(const uint8_t (*in)[4], int side, uint8_t *out, int pitch, int size) {
-    const float step = (float)side / size;
+// Scales the w x h icon to fit inside size x size (centered when non-square): every pixel is the alpha-weighted average
+// of the part of the picture it covers.
+static void shrink_icon(const uint8_t (*in)[4], int w, int h, uint8_t *out, int pitch, int size) {
+    const int side = w > h ? w : h;
+    const float step = (float)side / size, ox = (side - w) * .5f, oy = (side - h) * .5f;
     for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++) {
-            const float x0 = x * step, x1 = x0 + step, y0 = y * step, y1 = y0 + step;
-            float sum[4] = {0}, all = 0;
-            for (int v = (int)y0; v < y1 && v < side; v++)
-                for (int u = (int)x0; u < x1 && u < side; u++) {
-                    const float w = ((u + 1 < x1 ? u + 1 : x1) - (u > x0 ? u : x0)) * ((v + 1 < y1 ? v + 1 : y1) - (v > y0 ? v : y0));
-                    const uint8_t *p = in[v * side + u];
-                    for (int c = 0; c < 3; c++) sum[c] += w * p[c] * p[3];
-                    sum[3] += w * p[3], all += w;
+            const float x0 = x * step - ox, x1 = x0 + step, y0 = y * step - oy, y1 = y0 + step;
+            float sum[4] = {0}, all = step * step;
+            const int u0 = x0 > 0 ? (int)x0 : 0, v0 = y0 > 0 ? (int)y0 : 0;
+            for (int v = v0; v < y1 && v < h; v++)
+                for (int u = u0; u < x1 && u < w; u++) {
+                    const float wt = ((u + 1 < x1 ? u + 1 : x1) - (u > x0 ? u : x0)) * ((v + 1 < y1 ? v + 1 : y1) - (v > y0 ? v : y0));
+                    if (wt <= 0) continue;
+                    const uint8_t *p = in[v * w + u];
+                    for (int c = 0; c < 3; c++) sum[c] += wt * p[c] * p[3];
+                    sum[3] += wt * p[3];
                 }
             uint8_t *pixel = out + y * pitch + x * 4;
             for (int c = 0; c < 3; c++) pixel[c] = sum[3] > 0 ? (uint8_t)(sum[c] / sum[3] + .5f) : 0;
-            pixel[3] = (uint8_t)(sum[3] / all + .5f);
+            pixel[3] = all > 0 ? (uint8_t)(sum[3] / all + .5f) : 0;
         }
 }
 
@@ -101,27 +194,53 @@ int armor_icon(const char *actor, uint8_t *out, int pitch, int size) {
     snprintf(path, sizeof path, "UI/Tex/Icon/%s.bntx.zs", actor);
     size_t n = 0;
     uint8_t *file = romfs_read_plain(path, &n);
-    uint8_t(*whole)[4] = file ? malloc(ICON_MOST * ICON_MOST * 4) : NULL;
-    const int side = whole ? decode_icon(file, n, whole) : 0;
-    if (side) shrink_icon(whole, side, out, pitch, size);
-    free(whole);
+    if (!file) return 0;
+    int w = 0, h = 0;
+    const char *reason = "unknown";
+    uint8_t (*whole)[4] = decode_icon(file, n, &w, &h, &reason);
+    if (whole) {
+        shrink_icon(whole, w, h, out, pitch, size);
+        free(whole);
+        free(file);
+        return 1;
+    }
+    uint32_t fmt = 0, fw = 0, fh = 0, tile = 0, th = 0;
+    if (n >= 0x30 && !memcmp(file, "BNTX", 4)) {
+        const uint32_t table = u32le(file + 0x28);
+        const uint32_t header = table <= n - 8 ? u32le(file + table) : n;
+        if (n >= 0x78 && header <= n - 0x78 && !memcmp(file + header, "BRTI", 4)) {
+            const uint8_t *brti = file + header;
+            fmt = u32le(brti + 0x1c), fw = u32le(brti + 0x24), fh = u32le(brti + 0x28);
+            tile = brti[0x12] | (uint32_t)brti[0x13] << 8, th = u32le(brti + 0x34) & 7;
+        }
+    }
+    rt_log("icon: could not decode %s (%s; fmt %#x, %ux%u, tile %u, th %u, %zu bytes)", actor, reason, fmt, fw, fh, tile, th, n);
     free(file);
-    return side > 0;
+    return 0;
+}
+
+int armor_picture_nvn(int nvn_format, const uint8_t *src, int w, int h, uint8_t *out, int size) {
+    const IconFmt f = nvn_fmt(nvn_format);
+    if (!f.kind || w < 1 || h < 1 || w > ICON_MOST || h > ICON_MOST) return 0;
+    uint8_t (*whole)[4] = malloc((size_t)w * (size_t)h * 4);
+    if (!whole) return 0;
+    const int bx = (w + f.bw - 1) / f.bw, by = (h + f.bh - 1) / f.bh;
+    for (int y = 0; y < by; y++)
+        for (int x = 0; x < bx; x++) {
+            uint8_t rgba[144][4];
+            decode_block(&f, src + ((size_t)y * (size_t)bx + (size_t)x) * (size_t)f.bpb, rgba);
+            const int across = w - x * f.bw < f.bw ? w - x * f.bw : f.bw;
+            for (int r = 0; r < f.bh && y * f.bh + r < h; r++)
+                memcpy(whole[(y * f.bh + r) * w + x * f.bw], rgba[r * f.bw], (size_t)across * 4);
+        }
+    shrink_icon(whole, w, h, out, size * 4, size);
+    free(whole);
+    return 1;
 }
 
 // A 4x4 ASTC picture as the game has it loaded, its blocks row by row.
 int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size) {
-    uint8_t(*whole)[4] = side > 0 && side <= ICON_MOST ? malloc((size_t)side * side * 4) : NULL;
-    if (!whole) return 0;
-    for (int y = 0; y < side; y += 4)
-        for (int x = 0; x < side; x += 4) {
-            uint8_t px[16][4];
-            if (!astc_decode_block(blocks + (y / 4 * (side / 4) + x / 4) * 16, 4, 4, true, &px[0][0])) memset(px, 0, sizeof px);
-            for (int r = 0; r < 4; r++) memcpy(whole[(y + r) * side + x], px[r * 4], 16);
-        }
-    shrink_icon(whole, side, out, size * 4, size);
-    free(whole);
-    return 1;
+    return armor_picture_nvn(NVN_FORMAT_RGBA_ASTC_4x4_SRGB, blocks, side, side, out, size);
 }
 
 // One icon of the common layouts' BNTX, h its BRTI header: BC4 with the coverage alone, or ASTC 4x4.

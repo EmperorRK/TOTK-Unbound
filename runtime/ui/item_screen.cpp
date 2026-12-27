@@ -174,6 +174,8 @@ static void take_in(void) {
             unsigned char *at = new_cell(&k.cell);
             for (int y = 0; y < CELL; y++) memcpy(at + (size_t)y * pitch, r.icon.data() + (size_t)y * CELL * 4, CELL * 4);
             new_icons = true;
+        } else {
+            inv_items_need_picture(r.actor.c_str());
         }
         known[r.actor] = k;
     }

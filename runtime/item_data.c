@@ -214,10 +214,11 @@ static float real(const Chain *c, const char *key, float none) {
     return none;
 }
 
-static int pack_has(const uint8_t *pack, size_t n, const char *part) {
-    const size_t len = strlen(part), end = n >= 16 && u32le(pack + 12) <= n ? u32le(pack + 12) : 0;
-    for (size_t i = 0; i + len <= end; i++)
-        if (pack[i] == (uint8_t)part[0] && !memcmp(pack + i, part, len)) return 1;
+static int has_real_model(const uint8_t *pack, size_t n) {
+    const char *name;
+    size_t at, size;
+    for (uint32_t i = 0; member(pack, n, i, &name, &at, &size); i++)
+        if (!strncmp(name, "Component/ModelInfo/", 20) && strncmp(name + 20, "Dummy.", 6)) return 1;
     return 0;
 }
 
@@ -227,9 +228,10 @@ static int read_item(const char *actor, ItemData *d) {
     size_t n = 0;
     uint8_t *pack = romfs_read_plain(rel, &n);
     if (!pack) return 0;
-    // Light of Blessing and Sage's Will only carry a bare yellow sphere, and Korok Seed carries a dummy Palm Fruit.
+    // Light of Blessing and Sage's Will only carry a bare yellow sphere, Korok Seed carries a dummy Palm Fruit,
+    // and actors whose only ModelInfo is Dummy (e.g. Obj_AutoBuilder) carry a red placeholder figure.
     d->has_model = strcmp(actor, "Obj_DungeonClearSeal") && strcmp(actor, "Obj_SageWill") && strcmp(actor, "Obj_KorokNuts") &&
-                   pack_has(pack, n, "Component/ModelInfo/");
+                   has_real_model(pack, n);
     Chain c;
     const int bow = !strncmp(actor, "Weapon_Bow_", 11), shield = !strncmp(actor, "Weapon_Shield_", 14);
     if (!strncmp(actor, "Weapon_", 7)) {
