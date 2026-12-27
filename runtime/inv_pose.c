@@ -78,7 +78,9 @@ void inv_pose_choose(int by) {
     if (now != was) atomic_store(&chosen, now);
 }
 
-static int read_ok(uint64_t a, void *out, size_t n) { return a >= 0x100000000ull && plat_mem_read(a, out, n); }
+// `named` and `names` live in host static storage, which sits below 4 GiB in a non-PIE Linux build, so do not gate
+// reads on >= 4 GiB; plat_mem_read already rejects addresses below 0x10000 without faulting.
+static int read_ok(uint64_t a, void *out, size_t n) { return plat_mem_read(a, out, n); }
 static uint64_t read_ptr(uint64_t a) {
     uint64_t p = 0;
     return read_ok(a, &p, sizeof p) ? p : 0;
