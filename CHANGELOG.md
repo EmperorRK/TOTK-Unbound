@@ -89,6 +89,19 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory+, redesigned inventory screens:** turns the entire pause inventory into a full-screen layout. The Armor tab
+  becomes a fitting room where Link stands in the middle wearing what you flip to, with pieces arranged by head, body and
+  legs, whole outfits and saved sets (**X**), effect/name search (**Y**), pose wheel (**ZL / ZR**), and armor split info
+  for ZGW pieces that hide parts of another piece. Weapons, bows, shields, materials, food, Zonai devices, key items and
+  System share the same look with fused weapon pictures and names, in-place material holding with Link beside the grid,
+  interactive 3D item previews on the right, animated key-item icons, and background preloading on save load. **R3**
+  switches back to the game's own inventory. **New inventory screens** is off by default under *F1 › Game › Inventory*.
+  ([guide](docs/inventory-plus.md#new-inventory-screens))
+- **Inventory+, Look mode:** press **L3** in the inventory with **Inventory camera** on, and the panels go. Turn, tilt,
+  zoom and move the view of Link with the sticks and ZL / ZR, or with the mouse, and walk through your items meanwhile.
+  Hold **Y** to compare with what you wear. **L3** keeps the view for every item, **B** undoes it, **R3** resets it. L3 no
+  longer switches to the item's shot by itself: that is **X** in Look mode.
+  ([guide](docs/inventory-plus.md#look-mode))
 - **Ray-traced ambient light (new):** a slider under Ray tracing on the Lighting tab (`rt_ambient`) takes the light in the
   shade from what surrounds the place instead of one colour, for the world and for characters. It is off by default and
   in no preset, because cards with 8 GB can already run short of memory with ray tracing on.

@@ -943,6 +943,38 @@ uint64_t vk_texture_last_write(const tex_t *t) {
 }
 
 // ---------------------------------------------------------------- questions, and the end
+// The texels of the picture registered in slot id, when it is w by h with four bytes each; 0 otherwise.
+int vk_texture_slot_read(int id, int w, int h, uint8_t *rgba, int *format) {
+    lock();
+    const Slot *s = slot_at(id);
+    tex_t t;
+    if (s) t = s->t;
+    unlock();
+    *format = s ? (int)t.d.format : 0;
+    if (!s || (int)t.d.width != w || (int)t.d.height != h) return 0;
+    uint32_t rb, rows, sl, bpb;
+    uint64_t base;
+    unsigned th, td;
+    if (nvn_deswizzle_geom(&t.d, 0, 0, &rb, &rows, &sl, &base, &th, &td, &bpb) || bpb != 4 || rows != (uint32_t)h) return 0;
+    const NVNcopyRegion r = {0, 0, 0, w, h, 1};
+    vk_read_texels(&t, NULL, &r, rgba, (uint64_t)w * 4, (uint64_t)w * 4 * (uint64_t)h);
+    return 1;
+}
+
+// The blocks of a square 4x4 ASTC picture in slot id, row by row; returns its side, 0 when it is none or has no room.
+int vk_texture_slot_astc(int id, uint8_t *blocks, size_t room) {
+    lock();
+    const Slot *s = slot_at(id);
+    tex_t t;
+    if (s) t = s->t;
+    unlock();
+    const int side = s ? (int)t.d.width : 0;
+    if (!s || (t.d.format != NVN_FORMAT_RGBA_ASTC_4x4 && t.d.format != NVN_FORMAT_RGBA_ASTC_4x4_SRGB) || side % 4 || (int)t.d.height != side || (size_t)side * (size_t)side > room) return 0;
+    const NVNcopyRegion r = {0, 0, 0, side, side, 1};
+    vk_read_texels(&t, NULL, &r, blocks, (uint64_t)side * 4, (uint64_t)side * (uint64_t)side);
+    return side;
+}
+
 int vk_texture_slot_swz(int id, uint8_t swz[4]) {
     lock();
     const Slot *s = slot_at(id);

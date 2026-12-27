@@ -102,4 +102,7 @@ int gfx_window_fullscreen_mode(void);
 
 #ifdef __cplusplus
 }
+// The draw list of the views over the inventory: over the other overlays, and kept in a clean photo. Inside a frame only.
+struct ImDrawList;
+ImDrawList *inv_draw_list(void);
 #endif

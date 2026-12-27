@@ -391,7 +391,8 @@ VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsign
         if (!tex_upload(t, pixels, width, height, tex)) {
             tex_free(tex);
             tex.failed = true;
-            rt_log("menu: upload of the %s texture failed", id == MENU_TEX_ART ? "letters and signs" : id == MENU_TEX_EFFECTS ? "effects" : id == MENU_TEX_OUTFITS ? "outfit cards" : "armor");
+            static const char *const names[MENU_TEX_COUNT] = {"armor", "items", "letters and signs", "effects", "outfit cards"};
+            rt_log("menu: upload of the %s texture failed", names[id]);
         }
     }
     return tex.set;

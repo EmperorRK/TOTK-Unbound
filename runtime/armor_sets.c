@@ -36,9 +36,13 @@
 #include <string.h>
 
 #include "armor_dye.h"
+#include "armor_effects.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
+#include "inv_item3d.h"
 #include "inv_cam.h"
+#include "inv_pose.h"
+#include "item_pouch.h"
 #include "cfg.h"
 #include "fuse_hide.h"
 #include "host.h"
@@ -388,6 +392,23 @@ void armor_sets_name(int set, const char *utf8) {
     snprintf(state.sets[set].set.name, ARMOR_TEXT, "%s", utf8 ? utf8 : "");
     sets_store_locked();
     plat_mutex_unlock(&lock);
+}
+
+void armor_sets_put(int set, const char actor[ARMOR_PARTS][ARMOR_ACTOR], const char *utf8) {
+    if (set < 0 || set >= ARMOR_SETS) return;
+    plat_mutex_lock(&lock);
+    sets_load_locked();
+    ArmorSetState *s = &state.sets[set];
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        snprintf(s->set.actor[p], ARMOR_ACTOR, "%s", actor[p]);
+        s->owned[p] = actor[p][0] != 0;   // the screen offers only pieces that are in the inventory
+    }
+    snprintf(s->set.name, ARMOR_TEXT, "%s", utf8 ? utf8 : "");
+    derive_locked();
+    sets_store_locked();
+    plat_mutex_unlock(&lock);
+    rt_log("armor sets: set %d = %s %s %s", set + 1, actor[0], actor[1], actor[2]);
+    prefetch_start();
 }
 
 void armor_sets_auto(int set, int when) {
@@ -1006,6 +1027,33 @@ static void dye_step(Cpu *c) {
     c->x[0] = c->x[19];
 }
 
+// The pouch an item screen shows (item_pouch.c). Preloads all item tabs right after each save load so the inventory
+// opens and switches tabs without waiting. It writes nothing.
+static void items_step(Cpu *c) {
+    static int in_world;
+    if (frame_step_world_us() < 0) {
+        in_world = 0;
+        return;
+    }
+    if (!in_world) {
+        in_world = 1;
+        if (cfg_bool("TOTK_ARMOR_BROWSER")) {
+            item_pouch_preload();
+            armor_effects_warm();
+        }
+    }
+    if (!item_pouch_due()) return;
+    uint64_t keep[19];
+    memcpy(keep, c->x, sizeof keep);
+    Ctx x;
+    if (ctx_get(c, &x)) {
+        ItemPouchGame g = {G(game->get_struct), G(game->get_int), G(game->get_enum), G(game->element), G(game->get_string), x.mgr, x.pouch - 0x40, G(RT_V143 ? 0x2194be0 : 0x1a88cd0), G(RT_V143 ? 0x20d47c0 : 0x12f2450)};
+        item_pouch_read(c, &g);
+    }
+    memcpy(c->x, keep, sizeof keep);
+    c->x[0] = c->x[19];
+}
+
 // The hood key (TOTK_HOOD_KEY / TOTK_HOOD_PAD): writes the partner's name into the worn head's entry and, once the
 // queued write has landed, dresses the head anew. Not in a menu, a dialogue or a loading screen, nor while a change of
 // clothes is landing; a press that finds no chance within a second is dropped.
@@ -1070,6 +1118,10 @@ static void host_frame(Cpu *c) {
     if (hood.to) return;   // the other changes of clothes wait until the hood has moved
     preview_step(c);
     dye_step(c);
+    items_step(c);
+    inv_item3d_step(c);
+    inv_cam_item_step(c);
+    inv_pose_frame(c);
     // while a change is landing the requests wait for the next frames
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0, shared = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];
@@ -1220,6 +1272,7 @@ void armor_sets_save(int set) { (void)set; }
 void armor_sets_clear(int set) { (void)set; }
 void armor_sets_move(int set, int step) { (void)set, (void)step; }
 int armor_sets_free(void) { return -1; }
+void armor_sets_put(int set, const char actor[ARMOR_PARTS][ARMOR_ACTOR], const char *utf8) { (void)set, (void)actor, (void)utf8; }
 void armor_sets_name(int set, const char *utf8) { (void)set, (void)utf8; }
 void armor_sets_auto(int set, int when) { (void)set, (void)when; }
 void armor_sets_title(const ArmorState *st, int i, char *out, size_t cap) { (void)st, snprintf(out, cap, "%d", i + 1); }

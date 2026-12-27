@@ -13,6 +13,9 @@
 #include "input_parts.h"
 #include "input_script.h"
 #include "input_wsys.h"
+#include "inv_cam.h"
+#include "inv_items.h"
+#include "inv_look.h"
 #include "platform/platform.h"
 #include "ui/menu.h"
 
@@ -78,6 +81,14 @@ int wheel_play(int may_play, int only_gamepad, uint64_t *buttons, int32_t left[2
     if (notches && freecam_state() == FREECAM_MOVE) {
         freecam_wheel(notches);
         return 0;
+    }
+    if (inv_look_open()) {
+        if (notches) inv_look_wheel(notches);
+        return 0;
+    }
+    if (inv_armor_drawn() || (inv_items_drawn() && !inv_items_popup())) {
+        if (notches) inv_armor_wheel(notches);
+        return turned && notches;
     }
     int by_player = turned && notches;
     if (by_player) record_wheel(turned);

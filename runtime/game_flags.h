@@ -7,6 +7,9 @@
 
 uint32_t game_flag_hash(const char *name);   // how the game hashes a flag's name and an enum value's name
 
+// Read a bool from the active pouch manager's GameData on either version. Returns -1 if unavailable.
+int game_flag_read_bool(uint64_t manager, uint32_t hash);
+
 // One value. An enum's value is the hash of the value's name.
 int game_flag_get(uint32_t hash);   // a bool: 0 or 1, -1 when it can't be read
 int game_int_get(uint32_t hash, int32_t *value);

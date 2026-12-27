@@ -100,6 +100,8 @@ void vk_write_texels_queued(VkTexWrite *w);
 
 // For the dump, the log and probes
 int vk_texture_read_image(const tex_t *t, const view_t *v, const NVNcopyRegion *r, uint8_t *dst, uint64_t row, uint64_t img);   // from the image, always
+int vk_texture_slot_read(int id, int w, int h, uint8_t *rgba, int *format);   // the picture in slot id, when it is w x h with 4 bytes a texel; 0 otherwise
+int vk_texture_slot_astc(int id, uint8_t *blocks, size_t room);   // the side of a square 4x4 ASTC picture, its blocks row by row; 0 otherwise
 int vk_texture_slot_swz(int id, uint8_t swz[4]);
 void vk_texture_debug(const VkTexImage *img, uint32_t *uploads, int *last_change, int *pages_written);
 void vk_texture_stats(uint64_t *images, uint64_t *uploads, uint64_t *reuploads);

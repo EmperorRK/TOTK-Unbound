@@ -75,7 +75,7 @@ void vka_submit(uint32_t s, uint64_t ms) { (void)ms; if (s % 16 == 0 && nout) dr
 void vka_out_of_memory(void) {}
 // what these calls do not get to
 #define NOT(f) __asm__(".globl " #f "\n" #f ":\n ud2\n");
-NOT(nvn_tex_level_offset) NOT(vk_defer_buffer) NOT(vk_guest_written) NOT(vk_itemtype_gen) NOT(vk_itemtype_of_id) NOT(vk_matlayer_map)
+NOT(nvn_deswizzle_geom) NOT(nvn_tex_level_offset) NOT(vk_defer_buffer) NOT(vk_guest_written) NOT(vk_itemtype_gen) NOT(vk_itemtype_of_id) NOT(vk_matlayer_map)
 NOT(vk_matlayer_mark) NOT(vk_mem_snap_stats) NOT(vk_memx_bad) NOT(vk_memx_mode) NOT(vk_upload_flush) NOT(vka_log)
 NOT(vkb_ahead) NOT(vkb_edited) NOT(vkb_log) NOT(vkb_oneshot) NOT(vkb_record) NOT(vkb_return) NOT(vkb_return_done) NOT(vkb_stored) NOT(vkb_value)
 NOT(vkb_waiting) NOT(vkc_box) NOT(vkc_box_store) NOT(vkc_box_zero) NOT(vks_shutdown) NOT(vkt_fill_log) NOT(vkt_read_free)

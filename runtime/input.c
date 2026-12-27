@@ -342,7 +342,7 @@ static Mix poll(void) {
     const float turn = 0.08f * mouse_sens();   // degrees a count, as the game's camera has them (mouse_direct.c)
     uint64_t flight = freecam_input_step(&hot, pad.trigger, turn, off_limits, &m.buttons, m.left, m.right);
     pressed |= hotkeys_run(HOT_OUTFIT, &hot, off_limits, &m.buttons, m.left);
-    inv_armor_input(&m.buttons, m.left);
+    inv_armor_input(&m.buttons, m.left, m.right);
     pressed |= hotkeys_run(HOT_PLAY, &hot, off_limits, &m.buttons, m.left);
     uint8_t chat[CHAT_KEYS];
     hotkeys_chat(chat);

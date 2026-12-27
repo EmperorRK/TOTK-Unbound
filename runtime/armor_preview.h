@@ -12,9 +12,10 @@ extern "C" {
 // The armour tab, once per frame while the inventory is up (inv_cam.c): the doll and the piece under the cursor, "" none,
 // with its place in the armour list: two copies of a piece can have different dyes.
 void armor_preview_hover(uint64_t doll, int part, const char *actor, int entry);
-// The armour browser while its rows cover the grid (ui/menu.cpp): the picked pieces, "" leaves a part as worn.
-void armor_preview_rows(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
-// The part the camera should show for the rows' pick: ARMOR_*, -1 while no rows are up, ARMOR_PARTS for a whole set.
+// Our armour screen (ui/armor_screen.cpp), every frame: the picked pieces, "" leaves a part as worn, and the part in hand,
+// which goes on last; ARMOR_PARTS for a whole outfit.
+void armor_preview_rows(const char names[ARMOR_PARTS][ARMOR_ACTOR], int part);
+// That part, -1 while the screen is not up.
 int armor_preview_row_part(void);
 int armor_preview_held(void);   // the doll has a piece on for show
 // Pins: a pinned piece stays on Link while the cursor tries others, until the inventory closes (one per part).

@@ -37,6 +37,7 @@ typedef struct {
 } ArmorEffectView;
 
 int armor_effects_live(void);                                  // the armour grid or a list of ours is on the screen
+void armor_effects_warm(void);                                 // preloads texts and icons on the background worker
 void armor_effects_view(ArmorEffectView *out);                 // a copy, from any thread
 // The icons, once the worker has them: tile i of ARMOR_SIGN squared RGBA pixels is icon i, side the icon's pixels in it.
 // armor_effect_icon: an effect's tile, -1 none, and the two colours its texture goes between (0xRRGGBB).

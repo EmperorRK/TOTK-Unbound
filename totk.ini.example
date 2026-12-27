@@ -1810,15 +1810,16 @@
 # inventory_plus = 1
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
-# weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. The camera moves when you press L3
-# (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
-# whole of Link. Applies immediately. Default: 0.
+# weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. The camera moves
+# once the item has been under the cursor for inv_cam_hover_delay seconds. L3 (Left Ctrl) opens Look mode: the panels go,
+# the right stick turns and tilts, the left one moves, ZL and ZR zoom, X shows the item or the whole of Link, holding Y
+# shows what you wear, R3 resets. L3 leaves and keeps the view, B leaves and puts it back. Applies immediately. Default: 0.
 # inv_cam = 0
 # Time a change of shot takes, in milliseconds (0 cuts at once). Default: 350.
 # inv_cam_transition_ms = 350
-# Show the item's shot as soon as the cursor reaches it, without L3 or the delay. Default: 0.
+# Show the item's shot as soon as the cursor reaches it, without the delay. Default: 0.
 # inv_cam_auto = 0
-# Seconds an item stays under the cursor before the camera shows it (0: only on L3). Default: 10.
+# Seconds an item stays under the cursor before the camera shows it (0: only with X in Look mode). Default: 10.
 # inv_cam_hover_delay = 10
 # Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the
 # camera points, in centimetres (-40 to 40), for head, body and leg armour. Defaults: 100 and 0.
@@ -1897,10 +1898,14 @@
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
 # full_set_bonus = 0
-# Armor browser groups owned pieces by series in Inventory+ and searches names and effects. Applies immediately.
+# The new inventory screens: turns the Armor tab into a fitting room where Link stands in the middle and wears what you
+# flip to (piece by piece or as whole outfits, with a search for names and effects), and gives weapons, bows, shields,
+# materials, food, Zonai devices, key items and System matching full-screen layouts with 3D item previews and in-place
+# holding. A wears or uses an item, R3 goes to the game's own grid and back. The Inventory+ page lists the armor by
+# series. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_browser = 0
-# Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in
-# the armor browser's rows, before it is equipped. ZL pins the piece, so it stays on while others are tried; held, it unpins
+# Try on armour: on the armour tab the inventory's Link shows the piece under the cursor of the game's grid before
+# it is equipped (armor_browser does so by itself). ZL pins the piece, so it stays on while others are tried; held, it unpins
 # all. ZR equips all pinned pieces; held, with armor_sets on, it saves them as the first empty set instead. Moving on or
 # closing the inventory brings the worn outfit back; until ZR or A, the save
 # and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.

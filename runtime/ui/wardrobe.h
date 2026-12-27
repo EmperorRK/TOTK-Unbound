@@ -75,6 +75,28 @@ inline int slot(const char *actor) {
     return -1;
 }
 
+// A name from the game's files as words: RedRibbon -> Red Ribbon.
+inline std::string spaced(const std::string &word) {
+    std::string result;
+    for (char c : word) {
+        if (c == '_') c = ' ';
+        if (!result.empty() && c >= 'A' && c <= 'Z' && result.back() >= 'a' && result.back() <= 'z')
+            result += ' ';
+        result += c;
+    }
+    return result;
+}
+
+// The name of a piece to show. A mod can leave a piece's name text at the actor's name (Armor_RedRibbon1_Upper): that
+// one becomes words, without the part and the number of its upgrade, which are shown beside it.
+inline std::string shown_name(const char *name) {
+    if (strncmp(name, "Armor_", 6)) return name;
+    std::string word = name + 6;
+    if (slot(name) >= 0) word.resize(word.rfind('_') == std::string::npos ? 0 : word.rfind('_'));
+    while (!word.empty() && word.back() >= '0' && word.back() <= '9') word.pop_back();
+    return word.empty() ? name : spaced(word);
+}
+
 // A shared whole-word prefix follows the active language and mod. Compare
 // distinct slots so duplicate copies cannot turn an item name into a set name.
 inline std::string title(const Group &g, const ArmorPiece *pieces) {
@@ -98,13 +120,7 @@ inline std::string title(const Group &g, const ArmorPiece *pieces) {
                 return prefix;
         }
     }
-    std::string result;
-    for (char c : g.title) {
-        if (c == '_') c = ' ';
-        if (!result.empty() && c >= 'A' && c <= 'Z' && result.back() >= 'a' && result.back() <= 'z')
-            result += ' ';
-        result += c;
-    }
+    const std::string result = spaced(g.title);
     if (result == "Climb") return "Climbing";
     if (result == "Rito") return "Snowquill";
     if (result == "Desert Sand") return "Desert Voe";

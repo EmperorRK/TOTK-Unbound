@@ -19,12 +19,18 @@
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
 #include "cpu.h"
 #include "host.h"
 #include "input.h"
+#include "inv_item3d.h"
+#include "inv_items.h"
+#include "inv_look.h"
+#include "inv_pose.h"
+#include "item_pouch.h"
 #include "layout.h"
 #include "platform/platform.h"
 #include "screenshot.h"
@@ -105,12 +111,11 @@ static struct {
     uint64_t open_ns;          // when the inventory opened
     int demo_shots;            // inv_cam_demo: screenshots requested so far
     int shot;
-    int l3_down;
     int category;
     int64_t hover_key;         // tab << 32 | cursor of the item under the cursor
     uint64_t hover_ns;         // when the cursor came to it
     int item_shot;             // the camera shows the hovered item's shot, not the overview
-    int held_off;              // L3 turned the item's shot off for this item
+    int held_off;              // Look mode chose the whole of Link for this item
     int logged;
     int aimed;                 // the shot last logged by camera_step
     int32_t armor_cursor;      // the armour tab's slot armor_hover looked up, -1 none
@@ -118,6 +123,8 @@ static struct {
     int armor_part;            // the piece's part (ARMOR_*), -1 unknown
     char armor_name[ARMOR_ACTOR];   // its actor name
     Spring at[3], dist, yaw, pitch;
+    double aside;              // how far shots stay clear of the panels, 1 as measured; closer views need less
+    Spring middle;             // 0: Link beside the panels, where the game has him; 1: in the middle of the picture
     SkelCache skel;
 } S;
 
@@ -185,8 +192,8 @@ static int item_shot_for(int tab, int cursor) {
 }
 
 // The hover rule: a new item under the cursor brings the overview back (or its own shot at once with
-// inv_cam_auto); the item's shot follows on L3 or once it has been hovered inv_cam_hover_delay seconds (0: only L3).
-// L3 on the item's shot goes back to the overview. R3 is taken: the game hides the item panel with it.
+// inv_cam_auto); the item's shot follows once it has been hovered inv_cam_hover_delay seconds (0: never by itself).
+// Look mode (inv_look.c) says which of the two it wants for every item, and the last item keeps it when it closes.
 static void hover(uint64_t g, uint64_t now) {
     read_settings();
     int32_t tab = -1, cursor = -1;
@@ -195,18 +202,18 @@ static void hover(uint64_t g, uint64_t now) {
     if (key != S.hover_key) {
         S.hover_key = key, S.hover_ns = now, S.item_shot = C.auto_shot, S.held_off = 0;
     }
-    int l3 = (input_buttons_last() >> 4) & 1;
-    if (l3 && !S.l3_down) {
-        S.item_shot = !S.item_shot;
+    int base = inv_look_base();
+    if (base != LOOK_BASE_SHOT) {
+        S.item_shot = base == LOOK_BASE_ITEM;
         S.held_off = !S.item_shot;   // the delay must not bring it back while the cursor stays
-        rt_log("inv_cam: L3, %s", S.item_shot ? "item shot" : "overview");
     }
-    S.l3_down = l3;
     if (!S.item_shot && !S.held_off && C.hover_s && now - S.hover_ns >= (uint64_t)C.hover_s * 1000000000u) S.item_shot = 1;
     int want = S.item_shot ? item_shot_for(tab, cursor) : SHOT_OVERVIEW;
-    // The armour browser's rows cover the grid and take L3: a slot view shows its part at once, a set the whole of Link.
-    int row = tab == TAB_ARMOR ? armor_preview_row_part() : -1;
-    if (row >= 0) want = row < ARMOR_PARTS ? part_shot[row] : SHOT_OVERVIEW;
+    // Our armour screen has the whole of Link in its middle, and Look mode's X goes to the row in hand
+    int row = tab == TAB_ARMOR && inv_armor_rows() ? armor_preview_row_part() : -1;
+    if (inv_items_tab() >= 0 && !inv_look_open()) want = SHOT_OVERVIEW;
+    if (inv_armor_rows()) want = row >= 0 && row < ARMOR_PARTS && inv_look_open() && base == LOOK_BASE_ITEM ? part_shot[row] : SHOT_OVERVIEW;
+    if (!cfg_bool("TOTK_INV_CAM")) want = SHOT_OVERVIEW;
     if (want != S.shot) {
         S.shot = want;
         rt_log("inv_cam: shot %s (tab %d cursor %d)", SHOTS[want].name, tab, cursor);
@@ -217,6 +224,7 @@ static void snap_vanilla(void) {
     for (int i = 0; i < 3; i++) S.at[i].x = VANILLA_AT[i], S.at[i].v = 0;
     S.dist.x = VANILLA_DIST, S.yaw.x = VANILLA_YAW, S.pitch.x = VANILLA_PITCH;
     S.dist.v = S.yaw.v = S.pitch.v = 0;
+    S.middle.x = S.middle.v = 0;
 }
 
 static uint64_t g_object(void) {
@@ -406,8 +414,8 @@ static void grow(double lo[3], double hi[3], const float m[16], const float at[3
         lo[a] = fmin(lo[a], c - e), hi[a] = fmax(hi[a], c + e);
     }
 }
-static int equip_box(uint64_t actor, int garment, double centre[3], double half[3]) {
-    static float mats[MAX_BONES][16];   // the camera hook's thread only
+static int shape_box(uint64_t actor, int garment, double pad, double most, double centre[3], double half[3]) {
+    static _Thread_local float mats[MAX_BONES][16];
     uint64_t unit, skel, res_skel;
     if (!actor_unit(actor, &unit, &skel, &res_skel)) return 0;
     uint64_t fmdl = equip_fmdl(unit, res_skel), shapes = is_ptr(fmdl) ? read_ptr(fmdl + 0x28) : 0;
@@ -441,12 +449,23 @@ static int equip_box(uint64_t actor, int garment, double centre[3], double half[
                 const float *m = mats[skin[i]];
                 int fine = 1;
                 for (int j = 0; j < 16; j++) fine &= isfinite(m[j]) && fabsf(m[j]) < 1e4f;
-                if (fine) grow(lo, hi, m, box, box + 3, count > 1 ? SKIN_PAD : 0), n++;
+                if (fine) grow(lo, hi, m, box, box + 3, count > 1 ? pad : 0), n++;
             }
         }
     if (!n) return 0;
     for (int a = 0; a < 3; a++) centre[a] = 0.5 * (lo[a] + hi[a]), half[a] = 0.5 * (hi[a] - lo[a]);
-    return half[0] < 3 && half[1] < 3 && half[2] < 3;
+    return half[0] < most && half[1] < most && half[2] < most;
+}
+// How large an actor's model is, around its own origin: its bones know nothing of where the actor stands.
+int inv_model_box(uint64_t actor, float middle[3], float *radius) {
+    double centre[3], half[3];
+    if (!shape_box(actor, 0, .02, 100, centre, half)) return 0;
+    for (int k = 0; k < 3; k++) middle[k] = (float)centre[k];
+    *radius = (float)fmax(sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]), .01);
+    return 1;
+}
+static int equip_box(uint64_t actor, int garment, double centre[3], double half[3]) {
+    return shape_box(actor, garment, SKIN_PAD, 3, centre, half);
 }
 
 // The box of a piece the doll holds or carries. The doll stands at the scene's origin, about 1.7 m tall: a piece whose
@@ -524,6 +543,8 @@ static int enabled(void) { return cfg_bool("TOTK_INV_CAM") != 0; }
 // distance, which puts the piece at about 70% of the width and 38% of the height (16:9).
 #define ITEM_SHIFT_X 0.096   // 10% of the width: 0.54 * dist * 16/9 * 0.10
 #define ITEM_SHIFT_Y 0.038   // 7% of the height: 0.54 * dist * 0.07
+#define LOOK_MIN_DIST 0.45     // Look mode: the nearest
+#define LOOK_MAX_DIST 7.5      // and the furthest; the game draws nothing past 10 m
 #define ITEM_MIN_DIST 1.2    // no closer, for small pieces (a hat, a dagger)
 #define ARMOR_FRAME 6.5      // an armour piece takes more of the shot: r = 28% of its height
 #define ARMOR_MIN_DIST 1.5
@@ -553,9 +574,10 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
         double r = fmax(half[1], 0.7 * fmax(half[0], half[2]));
         *dist = fmin(s->dist, fmax(ITEM_MIN_DIST, ITEM_FRAME * r));
         // The camera's right is (cos yaw, 0, -sin yaw): it looks along -(sin yaw, 0, cos yaw) (camera_step).
-        at[0] += ITEM_SHIFT_X * *dist * cos(*yaw);
-        at[2] -= ITEM_SHIFT_X * *dist * sin(*yaw);
-        at[1] -= ITEM_SHIFT_Y * *dist;
+        double aside = S.aside * *dist;
+        at[0] += ITEM_SHIFT_X * aside * cos(*yaw);
+        at[2] -= ITEM_SHIFT_X * aside * sin(*yaw);
+        at[1] -= ITEM_SHIFT_Y * aside;
         return 1;
     }
     if (!s->bone_a) return 1;
@@ -577,7 +599,7 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
         // The height and distance follow the piece; sideways the camera stays on Link's axis, so a long sleeve or a cape
         // to one side does not push him out of the picture.
         *dist = fmin(ARMOR_MAX_DIST, fmax(ARMOR_MIN_DIST, ARMOR_FRAME * fmax(half[1], 0.6 * half[0])));
-        at[1] = centre[1] - ITEM_SHIFT_Y * *dist;
+        at[1] = centre[1] - ITEM_SHIFT_Y * S.aside * *dist;
     } else {
         at[1] += s->dy;
     }
@@ -586,6 +608,26 @@ static int shot_target(const Shot *s, uint64_t actor, double at[3], double *dist
 }
 
 
+
+// Poses (inv_pose.c) sit, lie or float beside the place where Link stands. The shot of all of him goes along, so he stays
+// in the middle of our screen, clear of its words. Small ways off are left alone: a standing pose does not move the shot.
+#define STAND_MIDDLE 0.85      // the height halfway between his head's and ankles' bones when he stands
+#define POSE_FREE 0.12
+static double beyond(double way) { return copysign(fmax(0, fabs(way) - POSE_FREE), way); }
+static void follow_pose(uint64_t actor, double at[3]) {
+    static const char *const bones[] = {"Head", "Waist", "Leg_2_L", "Leg_2_R", "Ankle_L", "Ankle_R"};
+    enum { N = sizeof bones / sizeof bones[0] };
+    static SkelCache cache;
+    float pos[N][3];
+    int found[N];
+    if (!is_ptr(actor) || skel_bones(actor, bones, N, &cache, pos, found) < N) return;
+    for (int k = 0; k < 3; k++) {
+        float lo = pos[0][k], hi = lo;
+        for (int i = 1; i < N; i++) lo = fminf(lo, pos[i][k]), hi = fmaxf(hi, pos[i][k]);
+        const double way = 0.5 * (lo + hi) - (k == 1 ? STAND_MIDDLE : 0);
+        if (fabs(way) < 3) at[k] += beyond(way);
+    }
+}
 
 static void log_once(uint64_t g, uint64_t p, uint64_t actor, uint64_t cam) {
     if (S.logged) return;
@@ -640,6 +682,19 @@ static int demo(uint64_t now) {
     return 1;
 }
 
+// Materials, food and what comes after them show the item in hand in Link's place, with its model (inv_item3d.c) far above
+// him, until he takes some in his hands.
+static int item_alone(int looking) { return !looking && inv_items_tab() > ITEM_WEAPON && !inv_items_hold(NULL) && inv_item3d_supported(); }
+
+// Where Link stands: 0 beside the game's panels, 1 in the middle, below 0 further out. The lists of our item screens are on
+// the left, so he stands between them and the edge; materials and food have their picture there, so he goes out of it
+// until he takes some in his hands.
+static double place_for_link(int looking) {
+    const int items = inv_items_tab();
+    if (item_alone(looking)) return 0;
+    return looking || inv_armor_rows() ? 1 : items < 0 || inv_items_hold(NULL) ? 0 : items <= ITEM_WEAPON ? .22 : -2.4;
+}
+
 static void camera_step(uint64_t cam) {
     uint64_t now = plat_now_ns();
     double dt = S.last_ns ? (double)(now - S.last_ns) * 1e-9 : 0.0;
@@ -647,9 +702,11 @@ static void camera_step(uint64_t cam) {
     S.last_ns = now;
     if (reopened) {
         snap_vanilla();
+        S.middle.x = place_for_link(0);   // for our screens he stands in his place from the start
         S.shot = 0;
         S.logged = 0;
         S.aimed = -1;
+        inv_look_close();
         S.category = -2;
         S.hover_key = -1;
         S.item_shot = 0;
@@ -674,15 +731,29 @@ static void camera_step(uint64_t cam) {
     if (!demo(now) && is_ptr(g)) hover(g, now);   // the demo owns the shot while it runs
 
     if (is_ptr(actor)) equip_find(actor, now);
+    InvLookView look;
+    inv_look_view(&look);
+    const int looking = inv_look_open(), staged = inv_armor_rows() || inv_items_tab() >= 0;
+    if (staged && !looking) look = (InvLookView){.yaw = look.yaw};   // the rows stand at the heights of Link's own shot
+    S.aside = looking || staged ? 0 : exp2(-look.zoom);
     double at[3], dist, yaw, pitch;
     if (!shot_target(&SHOTS[S.shot], actor, at, &dist, &yaw, &pitch))
         shot_target(&SHOTS[0], 0, at, &dist, &yaw, &pitch);
+    if (staged && S.shot == SHOT_OVERVIEW && inv_pose_now()) follow_pose(actor, at);
     if (S.shot != S.aimed) {
         S.aimed = S.shot;
         rt_log("inv_cam: aim %s at (%.3f %.3f %.3f), distance %.2f", SHOTS[S.shot].name, at[0], at[1], at[2], dist);
     }
-    double t = transition_s();
+    double t = transition_s(), glide = t;
     if (dt > 0.1) dt = 0.1;   // a hitch must not throw the spring past its target
+    // The player's own view goes on top of the shot, and follows the stick or the mouse without a long glide.
+    if (looking || staged) t = fmin(t, 0.14);
+    if (staged) glide = fmin(glide, 0.14);
+    dist = fmin(fmax(dist * exp2(-look.zoom), LOOK_MIN_DIST), LOOK_MAX_DIST);
+    yaw += look.yaw;
+    pitch = fmin(pitch + look.pitch, 85 * M_PI / 180);
+    for (int k = 0; k < 3; k++) at[k] += look.pan[k];
+    spring(&S.middle, place_for_link(looking), dt, glide);
     for (int k = 0; k < 3; k++) spring(&S.at[k], at[k], dt, t);
     spring(&S.dist, dist, dt, t);
     spring(&S.yaw, yaw, dt, t);
@@ -692,7 +763,28 @@ static void camera_step(uint64_t cam) {
     double cp = cos(S.pitch.x);
     double eye[3] = {a[0] + S.dist.x * sin(S.yaw.x) * cp, a[1] + S.dist.x * sin(S.pitch.x),
                      a[2] + S.dist.x * cos(S.yaw.x) * cp};
+    static int was_alone, was_armor, have_last;
+    static double last_a[3], last_r = 1;
+    static Spring raised = {.x = .27, .v = 0};   // higher up while the choices stand below it
+    const int alone = item_alone(looking), armor = inv_armor_rows();
+    if (alone != was_alone || armor != was_armor) {
+        was_alone = alone, was_armor = armor;
+        S.middle.x = place_for_link(looking), S.middle.v = 0;   // a cut, not a flight
+        if (alone) raised.x = inv_items_popup() ? 1.4 : .27, raised.v = 0;
+        if (!alone) have_last = 0;
+    }
+    if (reopened) have_last = 0, raised.x = inv_items_popup() ? 1.4 : .27, raised.v = 0;
+    if (alone) {   // from a little above and aside; the stick turns it as it turns Link
+        double r = have_last ? last_r : 1;
+        memcpy(a, have_last ? last_a : INV_ITEM3D_AT, sizeof a);
+        if (inv_item3d_place(a, &r)) memcpy(last_a, a, sizeof a), last_r = r, have_last = 1;
+        spring(&raised, inv_items_popup() ? 1.4 : .27, dt, .07);
+        a[1] -= raised.x * r;
+        const double far = r * (inv_items_popup() ? 9.7 : 7.9), turn = S.yaw.x - .5, up = .3;
+        eye[0] = a[0] + far * sin(turn) * cos(up), eye[1] = a[1] + far * sin(up), eye[2] = a[2] + far * cos(turn) * cos(up);
+    }
     write_camera(cam, a, eye);
+    inv_look_camera(S.yaw.x, S.dist.x, S.item_shot && !staged);
 }
 
 int inv_cam_available(void) {
@@ -776,28 +868,119 @@ static void armor_hover(Cpu *c) {
         S.armor_cursor = cursor, S.armor_ns = now;
         memcpy(S.armor_name, name, sizeof name);
     }
-    if (cfg_bool("TOTK_ARMOR_PREVIEW")) armor_preview_hover(inv_doll(), S.armor_part, S.armor_name, S.armor_cursor);
+    if (cfg_bool("TOTK_ARMOR_PREVIEW") || cfg_bool("TOTK_ARMOR_BROWSER")) armor_preview_hover(inv_doll(), inv_armor_rows() ? -1 : S.armor_part, S.armor_name, S.armor_cursor);
 }
 
-// The inventory camera stops ticking when the pouch closes. Expire the tab even
-// when the game leaves its last tab and cursor in memory.
-static _Atomic uint64_t armor_at;
-static _Atomic int rows_open, row_action;
+static _Atomic uint64_t cam_at, hook_at;   // when our camera last moved Link's, and when the game last worked on it
 
-static int armor_tab_up(void) {
-    uint64_t at = atomic_load(&armor_at);
-    return at && plat_now_ns() - at < 250000000ull;
+// Whether the inventory shows its armour tab. The input poll asks the game's list of open screens, since the tab's number
+// stays in memory after the inventory closes, and since Link and his camera, which load later, may stand still for a
+// moment: time alone would take that for a closed inventory and let a press through to the grid. Looking through the list
+// is slow, so that is only done after Plus and while the camera runs; the screen it finds is then asked directly. Other
+// menus may use the same layout: the inventory is the one that came with Plus or that has Link's camera.
+static _Atomic int tab_open, item_tab = -1;   // item_tab: ITEM_*, the open tab with a screen of ours
+static _Atomic int screen_wanted = 1, screen_back;   // R3: ours or the game's own grid; B goes a step back in our screen
+static _Atomic unsigned openings, polls, leaving_polls;
+static _Atomic uint64_t leaving_until;
+static void watch_tab(uint64_t buttons) {
+    static uint64_t screen, plus_until, next;
+    static int ours, was_known;
+    atomic_fetch_add(&polls, 1);
+    if (!cfg_bool("TOTK_ARMOR_BROWSER") && !cfg_bool("TOTK_ARMOR_PREVIEW")) {
+        was_known = 0;
+        atomic_store(&tab_open, 0), atomic_store(&item_tab, -1);
+        return;
+    }
+    const uint64_t now = plat_now_ns(), hook = atomic_load(&hook_at);
+    const int camera = hook && now - hook < 250000000ull;
+    if (buttons >> B_PLUS & 1) plus_until = now + 4000000000ull;
+    int open = menu_ui_screen_open(screen, "Pouch_00");
+    if (!open && now >= next && (camera || now < plus_until)) {
+        next = now + 5000000ull;
+        screen = menu_ui_screen("Pouch_00");
+        open = screen != 0;
+    }
+    ours = open && (ours || camera || now < plus_until);
+    if (!ours) was_known = 0;
+    const uint64_t g = ours ? g_object() : 0;
+    int32_t tab = -1, cursor = -1;
+    // Once the inventory is open, keep the active tab across brief cursor == -1 transitions during L/R tab switches.
+    const int valid_tab = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && read_guest(g + G_CURSOR, &cursor, 4) && tab >= TAB_ARMOR && tab <= TAB_SYSTEM;
+    const int known = valid_tab && (was_known || cursor >= 0 || tab == TAB_SYSTEM);
+    was_known = known;
+    const int active = known && tab == TAB_ARMOR;
+    int items = known && tab >= TAB_BOWS && tab <= TAB_SYSTEM && cfg_bool("TOTK_ARMOR_BROWSER") ? tab - TAB_BOWS : -1;
+    if (active) {
+        if (!atomic_load(&tab_open)) {
+            atomic_store(&leaving_until, 0);
+            atomic_fetch_add(&openings, 1);
+            if (cfg_bool("TOTK_ARMOR_BROWSER")) armor_sets_refresh();
+        }
+        atomic_store(&tab_open, 1);
+    }
+    if (atomic_exchange(&item_tab, items) != items) {
+        // An empty pouch never requests a replacement model. Retire the last one before the new tab draws.
+        inv_item3d_want("");
+        if (items >= 0) inv_items_switch(items == ITEM_SYSTEM), atomic_store(&leaving_until, 0);
+        else inv_items_leave();
+        atomic_fetch_add(&openings, 1);
+    }
+    if (!active) atomic_store(&tab_open, 0);
+    if (items >= 0 && atomic_load(&screen_wanted)) inv_items_step(screen, cursor, items <= ITEM_WEAPON);
+    else inv_items_leave();   // also in the game's own grid, whose windows have their own places
 }
-int inv_armor_tab(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER"); }
+unsigned inv_armor_opened(void) { return atomic_load(&openings); }
 
-int inv_armor_rows(void) { return atomic_load(&rows_open) && inv_armor_tab(); }
-int inv_armor_pins(void) { return armor_tab_up() && cfg_bool("TOTK_ARMOR_PREVIEW") && !inv_armor_rows(); }
-int inv_armor_action(void) { return atomic_exchange(&row_action, 0); }
+// Our screen comes with the tab unless R3 chose the game's own grid, which holds until the game ends. A press that
+// closes the inventory takes it away at once, while the panels stay out of the picture; should the inventory stay, it
+// is back after LEAVE_NS and as many input polls, which a slow moment stretches along with the game's own closing.
+#define LEAVE_NS 900000000ull
+#define LEAVE_POLLS 40
 
-// The input poll owns edits. The renderer takes one snapshot per frame.
+static void leave(void) {
+    atomic_store(&leaving_polls, atomic_load(&polls) + LEAVE_POLLS);
+    atomic_store(&leaving_until, plat_now_ns() + LEAVE_NS);
+}
+static int stays(void) {
+    const uint64_t until = atomic_load(&leaving_until);
+    return !until || (plat_now_ns() >= until && (int)(atomic_load(&polls) - atomic_load(&leaving_polls)) >= 0);
+}
+static int armor_tab_stays(void) {
+    return atomic_load(&tab_open) && stays();
+}
+int inv_armor_tab(void) { return armor_tab_stays() && cfg_bool("TOTK_ARMOR_BROWSER"); }
+
+int inv_armor_rows(void) { return atomic_load(&screen_wanted) && atomic_load(&tab_open) && cfg_bool("TOTK_ARMOR_BROWSER"); }
+int inv_armor_drawn(void) { return inv_armor_rows() && armor_tab_stays(); }
+int inv_armor_pins(void) { return armor_tab_stays() && cfg_bool("TOTK_ARMOR_PREVIEW") && !inv_armor_rows(); }
+int inv_items_tab(void) { return atomic_load(&screen_wanted) ? atomic_load(&item_tab) : -1; }
+int inv_items_drawn(void) { return inv_items_tab() >= 0 && stays() && (inv_items_tab() != ITEM_SYSTEM || inv_items_system(NULL)); }   // the pages behind the System buttons are the game's own
+static _Atomic int naming;
+void inv_armor_typing(int on) { atomic_store(&naming, on); }
+void inv_armor_back(int wanted) { atomic_store(&screen_back, wanted); }
+
+// The input poll owns edits and queues the presses. The renderer takes them once per frame.
 static PlatMutex search_lock = PLAT_MUTEX_INIT;
 static char search[64];
 static int editing;
+#define ACTS 8
+static int acts[ACTS], act_first, act_count;
+static float click[2];
+static int clicked;
+
+static void act(int what) {
+    plat_mutex_lock(&search_lock);
+    if (act_count < ACTS) acts[(act_first + act_count++) % ACTS] = what;
+    plat_mutex_unlock(&search_lock);
+}
+
+int inv_armor_action(void) {
+    int what = ARMOR_ACT_NONE;
+    plat_mutex_lock(&search_lock);
+    if (act_count) what = acts[act_first], act_first = (act_first + 1) % ACTS, act_count--;
+    plat_mutex_unlock(&search_lock);
+    return what;
+}
 
 int inv_armor_query(char out[64]) {
     plat_mutex_lock(&search_lock);
@@ -807,21 +990,66 @@ int inv_armor_query(char out[64]) {
     return active;
 }
 
+void inv_armor_query_clear(void) {
+    plat_mutex_lock(&search_lock);
+    search[0] = 0;
+    editing = 0;
+    plat_mutex_unlock(&search_lock);
+}
+
+void inv_armor_pointer(float x, float y, int left) {
+    static int last;
+    plat_mutex_lock(&search_lock);
+    if (left && !last) click[0] = x, click[1] = y, clicked = 1;
+    last = left;
+    plat_mutex_unlock(&search_lock);
+}
+
+int inv_armor_click(float *x, float *y) {
+    plat_mutex_lock(&search_lock);
+    int is = clicked;
+    *x = click[0], *y = click[1], clicked = 0;
+    plat_mutex_unlock(&search_lock);
+    return is;
+}
+
+int inv_armor_close(void) {
+    const int mine = atomic_load(&screen_back);
+    if (mine) act(ARMOR_ACT_BACK);
+    else leave();
+    return mine;
+}
+
+void inv_armor_wheel(int notches) {
+    for (int i = 0; i < abs(notches) && i < ACTS; i++) act(notches > 0 ? ARMOR_ACT_LEFT : ARMOR_ACT_RIGHT);
+}
+
+// Ctrl+F types the words to search, as Y does from the keyboard. The arrows go on to the rows.
 void inv_armor_keys(uint8_t *down) {
     static uint8_t last[KEY_COUNT], consumed[KEY_COUNT];
-    int open = inv_armor_rows();
+    int open = inv_armor_drawn(), todo[ACTS], n_todo = 0;
+    const int name = open && atomic_load(&naming), upper = down[KEY_LSHIFT] || down[KEY_RSHIFT];
     if (open) plat_mutex_lock(&search_lock);
-    int begin = open && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
-    if (begin) editing = 1;
+    int begin = open && !name && !editing && (down[KEY_LCTRL] || down[KEY_RCTRL]) && down[KEY_F] && !last[KEY_F];
+    if (begin) editing = 1, todo[n_todo++] = ARMOR_ACT_FIND;
     for (int k = 1; k < KEY_COUNT; k++) {
         int fresh = down[k] && !last[k];
         last[k] = down[k];
         if (!down[k]) consumed[k] = 0;
-        if (open && editing && down[k]) {
+        if (name && down[k]) {
+            consumed[k] = 1;
+            const int c = k == KEY_ENTER ? '\r' : k == KEY_BACKSPACE ? '\b' : k == KEY_SPACE ? ' ' : k >= KEY_0 && k <= KEY_9 ? '0' + k - KEY_0 :
+                          k >= KEY_A && k <= KEY_Z ? (upper ? 'A' : 'a') + k - KEY_A : 0;
+            const int does = c ? ARMOR_ACT_CHAR + c : k == KEY_LEFT ? ARMOR_ACT_LEFT : k == KEY_RIGHT ? ARMOR_ACT_RIGHT : k == KEY_UP ? ARMOR_ACT_UP :
+                             k == KEY_DOWN ? ARMOR_ACT_DOWN : ARMOR_ACT_NONE;
+            if (fresh && does && n_todo < ACTS) todo[n_todo++] = does;
+        } else if (open && editing && down[k]) {
             consumed[k] = 1;
             if (fresh && !begin) {
                 size_t n = strlen(search);
-                if (k == KEY_ENTER) editing = 0;
+                if (k == KEY_ENTER) editing = 0, todo[n_todo++ % ACTS] = ARMOR_ACT_WEAR;
+                else if (k == KEY_LEFT) todo[n_todo++ % ACTS] = ARMOR_ACT_LEFT;
+                else if (k == KEY_RIGHT) todo[n_todo++ % ACTS] = ARMOR_ACT_RIGHT;
                 else if (k == KEY_BACKSPACE && n) search[n-1] = 0;
                 else if (k == KEY_DELETE) search[0] = 0;
                 else if (n+1 < sizeof search) {
@@ -834,13 +1062,7 @@ void inv_armor_keys(uint8_t *down) {
         if (consumed[k]) down[k] = 0;
     }
     if (open) plat_mutex_unlock(&search_lock);
-}
-
-static void reset_search(void) {
-    plat_mutex_lock(&search_lock);
-    search[0] = 0;
-    editing = 0;
-    plat_mutex_unlock(&search_lock);
+    for (int i = 0; i < n_todo && i < ACTS; i++) act(todo[i]);
 }
 
 // ZL in the armour grid pins the piece under the cursor or lets it go; held for PIN_HOLD_NS it lets all go. ZR
@@ -875,46 +1097,216 @@ static void pin_input(uint64_t *buttons, uint64_t press) {
     if (since) *buttons &= ~zl;
 }
 
-// Called under the input lock. Eat the closing button until release so it cannot
-// also close the inventory or confirm the item under the original cursor.
-void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
+// ---- The empty picture for Look mode and our own screens
+//
+// The strip with the key guide and the yellow frame lose their "shown" bit, which hides all that hangs below them. The
+// item list cannot go that way, nor by its alpha: the game moves its cursor only through a list that is shown. So it
+// moves far out of the picture, and so do the panels beside it, whose bit the game sets again now and then (after a
+// sort), which left them in the picture for a frame. The game's windows over an item (what to do with it, how to sort)
+// hang beside those panels and stay: the item screens leave that to the game (inv_items.c). The panes stay with the game
+// after the inventory closes, so all of it has to be undone: from the camera hook while the inventory is up, or from the
+// input poll once the hook has stopped.
+enum { SCR_LAYOUT = 0x28, LYT_ROOT = 0x18, PANE_CHILDREN = 0x20, PANE_LINK = 8, PANE_X = 0x30, PANE_FLAGS = 0x58, PANE_NAME = 0xb0,
+       PANE_SHOWN = 1, PANE_CHANGED = 0x10 };   // PANE_CHANGED: the matrix is computed anew
+#define PANE_AWAY (-9000.0f)
+static const struct { const char *layout, *in, *pane; int away; } LOOK_PANES[] = {   // in: the pane it hangs under, NULL the root
+    {"Pouch_00", NULL, "Pa_SlideList_00", 1}, {"PauseMenuOverlay_00", NULL, NULL, 0}, {"BoxCursor_00", NULL, NULL, 0},
+    {"Pouch_00", "N_InOutSystem_00", "Pa_HeartGauge_00", 1}, {"Pouch_00", "N_InOutSystem_00", "N_State_02", 1},
+    {"Pouch_00", "N_InOutSystem_00", "N_Info_00", 1}, {"Pouch_00", "N_InOutSystem_00", "N_DisplayPlayerStatus_00", 1},
+    {"Pouch_00", "N_InOutSystem_00", "N_Align_01", 1}, {"Pouch_00", NULL, "Pa_SystemController_00", 1},
+    {"Pouch_00", NULL, "P_MaterialAll_00", 1}, {"Pouch_00", NULL, "P_ShMaterial_00", 1}};
+#define N_LOOK ((int)(sizeof LOOK_PANES / sizeof LOOK_PANES[0]))
+static PlatMutex panes_lock = PLAT_MUTEX_INIT;
+static uint64_t panes_next;   // when to look again for one that was not there
+static struct { uint64_t screen, root, pane; float y; int hid; } panes[N_LOOK];   // y: its own height, of one that moves away; hid: hidden by us
+static atomic_int panes_hidden;
+
+static uint64_t root_of(uint64_t screen) { return screen ? read_ptr(read_ptr(screen + SCR_LAYOUT) + LYT_ROOT) : 0; }
+
+static int pane_is(uint64_t pane, const char *want) {
+    char name[25] = "";   // 24 letters at most, as N_DisplayPlayerStatus_00 has
+    return is_ptr(pane) && read_guest(pane + PANE_NAME, name, sizeof name - 1) && !strcmp(name, want);
+}
+
+// The pane right below another with that name, that one itself for NULL.
+static uint64_t pane_under(uint64_t root, const char *name) {
+    if (!name || !is_ptr(root)) return root;
+    uint64_t head = root + PANE_CHILDREN, link = read_ptr(head + 8);
+    for (int i = 0; i < 64 && is_ptr(link) && link != head; i++, link = read_ptr(link + 8))
+        if (pane_is(link - PANE_LINK, name)) return link - PANE_LINK;
+    return 0;
+}
+
+static void show_pane(int i, int on) {
+    if (!on && !strcmp(LOOK_PANES[i].layout, "BoxCursor_00")) {   // a question of the game over the inventory needs it
+        char over[32];
+        uint64_t node;
+        on = menu_ui_focus(over, sizeof over, &node) && strcmp(over, "Pouch_00");
+    }
+    const uint64_t pane = panes[i].pane;
+    if (!pane_is(pane, LOOK_PANES[i].pane ? LOOK_PANES[i].pane : "RootPane")) return;
+    _Atomic uint8_t *flags = (_Atomic uint8_t *)(uintptr_t)(pane + PANE_FLAGS);
+    if (LOOK_PANES[i].away) {
+        // Move off-screen on Y only: the game's L/R tab slide animations write X every frame, so leaving X alone both
+        // prevents slide-animation flashes and preserves each pane's exact horizontal position when R3 restores it.
+        float *y = (float *)(uintptr_t)(pane + PANE_X + 4);
+        if (!on) {
+            if (!panes[i].hid) panes[i].y = *y, panes[i].hid = 1;
+            if (*y == PANE_AWAY) return;
+            *y = PANE_AWAY;
+            atomic_fetch_or(flags, PANE_CHANGED);
+        } else if (panes[i].hid) {
+            *y = panes[i].y, panes[i].hid = 0;
+            atomic_fetch_or(flags, PANE_CHANGED);
+        }
+    } else if (!on) {
+        if (atomic_fetch_and(flags, (uint8_t)~PANE_SHOWN) & PANE_SHOWN) panes[i].hid = 1;
+    } else if (panes[i].hid) atomic_fetch_or(flags, PANE_SHOWN), panes[i].hid = 0;   // what the game itself hides stays so
+}
+
+static void look_panes(int hide) {
+    if (!hide && !atomic_load(&panes_hidden)) return;
+    plat_mutex_lock(&panes_lock);
+    const int first = !atomic_load(&panes_hidden), again = plat_now_ns() >= panes_next;
+    if (again) panes_next = plat_now_ns() + 100000000ull;
+    for (int i = 0; i < N_LOOK; i++) {
+        if (hide && (first || (again && (!panes[i].pane || root_of(panes[i].screen) != panes[i].root)))) {
+            panes[i].screen = menu_ui_screen(LOOK_PANES[i].layout);
+            panes[i].root = root_of(panes[i].screen);
+            const uint64_t pane = pane_under(pane_under(panes[i].root, LOOK_PANES[i].in), LOOK_PANES[i].pane);
+            if (pane != panes[i].pane) panes[i].pane = pane, panes[i].hid = 0;
+        }
+        if (panes[i].pane && root_of(panes[i].screen) == panes[i].root) show_pane(i, !hide);
+    }
+    atomic_store(&panes_hidden, hide);
+    plat_mutex_unlock(&panes_lock);
+}
+
+// The four directions for our screen, repeated while one is held: long rows take a while otherwise.
+#define REPEAT_FIRST_NS 380000000ull
+#define REPEAT_NS 120000000ull
+static void screen_directions(uint64_t raw) {
+    static const struct { int button, act; } dirs[] = {
+        {B_LEFT, ARMOR_ACT_LEFT}, {B_RIGHT, ARMOR_ACT_RIGHT}, {B_UP, ARMOR_ACT_UP}, {B_DOWN, ARMOR_ACT_DOWN}};
+    static int holding = -1;
+    static uint64_t next;
+    const uint64_t now = plat_now_ns();
+    if (holding >= 0 && (raw >> dirs[holding].button & 1)) {
+        if (now >= next && holding < 2) act(dirs[holding].act), next = now + REPEAT_NS;
+        return;
+    }
+    holding = -1;
+    for (int i = 0; i < 4 && holding < 0; i++)
+        if (raw >> dirs[i].button & 1) holding = i, act(dirs[i].act), next = now + REPEAT_FIRST_NS;
+}
+
+// ZL and ZR go through the poses, slower than through the rows since each has to be seen; both together end them.
+#define POSE_REPEAT_NS 320000000ull
+static int pose_keys;   // what was held, 3 also until both are let go
+static void screen_poses(uint64_t raw) {
+    int was = pose_keys;
+    static uint64_t next;
+    const int back = raw >> B_ZL & 1, on = raw >> B_ZR & 1, now = back | on << 1;
+    const uint64_t t = plat_now_ns();
+    if (now == 3 && was != 3) inv_pose_choose(0);
+    else if ((now == 1 || now == 2) && (!was || (was == now && t >= next))) inv_pose_choose(on - back), next = t + (was ? POSE_REPEAT_NS : REPEAT_FIRST_NS);
+    pose_keys = was == 3 && now ? 3 : now;   // letting one of the two go first is no new press
+}
+
+#define BIT(b) (1ull << (b))
+#define DIRECTIONS (BIT(B_UP) | BIT(B_DOWN) | BIT(B_LEFT) | BIT(B_RIGHT))
+// The item screens: the directions, ZL and ZR choose the item, A goes to the game once its cursor is there too, and what
+// the screen has no use for (X, Y, L, R, B) is the game's own.
+static void items_input(uint64_t *buttons, uint64_t raw, uint64_t press, uint64_t *held) {
+    const uint64_t mine = DIRECTIONS | BIT(B_A) | BIT(B_ZL) | BIT(B_ZR) | BIT(B_STICK_L) | BIT(B_STICK_R);
+    if (press & BIT(B_A)) inv_items_confirm();
+    if (press & BIT(B_ZL)) act(ARMOR_ACT_KIND_BACK);
+    if (press & BIT(B_ZR)) act(ARMOR_ACT_KIND_ON);
+    screen_directions(raw & DIRECTIONS);
+    *held |= raw & mine;
+    *buttons &= ~mine & ~*held;
+    if (inv_items_pressing()) *buttons |= BIT(B_A);
+}
+
+// Called under the input lock. A press the screen takes stays away from the game until the button is let go, so it
+// cannot also confirm or drop the item under the grid's own cursor.
+void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     static uint64_t previous, held;
-    uint64_t raw = *buttons;
-    if (stick[1] > 16000) raw |= 1ull << B_UP;
-    if (stick[1] < -16000) raw |= 1ull << B_DOWN;
+    static int was_open;
+    uint64_t cam = atomic_load(&cam_at);
+    int up = cam && plat_now_ns() - cam < 500000000ull;   // a piece that loads slowly holds the camera up, too
+    watch_tab(*buttons);
+    const int ours = inv_armor_rows() || inv_items_tab() >= 0;
+    if (ours) look_panes(1);
+    else if (!up) look_panes(0);
+    if (!ours) inv_look_turn_end();
+    const uint64_t before = *buttons;
+    int items = inv_items_drawn(), open = inv_armor_drawn() || items;
+    if (inv_look_input(buttons, stick, right, up)) {
+        screen_directions(open ? before & DIRECTIONS : 0);
+        if (open) *buttons &= ~DIRECTIONS;
+        previous = ~0ull;   // what is held when Look mode ends is no new press here
+        pose_keys = 3;
+        return;
+    }
+    uint64_t raw = before;
+    if (stick[1] > 16000) raw |= BIT(B_UP);
+    if (stick[1] < -16000) raw |= BIT(B_DOWN);
+    if (stick[0] > 16000) raw |= BIT(B_RIGHT);
+    if (stick[0] < -16000) raw |= BIT(B_LEFT);
     uint64_t press = raw & ~previous;
     previous = raw;
     held &= raw;
     *buttons &= ~held;
     pin_input(buttons, press);
-    int tab = inv_armor_tab(), open = atomic_load(&rows_open);
-    if (!tab || (press & ((1ull << B_L) | (1ull << B_R) | (1ull << B_PLUS) | (1ull << B_MINUS)))) {
-        if (open) reset_search();
-        atomic_store(&rows_open, 0);
-        atomic_store(&row_action, 0);
-        return;
-    }
-    if ((press & (1ull << B_STICK_R)) || (open && (press & (1ull << B_B)))) {
-        held |= raw & ((1ull << B_STICK_R) | (1ull << B_B) | (1ull << B_A));
+    if (was_open && !open) inv_armor_query_clear();
+    was_open = open;
+    if ((press & BIT(B_STICK_R)) && (inv_armor_tab() || (atomic_load(&item_tab) >= 0 && stays())) && !inv_items_popup()) {
+        held |= BIT(B_STICK_R);
         *buttons &= ~held;
-        atomic_store(&row_action, 0);
-        reset_search();
-        atomic_store(&rows_open, !open);
-        if (!open) armor_sets_refresh();
-        rt_log("armor rows: %s", open ? "closed" : "opened");
+        atomic_store(&screen_wanted, !open);
+        if (!open) armor_sets_refresh(), atomic_fetch_add(&openings, 1);
+        rt_log("armor screen: %s", open ? "the game's own grid" : "opened");
         return;
     }
     if (!open) return;
-    if (press & (1ull << B_ZL)) atomic_store(&row_action, -3);
-    else if (press & (1ull << B_ZR)) atomic_store(&row_action, 3);
-    else if (press & (1ull << B_Y)) reset_search();
-    else if (press & (1ull << B_UP)) atomic_store(&row_action, -1);
-    else if (press & (1ull << B_DOWN)) atomic_store(&row_action, 1);
-    else if (press & (1ull << B_LEFT)) atomic_store(&row_action, -7);
-    else if (press & (1ull << B_RIGHT)) atomic_store(&row_action, 7);
-    else if (press & (1ull << B_A)) atomic_store(&row_action, 2);
-    stick[0] = stick[1] = 0;
-    *buttons = 0;
+    if (items && inv_items_popup()) {   // the game's window has the pad
+        if (inv_items_pressing()) *buttons |= BIT(B_A);
+        return;
+    }
+    const uint64_t closes = BIT(B_PLUS) | BIT(B_MINUS) | (atomic_load(&screen_back) ? 0 : BIT(B_B)), to_game = closes | BIT(B_L) | BIT(B_R);
+    if (press & closes) {
+        leave();
+        return;
+    }
+    if (items && inv_items_tab() == ITEM_SYSTEM) {   // its buttons take the pad as they are
+        if (inv_items_pressing()) *buttons |= BIT(B_A);
+        return;
+    }
+    if (items) {
+        items_input(buttons, raw, press, &held);
+        inv_look_turn(right[0]);
+        stick[0] = stick[1] = right[0] = right[1] = 0;
+        return;
+    }
+    if (press & BIT(B_A)) act(ARMOR_ACT_WEAR);
+    static uint64_t x_since;   // X acts as it is let go; held it saves the outfit instead
+    if (press & BIT(B_X)) x_since = plat_now_ns();
+    if (x_since && !(raw & BIT(B_X))) {
+        if (plat_now_ns() - x_since < 450000000ull) act(ARMOR_ACT_OUTFITS);
+        x_since = 0;
+    } else if (x_since && plat_now_ns() - x_since >= 450000000ull) act(ARMOR_ACT_SAVE), x_since = 0;
+    if (press & BIT(B_B)) act(ARMOR_ACT_BACK);
+    if (press & BIT(B_Y)) {
+        act(ARMOR_ACT_FIND);
+        if (input_kbm_last()) plat_mutex_lock(&search_lock), editing = 1, plat_mutex_unlock(&search_lock);
+    }
+    screen_directions(raw & DIRECTIONS);
+    screen_poses(raw);
+    held |= raw & ~to_game;
+    *buttons &= to_game & ~held;
+    inv_look_turn(right[0]);
+    stick[0] = stick[1] = right[0] = right[1] = 0;
 }
 
 #ifdef RT_PATCH_PAGE
@@ -925,16 +1317,14 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2]) {
 static void inv_cam_hook(Cpu *c) {
     uint64_t cam = c->x[19];
     c->x[8] = read_ptr(cam);
-    if (cfg_bool("TOTK_ARMOR_BROWSER") || cfg_bool("TOTK_ARMOR_PREVIEW")) {
-        uint64_t g = g_object();
-        int32_t tab, cursor;
-        int active = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && tab == TAB_ARMOR &&
-                     read_guest(g + G_CURSOR, &cursor, 4) && cursor >= 0;
-        if (active && !armor_tab_up() && cfg_bool("TOTK_ARMOR_BROWSER")) armor_sets_refresh();
-        atomic_store(&armor_at, active ? plat_now_ns() : 0);
+    atomic_store(&hook_at, plat_now_ns());
+    if (enabled() || cfg_bool("TOTK_ARMOR_PREVIEW") || cfg_bool("TOTK_ARMOR_BROWSER")) armor_hover(c);
+    const int staged = inv_armor_rows() || inv_items_tab() >= 0;
+    if (enabled() || staged || fabs(S.middle.x) > 0.001) {   // with the camera off: for our screen, and until Link is back in his place
+        camera_step(cam);
+        if (enabled() || staged) atomic_store(&cam_at, plat_now_ns());
     }
-    if (enabled() || cfg_bool("TOTK_ARMOR_PREVIEW")) armor_hover(c);
-    if (enabled()) camera_step(cam);
+    look_panes(inv_look_open() || staged);
 }
 
 // S2: stur x8, [x19, #0xb4]. Just before it the game stores near 1.0 / far 10.0 at +0x98 and marks the projection
@@ -942,14 +1332,52 @@ static void inv_cam_hook(Cpu *c) {
 // shots showed only what lies behind (the hat brim, the back shield); the feature lowers it to 5 cm.
 #define PROJ_NEAR 0x98
 #define INV_CAM_NEAR 0.05f
+#define ITEM_FAR 100.0f   // PROJ_NEAR + 4 is how far it sees
 static void inv_proj_hook(Cpu *c) {
     uint64_t proj = c->x[19];
     if (!mem_guest_readable(proj + 0xb4, 8)) return;
     memcpy((void *)(uintptr_t)(proj + 0xb4), &c->x[8], 8);
-    if (enabled()) {
+    if (enabled() || item_alone(inv_look_open()) || fabs(S.middle.x) > 0.001) {
+        float aside[2];   // the screen offset that puts Link beside the panels
+        memcpy(aside, &c->x[8], sizeof aside);
+        aside[0] *= (float)(1 - S.middle.x), aside[1] *= (float)(1 - S.middle.x);
+        memcpy((void *)(uintptr_t)(proj + 0xb4), aside, sizeof aside);
         float near = INV_CAM_NEAR;
         memcpy((void *)(uintptr_t)(proj + PROJ_NEAR), &near, 4);
+        if (item_alone(inv_look_open())) {   // the largest devices are looked at from further than the game's 10 m
+            const float far = ITEM_FAR;
+            memcpy((void *)(uintptr_t)(proj + PROJ_NEAR + 4), &far, 4);
+        }
     }
+}
+
+// On the Zonai devices the game hides Link (its step clears bit 0x10000 of the actor's word at +0x444 for that tab) and with
+// him leaves the camera as it was. Our screen looks at the item there, so the camera is worked on here as that step does
+// it: the scene is entry 6 of the list at +0x28 of the object the address below points to, its camera at +0x78 and its
+// projection at +0x80; the camera's matrix is made by its table's +0x20. Between two frames, on the game's main thread.
+void inv_cam_item_step(Cpu *c) {
+    const uint64_t now = plat_now_ns();
+    if (inv_items_tab() >= 0 && now - atomic_load(&hook_at) >= 20000000ull) look_panes(1);
+    // Sync the UI ModelViewer camera and projection unconditionally right after inv_item3d_step whenever a 3D item
+    // stands alone, so entering Zonai or switching items never renders a single frame with a stale camera or far plane.
+    if (inv_items_tab() < 0 || !item_alone(inv_look_open())) return;
+    const uint64_t viewers = read_ptr(MOD_MAIN_BASE + (RT_V143 ? 0x3acd808u : 0x4718c70u));
+    uint32_t count = 0;
+    if (!is_ptr(viewers) || !read_guest(viewers + 0x20, &count, 4) || count <= 6) return;
+    const uint64_t scene = read_ptr(read_ptr(viewers + 0x28) + 0x30);
+    const uint64_t cam = is_ptr(scene) ? read_ptr(scene + 0x78) : 0, proj = is_ptr(scene) ? read_ptr(scene + 0x80) : 0;
+    const uint64_t matrix = is_ptr(cam) ? read_ptr(read_ptr(cam) + 0x20) : 0;
+    if (!is_ptr(matrix) || !is_ptr(proj) || !mem_guest_readable(proj, 0xbc)) return;
+    camera_step(cam);
+    atomic_store(&cam_at, now);
+    Cpu keep = *c;
+    c->sp = (c->sp - 0x400) & ~15ull;
+    rt_call(c, matrix, 2, cam, cam + 8);
+    *c = keep;
+    const float half = .26179939f, view[] = {INV_CAM_NEAR, ITEM_FAR, 2 * half, sinf(half), cosf(half), tanf(half)}, aside[2] = {-.3f, -.005f};
+    memcpy((void *)(uintptr_t)(proj + PROJ_NEAR), view, sizeof view);
+    memcpy((void *)(uintptr_t)(proj + 0xb4), aside, sizeof aside);
+    *(uint8_t *)(uintptr_t)(proj + 8) = 1;   // its matrix is to be made again
 }
 
 __attribute__((constructor)) static void inv_cam_register(void) {
