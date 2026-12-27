@@ -20,6 +20,7 @@ TESTS = {
     'choices': [],
     'material_scroll': [],
     'item_search': [],
+    'gear_row': [],
     'perf': [],
     'mod_text': ['ui/mod_text.cpp', 'CATALOG'],
     'language': ['CATALOG'],
