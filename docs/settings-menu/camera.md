@@ -85,6 +85,7 @@
 | Photo size | [`screenshot_size`](../../totk.ini.example#L1204) | choice | window | What a screenshot is: window saves the window's picture; game saves the game's own before it is fitted to the window, so an output_res above the screen's gives a photo larger than the screen. |
 | Photo shape | [`screenshot_crop`](../../totk.ini.example#L1206) | choice | off | Cuts screenshots to a shape from the middle of the picture: off, square, 4x5, 9x16, 4x3 or 21x9. |
 | Self-timer | [`screenshot_timer`](../../totk.ini.example#L1208) | slider | 0 | Self-timer in seconds, 0 to 10, with a countdown on screen. |
+| Gameplay clips | [`screenshot_clips`](../../totk.ini.example#L1194) | on/off | 0 | Tap for a screenshot or hold for half a second to save up to 20 seconds of video and game audio in clips/. |
 | Hide HUD for the photo | [`screenshot_hide_hud`](../../totk.ini.example#L1213) | on/off | 0 | 1 hides the game's HUD for the moment a screenshot is taken. |
 | Clean photos | [`screenshot_clean`](../../totk.ini.example#L1211) | on/off | 1 | 1 leaves the port's own overlays (FPS counter, messages, the mods list) out of screenshots, except the Inventory+ screens. |
 | Full-size Purah Pad photos | [`pad_photo_full`](../../totk.ini.example#L1215) | on/off | 0 | 1 also saves each photo kept in the Purah Pad's album at the game's resolution, as screenshots/<time>_pad.png. |

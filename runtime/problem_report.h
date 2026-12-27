@@ -16,6 +16,9 @@ extern "C" {
 #define PROBLEM_VID_FPS 15
 #define PROBLEM_VID_SLOTS 6   // gfx_present.c's ring of frames waiting for the encoder
 
+// Save a standalone AVI from the last 20 seconds, without requesting a report.
+void gameplay_clip_request(void);
+
 // Ctrl+F8 or the menu (from_menu: the menu closes first, so the screenshot shows the game). Any thread.
 void problem_report_request(int from_menu);
 int problem_report_busy(void);                         // a report is being written
@@ -23,7 +26,7 @@ void problem_report_folder(char *out, size_t cap);     // reports/ beside totk.e
 
 // gfx_present.c, present thread. problem_rec_due: 1 when the recorder wants this present as its next frame.
 int problem_rec_due(uint64_t now_ns);
-int problem_rec_active(void);                          // 1 when TOTK_PROBLEM_REC is on; any thread
+int problem_rec_active(void);                          // 1 when recording for clips or reports; any thread
 int problem_report_shot_wanted(void);                  // the report waits for a full-size screenshot of this present
 void problem_report_shot(uint8_t *rgba, int w, int h); // takes the malloc'd RGBA (NULL: none); any thread
 // gfx_present.c's ring of recorded frames, read by the encoder thread. vk_recvid_newest: the newest complete sequence

@@ -77,7 +77,7 @@
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Port hotkeys** | | | | |
-| Screenshot button | [`screenshot_pad`](../../totk.ini.example#L1198) | choice | guide | The screenshot button and key: a press of either saves the next presented picture into the screenshots folder next to totk.exe as a PNG (the window's picture, HDR tonemapped). |
+| Screenshot button | [`screenshot_pad`](../../totk.ini.example#L1198) | choice | guide | A press saves a PNG in screenshots/ beside totk.exe (window picture, HDR tonemapped). |
 | Screenshot key | [`screenshot_key`](../../totk.ini.example#L1201) | key | none | A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it presses no button. |
 | Free camera combo | [`freecam_pad`](../../totk.ini.example#L1252) | choice | capture | The gamepad combo for it, buttons by position joined with +, the pad: names of the bind_ lines. |
 | Free camera key | [`freecam_key`](../../totk.ini.example#L1256) | key | none | A key that does the same, by its name in the bind_ lines; on the keyboard the keys bound to the sticks fly and turn, the keys of ZR and ZL go up and down, those of R and L change the speed, and the mouse turns. |

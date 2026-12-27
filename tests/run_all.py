@@ -87,6 +87,7 @@ TESTS = {
     'settings_doc_check':       ('.venv', None, [], ''),
     'settings_menu_test':       ('.venv', 'cc', ['--cc', '<cc>'], 'changes, resets and saves settings through the menu in made-up files'),
     'mouse_direct_check':       ('.venv', 'cc', ['--cc', '<cc>'], 'compiles its checks with clang'),
+    'gameplay_clip_check':      ('system', 'cc', ['--cc', '<cc>'], 'records synthetic game audio and video and checks clips and reports'),
     'hotkeys_check':            ('.venv', 'cc', ['--cc', '<cc>'], 'compiles its checks with clang'),
     'gamepad_check':            ('.venv', 'cc', ['--cc', '<cc>'], 'compiles its checks with clang'),
     'input_check':              ('.venv', 'cc', ['--cc', '<cc>'], 'compiles its checks with clang'),

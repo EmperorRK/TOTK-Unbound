@@ -97,6 +97,7 @@ void freecam_hud_toggle(void) { act("hud;"); }
 void menu_toast(int t, int ms) { act("say %d %d;", t, ms); }
 void menu_toast_value(int t, double v, int ms) { act("say %d %g %d;", t, v, ms); }
 void screenshot_request(void) { act("picture;"); }
+void gameplay_clip_request(void) { act("clip;"); }
 void vk_color_look_next(void) { act("look;"); }
 void vk_color_bypass_toggle(void) { act("color;"); }
 void fx_bypass_toggle(void) { act("effects;"); }
@@ -193,6 +194,25 @@ int main(void) {
         script = 0; poll(); set(name, "none"); snprintf(name, 60, "%s_KEY", all[i].name); set(name, "none");
         key(KEY_F3, 1); NOT(does); CHECK(left_over[KEY_F3]); key(KEY_F3, 0);
     }
+    // The default fires immediately. With clips enabled a tap fires on release, a hold only once.
+    set("SCREENSHOT_KEY", "f3"); set("SCREENSHOT_PAD", "l+capture");
+    key(KEY_F3, 1); SAW("picture;"); now += 600000000; poll(); NOT("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIPS", "1");
+    key(KEY_F3, 1); NOT("picture;"); NOT("clip;"); key(KEY_F3, 0); SAW("picture;"); NOT("clip;");
+    key(KEY_F3, 1); now += 467000000; poll(); NOT("clip;"); poll(); NOT("clip;"); poll(); SAW("clip;"); NOT("picture;");
+    now += 600000000; poll(); NOT("clip;"); key(KEY_F3, 0); NOT("clip;"); NOT("picture;");
+    pads(P(L) | P(CAPTURE)); NOT("picture;"); pads(P(L)); SAW("picture;"); pads(0); NOT("picture;");
+    pads(P(L) | P(CAPTURE)); now += 484000000; poll(); SAW("clip;"); NOT("picture;"); pads(0); NOT("picture;"); NOT("clip;");
+    key(KEY_F3, 1); menu = 1; poll(); NOT("picture;"); key(KEY_F3, 0); menu = 0; NOT("picture;");
+    key(KEY_F3, 1); front = 0; poll(); NOT("picture;"); front = 1; key(KEY_F3, 0); NOT("picture;");
+    // A still-held key after a clip does not hijack a fresh pad tap; disabling clips mid-hold cancels cleanly.
+    key(KEY_F3, 1); now += 500000000; poll(); SAW("clip;");
+    pads(P(L) | P(CAPTURE)); NOT("picture;"); pads(0); SAW("picture;"); key(KEY_F3, 0); NOT("picture;");
+    key(KEY_F3, 1); set("SCREENSHOT_CLIPS", "0"); poll(); NOT("picture;"); NOT("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIPS", "1");
+    set("SCREENSHOT_PAD", "guide"); set("FREECAM_PAD", "guide"); pads(1u << PAD_GUIDE); SAW("switch 1;");
+    now += 600000000; poll(); NOT("clip;"); pads(0); NOT("picture;"); state = 0; poll();
+    set("SCREENSHOT_CLIPS", "0"); set("SCREENSHOT_PAD", ""); set("SCREENSHOT_KEY", ""); set("FREECAM_PAD", "");
     // The inventory reads what the armor sets left it, and what the others will take
     set("ARMOR_NEXT_PAD", "l+r"); pads(P(L) | P(R)); SAW("outfits 0;"); pads(0); set("ARMOR_NEXT_PAD", ""); set("HOOD_PAD", "l+r"); pads(P(L) | P(R)); SAW("outfits c0;"); CHECK(!b); pads(0); set("HOOD_PAD", "");
     set("ARMOR_BACK_KEY", "f2"); outfits = 0; key(KEY_F2, 1); NOT("outfit 1"); key(KEY_F2, 0); outfits = 1;
