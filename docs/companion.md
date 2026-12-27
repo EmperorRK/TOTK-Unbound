@@ -11,7 +11,7 @@ companion is a separate program, and nothing it does changes a frame of the game
 - **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
   **Manage mods**, **Open wiki** or **Report a problem**). [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
-  `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
+  `./TOTK-Unbound-2.0.0-linux-x86_64.AppImage --companion` on Linux.
 
 Opening it again while it runs shows the page you asked for in the window you already have; there is never a second
 window. Closing the window ends the companion about half a minute later.
@@ -90,7 +90,7 @@ Steam, Playnite and other launchers can use the shortcut, or this command as a n
 closes. Leave the name out for the profile in use:
 
 - Windows: `<install>\build-kit\python\pythonw.exe -m installer.companion --install "<install>" --play "Profile name"`
-- Linux: `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion --install "<install>" --play "Profile name"`
+- Linux: `./TOTK-Unbound-2.0.0-linux-x86_64.AppImage --companion --install "<install>" --play "Profile name"`
 
 ### With a controller
 
@@ -220,7 +220,7 @@ piece in **Outfits**, and a Compendium entry is turned on in **Objects**.
 **Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
 folder…** and pick the `romfs` folder inside the ZGW mod, or the mod folder around it (folder names in any case,
 as Linux tells `romfs` and `RomFS` apart). If TKMM packed ZGW as a `.tkcl` file, choose **Add ZGW from its .tkcl
-file (TKMM)…** and pick that file: the companion reads the copy TotK Recomp Setup merged from it (under
+file (TKMM)…** and pick that file: the companion reads the copy TOTK: Unbound Setup merged from it (under
 `build-cache/mods-prepared`), so run the setup once after adding or updating the `.tkcl`, with the game in English.
 On Linux the companion opens the desktop's own file window (zenity, or kdialog on KDE) and falls back to Tk. When
 no file window can open, every page that picks a file or folder asks for the path as text; on the map `~` and Wine or
@@ -264,7 +264,7 @@ built) can bring its progress and settings over with **Import old map progress�
 `%APPDATA%`, in the old app's settings folder, not its install folder). Importing twice adds nothing, and marks for
 places this map does not show wait until they appear. The import does not add ZGW markers: those come from **Add ZGW
 from its romfs folder…** under **Map data**, which takes the ZGW mod's `romfs` folder (usually `mods/ZGW/romfs`).
-**Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TotK Recomp install with `index.json`
+**Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TOTK: Unbound install with `index.json`
 and `romfs.bin`. Without the old app there is nothing to import, so players on Linux can skip that card.
 
 A place's card shows its position as the game's minimap does: X, north (negative in the south) and the height above the

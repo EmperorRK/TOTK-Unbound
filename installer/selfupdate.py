@@ -7,7 +7,7 @@
     apply   --dest DIR --pid N     wait until the game (process N) has exited, then start the staged setup's window in
                                    its rebuild mode on DIR: it installs the release and starts the game again
 
-A release ships one Windows download, SLOPPY-ADDITIONS-<version>-windows.zip: the whole setup folder. The staged setup
+A release ships one Windows download, TOTK-Unbound-<version>-windows.zip: the whole setup folder. The staged setup
 is a copy of the install's build kit (<install>/build-kit, installer/layout.py), its files hard-linked so it costs no
 space, with every file of the new release that differs from the kit's written over it. The release's
 release-files.json (tools/release_manifest.py) names each file's size and SHA-256, so the kit's files are compared

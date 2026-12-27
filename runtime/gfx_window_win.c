@@ -269,7 +269,7 @@ static int open_window(void) {
     gfx_cfg_window_size(&w, &h);
     SIZE s = framed_size(w, h, GetDpiForSystem());
     RegisterClassExW(&wc);
-    HWND made = CreateWindowExW(0, wc.lpszClassName, L"TotK Recomp", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, s.cx, s.cy,
+    HWND made = CreateWindowExW(0, wc.lpszClassName, L"TOTK: Unbound", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, s.cx, s.cy,
                                 NULL, NULL, wc.hInstance, NULL);
     if (!made) {
         rt_log("gfx: CreateWindowEx failed (%lu)", GetLastError());

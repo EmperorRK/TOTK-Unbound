@@ -53,7 +53,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "na herstart",
     [UI_MENU_SET_BY_ENV] = "ingesteld door omgevingsvariabele",
     [UI_MENU_SAVE_FAILED] = "instellingen konden niet worden opgeslagen",
-    [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, spel %s",
+    [UI_MENU_VERSION] = "TOTK: Unbound %s, spel %s",
     [UI_MENU_FULLSCREEN] = "Volledig scherm",
     [UI_MENU_WINDOW_MODE] = "Venstermodus",
     [UI_MENU_WINDOW_MODE_DESC] = "Venster gebruikt de grootte hieronder. Randloos volledig scherm vult het scherm en wisselt snel naar andere vensters. Exclusief volledig scherm neemt het scherm over, wat kan helpen als randloos hapert of vertraagt; is het niet beschikbaar, dan blijft het randloos. F11 wisselt tussen venster en volledig scherm.",
@@ -687,7 +687,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_LANG_DESC] = "Taal van dit menu en de prestatieweergave.",
     [UI_MENU_MENU_LANG_AUTO] = "Automatisch (uit Windows)",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
-    [UI_MENU_DISCORD_RPC_DESC] = "Toont \"Speelt TotK Recomp\" met de speeltijd in je Discord-status terwijl het spel "
+    [UI_MENU_DISCORD_RPC_DESC] = "Toont \"Speelt TOTK: Unbound\" met de speeltijd in je Discord-status terwijl het spel "
                                  "draait. discord_app_id en discord_image in totk.ini kiezen de applicatie.",
     [UI_MENU_ADV_WARNING] = "Deze instellingen zijn voor testen en probleemoplossing. Wijzig ze alleen als je weet "
                             "waarom.",
@@ -3463,7 +3463,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ON] = "Bật", [UI_MENU_OFF] = "Tắt", [UI_MENU_AUTO] = "Tự động", [UI_MENU_DEFAULT_MARK] = "mặc định",
     [UI_MENU_AFTER_RESTART] = "sau khi khởi động lại", [UI_MENU_SET_BY_ENV] = "đặt bởi biến môi trường",
     [UI_MENU_SAVE_FAILED] = "không lưu được cài đặt",
-    [UI_MENU_VERSION] = "SLOPPY ADDITIONS %s, trò chơi %s",
+    [UI_MENU_VERSION] = "TOTK: Unbound %s, trò chơi %s",
 
     [UI_MENU_FULLSCREEN] = "Toàn màn hình",
     [UI_MENU_WINDOW_MODE] = "Chế độ cửa sổ",
@@ -3952,7 +3952,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_MENU_LANG] = "Ngôn ngữ menu", [UI_MENU_MENU_LANG_DESC] = "Ngôn ngữ của menu này và lớp phủ hiệu năng.",
     [UI_MENU_MENU_LANG_AUTO] = "Tự động (theo Windows)",
     [UI_MENU_DISCORD_RPC] = "Trạng thái Discord (Rich Presence)",
-    [UI_MENU_DISCORD_RPC_DESC] = "Hiện \"Playing TotK Recomp\" cùng thời gian chơi trong trạng thái Discord của bạn khi game "
+    [UI_MENU_DISCORD_RPC_DESC] = "Hiện \"Playing TOTK: Unbound\" cùng thời gian chơi trong trạng thái Discord của bạn khi game "
                                  "chạy. discord_app_id và discord_image trong totk.ini chọn ứng dụng.",
 
     [UI_MENU_ADV_WARNING] = "Các cài đặt này dành cho kiểm thử và khắc phục sự cố. Chỉ đổi khi bạn biết lý do.",

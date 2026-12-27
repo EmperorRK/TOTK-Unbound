@@ -219,7 +219,7 @@ static void open_window(void *arg) {
     int w, h;
     (void)arg;
     gfx_cfg_window_size(&w, &h);
-    SDL_Window *made = SDL_CreateWindow("TotK Recomp", w, h, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Window *made = SDL_CreateWindow("TOTK: Unbound", w, h, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!made) {
         rt_log("gfx: SDL_CreateWindow failed (%s)", SDL_GetError());
         return;

@@ -316,13 +316,13 @@ def prepared_romfs(tkcl, install=None):
             if best is None or when > best[0]:
                 best = (when, stamp.parent / 'romfs', fields.get('locale', 'USen'))
     if best is None:
-        raise ValueError(f'TotK Recomp has not merged {tkcl.name} yet. Put it in the mods folder of your TotK Recomp '
-                         'install, run TotK Recomp Setup once so it merges the mod, then choose it again.')
+        raise ValueError(f'TOTK: Unbound has not merged {tkcl.name} yet. Put it in the mods folder of your TOTK: Unbound '
+                         'install, run TOTK: Unbound Setup once so it merges the mod, then choose it again.')
     romfs, locale = best[1], best[2]
     mals = overlay_dirs(romfs).get('Mals/')
     if not mals or not any(f.name.startswith('USen.Product.') for f in mals.iterdir()):
         raise ValueError(f'The merged {tkcl.name} has no English messages (it was merged for {locale}). The map reads '
-                         'ZGW in English: set the game language to English, run TotK Recomp Setup once, then choose '
+                         'ZGW in English: set the game language to English, run TOTK: Unbound Setup once, then choose '
                          'it again.')
     return romfs
 

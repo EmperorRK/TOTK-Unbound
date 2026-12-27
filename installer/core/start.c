@@ -14,7 +14,7 @@ static wchar_t home[ROOM], program[ROOM], line[ROOM];
 
 static int complain(void) {
     MessageBoxW(NULL, L"Some of Setup's files are missing. Unpack the whole download into a folder of its own, "
-                      L"then start TotK-Setup.exe there.", L"TotK Recomp Setup", MB_ICONERROR);
+                      L"then start TotK-Setup.exe there.", L"TOTK: Unbound Setup", MB_ICONERROR);
     return 1;
 }
 

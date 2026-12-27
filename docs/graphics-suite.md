@@ -1,6 +1,6 @@
-# Custom graphics suite (SLOPPY ADDITIONS fork)
+# Custom graphics suite
 
-This fork of TotK Recomp (game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
+TOTK: Unbound (game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
 port: scene-stage colour grading, a free camera with photo tools, screen-space AO/GI/reflections, hardware ray tracing,
 hardware MSAA, a GPU/CPU pipeline profiler, and a packaging tool for a self-contained custom setup.
 
@@ -862,7 +862,7 @@ runtime libs (v2 ISA-checked and v3), `totk_xlate` bundled, zero Nintendo assets
 
 Every key is documented in [`totk.ini.example`](../totk.ini.example) and [settings.md](settings.md); the F1 menu exposes
 them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, **Camera** and **Free camera** tabs, and
-[menu.md](menu.md) lists what every tab holds, row by row. Grouped summary of what this fork adds:
+[menu.md](menu.md) lists what every tab holds, row by row. Grouped summary:
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
 **37185536 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 16384 MiB

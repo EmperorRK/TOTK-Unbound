@@ -133,7 +133,7 @@ def _text(v, what, limit=MAX_TEXT):
 def read(data):
     """data as share() writes it, with everything unknown left out; Refused when it is something else."""
     if not isinstance(data, dict) or data.get('format') != FORMAT:
-        raise Refused('This file is not a mod list of TotK Recomp.')
+        raise Refused('This file is not a mod list of TOTK: Unbound.')
     if type(data.get('version')) is not int or data['version'] > VERSION:
         raise Refused('This mod list was made by a newer version. Update the game first.')
     listed = data.get('mods')

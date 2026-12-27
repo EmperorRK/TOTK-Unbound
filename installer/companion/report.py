@@ -163,7 +163,7 @@ def collect(install, redact):
     return out
 
 
-README = """TotK Recomp problem report, made by the TotK Companion on {time}.
+README = """TOTK: Unbound problem report, made by the TotK Companion on {time}.
 
 It holds the game's last logs, the setup's mod and patch reports, the settings the port knows and a short system
 line. It holds no saves, no game files and no keys. Paths above the game folder, your user name, the computer name, key

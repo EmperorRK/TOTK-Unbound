@@ -60,7 +60,7 @@ static int status_json(char *out, size_t cap, const char *image, int zgw) {
     char details[128], hover[128];
     int v = rt_game_version;
     snprintf(details, sizeof details, "Game %d.%d.%d \xc2\xb7 Recomp %s", v / 100, v / 10 % 10, v % 10, rt_port_label);
-    snprintf(hover, sizeof hover, "%sTotK Recomp %s", zgw ? "ZGW \xc2\xb7 " : "", rt_port_label);
+    snprintf(hover, sizeof hover, "%sTOTK: Unbound %s", zgw ? "ZGW \xc2\xb7 " : "", rt_port_label);
     unsigned long long since = (plat_unix_time_ns() - plat_process_uptime_ns()) / 1000000000u;
     int n = snprintf(out, cap, "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"%u\",\"args\":{\"pid\":%u,\"activity\":{\"details\":",
                      ++serial, plat_process_id());

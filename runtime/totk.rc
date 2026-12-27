@@ -4,7 +4,7 @@
 1 24 "totk.manifest"
 1 ICON "totk.ico"
 
-#define TOTK_FILE_DESCRIPTION "TotK Recomp (built on this PC by TotK-Setup)"
+#define TOTK_FILE_DESCRIPTION "TOTK: Unbound (built on this PC by TotK-Setup)"
 #define TOTK_INTERNAL_NAME "totk"
 #define TOTK_ORIGINAL_FILENAME "totk.exe"
 #include "versioninfo.inc"

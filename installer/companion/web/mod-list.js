@@ -40,7 +40,7 @@ const ModList = (() => {
       if (!file) return;
       seen = null;
       if (file.size > 900000) throw new Error('This file is too big to be a mod list.');
-      try { list = JSON.parse(await file.text()); } catch (e) { throw new Error('This file is not a mod list of TotK Recomp.'); }
+      try { list = JSON.parse(await file.text()); } catch (e) { throw new Error('This file is not a mod list of TOTK: Unbound.'); }
       await check();
       name.value = seen.name;
     }) });

@@ -1,7 +1,5 @@
 # Online co-op (beta)
 
-> No release has this yet. It comes with the next one.
-
 Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online, and neither is there in the Linux version yet; everything else works there as before.
 
 **This is a beta.** It can crash, things can look different for each player, and it can change your save in ways you cannot undo. Copy your save before you start, and read [what it does to your save](#what-it-does-to-your-save) and the [known problems](#known-problems) first.

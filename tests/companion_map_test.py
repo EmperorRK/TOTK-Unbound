@@ -1122,7 +1122,7 @@ class ZgwSourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'has not merged'):
             api_map.zgw_overlay(elsewhere)
         newer = self.write(install / 'mods' / 'ZGW-1.0.8.tkcl', b'tkcl, updated')   # a new size: merged again first
-        with self.assertRaisesRegex(ValueError, 'run TotK Recomp Setup once'):
+        with self.assertRaisesRegex(ValueError, 'run TOTK: Unbound Setup once'):
             api_map.zgw_overlay(newer)
         fresh = self.prepared(install, newer, name='c3d4')
         self.assertEqual(api_map.zgw_overlay(newer), fresh)
@@ -1171,7 +1171,7 @@ class ZgwSourceTest(unittest.TestCase):
             tkcl.write_bytes(b'updated')
             status, reply = api_map.open_map(app, {}, {})
             self.assertEqual((status, reply['vanilla']), (422, True))
-            self.assertIn('run TotK Recomp Setup once', reply['error'])
+            self.assertIn('run TOTK: Unbound Setup once', reply['error'])
 
 
 class PickTest(unittest.TestCase):
