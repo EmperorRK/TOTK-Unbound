@@ -14,6 +14,7 @@
 #include <unordered_set>
 
 #include "ui/armor_screen.h"
+#include "ui/item_search.h"
 #include "ui/material_scroll.h"
 #include "ui/menu_bg.h"
 #include "ui/pouch_draw.h"
@@ -201,6 +202,8 @@ static void take_in(void) {
 
 static struct {
     ItemPouch pouch;
+    std::string query;
+    bool loading_names;
     bool have;                 // the pouch and all that is known about it are there
     int tab, at;               // at: the item in hand, index into pouch.item
     unsigned opened;
@@ -337,13 +340,14 @@ static void draw_hold(const Item &it) {
     char number[32];
     snprintf(number, sizeof number, "%d / %d", holding.count, holding.most);
     const float title = wide(holding.title, 21), all = title + 10 + wide(number, 27, true), each = fminf(38, 330.f / std::max(holding.most, 1));
-    say(x - all / 2, 61, 21, INK, holding.title);
-    say(x - all / 2 + title + 10, 62, 27, INK, number, true);
+    // Keep the held materials and their count below the search field.
+    say(x - all / 2, 109, 21, INK, holding.title);
+    say(x - all / 2 + title + 10, 110, 27, INK, number, true);
     for (int i = 0; i < holding.most && i < 40; i++) {
         const float at_x = x + (i - (holding.most - 1) / 2.f) * each;
-        if (i < (int)held.size() && !held[i].empty()) picture(held[i].c_str(), at_x, 93, each * .95f, 1);
-        else if (i < (int)held.size()) dl->AddCircleFilled(at(at_x, 93), 5 * S, color(INK));
-        else dl->AddCircle(at(at_x, 93), 4.4f * S, color(INK, .5f), 0, 1.4f * S);
+        if (i < (int)held.size() && !held[i].empty()) picture(held[i].c_str(), at_x, 141, each * .95f, 1);
+        else if (i < (int)held.size()) dl->AddCircleFilled(at(at_x, 141), 5 * S, color(INK));
+        else dl->AddCircle(at(at_x, 141), 4.4f * S, color(INK, .5f), 0, 1.4f * S);
     }
     say(x, 664, 27, INK, about_or(it.actor).data.name, true, .5f, 400);
     A = was;
@@ -356,6 +360,9 @@ static void act(int what) {
     const int n = v.pouch.count, line = gear() ? 1 : COLUMNS;
     if (!n) return;
     switch (what) {
+    case ARMOR_ACT_WEAR:
+        if (!v.pouch.item[v.at].ability) inv_items_confirm();
+        break;
     case ARMOR_ACT_LEFT: go(v.at ? v.at - 1 : n - 1); break;
     case ARMOR_ACT_RIGHT: go(v.at + 1 < n ? v.at + 1 : 0); break;
     case ARMOR_ACT_UP:
@@ -384,7 +391,7 @@ static void take_out(Item &it) {
 }
 
 // Follows the pouch; reads missing items in pouch-order batches so the first screenful appears right away.
-static bool follow(int tab) {
+static bool follow(int tab, const char *query) {
     if (job.load(std::memory_order_acquire) == 2) take_in(), job.store(0);
     static ItemPouch latest;
     if (!item_pouch_snapshot(tab, &latest)) return v.have && v.tab == tab;
@@ -409,9 +416,30 @@ static bool follow(int tab) {
     for (int i = 0; i < wait_n; i++)   // show once the first screenful is ready; off-screen batches finish in the background
         if (!about(latest.item[i].actor) || (latest.item[i].part[0] && !about(latest.item[i].part))) return v.have && v.tab == tab;
     const bool first = !v.have || v.tab != tab;
+    const int cursor = inv_items_cursor();
+    const bool changed = v.query != query, filtering = *query || changed;
+    // Filtering the snapshot after queuing the missing names lets offscreen items join a live search.
+    // Run this once on clear too, to find the selected slot in the full list.
+    if (filtering) {
+        const int before = item_search::slot(v.pouch, v.at);
+        v.query = query;
+        v.loading_names = false;
+        v.at = item_search::filter(latest, v.query, before >= 0 ? before : cursor, [](const char *actor) {
+            const Known *k = about(actor);
+            if (!k) v.loading_names = true;
+            return k ? k->data.name : "";
+        });
+        const int slot = item_search::slot(latest, v.at);
+        if (changed || slot != before || latest.count != v.pouch.count) {
+            v.still = true;
+            hits.clear();   // the previous frame's cells may now refer to different items
+        }
+        unknown_since = 0;
+        inv_items_point(slot);
+    }
     v.pouch = latest, v.tab = tab, v.have = true;
     v.focus.resize(latest.count, 0);
-    const int cursor = inv_items_cursor();
+    if (filtering) return true;
     if (first || (unknown_since && cursor >= 0)) {   // where the game's cursor is, as soon as that is known
         v.at = 0, v.still = true, unknown_since = cursor < 0 ? plat_now_ns() : 0;
         for (int i = 0; i < latest.count; i++)
@@ -420,6 +448,7 @@ static bool follow(int tab) {
     if (unknown_since && plat_now_ns() - unknown_since > 80000000ull) go(v.at);   // the inventory opened on this tab: the game waits for the first press
     if (v.at >= latest.count) go(latest.count - 1);
     v.at = std::max(v.at, 0);
+    if (!unknown_since) inv_items_point(item_search::slot(latest, v.at));
     return true;
 }
 
@@ -762,6 +791,25 @@ static const char *use_of(const Item *it) {   // the first choice of the game's 
     if (v.tab == ITEM_MATERIAL || v.tab >= ITEM_ZONAI) return item_text("guide 1001");   // not everything can be eaten, which comes first
     return item_text(it && !strncmp(it->actor, "Item_Cook_C_", 12) ? "1005" : "1006");
 }
+
+// The space to the right of the tabs is outside both the grid and the game's sort window.
+static void draw_search(bool typing) {
+    const bool active = typing || !v.query.empty();
+    const float end = active ? 1190 : 1232;
+    dl->AddRectFilled(at(966, 29), at(end, 69), color(NIGHT, .85f), 8 * S);
+    dl->AddRect(at(966, 29), at(end, 69), color(typing ? GOLD : DIM, typing ? 1 : .55f), 8 * S);
+    hits.push_back({at(966, 29), at(end, 69), 0, 0, ARMOR_ACT_FIND});
+    if (active) {
+        std::string text = v.query + (typing ? "_" : "");
+        while (text.size() > 1 && wide(text.c_str(), 19) > 200) text.erase(0, 1);
+        say(978, 57, 19, typing ? GOLD : INK, text.c_str());
+        key(1204, 56, "B", "", ARMOR_ACT_BACK);
+    } else {
+        say(978, 57, 19, DIM, menu_text(UI_MENU_POUCH_FIND), false, 0, 156);
+        key(1152, 56, "Ctrl+F", "", ARMOR_ACT_FIND);
+    }
+}
+
 static void draw_keys(const Item *it) {
     float x = 48;
     if (window.open) {   // the window has the pad
@@ -865,7 +913,8 @@ static const std::set<unsigned> &all_letters(void) {
     game_art::letters(all, window.is.ask), game_art::letters(all, panel.words), game_art::letters(all, panel.name);
     for (int i = 0; i < window.is.count; i++) game_art::letters(all, window.is.choice[i].text);
     for (int id = UI_MENU_ARMOR_FX_COLD; id <= UI_MENU_ARMOR_FX_RUPEE; id++) game_art::letters(all, menu_text((UiTextId)id));
-    for (UiTextId id : {UI_MENU_POUCH_TURN, UI_MENU_POUCH_LOOK, UI_MENU_POUCH_GAME, UI_MENU_WARDROBE_READ}) game_art::letters(all, menu_text(id));
+    for (UiTextId id : {UI_MENU_POUCH_TURN, UI_MENU_POUCH_LOOK, UI_MENU_POUCH_GAME, UI_MENU_WARDROBE_READ,
+                        UI_MENU_POUCH_FIND, UI_MENU_POUCH_NO_MATCH, UI_MENU_POUCH_CLEAR}) game_art::letters(all, menu_text(id));
     for (int i = 1; i <= 8; i++) game_art::letters(all, item_text(("Pa_SlideList_00-Pa_Category_0" + std::to_string(i) + "-T_Text_00").c_str()));
     for (const char *label : {"1000", "1001", "1002", "1003", "1004", "1005", "1006", "1007_00", "1007_01", "1025", "1026", "1027", "2000", "2002", "2005", "2006", "HaveNum_00", "HaveNum_01", "HaveNum_02", "HaveNum_03", "15000", "15001", "guide 1000", "guide 1001", "guide 1003", "guide 1010", "14000", "Category", "Pa_Info_00-Pa_FoodParam_00-T_MaxText_00"}) game_art::letters(all, item_text(label));
     return all;
@@ -940,6 +989,8 @@ void draw(const MenuTarget *t, bool looking) {
     if (fresh) {
         v.opened = inv_armor_opened(), v.appeared = now;
         v.have = false, v.tab = tab, v.pouch.count = 0, v.still = true;
+        v.query.clear();
+        hits.clear();
         v.focus.clear();
         while (inv_armor_action()) {}
     }
@@ -948,7 +999,9 @@ void draw(const MenuTarget *t, bool looking) {
     const bool system = tab == ITEM_SYSTEM;
     if (system) inv_items_system(&pad);
     item_pouch_want(system ? -1 : tab);
-    const bool have = system || follow(tab), up = system || inv_items_popup();
+    char query[64];
+    const bool typing = inv_armor_query(query);
+    const bool have = system || follow(tab, query), up = system || inv_items_popup();
     follow_hold();
     if (!up || system || !inv_items_choices(&window.is)) window.open = false, window.in = 0;
     else if (!window.open) window.open = true, window.in = 0, window.mark = (float)window.is.at;
@@ -961,9 +1014,13 @@ void draw(const MenuTarget *t, bool looking) {
             if (up) {
                 if (h.act < HIT_CHOICE || h.act >= HIT_ITEM) continue;
                 inv_items_choose(h.act - HIT_CHOICE);
-            } else if (h.act >= HIT_ITEM && h.act - HIT_ITEM != v.at) go(h.act - HIT_ITEM);
-            else if (h.act >= HIT_ITEM || h.act == ARMOR_ACT_WEAR) inv_items_confirm();
-            else act(h.act);
+            } else if (h.act == ARMOR_ACT_FIND) inv_item_search_begin();
+            else if (h.act == ARMOR_ACT_BACK) inv_armor_query_clear();
+            else if (h.act >= HIT_ITEM && h.act - HIT_ITEM != v.at) inv_item_search_end(), go(h.act - HIT_ITEM);
+            else {
+                if (h.act >= HIT_ITEM || h.act == ARMOR_ACT_WEAR) inv_item_search_end();
+                act(h.act >= HIT_ITEM ? ARMOR_ACT_WEAR : h.act);
+            }
             break;
         }
     }
@@ -989,12 +1046,17 @@ void draw(const MenuTarget *t, bool looking) {
     snprintf(label, sizeof label, "Pa_SlideList_00-Pa_Category_0%d-T_Text_00", tab + 1);
     say(48, 62, 34, INK, item_text(label), true, 0, 270);
     tabs(tab + 1);
+    if (!up) draw_search(typing);
     const Item *it = have && v.pouch.count ? &v.pouch.item[v.at] : nullptr;
     if (system) draw_system(dt);
     else if (!up || window.open) draw_keys(it);
     held_in += ((holding.on ? 1.f : 0.f) - held_in) * (1 - expf(-dt / .045f));
     if (!have && now - v.appeared > 300000000ull) say(640, 640, 20, INK, menu_text(UI_MENU_WARDROBE_READ), false, .5f);
     if (!it) {
+        if (have && !system && !v.query.empty()) {
+            say(48, 158, 25, DIM, menu_text(v.loading_names ? UI_MENU_WARDROBE_READ : UI_MENU_POUCH_NO_MATCH));
+            key(48, 206, "B", menu_text(UI_MENU_POUCH_CLEAR), ARMOR_ACT_BACK);
+        }
         inv_item3d_want("");
         v.still = v.still && !system;
         return;

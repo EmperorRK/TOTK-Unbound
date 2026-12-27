@@ -15,6 +15,8 @@ The sort and item menus have a frame while they are open. While the new armor sc
 
 Turn on **F1 → Game → Inventory → New inventory screens**. This option is off by default. It changes all nine tabs together. Press **R3** to switch between the new screens and the game's own inventory. **L** and **R** change tabs.
 
+On **Materials** and the other item tabs, press **Ctrl+F** or click **Find** at the top right. Type part of a name to narrow the list. **Enter** keeps the results and returns the keyboard to the game. Press **B**, right-click or change tabs to clear the search. Results follow the game's sort order. On Materials, the right stick scrolls through matching rows. Tapping Left Ctrl by itself opens Look mode on release.
+
 - **Bows, Shields and Weapons** show equipment alongside Link. Fused gear uses the game's combined name and picture. The first time the game draws a new combination, Inventory+ saves its picture in the profile cache for later visits.
 - **Materials** lets you hold the right stick up or down to scroll quickly through rows, or move it left or right to turn the model. Fast scrolling stops at the first and last rows. **ZL** and **ZR** jump by type. Choose **Hold** to see Link carrying the items alongside the grid. Press **A** to add another and **X** to put one back.
 - **Food** shows a picture and the meal's effects. **Zonai Devices** lets you turn the device itself.
@@ -128,6 +130,6 @@ The browser and saved outfits read the active GameData armour list, up to 600 en
 3. **Camera.** Armour shots by the size of the piece, Look mode and poses are done. Add frame freeze, lighting, backgrounds, blur, grid and icon sizes and transparent capture.
 4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces and equipping all pins is done, and so is the new armor screen. Save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
 5. **Automatic outfits.** Add priorities, delays and manual overrides for weather, temperature, movement, combat, riding and towns. Restore previous equipment when conditions end.
-6. **Materials and cooking.** Add search, favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.
+6. **Materials and cooking.** Add favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.
 
 Keep features individually configurable under Inventory+. Preserve preferences when the master switch is off.

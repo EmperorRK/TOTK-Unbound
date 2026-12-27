@@ -1180,6 +1180,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_POUCH_BACK] = "Back",
     [UI_MENU_POUCH_DONE] = "Done",
     [UI_MENU_POUCH_CLEAR] = "Show everything",
+    [UI_MENU_POUCH_NO_MATCH] = "No matching items",
     [UI_MENU_POUCH_ANY] = "Any effect",
     [UI_MENU_POUCH_TYPE] = "Type to search names",
     [UI_MENU_POUCH_NOTHING] = "Nothing worn",

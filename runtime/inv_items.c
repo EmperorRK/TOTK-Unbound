@@ -431,15 +431,21 @@ static void read_pictures(uint64_t screen, int tab, uint64_t now) {
 }
 
 static _Atomic int wanted = -1, popup, cursor_at = -1;
-static int confirm, pressing;
+static _Atomic int requested = -1;
+static int confirm = -1, pressing;
 static uint64_t next, confirm_until;
 
 void inv_items_point(int slot) { atomic_store(&wanted, slot); }
+int inv_items_at_target(void) {
+    const int slot = atomic_load(&wanted);
+    return slot >= 0 && slot == atomic_load(&cursor_at);
+}
 int inv_items_cursor(void) { return atomic_load(&cursor_at); }
 int inv_items_popup(void) { return atomic_load(&popup); }
 void inv_items_switch(int system) {
     atomic_store(&wanted, -1), atomic_store(&popup, 0), atomic_store(&cursor_at, -1);
-    confirm = pressing = 0;
+    atomic_store(&requested, -1);
+    confirm = -1, pressing = 0;
     next = 0;   // step immediately on this frame so the new tab's state (e.g. System buttons) is ready before drawing
     plat_mutex_lock(&lock);
     if (said.name[0]) memcpy(prev_panel_name, said.name, sizeof prev_panel_name), panel_switched_ns = plat_now_ns();
@@ -451,7 +457,7 @@ void inv_items_leave(void) {
     inv_items_switch(0);
     windows_back();
 }
-void inv_items_confirm(void) { confirm = 1, confirm_until = plat_now_ns() + 1000000000ull; }
+void inv_items_confirm(void) { atomic_store(&requested, atomic_load(&wanted)); }
 int inv_items_pressing(void) { return pressing; }
 
 void inv_items_step(uint64_t screen, int32_t cursor, int gear) {
@@ -477,7 +483,8 @@ void inv_items_step(uint64_t screen, int32_t cursor, int gear) {
     move_to(window_of(screen, "Pa_SortWindow_00"), gear ? 955 : 1265, SORT_Y - 560);   // it comes in at the left edge, over our list
     if (atomic_exchange(&popup, window) != window) pressing = 0, rt_log("item screen: the game's window %s", window ? "opens" : "closes");
     if (window) {
-        confirm = 0;
+        atomic_store(&requested, -1);
+        confirm = -1;
         if (pressing) pressing--;
         const int pick = atomic_load(&chosen);
         if (pick >= 0 && pick < choices.count && (!choices.choice[pick].node || menu_ui_focus_to(choices.choice[pick].node))) {
@@ -488,12 +495,16 @@ void inv_items_step(uint64_t screen, int32_t cursor, int gear) {
     }
     atomic_store(&chosen, -1);
     if (pressing) pressing--;
+    const int request = atomic_exchange(&requested, -1);
+    if (request >= 0) confirm = request, confirm_until = now + 1000000000ull;
     const int slot = atomic_load(&wanted);
+    if (confirm != slot) confirm = -1;
+    if (slot < 0 || slot != cursor) pressing = 0;
     const char *way = "there";
     if (slot >= 0 && slot != cursor) way = lead(screen, slot);
-    else if (confirm) pressing = 5, confirm = 0;
-    if (confirm && now > confirm_until) {
+    else if (confirm >= 0) pressing = 5, confirm = -1;
+    if (confirm >= 0 && now > confirm_until) {
         rt_log("item screen: A got nowhere, the cursor is at %d and should be at %d (%s)", cursor, slot, way);
-        confirm = 0;
+        confirm = -1;
     }
 }
