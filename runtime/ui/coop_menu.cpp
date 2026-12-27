@@ -199,6 +199,9 @@ static void who_rows(void) {
 extern "C" void coop_menu_tab(float scale) {
     opt_begin("##online", scale);
 
+    opt_text_row("##coop_beta", "Beta", "Copy your save first", nullptr,
+                 "Online co-op is new: it can crash, and players do not see everything the same way. What happens while you play together stays in your save: beaten "
+                 "enemies, broken things, opened doors and the time of day. Shared progress changes it most, and for good. The guide on the project's page (docs/online.md) lists the known problems and what each option does to a save.", false);
     int players = 0;
     int st = coop_net_state(&players);
     char value[96];

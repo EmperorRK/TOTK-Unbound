@@ -310,11 +310,11 @@ The built-in Descend, on game versions 1.2.1 and 1.4.3 (QOL tab). While aiming A
 
 ## Online co-op
 
-Not finished, so the released game does not have it: nothing in `totk.ini` turns it on, and none of the settings below do anything. They work only in a build made for testing it, on 1.4.3: [online.md](online.md).
+A beta, for game version 1.4.3 only; on 1.2.1 and 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
-| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, in a build made for testing it. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
 | `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_player_limit` (default `4`) | How many can play in the room this game hosts, the host included: `2` to `8`. Two to four is recommended, more is experimental. The host's upload should have 8 Mbit/s free for 4 players, 16 for 6 and 32 for 8 ([online.md](online.md)). Takes effect at the next start. | More players need more of the host's connection and of every game. Online co-op only. | Caution |

@@ -46,7 +46,7 @@ TOOLS_FILES = [
     'plugin_hooks.py', 'plugin_code.py', 'txtg.py',
     'imgops.py', 'ground_bands.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'matl_index.py',
 ]
-TOOLS_DIRS = ['data']   # --online adds coop
+TOOLS_DIRS = ['data', 'coop']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
 PROBES = ['--probe-kernel', '--probe-vkexec', '--probe-nvn-tex', '--probe-shader']
 
@@ -192,7 +192,7 @@ def check_pgo_headers(out):
             print(f'pgo check: {rec_path.name} headers compatible (0 stale)')
 
 
-def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
+def build_runtime(out, gen, work_dir, version_tag='v121'):
     """Build libtotkrt.a (v3) and libtotkrt-v2.a (v2) with <out>'s llvm, then copy headers & INSTALL_SIDE C files."""
     rt = out / 'runtime'
     llvm = out / 'llvm'
@@ -208,8 +208,7 @@ def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
         bdir.mkdir(parents=True, exist_ok=True)
         run([py, '-B', ROOT / 'tools' / 'build_game.py', '--make-runtime-lib',
              '--toolchain', llvm, '--cpu', cpu, '--version', version_tag,
-             '--deps', deps, '--ninja', ninja, '--gen', gen, '--out', bdir, *pgo_arg,
-             *(['--online'] if online else [])],
+             '--deps', deps, '--ninja', ninja, '--gen', gen, '--out', bdir, *pgo_arg],
             env=env)
         shutil.copy2(bdir / 'libtotkrt.a', rt / lib_name)
 
@@ -228,22 +227,20 @@ def build_runtime(out, gen, work_dir, version_tag='v121', online=False):
     # the plugin service run keeps the prepared shaders and the plugin lift across updates
     runtime_abi.write_abi_files(ROOT / 'runtime', rt)
 
-    if not online:
-        return
     # The co-op server program, shipped in bin/: its own main and the room, world and areas a hosting game has too.
     run([llvm / 'bin' / 'clang.exe', '-O2', '-std=gnu2x', '-I', ROOT / 'runtime', ROOT / 'server' / 'totk_coop_server.c',
          *(ROOT / 'runtime' / f for f in ('coop_relay.c', 'coop_world.c', 'coop_areas.c')),
          '-lws2_32', '-lbcrypt', '-o', out / 'bin' / 'totk-coop-server.exe'], env=env)
 
 
-def sync_sources(out, online=False):
+def sync_sources(out):
     """Copy recomp/, tools/, installer/, totk.ini.example, and stamp custom VERSION."""
     copy_tree(ROOT / 'recomp', out / 'recomp',
               lambda r: not r.endswith(('.py', '.txt', '.pchtxt')) or '__pycache__' in r)
     (out / 'tools').mkdir(exist_ok=True)
     for f in TOOLS_FILES:
         shutil.copy2(ROOT / 'tools' / f, out / 'tools' / f)
-    for d in TOOLS_DIRS + (['coop'] if online else []):
+    for d in TOOLS_DIRS:
         copy_tree(ROOT / 'tools' / d, out / 'tools' / d,
                   lambda r: '__pycache__' in r or r.endswith('.md'))
     copy_tree(ROOT / 'installer', out / 'installer',
@@ -405,8 +402,6 @@ def main():
     ap.add_argument('--zip', type=Path, help='optional output .zip archive path')
     ap.add_argument('--update-zip', type=Path,
                     help='optional small update download path (unpacked over an existing setup folder)')
-    ap.add_argument('--online', action='store_true',
-                    help='a setup for testing online co-op: its game can use online co-op (runtime/cfg.h RT_ONLINE), it shows the Online tab, makes the CoopPeer mod and has the server')
     ap.add_argument('--prove-only', action='store_true', help='skip assembly and run --prove on existing --out')
     ap.add_argument('--prove', choices=('none', 'v3', 'v2', 'both'), default='none',
                     help='run clean-env compile+link+4-probe verification for v3, v2, or both')
@@ -426,13 +421,11 @@ def main():
         out.mkdir(parents=True)
         clone_base(args.base, out)
         check_pgo_headers(out)
-        sync_sources(out, args.online)
+        sync_sources(out)
         add_skin_tools(out)
         build_launcher(out)
         write_recomplauncher(out)
-        build_runtime(out, args.gen.resolve(), work, args.version_tag, args.online)
-        if args.online:   # marks a Setup for testing online co-op
-            (out / 'tools' / 'coop' / 'online').write_text('This setup is for testing online co-op.\n', encoding='utf-8')
+        build_runtime(out, args.gen.resolve(), work, args.version_tag)
         release_manifest.write_manifest(out, KIT_ITEMS, (out / 'VERSION').read_text(encoding='utf-8').strip())
         check_folder(out)
         check_bundle(out, work)

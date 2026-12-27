@@ -1,6 +1,8 @@
 # Online co-op (beta)
 
-Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online; everything else works there as before.
+> No release has this yet. It comes with the next one.
+
+Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online, and neither is there in the Linux version yet; everything else works there as before.
 
 **This is a beta.** It can crash, things can look different for each player, and it can change your save in ways you cannot undo. Copy your save before you start, and read [what it does to your save](#what-it-does-to-your-save) and the [known problems](#known-problems) first.
 
@@ -16,8 +18,8 @@ On this page: [Before you start](#before-you-start) · [Host a room](#host-a-roo
 ## Host a room
 
 1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Host**.
-2. Set a **password** if you like, and the **player limit** on the Connection page (4 is the default; two to four is recommended).
-3. Choose the options on **Playing together**. Everything that changes a save or a fight is off at first; see [the table](#each-option).
+2. Set a **password** if you like, and the **player limit** (4 is the default; two to four is recommended).
+3. Choose the options on **Playing together** and **Trading**. Everything that changes a save or a fight is off at first; see [the table](#each-option).
 4. Close the game, start it again and load your save. The room opens once you are in the world.
 5. Give your friends your address: with Tailscale the one that begins with `100.`, at home your PC's address in the home network.
 
@@ -39,7 +41,6 @@ Every player keeps their own save, with their own hearts, stamina, weapons, armo
 |---|---|
 | Any player beats an enemy of the map | It counts as beaten for you too, until the next Blood Moon. Camps emptied together are empty, and their chests are open to you |
 | Any player breaks a thing that stays broken | It is gone in your world too |
-| Any player mines an ore deposit | You get the same ores, if your pouch has room |
 | Any player opens a shared door, gate or water level | It can stay open for you |
 | The clock, resting, the weather and Blood Moons | They follow one player's game, as a rule the host's; the time you save with is the room's |
 | You die and press **Continue** | You come back at your last save's place and keep what you found since. The game does not go back to the last save |
@@ -48,11 +49,11 @@ Quick save and quick load are off in a session, because loading would put an old
 
 ### Each option
 
-These are under **F1 › Online › Playing together**. All are off at first.
+These are under **F1 › Online**, on the pages **Playing together** and **Trading**. All of these are off at first, except the last row's.
 
 | Option | What it does to your save | Can you go back? |
 |---|---|---|
-| **Shared progress** | **The biggest change.** Quests, shrines, Lightroots, Koroks, story items, abilities, Sage's Wills, map stamps and pins of all players become one, with the rewards. It starts the moment you join: if a friend is further, their finished quests and shrines become finished in your save, and you miss playing them yourself. Everyone has to turn it on | **No.** Only by loading a copy of your save from before. Turning it off later keeps everything you got |
+| **Shared progress** | **The biggest change.** Quests, shrines, Lightroots, Koroks, story items, abilities, Sage's Wills, map stamps and pins of all players become one, with the rewards. When someone mines an ore deposit, everyone gets the ores. It starts the moment you join: if a friend is further, their finished quests and shrines become finished in your save, and you miss playing them yourself. Everyone has to turn it on | **No.** Only by loading a copy of your save from before. Turning it off later keeps everything you got |
 | **Material trading** | Takes the materials you give out of your pouch and adds what you get. If a game closes in the middle of a trade, or you load an older save after one, materials can be lost or doubled | No, but only materials can change |
 | **Teammate rescue** | Nothing. A teammate can help you up instead of a Game Over. Everyone has to turn it on | Not needed |
 | **Player duels**, **Team** | Nothing lasting. Other players can hurt you, but not kill you | Not needed |
@@ -70,7 +71,7 @@ The game makes a backup before every save. Close the game, open the Companion, g
 This is what we know of. The list is updated with every version.
 
 **Crashes**
-- The host's game can stop while someone moves very fast: diving or gliding with raised speed settings, or several fast travels in a row. A guard against it is in this version, but it has not been proven in long play. Lower speed settings, and **Far loaded areas** at 0 (*Online › Connection*), make it less likely.
+- The host's game can stop while someone moves very fast: diving or gliding with raised speed settings, or several fast travels in a row. A guard against it is in this version, but it has not been proven in long play. Lower speed settings, and **Far loaded areas** at 0 (*Online › Room*), make it less likely.
 - Rarely, the game stops without a clear reason in a long session. Save often.
 
 **Not the same for every player**
@@ -127,9 +128,9 @@ Poses and voice go by UDP beside the TCP connection, on the same port, so a lost
 
 ### How many can play
 
-`coop_player_limit` (the Player limit row in F1 → Online → Connection) is how many can play in a room this game hosts, the host included: 4 by default, 2 to 8. The server program has `--players`. Two to four is recommended, five and six are experimental, seven and eight very experimental: neither has been played yet with that many people. The host sends everyone's movement to everyone else, so its upload grows roughly with the square of the players. Upload to have free: 2 Mbit/s for 2 players, 4 for 3, 8 for 4, 12 for 5, 16 for 6, 24 for 7, 32 for 8. A guest needs little upload, whatever the limit.
+`coop_player_limit` (the Player limit row in F1 → Online → Room) is how many can play in a room this game hosts, the host included: 4 by default, 2 to 8. The server program has `--players`. Two to four is recommended, five and six are experimental, seven and eight very experimental: neither has been played yet with that many people. The host sends everyone's movement to everyone else, so its upload grows roughly with the square of the players. Upload to have free: 2 Mbit/s for 2 players, 4 for 3, 8 for 4, 12 for 5, 16 for 6, 24 for 7, 32 for 8. A guest needs little upload, whatever the limit.
 
-More players also cost every game: each one nearby is a dressed figure to draw and animate. The world is kept loaded around at most `coop_far_areas` friends who are away from you (default `3`, `0` to `3` in F1 → Online → Connection), choosing the nearest ones; whoever is farther has a name and a map marker, and their fights are not shown until they come nearer. Lowering `coop_far_areas` to `1` or `0` saves memory and streaming stutters on heavier setups (such as a 4K texture pack or 5–8 players). The memory needed is the same with four players and with eight.
+More players also cost every game: each one nearby is a dressed figure to draw and animate. The world is kept loaded around at most `coop_far_areas` friends who are away from you (default `3`, `0` to `3` in F1 → Online → Room), choosing the nearest ones; whoever is farther has a name and a map marker, and their fights are not shown until they come nearer. Lowering `coop_far_areas` to `1` or `0` saves memory and streaming stutters on heavier setups (such as a 4K texture pack or 5–8 players). The memory needed is the same with four players and with eight.
 
 ### When the host leaves
 

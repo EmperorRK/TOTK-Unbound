@@ -74,7 +74,7 @@ class Kit:
         self.rt = ['-O2', '-g', '-Wall', '-fno-strict-aliasing', march]
         if windows:
             self.rt.append('-D_WIN32_WINNT=0x0A00')     # Windows 10; llvm-mingw's headers would hide what came after Windows 7
-        self.rt += [f'-DRT_CPU_LEVEL={o("cpu")[1:]}', *abi, *(['-DRT_ONLINE=1'] if o('online') else [])]
+        self.rt += [f'-DRT_CPU_LEVEL={o("cpu")[1:]}', *abi]
         if o('pgo'):
             self._profile(o('pgo'), folder)
         self.gen += ['-DRT_FPNATIVE'] * bool(o('fpnative'))     # runtime/simd_fp.h

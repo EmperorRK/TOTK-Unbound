@@ -353,7 +353,7 @@ static void order(void) {
     load("");
     IS(cfg_scene_upscaler(), "off");
     plat_setenv("TOTK_COOP", "host:1");
-    IS(cfg_get("TOTK_COOP"), RT_ONLINE ? "host:1" : NULL);
+    IS(cfg_get("TOTK_COOP"), RT_V143 ? "host:1" : NULL);
     plat_setenv("TOTK_COOP", NULL);
 }
 

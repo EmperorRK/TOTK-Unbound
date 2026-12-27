@@ -2,7 +2,7 @@
 
 **F1** opens the menu. A row marked ↳ belongs to the setting above it and shows only while that one is on.
 
-[← previous tab](game.md) · [All tabs](../settings-menu.md) · [next tab →](camera.md)
+[← previous tab](online.md) · [All tabs](../settings-menu.md) · [next tab →](camera.md)
 
 ## Controller
 
@@ -124,6 +124,10 @@
 | First-person camera key | [`first_person_key`](../../totk.ini.example#L1763) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
 | Ragdoll button | [`ragdoll_pad`](../../totk.ini.example#L1771) | choice | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
 | Ragdoll key | [`ragdoll_key`](../../totk.ini.example#L1770) | key | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
+| Type a message | [`coop_chat_key`](../settings.md#online-co-op) | key | enter | See the linked settings reference. |
+| Local chat on/off | [`coop_local_key`](../settings.md#online-co-op) | key | k | See the linked settings reference. |
+| Private chat on/off | [`coop_private_key`](../settings.md#online-co-op) | key | p | See the linked settings reference. |
+| Team chat on/off | [`coop_team_key`](../settings.md#online-co-op) | key | o | See the linked settings reference. |
 | Hood up / down button | [`hood_pad`](../../totk.ini.example#L1805) | choice | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
 | Hood up / down key | [`hood_key`](../../totk.ini.example#L1804) | key | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
 | Pause the world button | [`pause_pad`](../../totk.ini.example#L1301) | choice | none | True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and the next press lets them go on. |

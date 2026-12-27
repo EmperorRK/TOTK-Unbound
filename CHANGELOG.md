@@ -89,6 +89,16 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Online co-op (beta), for game version 1.4.3 only:** play in one world with friends, two to four people and up to eight
+  as an experiment. One player hosts, the others join by address (*F1 › Online*); chat, voice chat, map markers, pings,
+  shared enemies and, if you want, shared quests and shrines come with it. On 1.2.1, 1.1.0 and Linux there is no online.
+  **Copy your save first:** what happens while you play together stays in your save, and Shared progress changes it for
+  good. [The guide](docs/online.md) has the steps, [what each option does to your save](docs/online.md#what-it-does-to-your-save)
+  and the [known problems](docs/online.md#known-problems). The main ones:
+  - the game can stop when someone dives, glides or travels very fast;
+  - boss fights, people, animals, sages and cutscenes are not the same for every player;
+  - a guest can stand still for some seconds every few minutes on some connections;
+  - the connection is not encrypted: use Tailscale or your home network.
 - **Inventory+, redesigned inventory screens:** turns the entire pause inventory into a full-screen layout. The Armor tab
   becomes a fitting room where Link stands in the middle wearing what you flip to, with pieces arranged by head, body and
   legs, whole outfits and saved sets (**X**), effect/name search (**Y**), pose wheel (**ZL / ZR**), and armor split info
