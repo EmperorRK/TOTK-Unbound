@@ -117,6 +117,13 @@ set insectweave TOTK_HIGHFPS_FIX    1
 site insectweave main 1e294f0 1e202820 90014029 f9478529 f9400129 bd400922 1e220800 1e202820   # fadd s0, s1, s0
 #   adrp x9, main+0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s0, s0, s2; fadd s0, s1, s0
 
+# The camera behind Link swings after him by a share that grows with the distance he moved in the last update, reaching
+# full strength at 0.2 m. Above 30 fps each update covers proportionally less distance, so the camera followed at half
+# strength at 60 fps and a quarter at 120. Multiply the 0.2 m threshold by the global frame ratio.
+set camerafollow TOTK_HIGHFPS_FIX    1
+site camerafollow main ae435c bd412e81 bd412e81 b001da48 f9478508 f9400108 bd400903 1e230821   # ldr s1, [x20, #0x12c]
+#   the same load; adrp x8, main+0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s3, [x8, #8] (r); fmul s1, s1, s3
+
 # Output resolution (runtime/resolution.c). The window size the game asks for at the start comes from page +48, the
 # size its interface and final picture are laid out for (main+0xcc3f00) from page +32. The renderer's address goes to
 # page +40.
