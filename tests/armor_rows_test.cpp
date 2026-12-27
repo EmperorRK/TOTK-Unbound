@@ -89,6 +89,7 @@ int main() {
     CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == 0 && circle == order);
     outfits[0].wear = outfits[2].wear;
     CHECK(outfit_position(outfits, circle, 2, worn, picks_of(outfits[2], worn), series) == 2);
+    CHECK(outfit_position(outfits, circle, 0, worn, picks_of(outfits[0], worn), series) == 0);   // the saved set stays put too
     // A filtered-out series, an empty search and a single matching piece all leave the order alone.
     circle = {3, 0, 1};
     CHECK(outfit_position(outfits, circle, -1, worn, mix, series) == -1 && circle == std::vector<int>({3, 0, 1}));
