@@ -9,7 +9,7 @@ Use the converter below if you already have a TKMM merge. Choose one installatio
 
 For **HDPacks** with ZGW on game 1.2.1 or 1.4.3, leave **Extra texture heap** at **0**.
 Open **F1 → Texture packs → Import a downloaded pack**, select the archive and restart.
-[Texture pack guide](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/main/docs/mods.md#hd-texture-packs)
+[Texture pack guide](https://github.com/EmperorRK/TOTK-Unbound/blob/main/docs/mods.md#hd-texture-packs)
 
 ## Quick start (the easy way)
 
@@ -18,7 +18,7 @@ Open **F1 → Texture packs → Import a downloaded pack**, select the archive a
    in TKMM. You can leave TKMM exporting to your normal emulator folder or any empty folder — you don't need to move or
    copy anything yourself.
 2. **Download and open the converter.**
-   Download [ZGW-Converter.zip](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter.zip),
+   Download [ZGW-Converter.zip](https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter.zip),
    unzip it anywhere, and double-click **`ZGW-GUI.cmd`**.
 3. **Pick the two folders and press Install ZGW.**
    - **1. Your TKMM merge result:** usually filled in automatically. If not, click **Browse...** and pick the folder
@@ -56,7 +56,7 @@ unchanged.
 `ZGW-GUI.cmd` needs Windows PowerShell, so Linux has its own converter with the same window and the same checks:
 
 1. Merge your mods in TKMM as usual, for the game update your TotK Recomp was set up with.
-2. Download [ZGW-Converter-x86_64.AppImage](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Converter-x86_64.AppImage),
+2. Download [ZGW-Converter-x86_64.AppImage](https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter-x86_64.AppImage),
    make it executable (`chmod +x`, or *Properties › Allow executing*) and start it. On a Steam Deck, use Desktop Mode.
 3. Pick the folder TKMM merged into and your TotK Recomp folder (the one with `totk` in it; **Find game folder** looks
    in your home folder and on SD cards), then press **Install ZGW**. Start `totk`: it rebuilds for the plugin and starts again.

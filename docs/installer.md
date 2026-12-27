@@ -7,7 +7,7 @@ the install and the game folder moved.
 
 ## What the player does
 
-Download the setup for your platform from the [latest release](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest).
+Download the setup for your platform from the [latest release](https://github.com/EmperorRK/TOTK-Unbound/releases/latest).
 For [experimental Linux](../README.md#linux-experimental), make the `-linux-x86_64.AppImage` executable and run it
 from the desktop. To update, run the new AppImage on the same game folder.
 

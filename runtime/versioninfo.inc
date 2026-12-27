@@ -26,7 +26,7 @@ BEGIN
             VALUE "OriginalFilename", TOTK_ORIGINAL_FILENAME
             VALUE "ProductName", "TOTK: Unbound"
             VALUE "ProductVersion", TOTK_VERSION_TEXT
-            VALUE "Comments", "https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS"
+            VALUE "Comments", "https://github.com/EmperorRK/TOTK-Unbound"
         END
     END
     BLOCK "VarFileInfo"

@@ -215,7 +215,7 @@ def set_lines(name, record, hooks, folder, plugin):
 
 
 # ---- two places in ZGW's plugin. The ideas and the vtable are from akashroshan135's ZGW adapter (issue #26 of the fork
-# EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS); the code is our own.
+# EmperorRK/TOTK-Unbound); the code is our own.
 EVENT_GETTER = (0xb40000c0, 0xf9400400, 0xb4000080, 0xf9400400, 0xb4000040, 0xf940fc00, 0xd65f03c0)
 AS_VTABLE = {143: 0x3678648}   # by version of the game: the vtable of game::component::AS in main
 

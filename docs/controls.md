@@ -667,7 +667,7 @@ With Descend enabled, aim Ascend. Press the control assigned to **Left stick cli
 (default L3 or Left Ctrl). With a valid downward destination, press A to travel.
 
 If Link crouches instead, search `logs/totk.log` for `replaces the built-in Descend`. A mod that changes the
-same code takes priority at startup. In [issue #53](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/53)
+same code takes priority at startup. In [issue #53](https://github.com/EmperorRK/TOTK-Unbound/issues/53)
 the recording contained `LCLICK` events and the log named Master Cycle Zero. The Quality of life switch cannot override a conflicting mod.
 
 If the log shows no conflict, check **F1 → Keybinds**. A custom gamepad binding replaces the default unless it

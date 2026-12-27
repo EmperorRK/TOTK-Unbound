@@ -13,7 +13,7 @@ body:
     attributes:
       label: "Already reported?"
       options:
-        - label: "I looked through the pinned issues and [searched the others, closed ones too](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue), and did not find this crash."
+        - label: "I looked through the pinned issues and [searched the others, closed ones too](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue), and did not find this crash."
           required: true
   - type: input
     id: version

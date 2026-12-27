@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "TOTK Unbound",
-  "repo": "EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS",
+  "repo": "EmperorRK/TOTK-Unbound",
   "inputs": [
     {
       "id": "game",

@@ -4,7 +4,7 @@ Turns **your own copy** of the ZGW companion app (its 1.0.8 portable exe) into i
 a map page that follows Link live while you play TotK Recomp, tracks your progress from your TotK save, and switches
 between Sky, Surface and Depths.
 
-**Download:** [ZGW-Compendium-Patcher.zip](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest/download/ZGW-Compendium-Patcher.zip)
+**Download:** [ZGW-Compendium-Patcher.zip](https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Compendium-Patcher.zip)
 from the latest release. This is a helper for the ZGW companion app, not for TotK Recomp itself; the ZGW mod
 converter is next door in [`../zgw`](../zgw/README.md).
 

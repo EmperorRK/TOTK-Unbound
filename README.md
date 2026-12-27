@@ -3,9 +3,9 @@
 Play *Tears of the Kingdom* as a native x86-64 program with Vulkan. It has a free camera, photo mode,
 graphics controls, mod merging and gameplay options. [How it works](docs/architecture.md)
 
-[![Latest release](https://img.shields.io/github/v/release/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS?label=latest%20release)][latest-release]
-[![Release date](https://img.shields.io/github/release-date/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS?label=released)][latest-release]
-[![Downloads](https://img.shields.io/github/downloads/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/total)][latest-release]
+[![Latest release](https://img.shields.io/github/v/release/EmperorRK/TOTK-Unbound?label=latest%20release)][latest-release]
+[![Release date](https://img.shields.io/github/release-date/EmperorRK/TOTK-Unbound?label=released)][latest-release]
+[![Downloads](https://img.shields.io/github/downloads/EmperorRK/TOTK-Unbound/total)][latest-release]
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/SwQAXwrNHd)
 [![Leave a tip for EmperorRK](https://img.shields.io/badge/Leave_a_tip-DonationAlerts-DC5424)](https://www.donationalerts.com/r/emperorrk)
 
@@ -14,7 +14,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
 > **1.2.1** is the most tested. **1.4.3** also works, and is the version for online co-op (beta). Setup accepts **1.1.0**, which is untested here.
-> The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/52)).
+> The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/TOTK-Unbound/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
 Windows is the supported platform. Each release also has an experimental, untested Linux AppImage: see
@@ -75,7 +75,7 @@ The port has a new name, **TOTK: Unbound**. Your install, saves, settings and mo
 > **F1 → Graphics → Ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 2.0.0 menu](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/v2.0.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 2.0.0 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search every page.
 
@@ -108,7 +108,7 @@ about 36 GiB free during setup (20 GiB after). For Linux see [Linux (experimenta
 > [!NOTE]
 > **The Linux download is experimental.** It is built from the same code as the Windows release and players run it,
 > but it is tested less than Windows. Report what breaks in a
-> [bug report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new/choose) with `logs/totk.log`
+> [bug report](https://github.com/EmperorRK/TOTK-Unbound/issues/new/choose) with `logs/totk.log`
 > from the install folder.
 
 **Requirements:** x86-64 Linux 6.7 or later (SteamOS 3.8 qualifies), glibc 2.34 or later, a Vulkan 1.3 driver (Mesa
@@ -165,7 +165,7 @@ so it asks for the full setup once: use the download. After that the game update
 The setup window asks GitHub once at start whether a newer release exists and, if so, links to its release page (no
 account and no data sent; offline it stays quiet). The setup is described in [docs/installer.md](docs/installer.md).
 
-[latest-release]: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/releases/latest
+[latest-release]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest
 
 ### Antivirus warnings
 
@@ -187,7 +187,7 @@ To check a download, compare `Get-FileHash <zip>` in PowerShell with the SHA-256
 zip. Everything in the zip is built from this repository or copied from pinned official downloads
 ([tools/make_release.py](tools/make_release.py) lists each one with its SHA-256).
 
-If your antivirus flags a file, [open an issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues)
+If your antivirus flags a file, [open an issue](https://github.com/EmperorRK/TOTK-Unbound/issues)
 with the detection name and the file's path, so it can be reported to the antivirus vendor as a false positive. Keep
 your antivirus on.
 
@@ -626,7 +626,7 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 1. Fast-travel to **Lookout Landing** and stand on the central stone plaza facing **north toward Hyrule Castle** (Skyview Tower behind you, main gate ahead).
 2. Wait **30 seconds** after loading so shaders finish warming up.
 3. Press **Ctrl+F11** (or **F1 → Graphics → Frame rate → Benchmark**) and stay still for **60 seconds**.
-4. Open `totk-bench-<date>.txt` beside `totk.exe` (excludes usernames, paths and hardware serials) and paste or attach it in a **[Performance report](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=6-performance-report.yml)** issue.
+4. Open `totk-bench-<date>.txt` beside `totk.exe` (excludes usernames, paths and hardware serials) and paste or attach it in a **[Performance report](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=6-performance-report.yml)** issue.
 
 <!-- BENCH_TABLE_START -->
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low |
@@ -667,9 +667,9 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 ## Suggesting a feature
 
 Have an idea for a graphics option, native cheat, quality-of-life tweak, camera tool or mod workflow?
-[Open a feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml)
+[Open a feature request](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml)
 on the issue tracker — suggestions are welcome. Check the [Roadmap](ROADMAP.md) first to see what is already planned
-or in progress, and search [existing feature requests](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue+label%3Aenhancement)
+or in progress, and search [existing feature requests](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue+label%3Aenhancement)
 so you can add to or upvote an existing thread.
 
 You can also post ideas in the `#feature-suggestions` forum on the [Discord server](https://discord.gg/SwQAXwrNHd), where every release and
@@ -684,7 +684,7 @@ commit is announced too.
 
 Review either archive for personal information before sharing it.
 
-Open an [issue](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues) with:
+Open an [issue](https://github.com/EmperorRK/TOTK-Unbound/issues) with:
 
 - the port version and game update (*System › General* in the menu);
 - your GPU and driver (*Copy system info* in the menu);
