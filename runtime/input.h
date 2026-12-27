@@ -75,6 +75,7 @@ uint64_t menu_ui_screen_kept(const char *layout, uint64_t *cache);
 // name, and the node framed), 0 for none; a button of that screen by its part's layout and root pane, 0 for none, and
 // whether it can be pressed; the first save in the list of loads; moving the frame to a node, 1 once it is there.
 int menu_ui_open(const char *layout);
+int menu_ui_screen_open(uint64_t scr, const char *layout);   // that object is still there and open
 int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);

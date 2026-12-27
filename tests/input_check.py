@@ -144,7 +144,14 @@ void quicksave_keys(uint8_t *d, int ok) { act("save keys %u %d;", sum_of(d), ok)
 int quicksave_busy(void) { return loads; }
 int quicksave_poll(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) { act("quicksave %llx;", (unsigned long long)*b); if (!loads) return 0; *b = 1ull << B_PLUS; *lx = *ly = *rx = *ry = 0; return 1; }
 void inv_armor_keys(uint8_t *d) { act("armor keys;"); d[KEY_ENTER] = 0; }
-void inv_armor_input(uint64_t *b, int32_t l[2]) { act("inventory %llx %d;", (unsigned long long)*b, l[0]); }
+static int looking, armor_page, item_page, item_popup;
+int inv_look_open(void) { return looking; }
+void inv_look_wheel(int n) { act("look wheel %d;", n); }
+int inv_armor_drawn(void) { return armor_page; }
+int inv_items_drawn(void) { return item_page; }
+int inv_items_popup(void) { return item_popup; }
+void inv_armor_wheel(int n) { act("pouch wheel %d;", n); }
+void inv_armor_input(uint64_t *b, int32_t l[2], int32_t r[2]) { (void)r; act("inventory %llx %d;", (unsigned long long)*b, l[0]); }
 void hotkeys_take(uint8_t *d) { if (d) act("hotkeys %u;", sum_of(d)), d[KEY_F9] = 0; else act("no keys;"); }
 static int keys_untold;
 static unsigned places(const HotInput *in) { unsigned n = 0; for (int i = 0; i <= PAD_COUNT; i++) n |= (unsigned)(in->pad[i] != 0) << i; return n; }
@@ -361,6 +368,11 @@ static void scroll(void) {
     int ms[6], way; wheel = 1; go(); CHECK(!b && !l[1]); SAW("record wheel 1;"); rest();
     on_map = 1; go(); pushes(2, ms, &way, r, 1); CHECK(way == 1 && ms[0] == 1 && ms[1] == 101 && ms[2] == 151 && ms[3] == 251 && !ms[4]); tweaks_map = 1; pushes(1, ms, &way, r, 1); CHECK(!ms[0]); tweaks_map = 0; rest();
     in_menu = 1; pushes(-9, ms, &way, l, 1); CHECK(way == -1 && ms[0] == 1 && ms[1] == 71 && ms[2] == 121 && ms[5] == 311); rest();
+    in_menu = armor_page = 1; wheel = -2; go(); SAW("pouch wheel -2;"); NOT("record wheel"); CHECK(!l[1]);
+    looking = 1; wheel = 1; go(); SAW("look wheel 1;"); NOT("pouch wheel"); CHECK(!l[1]);
+    looking = armor_page = 0; item_page = 1; wheel = 2; go(); SAW("pouch wheel 2;"); CHECK(!l[1]);
+    item_popup = 1; wheel = 1; go(); NOT("pouch wheel"); CHECK(l[1] == 32767);
+    item_popup = item_page = 0; rest();
     in_menu = 1; wheel = 9; int count = 0, was = 0; for (int i = 0; i < 900; i++) { now += 1000000; input_poll(&b, &l[0], &l[1], &r[0], &r[1]); count += l[1] && !was; was = l[1] != 0; } CHECK(count == 4);
     wheel = 3; go(); wheel = -1; now += 71000000; for (int i = 0; i < 5; i++) go(); CHECK(l[1] == -32767); now += 200000000; go(); now += 200000000; go(); CHECK(!l[1]); rest();                 // turned back
     in_menu = 1; wheel = -9; count = was = 0; for (int i = 0; i < 900; i++) { now += 1000000; input_poll(&b, &l[0], &l[1], &r[0], &r[1]); count += l[1] && !was; was = l[1] != 0; } CHECK(count == 4); rest();
@@ -477,6 +489,9 @@ FAULTS = [
     ('the wheel scrolls behind the menu', 'if (menu_is_open()) notches = 0;', ''),
     ('flying and scrolling', '        freecam_wheel(notches);\n        return 0;', '        freecam_wheel(notches);'),
     ('a script is the player', 'by_player = turned && notches', 'by_player = notches != 0'),
+    ('a choice window scrolls the item grid', 'inv_items_drawn() && !inv_items_popup()', 'inv_items_drawn()'),
+    ('look mode scrolls the grid', 'if (inv_look_open())', 'if (0)'),
+    ('the wheel skips armor', 'if (inv_armor_drawn() ||', 'if (0 ||'),
     ('the wheel is not recorded', 'if (by_player) record_wheel(turned);', ''),
     ('the map zooms the wrong way', 'stick_farther(right, 0, way * STICK_FULL)', 'stick_farther(right, 0, -way * STICK_FULL)'),
     ('strips go the wrong way', 'stick_farther(right, -way * STICK_FULL, 0)', 'stick_farther(right, way * STICK_FULL, 0)'),

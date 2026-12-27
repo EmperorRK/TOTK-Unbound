@@ -16,6 +16,9 @@
 #include "gameplay_tweaks.h"
 #include "gfx.h"
 #include "host.h"
+#include "inv_cam.h"
+#include "inv_items.h"
+#include "inv_look.h"
 #include "input.h"
 #include "input_map.h"
 #include "input_wsys.h"
@@ -618,6 +621,30 @@ void menu_cursor_poll(uint64_t *buttons) {
         return;
     }
 
+    // Look mode in the inventory: the pointer turns and moves Link, and picks nothing behind the hidden panels
+    if (inv_look_open()) {
+        float x, y, rect[4];
+        pending_click = 0;
+        if (ikb_pointer(&x, &y) && gfx_picture_rect(rect) && rect[2] > 0 && rect[3] > 0) {
+            float lw, lh;
+            screen_layout_dims(focus.screen, &lw, &lh);
+            prev_px = (x - rect[0]) / rect[2], prev_py = (y - rect[1]) / rect[3];
+            inv_look_pointer(prev_px * lw / lh, prev_py, down_l, down_r);
+        } else {
+            inv_look_pointer(0, 0, 0, 0);
+        }
+        return;
+    }
+
+    // Our screens in the inventory: clicks go to its pieces and keys, the right button is its B
+    if (inv_armor_drawn() || inv_items_drawn()) {
+        float x, y;
+        pending_click = 0;
+        if (ikb_pointer(&x, &y)) inv_armor_pointer(x, y, down_l);
+        if (pressed_r && (inv_items_popup() || !inv_armor_close())) *buttons |= btn_hold_mask = 1ull << B_B, btn_hold_until = now + CLICK_HOLD_MS;
+        return;
+    }
+
     if (pending_click) {
         if (guest_u64(focus.control + EUI_CTL_ACTIVE) == click_node) {
             pending_click = 0;
@@ -1040,6 +1067,14 @@ uint64_t menu_ui_screen(const char *layout) {
     init_main_bounds();
     uint64_t sm = get_screen_mgr();
     return sm ? find_open_screen(sm, layout) : 0;
+}
+
+// Whether a screen found that way is still there with that layout and open: a few plain reads.
+int menu_ui_screen_open(uint64_t scr, const char *layout) {
+    if (!scr || !valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN) return 0;
+    char nm[48];
+    screen_layout_name(scr, nm, sizeof nm);
+    return !strcmp(nm, layout);
 }
 
 // The screen of that layout while it is open, else 0 (game thread; coop_menus.c). The game keeps its screens, so the one

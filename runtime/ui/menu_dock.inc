@@ -707,7 +707,7 @@ static bool dock_button(const char *id, const char *label, ImVec2 at, float h, f
 }
 
 static void layout_dock(uint32_t w, uint32_t h, float scale) {
-    armor_ready = prepare_armor_browser();
+    armor_ready = armor_screen::ready(w, h);
     GImGui->NavWindowingTarget = nullptr;   // X is "back to default" here, not the library's window switcher
     opt_host_words(menu_text(UI_MENU_OV_SHOWN), menu_text(UI_MENU_DOCK_HIDDEN), menu_text(UI_MENU_DOCK_MORE),
                    menu_text(UI_MENU_DOCK_LESS), menu_text(UI_MENU_DOCK_SET_BACK),

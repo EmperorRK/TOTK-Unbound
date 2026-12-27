@@ -96,12 +96,9 @@ static int manager_ready(void) {
     return 1;
 }
 
-static const Table *table_of(Kind kind) {
-    Table *t = &S.table[kind];
-    if (!manager_ready()) return NULL;
-    if (t->state) return t->state > 0 ? t : NULL;
+static const Table *read_table(uint64_t manager, Kind kind, Table *t) {
     struct { uint64_t vtable; uint32_t count, pad; uint64_t entries, map; uint32_t pad2, slots; } head;
-    if (!peek(S.manager + TABLES + (uint64_t)TABLE_STEP * kKinds[kind].table, &head, sizeof head) || !head.count) return NULL;   // not filled yet
+    if (!peek(manager + TABLES + (uint64_t)TABLE_STEP * kKinds[kind].table, &head, sizeof head) || !head.count) return NULL;   // not filled yet
     uint32_t want = kKinds[kind].entry, size = 0;
     int ok = head.vtable >> 32 == 0x70 && head.count <= MOST && head.slots >= head.count && head.slots <= 4 * MOST && head.entries && head.map;
     if (ok && head.count == 1) size = want ? want : 8;   // nothing to measure against, and no second entry to miss
@@ -118,15 +115,19 @@ static const Table *table_of(Kind kind) {
         return NULL;
     }
     *t = (Table){head.entries, head.map, head.count, head.slots, size, 1};
+    return t;
+}
+
+static const Table *table_of(Kind kind) {
+    Table *t = &S.table[kind];
+    if (!manager_ready()) return NULL;
+    if (t->state) return t->state > 0 ? t : NULL;
+    if (!read_table(S.manager, kind, t)) return NULL;
     if (kind == F_BOOL) rt_log("flags: %u on/off flags found", t->count);
     return t;
 }
 
-static uint64_t entry_of(Kind kind, uint32_t hash) {   // 0 when there is none
-    const Table *t = table_of(kind);
-    if (!t) return 0;
-    Known *k = &S.known[(hash ^ hash >> 13 ^ (uint32_t)kind * 977u) % KNOWN];
-    if (k->hash == hash && k->kind1 == kind + 1u) return k->entry;
+static uint64_t find_entry(const Table *t, uint32_t hash) {
     uint32_t pair[16][2], slot = hash % t->slots;
     for (uint32_t seen = 0; seen < t->slots;) {
         uint32_t n = t->slots - slot < 16 ? t->slots - slot : 16;   // up to the end of the map, then from its start
@@ -135,12 +136,31 @@ static uint64_t entry_of(Kind kind, uint32_t hash) {   // 0 when there is none
             if (!pair[i][0] && !pair[i][1]) return 0;
             if (pair[i][0] != hash) continue;
             if (pair[i][1] >= t->count) return 0;
-            *k = (Known){hash, kind + 1u, t->entries + (uint64_t)t->entry * pair[i][1]};
-            return k->entry;
+            return t->entries + (uint64_t)t->entry * pair[i][1];
         }
         seen += n, slot = (slot + n) % t->slots;
     }
     return 0;
+}
+
+static uint64_t entry_of(Kind kind, uint32_t hash) {
+    const Table *t = table_of(kind);
+    if (!t) return 0;
+    Known *k = &S.known[(hash ^ hash >> 13 ^ (uint32_t)kind * 977u) % KNOWN];
+    if (k->hash == hash && k->kind1 == kind + 1u) return k->entry;
+    uint64_t entry = find_entry(t, hash);
+    if (entry) *k = (Known){hash, kind + 1u, entry};
+    return entry;
+}
+
+// The pouch reader already has the active manager on both versions. Keep this read independent
+// of the 1.4.3 address cache and of the write paths used by shared progress.
+int game_flag_read_bool(uint64_t manager, uint32_t hash) {
+    Table table;
+    uint8_t b;
+    if (!manager || !read_table(manager, F_BOOL, &table)) return -1;
+    uint64_t entry = find_entry(&table, hash);
+    return entry && peek(entry + kKinds[F_BOOL].live, &b, 1) ? b != 0 : -1;
 }
 
 // Where element i of a flag is (i 0 for a single value), the running or the saved one; how many there are.

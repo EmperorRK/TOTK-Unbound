@@ -497,6 +497,11 @@ int armor_effects_live(void) {
            *(const volatile uint8_t *)(uintptr_t)(scr + SCR_STATE) == STATE_OPEN;
 }
 
+void armor_effects_warm(void) {
+    if (atomic_load(&icon_side)) return;
+    if (!atomic_exchange(&working, 1) && !plat_thread_spawn(worker, NULL, "armor-effects", 0)) atomic_store(&working, 0);
+}
+
 void armor_effects_view(ArmorEffectView *out) {
     plat_mutex_lock(&lock);
     *out = view;

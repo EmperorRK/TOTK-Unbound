@@ -30,9 +30,11 @@
 #include "host.h"
 #include "input.h"
 #include "inv_cam.h"
+#include "inv_look.h"
 #include "platform/platform.h"
 
 #define SETTLE_NS 200000000ull   // the cursor rests this long before the doll changes
+#define ROWS_SETTLE_NS 30000000ull   // the rows show one piece at a time: fast response while still skipping held repeats
 #define GONE_NS 400000000ull     // no word from the inventory for this long: it is closed
 // The inventory camera also falls silent for seconds inside the inventory (the weapon tabs, while the game dresses its
 // Link anew). The pins end once the game's camera is back in play, or after this long without a word.
@@ -54,6 +56,7 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static struct {
     uint64_t doll, hover_ns, rows_ns;
     Names hover, rows;
+    int row;               // the part the rows' pick is about
     int entry;
     ArmorPick pin[ARMOR_PARTS];
     int newest;            // the part pinned last
@@ -93,24 +96,20 @@ void armor_preview_hover(uint64_t doll, int part, const char *actor, int entry) 
     plat_mutex_unlock(&lock);
 }
 
-void armor_preview_rows(const Names names) {
+void armor_preview_rows(const Names names, int part) {
     plat_mutex_lock(&lock);
+    wish.row = part;
     memcpy(wish.rows, names, sizeof wish.rows);
     wish.rows_ns = plat_now_ns();
     plat_mutex_unlock(&lock);
 }
 
-static int rows_up(uint64_t t) { return wish.rows_ns && t - wish.rows_ns < ROWS_NS; }
+// A slow frame is no closed screen, so the inventory is asked, too.
+static int rows_up(uint64_t t) { return wish.rows_ns && (t - wish.rows_ns < ROWS_NS || inv_armor_drawn()); }
 
 int armor_preview_row_part(void) {
     plat_mutex_lock(&lock);
-    int part = -1;
-    if (rows_up(plat_now_ns())) {
-        int n = 0;
-        for (int p = 0; p < ARMOR_PARTS; p++)
-            if (wish.rows[p][0]) part = p, n++;
-        if (n > 1) part = ARMOR_PARTS;
-    }
+    int part = rows_up(plat_now_ns()) ? wish.row : -1;
     plat_mutex_unlock(&lock);
     return part;
 }
@@ -197,7 +196,7 @@ unsigned armor_preview_pins(int *here) {
 static struct { char actor[16][ARMOR_ACTOR]; unsigned n; } costumes;
 int armor_preview_is_costume(const char *actor) {
     for (int i = 0; i < 16; i++)
-        if (!strcmp(costumes.actor[i], actor)) return 1;
+        if (*actor && !strcmp(costumes.actor[i], actor)) return 1;
     return 0;
 }
 
@@ -236,9 +235,10 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
     ArmorPick want[ARMOR_PARTS];
     memset(want, 0, sizeof want);   // the picks are compared whole
     plat_mutex_lock(&lock);
-    int open = wish.hover_ns && t - wish.hover_ns < GONE_NS;
+    int open = wish.hover_ns && (t - wish.hover_ns < GONE_NS || inv_armor_drawn());
     doll = open ? wish.doll : 0;
-    int rows = rows_up(t), on = open && cfg_bool("TOTK_ARMOR_PREVIEW"), last = on && !rows ? hover_part() : -1;
+    int rows = rows_up(t), on = open && (rows || cfg_bool("TOTK_ARMOR_PREVIEW"));
+    int last = !on ? -1 : !rows ? hover_part() : wish.row < ARMOR_PARTS && wish.rows[wish.row][0] ? wish.row : -1;
     const int setting = cfg_bool("TOTK_ARMOR_PREVIEW"), quiet = open || !setting || !wish.hover_ns || in_play() ||
                                                                 t - wish.hover_ns >= PINS_GONE_NS;
     if (!on && quiet && any(wish.pin)) {
@@ -252,7 +252,8 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
             if (wish.pin[p].actor[0]) wish.newest = p;
     }
     one_outfit();
-    for (int p = 0; on && p < ARMOR_PARTS; p++) {
+    // Y held in Look mode shows what Link wears; the pins and the piece under the cursor come back with the wish
+    for (int p = 0; on && !inv_look_compare() && p < ARMOR_PARTS; p++) {
         const char *name = rows ? wish.rows[p] : wish.hover[p];
         if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !armor_preview_is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
         if (!name[0]) continue;
@@ -282,7 +283,7 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
         now_on.since = t, now_on.due = 1, now_on.last = last;
     }
     memcpy(out, now_on.want, sizeof now_on.want);
-    return now_on.due && t - now_on.since >= SETTLE_NS;
+    return now_on.due && t - now_on.since >= (rows ? ROWS_SETTLE_NS : SETTLE_NS);
 }
 
 static int same(const ArmorPick *a, const ArmorPick *b) { return !strcmp(a->actor, b->actor) && a->dye == b->dye; }

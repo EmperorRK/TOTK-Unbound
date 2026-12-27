@@ -61,5 +61,9 @@ int main() {
     assert(wardrobe::match(item, "cold resistence") < 10000);
     assert(wardrobe::match(item, "  cold  boots ") < 10000);
     assert(wardrobe::match(item, "cold helmet") >= 10000);
+    assert(wardrobe::shown_name("Armor_RedRibbon1_Upper") == "Red Ribbon");
+    assert(wardrobe::shown_name("Armor_DefaultNude_Head") == "Default Nude");
+    assert(wardrobe::shown_name("Climbing Boots") == "Climbing Boots");
+    assert(wardrobe::shown_name("Armor_001_Head") == "Armor_001_Head");   // nothing to make words of
     puts("Armor grouping and fuzzy search tests passed");
 }

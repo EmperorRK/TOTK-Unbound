@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "armor_splits.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -42,10 +44,12 @@ typedef struct {
     int dyeable;            // the actor has a ColorVariationParam: the dye shop takes it
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
+    uint64_t splits[ARMOR_SPLIT_WORDS];   // the parts of it another piece can hide, a bit per armor_split
+    uint64_t hides[ARMOR_SPLIT_WORDS];    // the parts of other pieces it hides
 } ArmorPiece;
 
-#define ARMOR_ICON 128
-int armor_icon(const char *actor, uint8_t *out, int pitch);
+int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
+int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
 // The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
 // clear around the icon. An icon without colours of its own is white. Returns how many pixels a side of
 // the icon has, 0 when the files have none.
@@ -109,6 +113,8 @@ void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_S
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
 void armor_sets_clear(int set);
 void armor_sets_move(int set, int step);         // the menu: swap set with set + step (-1 up, +1 down)
+// Set `set` becomes these pieces ("" leaves that part as it is) with that name; when it goes on by itself is kept.
+void armor_sets_put(int set, const char actor[ARMOR_PARTS][ARMOR_ACTOR], const char *utf8);
 int armor_sets_free(void);                       // the first empty set, -1 when all are used
 void armor_sets_name(int set, const char *utf8); // "" back to the name the pieces give
 void armor_sets_auto(int set, int when);         // ARMOR_AUTO_*

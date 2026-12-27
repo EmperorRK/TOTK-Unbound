@@ -28,51 +28,100 @@
 
 int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // sarc.c
 
-// One 256-square pouch icon. Follow the first BRTI and mip pointers in the
-// served BNTX, then reduce each 4x4 block to four alpha-weighted atlas pixels.
-static int decode_icon(const uint8_t *file, size_t n, uint8_t *out, int pitch) {
+// A BC7 block of mode 6, one pair of end colors with four bits per pixel, which is what ZGW's own icons use.
+static void bc7_mode6(const uint8_t *block, uint8_t out[16][4]) {
+    static const uint8_t weight[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
+    memset(out, 0, 64);
+    if ((block[0] & 0x7f) != 0x40) return;
+    int at = 7, ends[8];
+    for (int i = 0; i < 8; i++, at += 7) ends[i] = (block[at >> 3] | block[(at >> 3) + 1] << 8) >> (at & 7) & 0x7f;   // red from, to, green from, ...
+    for (int i = 0; i < 8; i++) ends[i] = ends[i] << 1 | (block[(at + i % 2) >> 3] >> ((at + i % 2) & 7) & 1);
+    at += 2;
+    for (int p = 0; p < 16; p++) {
+        const int n = p ? 4 : 3, w = weight[(block[at >> 3] | (at < 120 ? block[(at >> 3) + 1] << 8 : 0)) >> (at & 7) & ((1 << n) - 1)];
+        at += n;
+        for (int k = 0; k < 4; k++) out[p][k] = (uint8_t)((ends[2 * k] * (64 - w) + ends[2 * k + 1] * w + 32) >> 6);
+    }
+}
+
+// One square pouch icon: 256 pixels, 266 for the dishes, 144 for the arrows. Follow the first BRTI and mip pointers in
+// the served BNTX. Returns its side, 0 when it is none.
+#define ICON_MOST 288
+static int decode_icon(const uint8_t *file, size_t n, uint8_t (*out)[4]) {
     if (n < 0x30 || memcmp(file, "BNTX", 4)) return 0;
     uint32_t table = u32le(file + 0x28);
     if (table > n - 8) return 0;
     uint32_t header = u32le(file + table);
     if (n < 0x78 || header > n - 0x78) return 0;
     const uint8_t *h = file + header;
-    if (memcmp(h, "BRTI", 4) || u32le(h + 0x24) != 256 || u32le(h + 0x28) != 256) return 0;
+    if (memcmp(h, "BRTI", 4) || u32le(h + 0x24) != u32le(h + 0x28) || u32le(h + 0x24) - 16 > ICON_MOST - 16) return 0;
+    const int side = (int)u32le(h + 0x24), blocks = (side + 3) / 4;
     uint32_t mips = u32le(h + 0x70), format = u32le(h + 0x1c) >> 8, th = u32le(h + 0x34) & 7;
-    if (mips > n - 8 || th > 3 || (format != 0x2d && format != 0x1c)) return 0;
+    if (mips > n - 8 || th > 3 || (format != 0x2d && format != 0x1c && format != 0x20)) return 0;
     uint32_t data = u32le(file + mips);
-    if (data > n || n - data < 65536) return 0;
-    for (int y = 0; y < 64; y++) {
-        for (int x = 0; x < 64; x++) {
-            const uint8_t *block = file + data + nvn_bl_offset(x * 16, y, 0, 1024, 64, th, 0);
+    const uint32_t row = ((uint32_t)blocks * 16 + 63) & ~63u, rows = ((uint32_t)blocks + (8u << th) - 1) & ~((8u << th) - 1);
+    if (data > n || n - data < (size_t)row * rows) return 0;
+    for (int y = 0; y < blocks; y++) {
+        for (int x = 0; x < blocks; x++) {
+            const uint8_t *block = file + data + nvn_bl_offset(x * 16, y, 0, blocks * 16, blocks, th, 0);
             uint8_t rgba[16][4], ep[2][3];
             int pos[16];
             if (format == 0x1c) bc3_decode(block, rgba, ep, pos);
+            else if (format == 0x20) bc7_mode6(block, rgba);
             else if (!astc_decode_block(block, 4, 4, h[0x1c] == 6, &rgba[0][0])) memset(rgba, 0, sizeof rgba);
-            for (int q = 0; q < 4; q++) {
-                unsigned sum[4] = {0};
-                for (int j = 0; j < 4; j++) {
-                    int i = (q / 2 * 2 + j / 2) * 4 + q % 2 * 2 + j % 2;
-                    for (int c = 0; c < 3; c++) sum[c] += rgba[i][c] * rgba[i][3];
-                    sum[3] += rgba[i][3];
-                }
-                uint8_t *pixel = out + (y * 2 + q / 2) * pitch + (x * 2 + q % 2) * 4;
-                for (int c = 0; c < 3; c++) pixel[c] = sum[3] ? sum[c] / sum[3] : 0;
-                pixel[3] = (sum[3] + 2) / 4;
-            }
+            const int across = side - x * 4 < 4 ? side - x * 4 : 4;
+            for (int i = 0; i < 4 && y * 4 + i < side; i++) memcpy(out[(y * 4 + i) * side + x * 4], rgba[i * 4], (size_t)across * 4);
         }
     }
-    return 1;
+    return side;
 }
 
-int armor_icon(const char *actor, uint8_t *out, int pitch) {
+// Shrinks the icon to size x size: every pixel is the average of the part of the picture it covers, weighted by alpha.
+static void shrink_icon(const uint8_t (*in)[4], int side, uint8_t *out, int pitch, int size) {
+    const float step = (float)side / size;
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const float x0 = x * step, x1 = x0 + step, y0 = y * step, y1 = y0 + step;
+            float sum[4] = {0}, all = 0;
+            for (int v = (int)y0; v < y1 && v < side; v++)
+                for (int u = (int)x0; u < x1 && u < side; u++) {
+                    const float w = ((u + 1 < x1 ? u + 1 : x1) - (u > x0 ? u : x0)) * ((v + 1 < y1 ? v + 1 : y1) - (v > y0 ? v : y0));
+                    const uint8_t *p = in[v * side + u];
+                    for (int c = 0; c < 3; c++) sum[c] += w * p[c] * p[3];
+                    sum[3] += w * p[3], all += w;
+                }
+            uint8_t *pixel = out + y * pitch + x * 4;
+            for (int c = 0; c < 3; c++) pixel[c] = sum[3] > 0 ? (uint8_t)(sum[c] / sum[3] + .5f) : 0;
+            pixel[3] = (uint8_t)(sum[3] / all + .5f);
+        }
+}
+
+int armor_icon(const char *actor, uint8_t *out, int pitch, int size) {
     char path[128];
     snprintf(path, sizeof path, "UI/Tex/Icon/%s.bntx.zs", actor);
     size_t n = 0;
     uint8_t *file = romfs_read_plain(path, &n);
-    int ok = file && decode_icon(file, n, out, pitch);
+    uint8_t(*whole)[4] = file ? malloc(ICON_MOST * ICON_MOST * 4) : NULL;
+    const int side = whole ? decode_icon(file, n, whole) : 0;
+    if (side) shrink_icon(whole, side, out, pitch, size);
+    free(whole);
     free(file);
-    return ok;
+    return side > 0;
+}
+
+// A 4x4 ASTC picture as the game has it loaded, its blocks row by row.
+int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size) {
+    uint8_t(*whole)[4] = side > 0 && side <= ICON_MOST ? malloc((size_t)side * side * 4) : NULL;
+    if (!whole) return 0;
+    for (int y = 0; y < side; y += 4)
+        for (int x = 0; x < side; x += 4) {
+            uint8_t px[16][4];
+            if (!astc_decode_block(blocks + (y / 4 * (side / 4) + x / 4) * 16, 4, 4, true, &px[0][0])) memset(px, 0, sizeof px);
+            for (int r = 0; r < 4; r++) memcpy(whole[(y + r) * side + x], px[r * 4], 16);
+        }
+    shrink_icon(whole, side, out, size * 4, size);
+    free(whole);
+    return 1;
 }
 
 // One icon of the common layouts' BNTX, h its BRTI header: BC4 with the coverage alone, or ASTC 4x4.
@@ -166,6 +215,18 @@ static void byml_effects(const Byml *b, uint32_t off, char fx[ARMOR_FX][48], int
     }
 }
 
+// The material groups of a table's list key: names, or dictionaries with a GroupName. 1 when the table has the list.
+static int byml_groups(const Byml *b, const char *key, uint64_t bits[ARMOR_SPLIT_WORDS]) {
+    uint8_t t;
+    uint32_t list, item;
+    if (!byml_get(b, b->root, key, &t, &list) || t != BY_ARRAY) return 0;
+    for (uint32_t i = 0; byml_at(b, list, i, &t, &item); i++) {
+        const char *w = t == BY_DICT ? byml_str(b, item, "GroupName") : t == BY_STR ? byml_table(b, b->strings, item) : NULL;
+        if (w) armor_split_add(bits, w);
+    }
+    return 1;
+}
+
 // ---- MSBT: the labels and texts of one message file (UTF-16 little endian)
 
 typedef struct { char actor[ARMOR_ACTOR]; char name[ARMOR_TEXT]; } Label;
@@ -233,7 +294,7 @@ static int pack_has(const uint8_t *pack, size_t n, const char *part) {
 static int piece_read(const char *actor, ArmorPiece *pc) {
     char cur[ARMOR_ACTOR];
     snprintf(cur, sizeof cur, "%s", actor);
-    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, found = 0;
+    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, have_splits = 0, have_hides = 0, found = 0;
     for (int depth = 0; depth < 8 && cur[0] && strcmp(cur, "Default"); depth++) {
         char rel[160], member[200];
         snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", cur);
@@ -261,6 +322,8 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
             byml_effects(&b, b.root, pc->fx, &pc->nfx);
             have_fx = pc->nfx > 0;
         }
+        if (!have_splits) have_splits = byml_groups(&b, "HiddenMaterialGroupList", pc->splits);
+        if (!have_hides) have_hides = byml_groups(&b, "HideMaterialGroupNameList", pc->hides);
         // the next table: Work/Component/ArmorParam/<name>.game__component__ArmorParam.gyml
         const char *parent = byml_str(&b, b.root, "$parent");
         const char *slash = parent ? strrchr(parent, '/') : NULL;
@@ -271,7 +334,7 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
             cur[dot - slash - 1] = 0;
         }
         free(pack);
-        if (have_def && have_rank && have_series && have_fx && have_bonus) break;
+        if (have_def && have_rank && have_series && have_fx && have_bonus && have_splits && have_hides) break;
     }
     if (!have_rank) pc->rank = 1;
     if (!have_def) pc->defense = found ? 0 : -1;
@@ -322,7 +385,7 @@ static int armor_slot_tag(const char *actor) {
             }
         }
         free(file);
-        rt_log("armor browser: %d tagged pieces", count);
+        rt_log("armor data: %d tagged pieces", count);
     }
     for (int i = 0; i < count; i++)
         if (!strcmp(entries[i].actor,actor)) return entries[i].slot;
