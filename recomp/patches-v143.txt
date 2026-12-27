@@ -1305,7 +1305,7 @@ site optref main 1bd01c0 b4000188 937ffd09 8a290108 b4000188   # cbz x8, #0x1bd0
 
 # A crash with Recall and Ultrahand, whose target can be memory that has been given to something else. UltraTears
 # (kuraeow) found this kind of crash. The runtime reads the target (runtime/ov_ability.c) and answers 0 where the game
-# would crash, which the game skips for this frame. The answer comes in x9, because x21 does not survive a host call.
+# would crash, which the game skips for this frame. The answer comes in x9.
 set ability  TOTK_ABILITY_GUARD  1
 site ability main 1bd01c4 f9400115 @host:f60   # ldr x21, [x8] -> runtime
 site ability main 1bd01c8 b4000155 aa0903f5 b4000155   # cbz x21, #0x1bd01f0 -> mov x21, x9; cbz x21, #0x1bd01f0
