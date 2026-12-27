@@ -328,14 +328,14 @@ static void make_outfits(void) {
     for (int turn = 0; turn < 2; turn++)
         for (const auto &g : stock.groups) {
             if ((std::find(fav.begin(), fav.end(), g.key) == fav.end()) != (turn == 1)) continue;
-            Outfit o;
-            int parts = 0;
-            for (int p = 0; p < ARMOR_PARTS; p++)
-                if (g.best[p] >= 0 && part_of(g.best[p]) == p) memcpy(o.wear.actor[p], stock.pouch.actor[g.best[p]], ARMOR_ACTOR), parts++;
-            if (parts < 2) continue;
-            o.title = g.title;
-            o.series = stock.pieces[g.items.front()].series;
-            v.all.push_back(o);
+            for (const auto &combo : wardrobe::variants(g, stock.pouch, stock.pieces.data(), true)) {
+                Outfit o;
+                for (int p = 0; p < ARMOR_PARTS; p++)
+                    if (combo[p] >= 0) memcpy(o.wear.actor[p], stock.pouch.actor[combo[p]], ARMOR_ACTOR);
+                o.title = g.title;
+                o.series = stock.pieces[g.items.front()].series;
+                v.all.push_back(o);
+            }
         }
     for (Outfit &o : v.all) {
         o.search = wardrobe::fold(o.title) + " " + wardrobe::fold(bonus(o.wear.actor));
