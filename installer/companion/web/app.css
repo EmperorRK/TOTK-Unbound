@@ -125,6 +125,51 @@ p.pre { white-space: pre-line; }
 .wiki-bar .dim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-frame { flex: 1; width: 100%; border: 0; background: #000; }
 
+/* Benchmarks page (page-benchmarks.js) */
+.bench-top { margin-top: 0; margin-bottom: 12px; }
+.bench-top h1 { margin-bottom: 4px; }
+.bench-head { flex-wrap: wrap; margin-top: 0; margin-bottom: 12px; }
+.bench-head h2 { margin: 0 0 2px; }
+.bench-table-wrap { padding: 6px 14px; max-height: 310px; }
+.benchmarks .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.bench-row { cursor: pointer; }
+.bench-row:hover td { background: var(--panel2); }
+.bench-row.active td { background: color-mix(in srgb, var(--act) 18%, var(--panel)); }
+.bench-table { font-size: 13px; }
+.bench-table th { position: sticky; top: -6px; background: var(--panel); }
+.bench-table td:nth-child(3) { white-space: normal; min-width: 105px; }
+.benchmarks .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.benchmarks .badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: var(--panel2); white-space: nowrap; }
+.benchmarks .badge.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.benchmarks .badge.warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.benchmarks .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin: 12px 0; }
+.benchmarks .stat-tile { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.benchmarks .stat-label { font-size: 12px; }
+.benchmarks .stat-val { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; margin: 2px 0; }
+.benchmarks .stat-sub { font-size: 12px; }
+.bench-flags { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 12px; }
+.bench-flag { background: var(--field); border-left: 3px solid var(--line); border-radius: 5px; padding: 7px 11px; font-size: 13px; }
+.bench-flag.ok { border-left-color: var(--good); }
+.bench-flag.warn { border-left-color: var(--warn); }
+.bench-specs { margin-top: 8px; }
+.bench-spec-grid { margin-top: 8px; font-size: 13px; }
+.bench-steps { margin: 8px 0 0 18px; padding: 0; }
+.bench-steps li { margin: 4px 0; }
+.bench-caveats { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 10px; font-size: 13px; }
+.bench-diff-list { margin: 6px 0 0 18px; padding: 0; font-size: 13px; }
+.bench-diff-list li { margin: 3px 0; }
+.bench-preview { max-height: 360px; }
+.bench-actions { margin-top: 12px; }
+.benchmarks a.btn.primary { background: var(--act); color: var(--on-act); border-color: transparent; }
+.benchmarks a.btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--on-act)); }
+
+.benchmarks select { min-width: 0; max-width: 100%; }
+.benchmarks .row { flex-wrap: wrap; }
+.benchmarks .card { overflow-wrap: anywhere; }
+.benchmarks .bench-spec-grid { grid-template-columns: max-content minmax(0, 1fr); }
+.benchmarks .bench-share a:not(.btn) { color: var(--play-text); }
+.benchmarks .bench-share { scroll-margin-block: 12px; }
+
 /* Co-op mod sync & isolated co-op profile banner (coop-sync.js) */
 .coop-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-left: 3px solid var(--act); }
 .coop-banner .what { flex: 1 1 240px; min-width: 0; }

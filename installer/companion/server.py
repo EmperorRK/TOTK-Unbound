@@ -29,11 +29,11 @@ WEB = Path(__file__).resolve().parent / 'web'
 IDLE_EXIT = 20
 FIRST_WINDOW = 90
 TITLE = 'TotK Companion'
-PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers')
+PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers', 'benchmarks')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers', 'api_coop_sync')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers', 'api_benchmarks', 'api_coop_sync')   # each registers its calls with @route when imported
 
 
 def version():
