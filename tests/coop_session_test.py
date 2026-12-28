@@ -2,7 +2,7 @@
 
   python tests/coop_session_test.py <coop_session_player.exe>
 """
-import re, socket, subprocess, sys, threading, time
+import random, re, socket, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/coop'))
@@ -10,18 +10,26 @@ from bad_link import BadLink
 
 
 def port():
-    for _ in range(50):   # a new UDP socket each time: on Windows one whose bind failed fails every bind after it
+    # Windows can reserve long runs of ephemeral UDP ports. Sample independent candidates.
+    for p in random.sample(range(20000, 48000), 100):
         with socket.socket() as t, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
-            t.bind(('127.0.0.1', 0)); p = t.getsockname()[1]
-            try: u.bind(('127.0.0.1', p)); return p
-            except OSError: pass
+            try:
+                for sock in t, u:
+                    sock.bind(('127.0.0.1', p))
+                return p
+            except OSError:
+                pass
     raise OSError('no free port')
 
 
+games_started = []
+
+
 class Game:
-    def __init__(self, name, what):
+    def __init__(self, name, what, env=None):
         self.name, self.log = name, []
-        self.p = subprocess.Popen([sys.argv[1], name, what], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen([sys.argv[1], name, what], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        games_started.append(self)
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -106,7 +114,8 @@ def main():
     with ThreadPoolExecutor(4) as ex:
         for r in ex.map(one, tests): print(r, flush=True); bad += r.startswith('FAILED')
     print(f'{bad} FAILED' if bad else 'passed'); sys.stdout.flush()
-    subprocess.run(['taskkill', '/F', '/IM', Path(sys.argv[1]).name], capture_output=True) if sys.platform == 'win32' and bad else None
+    for game in games_started:
+        if game.p.poll() is None: game.kill()
     return bad
 
 

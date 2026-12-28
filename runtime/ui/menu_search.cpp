@@ -258,6 +258,8 @@ const char *search_aliases(const char *key) {
         {"TOTK_MENU_CAM", "settings menu camera link view portrait background blur"},
         {"FIRST_PERSON_KEY#0", "first person fpv pov key hotkey toggle"},
         {"COOP_CHAT_KEY#0", "online chat message type text key room"},
+        {"TOTK_COOP_BROKER", "online room code broker discovery relay stun nat traversal internet"},
+        {"TOTK_COOP_ROOM_CODE", "online room code hyrule join host invite share"},
         {"COOP_LOCAL_KEY#0", "online local chat voice near proximity toggle key"},
         {"COOP_TEAM_KEY#0", "online team chat voice group toggle key"},
         {"TOTK_COOP_TEAM", "online team teams red blue green yellow pvp friendly fire side"},

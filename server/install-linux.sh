@@ -47,6 +47,8 @@ fi
 echo "Building totk-coop-server with $CC..."
 "$CC" -O2 -std=gnu2x -Wall -Wextra -I"$REPO_ROOT/runtime" \
     "$REPO_ROOT/server/totk_coop_server.c" \
+    "$REPO_ROOT/server/coop_broker.c" "$REPO_ROOT/runtime/coop_discovery.c" \
+    "$REPO_ROOT/runtime/coop_crypto.c" "$REPO_ROOT/runtime/sha256.c" "$REPO_ROOT/runtime/third_party/monocypher/monocypher.c" \
     "$REPO_ROOT/runtime/coop_relay.c" \
     "$REPO_ROOT/runtime/coop_world.c" \
     "$REPO_ROOT/runtime/coop_areas.c" \

@@ -66,7 +66,7 @@ Companion.page('servers', {
         } }, 'Start server');
         localBox.replaceChildren(
           h('h2', null, 'Run my own server'),
-          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Friends join at the address in the invite; use Tailscale or your home network, because the connection is not encrypted yet. Windows may ask to let the server through the firewall.'),
+          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Traffic is encrypted (X25519 + ChaCha20-Poly1305); set a room password before exposing it beyond your home network or Tailscale. Windows may ask to let the server through the firewall.'),
           h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn));
       }
     }

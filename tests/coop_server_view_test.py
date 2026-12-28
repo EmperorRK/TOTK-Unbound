@@ -17,10 +17,12 @@ def until(what, seconds=8, every=lambda: time.sleep(.05)):
         every()
 
 
+from coop_wire import Wire
+
+
 def join(port, password):
     s = socket.create_connection(('127.0.0.1', port), 5)
-    s.sendall(b'~proto 12 m=00000001' + (b' p=%016x' % password if password else b'') + b'\n')
-    return s
+    return Wire(s, b'~proto 13 m=00000001', password)
 
 
 def main():
@@ -34,8 +36,7 @@ def main():
         until(lambda: 'Running' in w.title['text'] and w.summary['text'].startswith('0 of 4'), every=pump)
         wrong = join(port, 0); wrong.settimeout(3)
         until(lambda: b'X password' in wrong.recv(200))
-        h = 0xcbf29ce484222325
-        for c in b'totk-coop-pw:a b': h = (h ^ c) * 0x100000001b3 % 2**64
+        h = b'a b'
         p = join(port, h)
         p.sendall('W 1\tÉpona\t\t\t\tzelda_dress\n'.encode().replace(b'W 1', b'W\t1') + b'B 1 MainField\nG 1 2\nG!\n')
         until(lambda: w.players, every=pump)

@@ -1,6 +1,8 @@
 // totk-coop-server: a co-op room of its own, for sessions in which nobody hosts. No game and no game files: the room is
 // runtime/coop_relay.c, the world it keeps runtime/coop_world.c; this file reads the options and ends it in order.
 #include "coop_net.h"
+#include "coop_discovery.h"
+#include "coop_broker.h"
 #include "coop_relay.h"
 #include <stdarg.h>
 
@@ -26,12 +28,12 @@ static void say(const char *fmt, ...) {
 #ifdef _WIN32
 static BOOL WINAPI on_console(DWORD event) {   // Ctrl-C, Ctrl-Break, the console closing: Windows ends us when this returns
     (void)event;
-    relay_stop();
+    relay_stop(), coop_broker_stop();
     for (int i = 0; i < 80 && !ended; i++) Sleep(50);
     return TRUE;
 }
 #else
-static void on_signal(int number) { (void)number, relay_stop(); }
+static void on_signal(int number) { (void)number, relay_stop(), coop_broker_stop(); }
 #endif
 
 // For the program that started us: a line "stop" on stdin, or its end, ends the server.
@@ -39,15 +41,17 @@ static COOP_THREAD read_orders(void *unused) {
     (void)unused;
     char line[64];
     while (fgets(line, sizeof line, stdin) && strncmp(line, "stop", 4)) {}
-    relay_stop();
+    relay_stop(), coop_broker_stop();
     return 0;
 }
 
 int main(int argc, char **argv) {
     const char *port = getenv("TOTK_COOP_SERVER_PORT"), *status = NULL, *control = NULL, *players = getenv("TOTK_COOP_PLAYER_LIMIT");
     const char *state = getenv("STATE_DIRECTORY"), *password = getenv("TOTK_COOP_PASSWORD"), *mods = getenv("TOTK_COOP_MODS_HASH");
-    int local_only = 0, orders = 0;
+    const char *broker = getenv("TOTK_COOP_BROKER"), *code = getenv("TOTK_COOP_ROOM_CODE");
+    int local_only = 0, orders = 0, service = 0, no_relay = 0;
     const struct { const char *name, **value; int *on; } option[] = {
+        {"--broker-server", 0, &service}, {"--no-relay", 0, &no_relay}, {"--broker", &broker, 0}, {"--room-code", &code, 0},
         {"--port", &port, 0}, {"--players", &players, 0}, {"--status-port", &status, 0}, {"--control-port", &control, 0}, {"--state-dir", &state, 0},
         {"--password", &password, 0}, {"--mods-hash", &mods, 0}, {"--local-only", 0, &local_only}, {"--stdin-control", 0, &orders}};
     enum { OPTIONS = sizeof option / sizeof *option };
@@ -59,12 +63,20 @@ int main(int argc, char **argv) {
         else if (k < OPTIONS && i + 1 < argc) *option[k].value = argv[++i];
         else {
             fprintf(stderr, "usage: totk-coop-server [--port N] [--players 2-8] [--status-port N] [--control-port N] [--state-dir DIR] [--password PW]\n"
-                            "                        [--mods-hash HEX|any] [--local-only] [--stdin-control] [--version]\n");
+                            "                        [--mods-hash HEX|any] [--local-only] [--stdin-control] [--version]\n"
+                            "                        [--broker HOST[:PORT] [--room-code CODE] | --broker-server [--no-relay]]\n");
             return 2;
         }
     }
-    int p = port && *port ? atoi(port) : PORT;
-    int s = local_only ? 0 : status ? atoi(status) : p + 1;
+    int p = port && *port ? atoi(port) : service ? COOP_BROKER_PORT : PORT;
+    char host[128], norm[COOP_ROOM_CODE_CAP];
+    int broker_port;
+    if ((broker && *broker && (local_only || service || !coop_parse_host_port(broker, host, sizeof host, &broker_port, COOP_BROKER_PORT))) ||
+        (code && *code && (!broker || !*broker || !coop_room_code_normalize(code, norm))) || (no_relay && !service)) {
+        fprintf(stderr, "Check --broker and --room-code. Local-only rooms cannot publish codes. --no-relay requires --broker-server.\n");
+        return 2;
+    }
+    int s = local_only ? 0 : status ? atoi(status) : service ? 0 : p + 1;
     int c = local_only ? 0 : control ? atoi(control) : s ? s + 1 : 0;
     if (p < 1 || p > 65535 || s < 0 || s > 65535 || c < 0 || c > 65535) { fprintf(stderr, "a port is a number from 1 to 65535\n"); return 2; }
 
@@ -81,11 +93,18 @@ int main(int argc, char **argv) {
 #endif
     snprintf(areas, sizeof areas, "%s/solo-areas.txt", folder);
     if (orders && !coop_thread_start(read_orders, NULL)) { say("coop server: no thread for stdin"); return 1; }
+    if (service) {
+        int ok = coop_broker_run(&(BrokerOptions){.port = p, .local_only = local_only, .status_port = s,
+                                                 .max_rooms = 128, .relay_enabled = !no_relay, .log = say});
+        if (!ok) say("broker: cannot listen on port %d", p);
+        ended = 1;
+        _Exit(!ok);
+    }
     say("coop server: co-op version %d, port %d, up to %d players; password %s, mods %s", COOP_PROTO, p, most, password && *password ? "set" : "none",
         mods && *mods ? mods : "as the first player's");
     if (!*folder) say("coop server: no --state-dir: the world ends with the server");
     int ok = relay_run(&(RelayOptions){.hooks = {.log = say}, .port = p, .local_only = local_only, .first_id = 1, .players = most,
-                                       .most_damage = MOST_DAMAGE, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
+                                       .broker = broker, .room_code = code, .most_damage = MOST_DAMAGE, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
                                        .state_dir = *folder ? folder : NULL, .status_port = s, .control_port = c});
     say(ok ? "coop server: stopped" : "coop server: cannot listen on port %d", p);
     ended = 1;
