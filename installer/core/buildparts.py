@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -243,6 +244,158 @@ def plugins_of(folder):
     return out
 
 
+PROFILE_DATA_FILES = ('account.uid', 'playtime.txt', 'armor-sets.txt')
+PROFILE_DATA_DIRS = ('save', 'save-backup', 'quicksave', 'sdcard', 'spawns', 'layouts')
+PROFILE_SKIP = {'.totk.lock', 'temp'}
+
+
+def _has_profile_data(folder):
+    """Whether a profile folder holds real player data rather than only an empty shell or lock."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return False
+    if any((folder / name).is_file() for name in PROFILE_DATA_FILES) or any(folder.glob('coop-*.txt')):
+        return True
+    for name in PROFILE_DATA_DIRS:
+        sub = folder / name
+        if sub.is_dir() and any(p.is_file() for p in sub.rglob('*')):
+            return True
+    return False
+
+
+def _temp_roots():
+    roots = {Path(tempfile.gettempdir()).resolve()}
+    if not WINDOWS:
+        roots.add(Path('/tmp').resolve())
+    if env_tmp := os.environ.get('TMPDIR'):
+        roots.add(Path(env_tmp).resolve())
+    return roots
+
+
+def _linked(path):
+    return path.is_symlink() or path.is_junction()
+
+
+def _is_stray_profile(candidate, folder):
+    """Whether candidate is a 2.0.0 build-default profile path (build-kit/build/profile* or an AppImage mount temp path)."""
+    try:
+        if _linked(candidate) or _linked(candidate.parent) or not candidate.is_dir():
+            return False
+        target = folder / 'profile'
+        if target.exists() and os.path.samefile(candidate, target):
+            return False
+        if hasattr(os, 'getuid') and candidate.stat().st_uid != os.getuid():
+            return False
+        if candidate.name != 'profile' and not re.fullmatch(r'profile-v\w+', candidate.name):
+            return False
+        if candidate.parent.name != 'build':
+            return False
+        root = candidate.parent.parent
+        if _linked(root):
+            return False
+        if root.resolve() == (folder / 'build-kit').resolve():
+            return True
+        return root.name.startswith('.mount_') and root.parent.resolve() in _temp_roots()
+    except OSError:
+        return False
+
+
+def _modules_c_profile(path):
+    """Parse rt_default_profile from a previous build's modules.c, or None."""
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    match = re.search(r'const\s+char\s+rt_default_profile\[\]\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', text)
+    if not match:
+        return None
+    raw = re.sub(r'\\(.)', r'\1', match.group(1))
+    return Path(raw) if raw else None
+
+
+def _stray_profile_candidates(folder, version_tag=None):
+    """Possible 2.0.0 stray profile folders for this install, most specific first."""
+    candidates, seen = [], set()
+
+    def add(path):
+        if not path:
+            return
+        try:
+            key = os.path.normcase(str(path.resolve()))
+        except OSError:
+            return
+        if key not in seen:
+            seen.add(key)
+            candidates.append(path)
+
+    work = folder / WORK
+    if work.is_dir():
+        mod_files = []
+        if version_tag and (work / version_tag / 'modules.c').is_file():
+            mod_files.append(work / version_tag / 'modules.c')
+        others = [p for p in work.glob('*/modules.c') if p not in mod_files and p.is_file()]
+        others.sort(key=lambda p: p.stat().st_mtime_ns, reverse=True)
+        for mod_file in (*mod_files, *others):
+            add(_modules_c_profile(mod_file))
+
+    kit_build = folder / 'build-kit' / 'build'
+    if kit_build.is_dir():
+        if version_tag:
+            add(kit_build / ('profile' if version_tag == 'v121' else f'profile-{version_tag}'))
+        extras = [p for p in kit_build.iterdir()
+                  if p.is_dir() and not p.is_symlink() and (p.name == 'profile' or re.fullmatch(r'profile-v\w+', p.name))]
+        extras.sort(key=lambda p: p.stat().st_mtime_ns, reverse=True)
+        for p in extras:
+            add(p)
+    return candidates
+
+
+def recover_profile(folder, version_tag=None, log=None):
+    """Copy saves from a 2.0.0 stray default profile (build-kit/build/profile* on Windows or the AppImage temp mount recorded
+    in modules.c on Linux) into <folder>/profile when <folder>/profile has no player data yet. Returns the source Path or None."""
+    folder = Path(folder)
+    target = folder / 'profile'
+    ini_dir = setting(folder / 'totk.ini', 'profile_dir')
+    if ini_dir:
+        custom = Path(ini_dir) if Path(ini_dir).is_absolute() else folder / ini_dir
+        try:
+            if custom.resolve() != target.resolve():
+                return None
+        except OSError:
+            return None
+    # Companion may already have made an empty save directory. Leave any other contents alone.
+    save = target / 'save'
+    if _linked(target) or _linked(save):
+        return None
+    if target.exists() and (not target.is_dir() or any(p != save for p in target.iterdir())):
+        return None
+    if save.exists() and (not save.is_dir() or any(save.iterdir())):
+        return None
+    for candidate in _stray_profile_candidates(folder, version_tag):
+        if not _is_stray_profile(candidate, folder) or not _has_profile_data(candidate):
+            continue
+
+        def skip(root, names):
+            return [name for name in names if (Path(root) == candidate and name in PROFILE_SKIP)
+                    or _linked(Path(root) / name)]
+
+        # Publish only a complete profile. A failed copy must leave a retry free to recover every save.
+        with tempfile.TemporaryDirectory(dir=folder) as staging:
+            ready = Path(staging) / 'profile'
+            shutil.copytree(candidate, ready, ignore=skip, copy_function=shutil.copy2)
+            if not _has_profile_data(ready):
+                continue
+            if save.exists():
+                save.rmdir()
+            if target.exists():
+                target.rmdir()
+            ready.rename(target)
+        if log:
+            log(f'recovered profile from {candidate}')
+        return candidate
+    return None
+
+
 class _Code(_Build):
     """What translating and compiling share: a mod's plugin has to run once in a build of its own before the last one."""
 
@@ -322,9 +475,11 @@ class _Code(_Build):
         level = cpu_level()
         if not level:
             raise Failed('cpu')
+        recover_profile(job.folder, self.tag, job.log)
+        (job.folder / 'profile').mkdir(exist_ok=True)
         kit = self.kit
         arguments = ['--version', self.tag, '--cpu', level, '--gen', job.folder / self.gen, '--out', job.folder / self.out,
-                     *self.paths(job), '--toolchain', kit / 'llvm', '--ninja', kit / 'bin' / NINJA,
+                     *self.paths(job), '--profile', job.folder / 'profile', '--toolchain', kit / 'llvm', '--ninja', kit / 'bin' / NINJA,
                      '--deps', kit / 'runtime/deps', '--runtime-lib', self.library(), '--portable', *self.profile(kit.root)]
         if not WINDOWS:
             arguments += ['--sysroot', kit / 'llvm/sysroot']

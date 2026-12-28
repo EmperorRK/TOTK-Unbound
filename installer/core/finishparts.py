@@ -8,11 +8,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
-from .buildparts import GAME, WINDOWS, _Build, digest, release_of
+from .buildparts import GAME, WINDOWS, _Build, digest, recover_profile, release_of
 from .engine import RECORD, Failed, Part, read_json, replace, write_json
 
 KIT = 'build-kit'
@@ -56,6 +57,20 @@ class KitCopy(Part):
         listed = self.source / 'release-files.json'
         return digest(listed) if listed.is_file() else digest(self.source / 'VERSION')
 
+    @staticmethod
+    def keep_profiles(job, old):
+        """Keep all original profiles, including those a custom or populated profile prevented us from importing."""
+        build = old / 'build'
+        if old.is_symlink() or old.is_junction() or not build.is_dir() or build.is_symlink() or build.is_junction():
+            return
+        backup = None
+        for path in list(build.iterdir()):
+            if path.name == 'profile' or path.name.startswith('profile-v'):
+                if backup is None:
+                    backup = Path(tempfile.mkdtemp(prefix='profile-recovery-', dir=job.folder))
+                path.rename(backup / path.name)
+                job.log(f'kept original profile in {backup / path.name}')
+
     def make(self, job):
         target = job.folder / KIT
         if target.exists() and os.path.samefile(target, self.source):
@@ -63,6 +78,9 @@ class KitCopy(Part):
         new, old = job.folder / (KIT + '.new'), job.folder / (KIT + '.old')
         if old.is_dir() and not target.is_dir():        # killed between the two renames of an earlier run
             replace(old, target)
+        # 2.0.0 fresh Windows installs wrote saves into build-kit/build/profile*; rescue them before replacing build-kit
+        recover_profile(job.folder, log=job.log)
+        self.keep_profiles(job, old)    # interrupted after the new kit was put in place
         for left in (new, old):
             if left.exists():
                 shutil.rmtree(left)
@@ -86,6 +104,7 @@ class KitCopy(Part):
             if old.is_dir():
                 replace(old, target)
             raise Failed('folder_refused', KIT) from None
+        self.keep_profiles(job, old)
         shutil.rmtree(old, ignore_errors=True)          # what is held open goes with the next run
 
 
@@ -173,7 +192,7 @@ class Finish(_Build):
     """totk-install.json and build-cache/rebuild.txt, the last files: with them the folder is an install."""
     name, needs = 'finish', ('compile', 'patches', 'verify')
     after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'ground')
-    outputs = ('totk-install.json', 'build-cache/rebuild.txt')
+    outputs = ('totk-install.json', 'build-cache/rebuild.txt', 'profile')
 
     def __init__(self, kit, version, language, source):
         super().__init__(kit, version, language)
@@ -186,6 +205,8 @@ class Finish(_Build):
         return [self.release(), self.language, os.environ.get('APPIMAGE')]
 
     def make(self, job):
+        recover_profile(job.folder, self.tag, job.log)
+        (job.folder / 'profile').mkdir(exist_ok=True)
         now, record = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), read_json(job.folder / RECORD)
         steps = {OLD_NAMES[name]: {'key': 'own-setup', 'release': self.release(), 'finished': now, 'seconds': entry['seconds']}
                  for name, entry in record.items() if name in OLD_NAMES}

@@ -430,6 +430,173 @@ class BuildTest(unittest.TestCase):
     def test_this_pc_has_a_level(self):
         self.assertIn(buildparts.cpu_level(), ('v2', 'v3'))
 
+    def test_fresh_install_creates_profile_and_passes_profile_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kit, game = Path(tmp, 'kit'), Path(tmp, 'game')
+            (kit / 'runtime').mkdir(parents=True)
+            game.mkdir()
+            calls = []
+
+            class FakeKit(buildparts.Kit):
+                def tool(self, job, script, *arguments, line=None):
+                    calls.append((script, arguments))
+                    if script == 'tools/build_game.py':
+                        out = Path(arguments[arguments.index('--out') + 1])
+                        out.mkdir(parents=True, exist_ok=True)
+                        (out / buildparts.GAME).write_bytes(b'exe')
+                    return 0, []
+
+            class FakeJob:
+                folder = game
+
+                def log(self, *_):
+                    pass
+
+                def progress(self, *_):
+                    pass
+
+            part = buildparts.Compile(FakeKit(kit), '1.2.1', 'en-US', game)
+            part.build(FakeJob())
+            self.assertTrue((game / 'profile').is_dir())
+            self.assertEqual(len(calls), 1)
+            script, args = calls[0]
+            self.assertEqual(script, 'tools/build_game.py')
+            self.assertIn('--profile', args)
+            self.assertEqual(args[args.index('--profile') + 1], game / 'profile')
+
+    def test_finish_requires_and_creates_profile_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kit, game = Path(tmp, 'kit'), Path(tmp, 'game')
+            kit.mkdir()
+            (kit / 'VERSION').write_text('2.0.1', encoding='utf-8')
+            game.mkdir()
+            part = finishparts.Finish(buildparts.Kit(kit), '1.2.1', 'en-US', {'inputs': {'base': {'name': 'b'}}})
+            self.assertIn('profile', part.outputs)
+            engine = Engine(game, [Given('compile'), Given('patches'), Given('verify'), part])
+            self.assertEqual(engine.run(), {})
+            self.assertTrue((game / 'profile').is_dir())
+            self.assertEqual(engine.missing(), [])
+            (game / 'profile').rmdir()
+            self.assertIn('finish', engine.missing())
+            self.assertEqual(engine.run(), {})
+            self.assertTrue((game / 'profile').is_dir())
+
+    def test_kit_copy_recovers_stray_windows_200_profile_before_replacing_kit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            (source / 'VERSION').parent.mkdir(parents=True)
+            (source / 'VERSION').write_text('2.0.1', encoding='utf-8')
+            stray = game / 'build-kit/build/profile'
+            save_file = stray / 'save/0123456789abcdef0123456789abcdef/slot_00/progress.sav'
+            save_file.parent.mkdir(parents=True)
+            save_file.write_bytes(b'save-bytes')
+            (stray / 'account.uid').write_bytes(b'\x01' * 16)
+            (stray / 'playtime.txt').write_text('total_seconds 420\n', encoding='utf-8')
+            (stray / '.totk.lock').write_bytes(b'')
+            (stray / 'temp/scratch.bin').parent.mkdir(parents=True)
+            (stray / 'temp/scratch.bin').write_bytes(b'tmp')
+            (game / 'build-kit/VERSION').write_text('2.0.0', encoding='utf-8')
+
+            Engine(game, [finishparts.KitCopy(source)]).run()
+
+            self.assertFalse((game / 'build-kit/build').exists())
+            self.assertEqual((game / 'profile/save/0123456789abcdef0123456789abcdef/slot_00/progress.sav').read_bytes(), b'save-bytes')
+            self.assertEqual((game / 'profile/account.uid').read_bytes(), b'\x01' * 16)
+            self.assertEqual((game / 'profile/playtime.txt').read_text(encoding='utf-8'), 'total_seconds 420\n')
+            self.assertFalse((game / 'profile/.totk.lock').exists())
+            self.assertFalse((game / 'profile/temp').exists())
+
+    def test_kit_keeps_all_stray_profiles_when_the_player_already_has_saves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            source.mkdir()
+            (source / 'VERSION').write_text('2.0.1')
+            (game / 'profile').mkdir(parents=True)
+            (game / 'profile/account.uid').write_bytes(b'current')
+            for name in ('profile', 'profile-v143'):
+                stray = game / 'build-kit/build' / name
+                stray.mkdir(parents=True)
+                (stray / 'account.uid').write_text(name)
+            Engine(game, [finishparts.KitCopy(source)]).run()
+            self.assertEqual((game / 'profile/account.uid').read_bytes(), b'current')
+            kept = sorted(p.read_text() for p in game.glob('profile-recovery-*/profile*/account.uid'))
+            self.assertEqual(kept, ['profile', 'profile-v143'])
+
+    def test_interrupted_recovery_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp)
+            stray = game / 'build-kit/build/profile'
+            (stray / 'save').mkdir(parents=True)
+            (stray / 'account.uid').write_bytes(b'uid')
+            (stray / 'save/progress.sav').write_bytes(b'save')
+            copy_file = buildparts.shutil.copy2
+
+            def fail_on_save(src, dst):
+                if Path(src).name == 'progress.sav':
+                    raise OSError('disk full')
+                return copy_file(src, dst)
+
+            with mock.patch.object(buildparts.shutil, 'copy2', side_effect=fail_on_save):
+                with self.assertRaises(OSError):
+                    buildparts.recover_profile(game)
+            self.assertFalse((game / 'profile').exists())
+            self.assertEqual(buildparts.recover_profile(game), stray)
+            self.assertEqual((game / 'profile/save/progress.sav').read_bytes(), b'save')
+
+    def test_recover_profile_from_linux_appimage_modules_c_and_safety_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp, 'game')
+            game.mkdir()
+            mount = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='.mount_TOTK-U')))
+            stray = mount / 'build/profile'
+            save_file = stray / 'save/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/slot_00/progress.sav'
+            save_file.parent.mkdir(parents=True)
+            save_file.write_bytes(b'linux-save')
+            (stray / 'account.uid').write_bytes(b'\x02' * 16)
+
+            if os.name == 'posix':
+                (stray / 'external').symlink_to(game, target_is_directory=True)
+                (stray / 'linked-file').symlink_to(save_file)
+
+            mod_c = game / buildparts.WORK / 'v121/modules.c'
+            mod_c.parent.mkdir(parents=True)
+            mod_c.write_text(f'const char rt_default_profile[] = "{stray.as_posix()}";\n', encoding='utf-8')
+
+            # An empty profile/save/ (e.g. created by Companion) must not block recovery
+            (game / 'profile/save').mkdir(parents=True)
+            logs = []
+            recovered = buildparts.recover_profile(game, 'v121', logs.append)
+            self.assertEqual(recovered, stray)
+            self.assertFalse((game / 'profile/external').exists())
+            self.assertFalse((game / 'profile/linked-file').exists())
+            self.assertEqual((game / 'profile/save/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/slot_00/progress.sav').read_bytes(), b'linux-save')
+            self.assertEqual((game / 'profile/account.uid').read_bytes(), b'\x02' * 16)
+            self.assertTrue(any('recovered profile' in line for line in logs))
+
+            # Existing player data must never be overwritten on a later run
+            (stray / 'account.uid').write_bytes(b'\x03' * 16)
+            self.assertIsNone(buildparts.recover_profile(game, 'v121'))
+            self.assertEqual((game / 'profile/account.uid').read_bytes(), b'\x02' * 16)
+
+            # Custom profile_dir in totk.ini outside <install>/profile skips recovery
+            game2 = Path(tmp, 'game2')
+            (game2 / buildparts.WORK / 'v121').mkdir(parents=True)
+            (game2 / buildparts.WORK / 'v121/modules.c').write_text(
+                f'const char rt_default_profile[] = "{stray.as_posix()}";\n', encoding='utf-8')
+            (game2 / 'totk.ini').write_text('[paths]\nprofile_dir = custom-saves\n', encoding='utf-8')
+            self.assertIsNone(buildparts.recover_profile(game2, 'v121'))
+            self.assertFalse((game2 / 'profile').exists())
+
+            # Non-stray paths in modules.c (not build-kit/build or <tmp>/.mount_*/build) are ignored
+            game3, other = Path(tmp, 'game3'), Path(tmp, 'other/build/profile')
+            (other / 'account.uid').parent.mkdir(parents=True)
+            (other / 'account.uid').write_bytes(b'\x04' * 16)
+            (game3 / buildparts.WORK / 'v121').mkdir(parents=True)
+            (game3 / buildparts.WORK / 'v121/modules.c').write_text(
+                f'const char rt_default_profile[] = "{other.as_posix()}";\n', encoding='utf-8')
+            self.assertIsNone(buildparts.recover_profile(game3, 'v121'))
+            self.assertFalse((game3 / 'profile').exists())
+
 
 if __name__ == '__main__':
     unittest.main()
