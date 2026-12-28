@@ -80,6 +80,26 @@ miss or have in another version. **Download** gets a missing mod when the list k
 your other profiles. Mods still missing are left out: install them later and load the list again. A list made for another
 game version says so. The switches for ZGW's own patches are not part of the list.
 
+### Sync mods for a co-op room
+
+On **Servers**, the host chooses **Export co-op mod list** and shares the `.totkmods` file. Choose **Join in game**
+and load the file, or use **Sync mods from .totkmods** to prepare a profile first. An address alone carries no mod
+information. You can still join without checking a list.
+
+The comparison shows the game version (co-op requires 1.4.3), TOTK: Unbound version, ZGW, missing or different mods,
+options and load order. Older lists may omit version or texture information. A compact invitation can compare names
+and order, but you need the full export to check file fingerprints and find GameBanana downloads.
+
+Review the GameBanana mods and file numbers, tick the approval box and confirm. The companion installs a download
+only when it can identify one matching variant. It leaves new mods off in single-player and never replaces an existing
+mod folder. For ZGW and local-only mods, follow the manual steps and choose **Check again**. If the same folder holds
+a different version, use a separate install or agree on one version with the host.
+
+Once all required mods are available, the companion switches to a separate room profile. It uses the host's gameplay
+mod order and keeps your enabled texture packs unless you untick that option. The room has its own save folder.
+Close the game and choose **Leave co-op & restore** on Play or Servers to return to your original profile, saves and
+load order. This also clears the saved co-op mode so the next start does not reconnect.
+
 ### Start a profile directly
 
 **Shortcut** puts a shortcut on your desktop that starts the game with that profile, without opening this window. It keeps
@@ -396,5 +416,14 @@ setup's Python, one host for Windows and the AppImage, and the map uses the same
   `@server.route(method, path)` in a module `installer/companion/__init__` imports.
 - Tests: `python tests/companion_test.py` (no browser, no game files). `python -m installer.companion --selftest`
   starts the server, calls it with and without the token and stops.
+- For a room invitation, await `CoopSync.openJoinSync(c, { manifest, roomId, roomName })` and continue only if
+  `synced` is true. Use `CoopSync.panel(c, opts)` inline or `CoopSync.banner(c, opts)` for the leave action.
+  After the game closes, `await CoopSync.restore(c)` returns to the previous profile. Play Together discovers
+  `coop_mod_sync.analyze` and the `PlayTogetherHooks.registerModSync` provider. Incomplete invites need a full list.
+- Under `/api/coop/sync/`, GET `manifest` exports the active list and GET `status` reports the current room.
+  POST `check` with `{manifest, room_id, room_name, keep_textures}` for the diff and `approval_plan`. POST `apply`
+  with the same fields and `approved: true`. For downloads include `download_approved: true` and the reviewed
+  `download_names` in order. Resolve a returned `job` through `Companion.job` and check `ok` before joining.
+  POST `restore` with `{}` to leave. Examples are in `tests/companion_coop_sync_test.py`.
 - `TOTK_COMPANION_HOME` moves the data folder; `TOTK_COMPANION_BROWSER` picks the browser (a path, `default` for a
   tab, `none` for no window).
