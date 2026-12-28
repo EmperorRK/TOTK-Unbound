@@ -89,6 +89,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Extended draw distance on 1.4.3.** Content mods that leave the texture heap at its original size can get 128 MiB more room to reduce the risk of repeated panic Blood Moons. Problem reports now include the latest and peak texture heap usage.
 - **Report privacy.** Problem reports and copied system info hide co-op passwords, player name settings and connection details. Older report ZIPs may still contain them.
 
 - **High-FPS camera follow on 1.2.1 and 1.4.3:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).

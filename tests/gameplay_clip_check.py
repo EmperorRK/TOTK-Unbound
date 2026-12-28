@@ -77,6 +77,7 @@ def main():
         check_avi(clips / 'clip-20261228-000000-7.avi', 1, 481, width=80, height=48)
         reports = folder / 'game/reports'
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000.zip') as archive:
+            assert b'texture_heap: 537 of 559 MiB used, peak 550 MiB' in archive.read('report.txt')
             assert 'video.avi' not in archive.namelist() and 'video_frames.tsv' not in archive.namelist()
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000-2.zip') as archive:
             assert archive.testzip() is None

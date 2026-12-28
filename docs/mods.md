@@ -504,6 +504,11 @@ memory pool by the applied increase, plus the 13 % ZGW adds to it. It serves the
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
 pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and page file, against about 15 GB with the pack alone.
 
+On 1.4.3, **Extended** draw distance loads more scenery at once. Some content mods supply a heap table but leave the
+texture heap at its original size. To reduce the risk of repeated panic Blood Moons, the port requests 128 MiB extra
+when `mod_heap_room` is on and the startup budget permits it. The low-memory guard can reduce this amount. Setting
+`app_pool` or any other texture heap increase (a pack, patch, co-op area or manual increase) skips this automatic request.
+
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
@@ -517,7 +522,8 @@ you and the game starts anyway. `tex_heap_guard = 0` under `[mods]` in `totk.ini
 
 The next line says how much of that memory textures use now, and the most they used since the start: set
 **Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or
-not. The log has the same numbers as `heap: texture heap at frame ...`.
+not. The log has the same numbers as `heap: texture heap at frame ...`. In a problem report, `texture_heap` in
+`report.txt` gives the latest sample and the peak even when the last log entry was early in the run.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of
