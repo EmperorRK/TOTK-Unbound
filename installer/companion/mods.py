@@ -532,7 +532,7 @@ def stage(install, archive, game_version, title=None, source=None):
         raise
 
 
-def install_staged(install, sid, index, name=None, replace=False, keep=False, on=True):
+def install_staged(install, sid, index, name=None, replace=False, keep=False, on=True, *, append_off=False):
     """Move candidate index of a stage into the mods folder (only an 'ok' one). replace moves an installed mod of the
     same name to mods-removed first. The new mod goes to the top of the order, switched on unless on is False (a mod
     fetched for another profile's list). keep leaves the rest of the stage for another candidate (a package with several
@@ -561,6 +561,16 @@ def install_staged(install, sid, index, name=None, replace=False, keep=False, on
             raise Refused(f'a mod named {name} is installed; choose Replace or another name')
         removed = remove(install, name)
     dest = folder / name
+    if append_off:
+        # Co-op shares the folder with single-player. Record the new mod last and off before publishing it,
+        # so even a failed write or interrupted install cannot enable it in the current profile.
+        from . import play
+        state = play.mod_list(install)
+        text, bom = play._read_ini(install)
+        for key in ('mods_order', 'mods_disabled'):
+            names = [n for n in _split(state[key]) if n != name] + [name]
+            text = play._put(text, key, '|'.join(names), 'mods')
+        play._write_ini(install, text, bom)
     if project:
         pack_project(install, src, dest)
     else:
@@ -568,10 +578,11 @@ def install_staged(install, sid, index, name=None, replace=False, keep=False, on
     if not keep:
         shutil.rmtree(work, ignore_errors=True)
         _drop_if_empty(work.parent)
-    order, disabled = order_and_disabled(install)
-    names = set(_entries(folder))
-    order = [name] + [n for n in sort_like_game(names, order) if n != name]
-    set_state(install, order, [n for n in disabled if n in names and n != name] + ([] if on else [name]))
+    if not append_off:
+        order, disabled = order_and_disabled(install)
+        names = set(_entries(folder))
+        order = [name] + [n for n in sort_like_game(names, order) if n != name]
+        set_state(install, order, [n for n in disabled if n in names and n != name] + ([] if on else [name]))
     from . import modlist
     modlist.remember_source(install, name, st.get('source'))
     return {'name': name, 'replaced': removed}

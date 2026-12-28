@@ -170,6 +170,25 @@ p.pre { white-space: pre-line; }
 .benchmarks .bench-share a:not(.btn) { color: var(--play-text); }
 .benchmarks .bench-share { scroll-margin-block: 12px; }
 
+/* Co-op mod sync & isolated co-op profile banner (coop-sync.js) */
+.coop-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-left: 3px solid var(--act); }
+.coop-banner .what { flex: 1 1 240px; min-width: 0; }
+.sync-panel { margin: 14px 0; }
+.sync-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+.sync-tile { background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.sync-tile-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.sync-tile-val { font-weight: 600; }
+.sync-tile-msg { font-size: 12.5px; }
+.sync-badge { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--panel2); }
+.sync-tag { font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--dim); }
+.sync-manual { background: var(--field); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 7px; padding: 12px 14px; margin: 12px 0; }
+.sync-approval { background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 14px 16px; margin-top: 14px; }
+.sync-sub { margin: 10px 0; }
+.sync-modal { border: 0; padding: 0; background: transparent; color: var(--text); width: min(860px, 94vw); max-height: 90vh; }
+.sync-modal::backdrop { background: rgba(0, 0, 0, .62); }
+.sync-modal .sync-panel { margin: 0; }
+.sync-panel { overflow-wrap: anywhere; }
+
 @media (max-width: 720px) {
   :root { --pad: 16px; }
   body { flex-direction: column; }
