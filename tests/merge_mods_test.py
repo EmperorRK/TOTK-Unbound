@@ -5,11 +5,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from installer import merge  # noqa: E402
+from installer.core import buildparts, modparts  # noqa: E402
 
 
 class MergeDiscoveryTest(unittest.TestCase):
@@ -124,6 +127,40 @@ class MergeDiscoveryTest(unittest.TestCase):
             self.assertNotEqual(before, merge.folder_conflicts(dest, indexes)[2])
             (dest / 'totk.ini').write_text('[mods]\nmods_disabled = B\n')
             self.assertFalse(merge.folder_conflicts(dest, indexes)[0])
+
+    def test_merge_uses_discovered_roots_and_replaces_old_folder_stamp(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            pack = 'Pack/Actor/Shared.pack.zs'
+            roots = {'ZGW': dest / 'mods/ZGW/RomFS',
+                     'DOTK': dest / 'mods/DOTK/contents/0100F2C0115B6000/romfslite'}
+            for name, root in roots.items():
+                (root / pack).parent.mkdir(parents=True)
+                (root / pack).write_text(name)
+            (dest / 'totk.ini').write_text('[mods]\nmods_order = ZGW|DOTK\n')
+            part = modparts.Merge(buildparts.Kit(ROOT), '1.4.3')
+
+            def helper(job, out, mods, options, flag, wanted):
+                self.assertEqual(list(mods.items()), list(roots.items()))
+                self.assertEqual((flag, wanted.read_text().splitlines()), ('--only', [pack]))
+                (out / 'romfs' / pack).parent.mkdir(parents=True)
+                (out / 'romfs' / pack).write_text('+'.join((p / pack).read_text() for p in mods.values()))
+
+            job = SimpleNamespace(folder=dest)
+            with mock.patch.object(part, 'run', side_effect=helper) as run:
+                part.make(job)
+                self.assertEqual((merge.merged_root(dest) / 'romfs' / pack).read_text(), 'ZGW+DOTK')
+                self.assertTrue(part.ready(dest))
+                part.make(job)
+                self.assertEqual(run.call_count, 1)
+                # 2.0.0 passed the mod folder to the helper, which missed nested romfslite and case-sensitive RomFS.
+                stamp = merge.stamp_path(dest)
+                old = merge.fnv32(b'\0\0ZGW\0folder\0DOTK\0folder\0')
+                stamp.write_text(stamp.read_text().replace(merge.runtime_key(dest, [], True), f'{old:08X}'))
+                self.assertFalse(part.ready(dest))
+                part.make(job)
+                self.assertEqual(run.call_count, 2)
+                self.assertTrue(part.ready(dest))
 
     def test_sound_and_effect_tables_are_shared_files(self):
         # Two folder mods with sounds or effects of their own each ship the game's whole table; the merge combines them.

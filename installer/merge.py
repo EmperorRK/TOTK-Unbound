@@ -387,7 +387,9 @@ def runtime_key(dest: Path, inputs: list[TkclInput], folders: bool) -> str:
     pos = {name: i for i, name in enumerate(order)}
     sources = {m.name: str(m.size) for m in inputs}
     if folders:
-        sources.update((f.name, 'folder') for f in discover_folder_mods(dest))
+        # Keep the old key for romfs. Other roots may have been skipped by the helper in 2.0.0.
+        for f in discover_folder_mods(dest):
+            sources[f.name] = 'folder' if f.romfs.name == 'romfs' else f.romfs.name
     parts = list(merge_settings(dest))
     for name in sorted(sources, key=lambda n: (0, pos[n]) if n in pos else (1, n)):
         parts.extend((name, sources[name]))
@@ -402,7 +404,7 @@ def runtime_key(dest: Path, inputs: list[TkclInput], folders: bool) -> str:
 
 
 def resolve_folder_romfs(mod_dir: Path) -> Path | None:
-    """Locate a loose folder mod's RomFS root (matching runtime/mods.c and FolderModAdapter.cs)."""
+    """Locate a loose folder mod's RomFS root in the same order as runtime/mods.c mods_find_romfs."""
     title = '0100F2C0115B6000'
     for part in ('romfs', 'RomFS', 'romfslite'):
         for prefix in ('', f'atmosphere/contents/{title}', f'contents/{title}', title):
