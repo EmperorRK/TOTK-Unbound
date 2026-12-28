@@ -163,6 +163,17 @@ int main(void) {
     const uint32_t before = val(101, "ColorVariation");
     armor_dye_outfit(shared, (int[]){-1, 1, -1}, NULL), frames(40);
     check(val(101, "ColorVariation") == before && val(103, "ColorVariation") == name_hash("Purple"), "a piece that is not there dyes no other");
+
+    // A shared outfit whose pieces are not worn must not overwrite ZGW body colors on unrelated worn pieces.
+    const char unowned[ARMOR_PARTS][ARMOR_ACTOR] = {"Armor_999_Head", "Armor_999_Upper", "Armor_999_Lower"};
+    armor_dye_outfit(unowned, (int[]){-1, -1, -1}, (int[]){11, 12, 13, 14}), frames(40);
+    check(val(301, "Hair") == 3 && val(300, "Skin") == 9 && val(300, "OverrideSkin") == 0, "an unowned outfit leaves worn pieces' ZGW colors alone");
+
+    // Partial match: only the worn piece belonging to the card gets its ZGW body color override.
+    const char partial[ARMOR_PARTS][ARMOR_ACTOR] = {"Armor_999_Head", "Armor_001_Upper", ""};
+    armor_dye_outfit(partial, (int[]){-1, -1, -1}, (int[]){8, -1, 9, -1}), frames(40);
+    check(val(300, "Skin") == 8 && val(300, "OverrideSkin") == 1 && val(301, "Eye") == 7 && val(301, "Skin") == 9,
+          "a partial outfit applies ZGW colors only to the pieces it owns");
     game.worn[1] = 3, frames(10);
 
     zgw = 0, rereads[0] = 0, frames(30);
