@@ -287,7 +287,8 @@ static int folder_merge_conflicts(const char *stamp, const char *base, char *in)
 }
 
 // installer/merge.py runtime_key: the language, the archive options and the enabled archives (name, size) in the
-// load order, with the folder mods in their places (name, "folder") when the merge takes folders in.
+// load order, with each folder mod's name and root when the merge takes folders in. Keep "folder" for romfs.
+// A 2.0.0 merge could miss RomFS on Linux or a nested romfslite, so those need a new key.
 static uint32_t merge_runtime_key(int folders, int has_base, const char *base) {
     uint32_t h = merge_hash_string(0x811C9DC5u, cfg_get("TOTK_LANG"));
     h = merge_hash_string(h, cfg_get("TOTK_MODS_OPTIONS"));
@@ -299,7 +300,8 @@ static uint32_t merge_runtime_key(int folders, int has_base, const char *base) {
             snprintf(sizebuf, sizeof sizebuf, "%llu", (unsigned long long)m->archive_size);
             h = merge_hash_string(merge_hash_string(h, m->name), sizebuf);
         } else if (folders && m->romfs[0]) {
-            h = merge_hash_string(merge_hash_string(h, m->name), "folder");
+            const char *slash = strrchr(m->romfs, '/'), *root = slash ? slash + 1 : m->romfs;   // mods.c mods_find_part appends "/<part>"
+            h = merge_hash_string(merge_hash_string(h, m->name), !strcmp(root, "romfs") ? "folder" : root);
         }
     }
     // Mix the imported 1.4.3 PT-BR base Mals size into the key when present on a pre-1.4.3 install (matching

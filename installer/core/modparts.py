@@ -122,7 +122,9 @@ class Merge(_Build):
         target = merge.text_target(folder)
         writers = {m.name: m.path for m in on
                    if set(shared) & {merge.text_layer_path(p, target) for p in indexes[m.name]}}
-        writers.update((f.name, f.path) for f in folders)
+        # Use the same root that folder_conflicts scanned. The helper's own search from the parent misses
+        # RomFS on case-sensitive systems and romfslite under a title ID.
+        writers.update((f.name, f.romfs) for f in folders)
         place = {name: n for n, name in enumerate(order)}
         names = sorted(writers, key=lambda n: (0, place[n], n) if n in place else (1, 0, n))
         staging = folder / 'build-cache' / merge.STAGING_DIR

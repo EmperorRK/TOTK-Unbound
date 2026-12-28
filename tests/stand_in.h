@@ -50,7 +50,7 @@ static void setting_put(const char *key, const char *value) {
     int i = 0;
     while (i < settings_n && strcmp(settings[i].key, key)) i++;
     if (i == settings_n) snprintf(settings[settings_n++].key, 64, "%s", key);
-    free(settings[i].value);
+    // As in runtime/cfg.c change, a reader can still hold the previous value until exit (the options at startup).
     settings[i].value = strdup(value);
 }
 const char *cfg_get(const char *key) {
