@@ -690,6 +690,186 @@ class MapTest(unittest.TestCase):
             __import__('shutil').rmtree(zgw)
             self.assertEqual(api_map.open_map(app, {}, {})[1]['vanilla'], True)     # a vanished folder: no search
 
+    def test_renamed_install_vanilla_retry_saves_folder_and_keeps_zgw_choice(self):
+        app = self.isolated()
+        old_install = self.root / 'old-install'
+        old_romfs = old_install / 'romfs'
+        old_romfs.mkdir(parents=True)
+        for name in ('index.json', 'romfs.bin'):
+            (old_romfs / name).touch()
+        old_mod = old_install / 'mods' / 'chosen-mod' / 'romfs'
+        (old_mod / 'Mals').mkdir(parents=True)
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        config = self.state / 'map-source.json'
+        with patch.object(api_map, 'Atlas', Fake):
+            self.assertEqual(api_map.open_map(app, {}, {'folder': str(old_romfs)})[0], 200)
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(old_mod)})[0], 200)
+            old_romfs_resolved, old_mod_resolved = str(old_romfs.resolve()), str(old_mod.resolve())
+
+            # Rename the install: both the saved RomFS and ZGW paths now point to the old name.
+            new_install = self.root / 'new-install'
+            old_install.rename(new_install)
+            new_romfs = new_install / 'romfs'
+            new_mod = new_install / 'mods' / 'chosen-mod' / 'romfs'
+
+            # Without app.install, startup asks for RomFS; picking new_romfs fails on the stale ZGW path.
+            self.assertEqual(api_map.open_map(app, {}, {})[0], 422)
+            status, reply = api_map.open_map(app, {}, {'folder': str(new_romfs)})
+            self.assertEqual((status, reply.get('vanilla')), (422, True))
+            self.assertEqual(paths.read_json(config)['folder'], old_romfs_resolved)
+            self.assertEqual(paths.read_json(config)['zgw'], old_mod_resolved)
+
+            # Retrying vanilla with the newly picked RomFS opens vanilla, saves the new RomFS, and keeps the ZGW choice.
+            status, reply = api_map.open_map(app, {}, {'folder': str(new_romfs), 'source': 'vanilla', 'remember': False})
+            self.assertEqual((status, reply['source']), (200, 'vanilla'))
+            self.assertEqual(app.data['atlas'].folder, new_romfs)
+            stored = paths.read_json(config)
+            self.assertEqual(stored['folder'], str(new_romfs.resolve()))
+            self.assertEqual(stored['zgw'], old_mod_resolved)
+            self.assertEqual(stored['zgw_folder'], old_mod_resolved)
+
+            # Choosing the moved ZGW folder from the map now works against the saved new RomFS.
+            status, reply = api_map.open_map(app, {}, {'zgw': str(new_mod)})
+            self.assertEqual((status, reply['source']), (200, 'ZGW'))
+            self.assertEqual(paths.read_json(config)['zgw'], str(new_mod.resolve()))
+
+            # When launched from the renamed install, a stale stored RomFS falls back to app.install/romfs
+            # without overriding an explicit bad folder choice, and heals stored['folder'] on vanilla retry.
+            state2 = self.root / 'state2'
+            paths.write_json(state2 / 'map-source.json', {
+                'folder': old_romfs_resolved, 'zgw': old_mod_resolved, 'zgw_folder': old_mod_resolved,
+            })
+            app2 = server.App(state2, install=new_install)
+            status, reply = api_map.open_map(app2, {}, {})
+            self.assertEqual((status, reply.get('vanilla')), (422, True))
+            status, reply = api_map.open_map(app2, {}, {'folder': str(self.root / 'missing')})
+            self.assertEqual((status, reply.get('vanilla')), (422, None))
+            status, reply = api_map.open_map(app2, {}, {'source': 'vanilla', 'remember': False})
+            self.assertEqual((status, reply['source']), (200, 'vanilla'))
+            stored2 = paths.read_json(state2 / 'map-source.json')
+            self.assertEqual(stored2['folder'], str(new_romfs.resolve()))
+            self.assertEqual(stored2['zgw'], old_mod_resolved)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_vanilla_retry_retains_newly_chosen_folder(self):
+        """page-map.js passes the newly chosen RomFS folder to Open vanilla map after a ZGW load failure."""
+        page_path = (ROOT / 'installer/companion/web/page-map.js').as_posix()
+        script = f'''
+const fs = require('fs');
+const vm = require('vm');
+let registered = null;
+const picked = [];
+function makeEl(tag, attrs, kids) {{
+  const el = {{
+    tag, attrs: Object.assign({{}}, attrs), children: [], listeners: {{}},
+    hidden: !!(attrs && attrs.hidden), disabled: false, textContent: '',
+    addEventListener(ev, fn) {{ this.listeners[ev] = fn; }},
+    setAttribute(k, v) {{ this.attrs[k] = v; }},
+    append(...xs) {{ for (const x of xs) this.children.push(x); }},
+    replaceChildren(...xs) {{ this.children = xs; }},
+    querySelector() {{ return null; }},
+  }};
+  for (const [k, v] of Object.entries(attrs || {{}})) {{
+    if (k.startsWith('on')) el.listeners[k.slice(2)] = v;
+  }}
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.children.push(k);
+  return el;
+}}
+const sandbox = {{
+  Companion: {{
+    page(name, def) {{ registered = def; }},
+    async pickPath() {{ return picked.shift() || null; }},
+  }},
+  document: {{
+    createElementNS: (ns, tag) => makeEl(tag, {{}}, []),
+    createTextNode: s => String(s),
+  }},
+  MapIcons: {{ groups: [], defaults: [] }},
+  L: {{ Layer: {{ extend: x => x }} }},
+  location: {{ hash: '#/map' }},
+  console, Promise, Set, Map, Object, Array, Error, RegExp, URLSearchParams,
+}};
+vm.runInNewContext(fs.readFileSync({json.dumps(page_path)}, 'utf8'), sandbox);
+const flush = () => new Promise(r => setImmediate(r));
+function findButtons(node, out = []) {{
+  if (!node || typeof node !== 'object') return out;
+  if (node.tag === 'button') out.push(node);
+  for (const c of node.children || []) findButtons(c, out);
+  return out;
+}}
+(async () => {{
+  const calls = [];
+  const replies = [
+    {{ err: 'Choose the vanilla romfs folder containing index.json and romfs.bin.' }},
+    {{ err: 'Cannot load ZGW from old/mods/ZGW/romfs. old/mods/ZGW/romfs does not exist.' }},
+    {{ err: 'stop-after-retry' }},
+  ];
+  const root = registered.render({{
+    h: (tag, attrs, ...kids) => makeEl(tag, attrs, kids),
+    get: async () => ({{}}),
+    post: async (path, body) => {{
+      calls.push([path, body]);
+      const next = replies.shift();
+      if (next && next.err) throw new Error(next.err);
+      return next;
+    }},
+    withToken: p => p,
+    stale: () => false,
+  }});
+  await flush(); await flush();
+  let [choose, vanilla] = findButtons(root);
+  const hiddenInitial = vanilla.hidden;
+  picked.push('renamed/romfs');
+  await choose.listeners.click();
+  await flush(); await flush();
+  [choose, vanilla] = findButtons(root);
+  const hiddenAfterZgwError = vanilla.hidden;
+  await vanilla.listeners.click();
+  await flush(); await flush();
+  // A subsequent startup ZGW error without a chosen folder must not carry over a stale folder.
+  const calls2 = [];
+  const replies2 = [
+    {{ err: 'Cannot load ZGW from old/mods/ZGW/romfs. old/mods/ZGW/romfs does not exist.' }},
+    {{ err: 'stop-after-retry' }},
+  ];
+  const root2 = registered.render({{
+    h: (tag, attrs, ...kids) => makeEl(tag, attrs, kids),
+    get: async () => ({{}}),
+    post: async (path, body) => {{
+      calls2.push([path, body]);
+      const next = replies2.shift();
+      if (next && next.err) throw new Error(next.err);
+      return next;
+    }},
+    withToken: p => p,
+    stale: () => false,
+  }});
+  await flush(); await flush();
+  const [, vanilla2] = findButtons(root2);
+  await vanilla2.listeners.click();
+  await flush(); await flush();
+  console.log(JSON.stringify({{ calls, hiddenInitial, hiddenAfterZgwError, calls2 }}));
+}})();
+'''
+        out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True).stdout
+        result = json.loads(out)
+        self.assertTrue(result['hiddenInitial'])
+        self.assertFalse(result['hiddenAfterZgwError'])
+        self.assertEqual(result['calls'], [
+            ['/api/map/open', {}],
+            ['/api/map/open', {'folder': 'renamed/romfs'}],
+            ['/api/map/open', {'folder': 'renamed/romfs', 'source': 'vanilla', 'remember': False}],
+        ])
+        self.assertEqual(result['calls2'], [
+            ['/api/map/open', {}],
+            ['/api/map/open', {'source': 'vanilla', 'remember': False}],
+        ])
+
     @unittest.skipUnless(os.environ.get('COMPANION_TEST_ROMFS') and os.environ.get('COMPANION_TEST_ZGW'),
                          'no private RomFS and ZGW romfs specified')
     def test_real_zgw_overlay_round_trip(self):

@@ -88,18 +88,22 @@ const Mode *cmdline_read(int argc, char **argv, RtConfig *c) {
 // ---- folders
 typedef struct { char path[PLAT_PATH_MAX * 2]; } Folder;
 
-static void folder(const char *beside, int n, const char *setting, const char *name, const char *file, Folder *own, const char **to) {
+static int folder(const char *beside, int n, const char *setting, const char *name, const char *file, int create_beside, Folder *own, const char **to) {
     const char *v = cfg_get(setting);
     if (v && *v) {
         int whole = *v == '/' || *v == '\\' || v[1] == ':';
         snprintf(own->path, sizeof own->path, "%.*s%s", whole ? 0 : n, beside, v);
         *to = own->path;
-        return;
+        return 0;
     }
     char sign[sizeof own->path + 32];           // the file that shows it is the right folder
     snprintf(own->path, sizeof own->path, "%.*s%s", n, beside, name);
     snprintf(sign, sizeof sign, "%s/%s", own->path, file ? file : "");
-    if (file ? plat_file_exists(sign) : plat_dir_exists(own->path)) *to = own->path;
+    if (create_beside || (file ? plat_file_exists(sign) : plat_dir_exists(own->path))) {
+        *to = own->path;
+        return 1;
+    }
+    return 0;
 }
 
 void cmdline_folders(const char *exe, RtConfig *c) {
@@ -107,7 +111,9 @@ void cmdline_folders(const char *exe, RtConfig *c) {
     const char *sep = plat_last_sep(exe);
     if (!sep) return;
     int n = (int)(sep - exe) + 1;
-    folder(exe, n, "TOTK_EXEFS", "exefs", "main.npdm", &exefs, &c->exefs);
-    folder(exe, n, "TOTK_ROMFS", "romfs", "romfs.bin", &romfs, &c->romfs);
-    folder(exe, n, "TOTK_PROFILE_DIR", "profile", NULL, &profile, &c->profile);
+    // An installed game has exefs/ and romfs/ beside the executable; keep its profile beside them too even if profile/
+    // has not been created yet, so a moved or fresh install never falls back to a build-time or temp path.
+    int installed = folder(exe, n, "TOTK_EXEFS", "exefs", "main.npdm", 0, &exefs, &c->exefs);
+    installed &= folder(exe, n, "TOTK_ROMFS", "romfs", "romfs.bin", 0, &romfs, &c->romfs);
+    folder(exe, n, "TOTK_PROFILE_DIR", "profile", NULL, installed, &profile, &c->profile);
 }
