@@ -96,23 +96,26 @@ int vkf_take(const VktTex *x, const VktTex *from) {
     return ok;
 }
 
+static int start_inline(const VktTex *x) {
+    int reopen;
+    VkCommandBuffer cb = vk_exec_inline_begin(&reopen);
+    if (!cb) return 0;
+    begin(cb, x);
+    vk_exec_inline_end(reopen);
+    return 1;
+}
+
 // The upload batch, which takes the start, runs ahead of the submission being recorded, and there a start harms nobody: what it
 // may write over is older. Two cases are otherwise.
 //   A chunk of a chunked replay: the chunks before it may be with the GPU already, and what they drew on the same memory is for the
 //     chunks behind it to read. It records the start at its own place in the replay. With the batch, clearing the depth targets for
 //     the item pictures left a black strip beside the quick menu for a frame.
-//   A submission in parts: the batch runs behind the parts the GPU has. What they wrote is copied out before and back in after, which
+//   A submission in parts: the batch runs behind the parts the GPU has. Except on RADV, we copy their targets out and back, which
 //     is what the submission had without parts. On a GTX 1080 Ti a target drawn in one part had black blocks in the next (issue #168),
 //     an RTX 4090 changed 130 of 400 such images, and AMD's Windows driver put zeros over 97 % of one.
 int vkf_start(const VktTex *x, const VktTex *before, int n) {
-    int reopen;
-    VkCommandBuffer cb = x->img->bound && vk_exec_replay_pos() != UINT32_MAX ? vk_exec_inline_begin(&reopen) : VK_NULL_HANDLE;
-    if (cb) {
-        begin(cb, x);
-        vk_exec_inline_end(reopen);
-        return 0;
-    }
-    static volatile int32_t logged;
+    if (x->img->bound && vk_exec_replay_pos() != UINT32_MAX && start_inline(x)) return 0;
+    static volatile int32_t logged, logged_radv;
     VkDevice dev = vk_ctx()->device;
     VkImage img[SAVED];
     Whole w[SAVED];
@@ -120,16 +123,29 @@ int vkf_start(const VktTex *x, const VktTex *before, int n) {
     uint64_t lo = x->img->addr, bytes = 0;
     VkMemoryRequirements mine, its;
     if (n) vkGetImageMemoryRequirements(dev, x->img->image, &mine);
-    cb = vk_upload_begin();
+    VkCommandBuffer cb = VK_NULL_HANDLE;
     for (int i = 0; i < n && k < SAVED; i++) {
         const VkTexImage *o = before[i].img;
         vkGetImageMemoryRequirements(dev, o->image, &its);
-        if (o->addr >= lo + mine.size || lo >= o->addr + its.size || !whole(&before[i], o->levels, o->layers, &w[k])) continue;
+        if (o->addr >= lo + mine.size || lo >= o->addr + its.size) continue;
+        if (!cb) {
+            // The inventory reuses one range for several targets. Restoring an old image over the new one's
+            // metadata risks a hang on RADV. Record the transition and clear at first use, after earlier reads
+            // in this part. Do this before taking the upload lock, since ending a pass can itself need uploads.
+            if (vk_caps.amd && vk_caps.mesa && start_inline(x)) {
+                vkx_log(&logged_radv, "RADV: initialized overlapping texture %#llx (%ux%u fmt %#x) inline after a split",
+                        (unsigned long long)lo, x->img->width, x->img->height, x->t->d.format);
+                return 0;
+            }
+            cb = vk_upload_begin();
+        }
+        if (!whole(&before[i], o->levels, o->layers, &w[k])) continue;
         if (!k) vkt_wait(cb, VKT_ANY, VKT_COPY_READ);
         vkCmdCopyImageToBuffer(cb, o->image, VK_IMAGE_LAYOUT_GENERAL, w[k].buf, w[k].n, w[k].g);
         bytes += w[k].bytes;
         img[k++] = o->image;
     }
+    if (!cb) cb = vk_upload_begin();
     begin(cb, x);
     if (k) vkt_wait(cb, VKT_ANY, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
     for (int i = 0; i < k; i++) {
