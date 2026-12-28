@@ -95,10 +95,15 @@ static void folders(void) {
     there[0] = "C:/a b/exefs/main.npdm", there[1] = "C:/a b/romfs/romfs.bin", there[2] = "C:/a b/profile";
     FIND("C:\\a b\\totk.exe");
     WANT(ARE("C:/a b/exefs", "C:/a b/romfs", "C:/a b/profile"));
-    there[1] = NULL, FIND("C:\\a b\\totk.exe");
+    there[2] = NULL, FIND("C:\\a b\\totk.exe");                         // self-contained install: profile stays beside exe even before mkdir
+    WANT(ARE("C:/a b/exefs", "C:/a b/romfs", "C:/a b/profile"));
+    there[2] = "C:/a b/profile", there[1] = NULL, FIND("C:\\a b\\totk.exe");
     WANT(ARE("C:/a b/exefs", "R", "C:/a b/profile"));
     there[0] = there[2] = NULL, there[1] = "C:/a b/romfs/romfs.bin", FIND("C:/a b/totk.exe");
     WANT(ARE("E", "C:/a b/romfs", "P"));
+    there[0] = "C:/a b/exefs/main.npdm", there[1] = "C:/a b/romfs/romfs.bin", set[2] = "/home/p", FIND("C:\\a b\\totk.exe");
+    WANT(ARE("C:/a b/exefs", "C:/a b/romfs", "/home/p"));               // explicit profile_dir still overrides installed default
+    there[0] = there[1] = NULL;
     set[0] = "x/y", set[1] = "D:\\r", set[2] = "/home/p", FIND("C:\\a b\\totk.exe");     // whether they are there or not
     WANT(ARE("C:/a b/x/y", "D:/r", "/home/p"));
     set[0] = "", set[1] = "\\\\nas\\r", set[2] = "q", FIND("C:\\a b\\totk.exe");
