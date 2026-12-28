@@ -5915,6 +5915,26 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     test_turn_page(frame, shot);
     return ImGui::GetDrawData()->TotalVtxCount > 0;
 }
+static int g_inv_drawn_frame = -1;
+
+extern "C" int menu_overlay_has_inventory(void) {
+    return menu_backend_ready() && g_inv_list.list && g_inv_list.frame == ImGui::GetFrameCount() && g_inv_list.list->VtxBuffer.Size > 0;
+}
+
+extern "C" void menu_overlay_inventory_draw(VkCommandBuffer cb) {
+    if (!menu_overlay_has_inventory()) return;
+    const ImDrawData *all = ImGui::GetDrawData();
+    ImDrawData d;
+    d.Valid = true;
+    d.DisplayPos = all->DisplayPos;
+    d.DisplaySize = all->DisplaySize;
+    d.FramebufferScale = all->FramebufferScale;
+    d.OwnerViewport = all->OwnerViewport;
+    d.AddDrawList(g_inv_list.list);
+    ImGui_ImplVulkan_RenderDrawData(&d, cb);
+    g_inv_drawn_frame = ImGui::GetFrameCount();
+}
+
 extern "C" int menu_overlay_photo(void) {
     const PhotoList &l = screenshot_card() ? g_card_list : g_inv_list;
     return menu_backend_ready() && l.list && l.frame == ImGui::GetFrameCount() && l.list->VtxBuffer.Size > 0;
@@ -5932,12 +5952,26 @@ extern "C" void menu_overlay_photo_draw(VkCommandBuffer cb) {
     d.OwnerViewport = all->OwnerViewport;
     d.AddDrawList(screenshot_card() ? g_card_list.list : g_inv_list.list);
     ImGui_ImplVulkan_RenderDrawData(&d, cb);
+    if (!screenshot_card()) g_inv_drawn_frame = ImGui::GetFrameCount();
 }
 
 extern "C" void menu_overlay_draw(VkCommandBuffer cb) {
     {
         const CostOf recording;
-        ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cb);
+        ImDrawData *all = ImGui::GetDrawData();
+        if (g_inv_drawn_frame == ImGui::GetFrameCount() && g_inv_list.list) {
+            ImDrawData d;
+            d.Valid = true;
+            d.DisplayPos = all->DisplayPos;
+            d.DisplaySize = all->DisplaySize;
+            d.FramebufferScale = all->FramebufferScale;
+            d.OwnerViewport = all->OwnerViewport;
+            for (int i = 0; i < all->CmdListsCount; i++)
+                if (all->CmdLists[i] != g_inv_list.list) d.AddDrawList(all->CmdLists[i]);
+            if (d.CmdListsCount > 0) ImGui_ImplVulkan_RenderDrawData(&d, cb);
+        } else {
+            ImGui_ImplVulkan_RenderDrawData(all, cb);
+        }
     }
     static int pictures;
     if (++pictures < 600) return;

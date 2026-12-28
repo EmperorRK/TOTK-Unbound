@@ -442,6 +442,17 @@ static int shape_box(uint64_t actor, int garment, double pad, double most, doubl
             }
             float box[6] = {0};
             if (count == 1 && !read_guest(bb, box, sizeof box)) continue;
+            // Skinned standalone items (such as Portable Pot and Spring) often keep all bones near the origin while
+            // the mesh extends far around them; include the shape's own bounding box in root-bone space for non-garments.
+            if (!garment && count > 1) {
+                float sbox[6];
+                if (read_guest(bb, sbox, sizeof sbox)) {
+                    int sok = 1, mfine = 1;
+                    for (int j = 0; j < 6; j++) sok &= isfinite(sbox[j]) && fabsf(sbox[j]) < 20.0f && (j < 3 || sbox[j] >= 0);
+                    for (int j = 0; j < 16; j++) mfine &= isfinite(mats[0][j]) && fabsf(mats[0][j]) < 1e4f;
+                    if (sok && mfine) grow(lo, hi, mats[0], sbox, sbox + 3, 0), n++;
+                }
+            }
             int ok = 1;
             for (int j = 0; j < 6; j++) ok &= isfinite(box[j]) && fabsf(box[j]) < 20.0f && (j < 3 || box[j] >= 0);
             for (int i = 0; ok && i < count; i++) {

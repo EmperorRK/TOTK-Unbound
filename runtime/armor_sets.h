@@ -50,6 +50,8 @@ typedef struct {
 
 int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
 int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
+// A level-0 texture in an NVN format (linear rows of pixels or compressed blocks), decoded and scaled to size x size RGBA.
+int armor_picture_nvn(int nvn_format, const uint8_t *src, int w, int h, uint8_t *out, int size);
 // The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
 // clear around the icon. An icon without colours of its own is white. Returns how many pixels a side of
 // the icon has, 0 when the files have none.

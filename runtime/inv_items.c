@@ -347,12 +347,38 @@ void inv_items_choose(int i) { atomic_store(&chosen, i); }
 // ---- the pictures of weapons, bows and shields: the game takes one of the model of each it has in its grid and keeps it
 // as a texture. It is read once it has stood in its cell for a while, since a cell first shows what was there before.
 
-enum { READY_MAX = 24 };
+enum { READY_MAX = 24, NEED_MAX = 128 };
 static InvPicture *ready;    // ring of captured pictures waiting for the screen
 static int r_head, r_tail;
 static struct { uint32_t name; int left; uint64_t again; } seen[256];   // left: how often it is still read
 static int n_seen;
 static struct { uint64_t picture; uint32_t name; uint64_t since; } cell_was[128];
+static uint32_t needed_hash[NEED_MAX];   // unfused actors whose icon file could not be read
+static int n_needed;
+
+void inv_items_need_picture(const char *actor) {
+    if (!actor || !*actor) return;
+    const uint32_t h = item_hash(actor);
+    plat_mutex_lock(&lock);
+    int have = 0;
+    for (int i = 0; i < n_needed && !have; i++) have = needed_hash[i] == h;
+    if (!have && n_needed < NEED_MAX) needed_hash[n_needed++] = h;
+    plat_mutex_unlock(&lock);
+}
+static int is_needed_picture(const char *actor) {
+    const uint32_t h = item_hash(actor);
+    plat_mutex_lock(&lock);
+    int yes = 0;
+    for (int i = 0; i < n_needed && !yes; i++) yes = needed_hash[i] == h;
+    plat_mutex_unlock(&lock);
+    return yes;
+}
+static int any_needed_pictures(void) {
+    plat_mutex_lock(&lock);
+    const int n = n_needed;
+    plat_mutex_unlock(&lock);
+    return n > 0;
+}
 
 int inv_items_picture(InvPicture *out) {
     plat_mutex_lock(&lock);
@@ -370,6 +396,8 @@ static void read_pictures(uint64_t screen, int tab, uint64_t now) {
     static uint64_t due;
     static ItemPouch pouch;
     static InvPicture scratch;
+    static uint8_t *slot_buf;
+    enum { SLOT_BUF_MAX = 4 * 1024 * 1024 };
     if (now < due) return;
     due = now + 15000000ull;
     if (!item_pouch_snapshot(tab, &pouch)) return;
@@ -383,8 +411,9 @@ static void read_pictures(uint64_t screen, int tab, uint64_t now) {
         plat_mutex_unlock(&lock);
         if (full) return;
         const Item *it = &pouch.item[i];
-        const int none = tab == ITEM_KEY && (!strcmp(it->actor, "Obj_Battery_Get") || !strcmp(it->actor, "Parasail"));   // the game picks one of several
-        if (!it->part[0] && !none) continue;   // without a part it is the item's own picture, which we have
+        const int dynamic = tab == ITEM_KEY && (!strcmp(it->actor, "Obj_Battery_Get") || !strcmp(it->actor, "Parasail"));   // the game picks one of several
+        const int fallback = !it->part[0] && (dynamic || is_needed_picture(it->actor));
+        if (!it->part[0] && !fallback) continue;   // without a part it is the item's own picture, which we have
         const uint32_t name = item_hash(it->actor) * 31 + item_hash(it->part);
         int k = 0;
         while (k < n_seen && seen[k].name != name) k++;
@@ -403,19 +432,20 @@ static void read_pictures(uint64_t screen, int tab, uint64_t now) {
             cell_was[cell].picture = picture, cell_was[cell].name = name, cell_was[cell].since = now;
             continue;
         }
-        if (now - cell_was[cell].since < (none ? 100000000ull : 60000000ull)) continue;
+        if (now - cell_was[cell].since < (fallback ? 100000000ull : 60000000ull)) continue;
         int format = 0;
         const int id = s32(picture + TEXTURE_SLOT) & 0xfffff;
-        int got;
-        if (none) {   // from a file, still packed
-            static uint8_t blocks[256 * 256];
-            const int side = vk_texture_slot_astc(id, blocks, sizeof blocks);
-            got = side && armor_picture_astc(blocks, side, scratch.rgba, INV_PICTURE);
+        int got = 0;
+        if (fallback) {   // from a file or render target in the game's grid, in any format we can decode
+            if (!slot_buf) slot_buf = malloc(SLOT_BUF_MAX);
+            int w = 0, h = 0;
+            if (slot_buf && vk_texture_slot_copy(id, slot_buf, SLOT_BUF_MAX, &w, &h, &format))
+                got = armor_picture_nvn(format, slot_buf, w, h, scratch.rgba, INV_PICTURE);
         } else got = vk_texture_slot_read(id, INV_PICTURE, INV_PICTURE, scratch.rgba, &format);
         int solid = 0;
         for (int p = 3; got && p < (int)sizeof scratch.rgba; p += 4) solid += scratch.rgba[p] > 128;
-        if (k == n_seen) seen[n_seen].name = name, seen[n_seen++].left = 2;
-        if (!got || solid < 200 || solid > INV_PICTURE * INV_PICTURE * 9 / 10) {   // a picture of its base weapon stands in until the game took this one
+        if (k == n_seen) seen[n_seen].name = name, seen[n_seen++].left = fallback ? 1 : 2;
+        if (!got || solid < 200 || (!fallback && solid > INV_PICTURE * INV_PICTURE * 9 / 10)) {   // a picture of its base weapon stands in until the game took this one
             seen[k].again = now + 60000000ull;
             continue;
         }
@@ -479,7 +509,7 @@ void inv_items_step(uint64_t screen, int32_t cursor, int gear) {
     if (window) read_choices(screen, action);
     read_hold(screen);
     if (inv_items_tab() >= ITEM_ZONAI) read_panel(screen, cursor);
-    if (gear || inv_items_tab() == ITEM_KEY) read_pictures(screen, inv_items_tab(), now);
+    if (gear || inv_items_tab() == ITEM_KEY || any_needed_pictures()) read_pictures(screen, inv_items_tab(), now);
     move_to(window_of(screen, "Pa_SortWindow_00"), gear ? 955 : 1265, SORT_Y - 560);   // it comes in at the left edge, over our list
     if (atomic_exchange(&popup, window) != window) pressing = 0, rt_log("item screen: the game's window %s", window ? "opens" : "closes");
     if (window) {

@@ -260,7 +260,7 @@ typedef struct {
     int menu;                                // the menu and the port's other overlays
     const char *menu_shot;                   // the menu's test hook: a PNG of the window
     int shot, clean, report;         // the player's screenshot, one without the overlays, the problem report's
-    int inventory;                           // Inventory+ stands in for the game's own screen: in the clean picture too
+    int inventory, inv_video;                // Inventory+ stands in for the game's own screen: in clean pictures and problem video too
     int capture, thumb, video;
     char path[PLAT_PATH_MAX + 64];
 } Wishes;
@@ -291,6 +291,7 @@ static void wishes_of(Wishes *w, Role role, uint32_t image, const Picture *p) {
     }
     w->thumb = game_frame && thumb_frame && frame_ring_ready(&thumbs, screen.format);
     w->video = game_frame && problem_rec_due(kern_now_ns()) && frame_ring_ready(&video, screen.format);
+    w->inv_video = w->video && w->menu && !screenshot_card() && menu_overlay_has_inventory();
 }
 
 // The menu, or for a clean screenshot Inventory+ alone, over the window's picture. In HDR it is drawn as sRGB on its own
@@ -373,9 +374,10 @@ static void record(unsigned slot, uint32_t image, const Picture *shown_picture, 
     // Whoever writes the picture next waits for a copy that read it; the shaders' own barriers did that for them
     if (p.general && src.stage == VK_PIPELINE_STAGE_2_TRANSFER_BIT) img_to(cb, &src, src.layout, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
 
+    if (want->inv_video) record_overlay(cb, image, &window, menu_overlay_inventory_draw);
     if (want->video) record_video(cb, &window, to, frame, slot);
     if (want->clean) {
-        if (want->inventory) record_overlay(cb, image, &window, menu_overlay_photo_draw);
+        if (want->inventory && !(want->inv_video && !screenshot_card())) record_overlay(cb, image, &window, menu_overlay_photo_draw);
         host_copy_image(&capture, cb, &window);
     }
     if (want->menu) {

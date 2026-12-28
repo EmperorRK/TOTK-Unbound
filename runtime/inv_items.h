@@ -24,6 +24,7 @@ int inv_items_choices(InvChoices *out);   // 0: no window, or not read yet
 enum { INV_PICTURE = 144 };
 typedef struct { char actor[64], part[64]; uint8_t rgba[INV_PICTURE * INV_PICTURE * 4]; } InvPicture;
 int inv_items_picture(InvPicture *out);   // the next one that was read; 0 none
+void inv_items_need_picture(const char *actor);   // an unfused item whose icon file could not be read: capture it from the game's grid
 // Materials being taken in the hand (X, or Hold in the window): A adds one, X puts one back or stops, B goes on playing.
 typedef struct {
     int on, count, most;

@@ -76,6 +76,8 @@ void menu_overlay_draw(VkCommandBuffer cb);
 // menu_overlay_draw still draws all of it, so what this draws is covered again on the screen.
 int menu_overlay_photo(void);
 void menu_overlay_photo_draw(VkCommandBuffer cb);
+int menu_overlay_has_inventory(void);
+void menu_overlay_inventory_draw(VkCommandBuffer cb);
 const MenuTarget *menu_target(void);   // the present being laid out, for pages with a texture of their own; NULL before one
 void menu_vk_release(void);            // the device is about to go: gives back all the menu has on it
 
