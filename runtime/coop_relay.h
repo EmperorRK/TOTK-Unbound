@@ -8,8 +8,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define COOP_PROTO 12               // games and servers of one session have the same (docs/online-protocol.md, "Versions")
-#define COOP_PROTO_LINE "~proto "   // how a game introduces itself: "~proto <version> m=<mods hash> p=<password hash>"
+#define COOP_PROTO 13               // games and servers of one session have the same (docs/online-protocol.md, "Versions")
+#define COOP_KX_LINE "~kx "         // ephemeral X25519 key exchange: "~kx x25519:<64-hex>"
+#define COOP_PROTO_LINE "~proto "   // encrypted introduction: "~proto <version> m=<mods hash> p=<password proof>"
 #define COOP_WORLD_LINE "~world "   // a server to a player let in: which world this is, so that a game knows an old one
 #define COOP_HOST_LINE "~host "     // a hosting game to its guests: backup host for handover ("~host <id> <address> <port>")
 
@@ -34,12 +35,12 @@ typedef struct {
     const char *areas;              // the single-player areas' file (coop_areas.h); NULL: none
     const char *state_dir;          // a server's world; NULL: only in memory
     int status_port, control_port;  // a server's window (docs/online-protocol.md); 0: none
+    const char *broker;             // optional discovery/relay server ("host[:port]"); NULL or "": direct IP only
+    const char *room_code;          // optional requested room code when broker is set; NULL or "": auto-assigned
 } RelayOptions;
 
 int relay_run(const RelayOptions *o);   // 0: it cannot listen on the port; 1: relay_stop ended it, the world is saved
 void relay_stop(void);                  // from any thread or signal handler
-
-uint64_t coop_password_hash(const char *password);   // 0: none
 
 // Whole lines to every player but except (-1: to all), to one.
 void relay_broadcast(const char *s, size_t n, int except);
@@ -49,5 +50,6 @@ void relay_say(char *s, size_t n);   // the hosting game's own lines, to all, an
 int relay_live(int id);      // is this player here?
 int relay_count(void);       // how many are, without a hosting game
 int relay_players(void);     // and with it
+int relay_room_code(char *out, size_t cap);   // active broker-registered room code ("HYRULE-4829"); 0 if none
 struct CoopFlow_;
 int relay_flow(int id, struct CoopFlow_ *out);   // a player's traffic; 0: not here

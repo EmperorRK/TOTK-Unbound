@@ -6,11 +6,22 @@ A connection is TCP, with [datagrams](#datagrams) beside it where they get throu
 
 ## Coming in
 
-1. The room says `I <number> - v12`: the player's number. How many may play is the host's to set (`coop_player_limit`, `--players`: 2 to 8, 4 by default, the host's own player counted). When all places are taken it says `X full` and ends the connection.
-2. The game says `~proto 12 m=<mods> p=<password>` within five seconds. `mods` is a hash of the enabled mods. `password` is the FNV-1a 64 of `totk-coop-pw:` and the password, in hex, or 0.
-3. The room refuses with `X version 12`, `X password` or `X mods <hash it wants>`, or lets the player in. Only then does the player get other players' lines, and they get theirs.
+1. The room generates an ephemeral X25519 keypair and sends `I <number> - v13 e=x25519:<64-hex>`: the player's number, protocol version, and ephemeral public key. When all places are taken it says `X full` and ends the connection.
+2. The game verifies `v13` and `e=x25519:...` (if the server is an older unencrypted v12 build, the client stops immediately without sending its password and reports the version mismatch). It generates its own ephemeral X25519 keypair, sends `~kx x25519:<64-hex>` in cleartext, and both sides derive four directional 256-bit keys (`c2s_tcp`, `s2c_tcp`, `c2s_udp`, `s2c_udp`) via HKDF-SHA256 over the shared secret and handshake transcript (`runtime/coop_crypto.c`, backed by Monocypher CC0-1.0).
+3. All following TCP traffic is framed as ChaCha20-Poly1305 AEAD records: a 2-byte little-endian plaintext length (`1..16384`, passed as AAD), ciphertext, and 16-byte Poly1305 tag, using a monotonic per-direction 96-bit nonce (`0(4) || seq(8 LE)`). Any failed tag check disconnects the peer immediately. An older unencrypted client that sends cleartext `~proto ...` instead of `~kx ...` receives `X version 13 encrypted` and is disconnected.
+4. Inside the encrypted TCP stream, the game sends `~proto 13 m=<mods> p=<proof>` within five seconds. `mods` is a hash of the enabled mods. When a room password is set, `proof` is a 128-bit transcript-bound HMAC-SHA256 proof derived from `SHA256("totk-coop-pw-v13:" || password)` and the session's X25519 public keys and player number (or `0` when no password is set).
+5. The room refuses (over the encrypted stream) with `X version 13`, `X password` or `X mods <hash it wants>`, or accepts the player by sending `~ready <server-proof>` (mutually proving the room knows the password before the guest transmits chat, voice, or game state). Only then does the player get other players' lines, and they get theirs.
 
-The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off. The password hash keeps strangers out of a room; it is not encryption, and neither is anything else here.
+The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off.
+
+## Room codes, STUN, hole punching and blind relay
+
+Optional room discovery (`runtime/coop_discovery.c`, `server/coop_broker.c`, default port `5580` TCP+UDP) lets players connect using `WORD-NNNN` room codes (such as `HYRULE-4829`) without sharing IP addresses:
+
+- **UDP (RFC 5389 STUN):** The broker responds to standard STUN Binding Requests with `XOR-MAPPED-ADDRESS` so hosts and guests discover their NAT-mapped public UDP endpoints.
+- **TCP control channel:** Encrypted with the same X25519 + HKDF-SHA256 + ChaCha20-Poly1305 framing (`B v1 e=x25519:<hex>` / `~bkx x25519:<hex>`).
+- **Registration & lookup:** A host keeps a control connection open and registers (`HOST ...`), receiving `CODE <HYRULE-4829> ...`. A guest sends `JOIN <CODE> ...`; the broker notifies the host with `PUNCH <token> ...` and returns `FOUND <token> ...` to the guest so both sides send simultaneous UDP hole-punch probes (`tkp1`/`tkp2`) to open direct P2P UDP for movement and voice.
+- **Blind TCP relay fallback:** If direct TCP fails (for example behind home NAT without port forwarding or CGNAT) and the broker has relay enabled, the guest sends `RJOIN <token>` and the host connects outbound with `RHOST <token>`. After `OK`, the broker drops its control encryption and splices raw bytes blindly between both sockets, so the v13 X25519 + ChaCha20-Poly1305 session runs end-to-end between host and guest; the broker cannot read chat, voice, passwords, or world state.
 
 ## Versions
 
@@ -31,7 +42,7 @@ Everyone in a session has the same version (`COOP_PROTO`). Raise it when an olde
 
 In TCP one lost packet holds up everything behind it. So poses (`P`) and voice (`@`), which are only worth something while they are new, also go by UDP (`runtime/coop_fast.h`), on the room's own port. Everything that happened stays with TCP.
 
-After letting a player in, the room says `u <16 hex digits>`: a random key for that player's datagrams. One without the right key gets no answer. A datagram is `tkf1`, then a byte each for its kind (0 a beat, 1 a line), the player, the part of the line and 0, then its number and the key, then the text, at most 1180 bytes. A line longer than that goes in up to three parts and counts only when all have come.
+After letting a player in, the room says `u <16 hex digits>` over the encrypted TCP stream: a random 64-bit routing token for that player's datagrams. A datagram is `tkf2`, then a byte each for its kind (0 a beat, 1 a line), the player, the part of the line and 0, then its monotonic 32-bit number and the 64-bit token (20-byte header passed as AAD), then ChaCha20-encrypted text (at most 1164 bytes) and a 16-byte Poly1305 tag using the directional UDP key and nonce `token(8 LE) || number(4 LE)`. A 64-packet sliding anti-replay window rejects replayed or forged datagrams before they update peer state. A line longer than 1164 bytes goes in up to four parts and counts only when all have come.
 
 Each side sends a beat four times a second with what it has received, so the other knows the round trip, the loss, and that datagrams come through. After two seconds without that, everything goes by TCP until they do again: a router or firewall that stops UDP costs nothing but smoothness. A side sends between 16 and 512 KB a second and lowers that when more than an eighth is lost or the round trip grows by 150 ms. What does not fit is left out, poses without bones first. Whole bones go both ways, since the changes after them count from them. A pose older than the newest one is dropped.
 
@@ -192,6 +203,7 @@ The status port (the game's plus 1) answers every connection with lines of tab-s
 | Line | Fields |
 | --- | --- |
 | `S` | version, places, started, now (Unix seconds) |
+| `C` | active room code (when registered with a broker) |
 | `p` | number, since, address, map, name, figure |
 | `r` | reference, Blood Moons, rests |
 | `k` | progress values, beaten enemies, 1 when the world is whole |

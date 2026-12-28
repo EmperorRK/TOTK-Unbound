@@ -25,7 +25,7 @@ OF_A_VERSION = re.compile(r'^\s*#\s*include\s+"(patches|romfs_config)\.h"', re.M
 
 def sources(runtime, windows, skip=()):
     """The C and C++ files of runtime/ for this system: *_win and totk.rc, or *_linux; *_sdl is the window's off Windows."""
-    places = ('*.c', '*.cpp', '*.rc', 'platform/*.c', 'ui/*.cpp', 'third_party/imgui/*.cpp', 'third_party/imgui/backends/*.cpp',
+    places = ('*.c', '*.cpp', '*.rc', 'platform/*.c', 'ui/*.cpp', 'third_party/monocypher/*.c', 'third_party/imgui/*.cpp', 'third_party/imgui/backends/*.cpp',
               *(f'{FFX.as_posix()}/sdk/src/{d}/*.cpp' for d in ('shared', 'backends/vk', 'components/*')))
     not_ours = ('_sdl', '_linux') if windows else ('_win',)
     return sorted(p for place in places for p in runtime.glob(place)

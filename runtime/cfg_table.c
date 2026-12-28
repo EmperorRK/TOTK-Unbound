@@ -101,6 +101,8 @@ const CfgMeta cfg_rows[] = {
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
     {"ONLINE_TAB", "0", "0|1", RESTART, NULL},   // cfg_online; Setup turns it on once it has made the mod with the other players
     {"COOP_MODE", "off", "off|host|join", RESTART, NULL},   // Online tab: off, host:<port>, or join:<host>:<port>
+    {"COOP_BROKER", "", NULL, RESTART, NULL},   // Optional room-code service, host[:port]
+    {"COOP_ROOM_CODE", "", NULL, RESTART, NULL},   // Requested code for a host, lookup for a guest
     {"COOP_HOST", "127.0.0.1", NULL, RESTART, NULL},   // Online tab: server/host IPv4 or hostname
     {"COOP_PLAYER_LIMIT", "4", "2..8", RESTART, NULL},   // Online tab: a hosting game's room, its own player included
     {"COOP_FAR_AREAS", "3", "0..3", RESTART, NULL},   // Online tab: far friends' areas kept loaded on this PC (0 saves RAM and stutters)

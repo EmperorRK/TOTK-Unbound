@@ -2,7 +2,7 @@
 
 A room for 2 to 8 players (4 by default) in which nobody has to host. It has no game and no game files. Every game joins it as it would join a host, and the server keeps the world: shared progress, beaten enemies and everything else a player who comes later needs.
 
-- `totk_coop_server.c`: the program. The room itself is `runtime/coop_relay.c`, the same as in a hosting game.
+- `totk_coop_server.c`: the program. The room itself is `runtime/coop_relay.c`, the same as in a hosting game; `--broker-server` runs the self-hostable room-code discovery, STUN, and blind relay broker (`server/coop_broker.c`).
 - `coop_server_view.py`: a window that runs the program and shows who is on, what happened, and the world's backups.
 - `Dockerfile` and `docker-compose.yml`: a non-root container for a NAS or home server.
 - `install-linux.sh`: a one-command hardened systemd installer for a Linux server.
@@ -12,18 +12,28 @@ A room for 2 to 8 players (4 by default) in which nobody has to host. It has no 
 
     totk-coop-server --state-dir world
 
-Players join TCP and UDP port 5578 of this computer; let both through its firewall (UDP carries movement and voice; without it everything falls back to TCP). For friends elsewhere, a private network such as Tailscale is safest until transport encryption is added.
+Players join TCP and UDP port 5578 of this computer; let both through its firewall (UDP carries movement and voice; without it everything falls back to TCP). All co-op traffic is encrypted with X25519 + ChaCha20-Poly1305; set `--password` / `TOTK_COOP_PASSWORD` before exposing a room to the internet so clients mutually verify the room.
 
 | Option | |
 | --- | --- |
-| `--port N` | the players' port, 5578 (also `TOTK_COOP_SERVER_PORT`) |
+| `--port N` | the players' port, 5578 (or 5580 with `--broker-server`; also `TOTK_COOP_SERVER_PORT`) |
 | `--players 2-8` | how many players may join, 4 by default (also `TOTK_COOP_PLAYER_LIMIT`) |
 | `--state-dir DIR` | where the world is kept; without it the world ends with the server (also `STATE_DIRECTORY`) |
 | `--password PW` | what players must have entered (better as `TOTK_COOP_PASSWORD`, where other users of the computer cannot read it) |
 | `--mods-hash HEX` | the mods players must have; `any`: not checked; otherwise as the first player's (also `TOTK_COOP_MODS_HASH`) |
+| `--broker HOST[:PORT]` | publish this room under a `HYRULE-4829`-style room code on a broker (also `TOTK_COOP_BROKER`) |
+| `--room-code CODE` | request a specific room code when `--broker` is set (also `TOTK_COOP_ROOM_CODE`) |
+| `--broker-server` | run as a self-hosted room-code discovery, RFC 5389 STUN, and blind TCP relay broker (default port 5580) |
+| `--no-relay` | with `--broker-server`: signaling and STUN only, no TCP relay forwarding |
 | `--status-port N`, `--control-port N` | for the window: the port + 1 and + 2; 0 turns one off. Orders are taken from this computer only |
 | `--local-only` | only this computer can join; no window |
 | `--stdin-control` | a line `stop`, or the end of its input, ends it |
+
+### Self-hosting a room-code broker
+
+    totk-coop-server --broker-server --port 5580
+
+Allow TCP and UDP port 5580 on the broker host. Players enter the broker's `host:5580` in **F1 › Online › Room › Room broker** (or `coop_broker` in `totk.ini`). The broker never decrypts game traffic: relayed sessions are spliced blindly so host and guest encrypt end-to-end. Add `--no-relay` to run a low-bandwidth signaling/STUN-only broker.
 
 Ctrl-C ends it as well. It saves the world first.
 
@@ -55,6 +65,9 @@ It needs Python with Tk and the program beside it. **Settings** has the ports, p
 
 ## Building it
 
-    clang -O2 -std=gnu2x -Iruntime server/totk_coop_server.c runtime/coop_relay.c runtime/coop_world.c runtime/coop_areas.c -o totk-coop-server
+    clang -O2 -std=gnu2x -Iruntime server/totk_coop_server.c server/coop_broker.c \
+      runtime/coop_relay.c runtime/coop_world.c runtime/coop_areas.c \
+      runtime/coop_crypto.c runtime/coop_discovery.c runtime/sha256.c \
+      runtime/third_party/monocypher/monocypher.c -o totk-coop-server
 
 On Windows add `-lws2_32 -lbcrypt`, on Linux `-lpthread`.

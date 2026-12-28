@@ -10,22 +10,25 @@ On this page: [Before you start](#before-you-start) · [Host a room](#host-a-roo
 
 - **Everyone needs** the same version of the port, their own copy of the game at 1.4.3, ZGW in the same version, and the same mods in the same order. Mods that only hold textures may differ.
 - **Copy your save.** In the Companion, open **Saves** and export the slot you play, or make a snapshot. Better still: play online with a copy of the game folder and leave your normal one alone.
-- **Connect safely.** The connection is not encrypted yet: chat, voice and the room's password can be read on the way. Use [Tailscale](https://tailscale.com) (free; everybody joins the same Tailscale network) or one home network. Do not open a port on your router.
+- **Connect safely.** All co-op traffic (chat, voice, positions, world state, and room password verification) is encrypted with X25519 key exchange and ChaCha20-Poly1305 on both TCP and UDP. Always set a **room password** when hosting over the open internet or through a room-code broker so both sides mutually verify the room before sharing game state. Tailscale or a home network still works as before.
 - Windows may ask whether the game may use the network. Allow it, or nobody can join you.
 
 ## Host a room
 
 1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Host**.
-2. Set a **password** if you like, and the **player limit** (4 is the default; two to four is recommended).
-3. Choose the options on **Playing together** and **Trading**. Everything that changes a save or a fight is off at first; see [the table](#each-option).
-4. Close the game, start it again and load your save. The room opens once you are in the world.
-5. Give your friends your address: with Tailscale the one that begins with `100.`, at home your PC's address in the home network.
+2. Set a **password** (strongly recommended outside your home network), and the **player limit** (4 is the default; two to four is recommended).
+3. Optional — **Room codes (`HYRULE-4829`)**: enter a **Room broker** (`host:port`, default port `5580`) and make sure **Local-only host** is off. Leave **Room code** empty to have the broker assign one, or type a code to request it.
+4. Choose the options on **Playing together** and **Trading**. Everything that changes a save or a fight is off at first; see [the table](#each-option).
+5. Close the game, start it again and load your save. The room opens once you are in the world.
+6. Share either your **Active room code** (shown under **Online › Room**, along with the broker address) or your direct address (Tailscale `100.x.x.x` or home LAN IP).
 
 ## Join a room
 
-1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Join** and type the host's address under **Server address**, and the password if there is one.
-2. Close the game, start it again and load your save, after the host is in the world.
-3. The host's name shows on the map and on the **Players** page. **Request teleport** there takes you to them once they accept.
+1. Press **F1** and open **Online › Room**. Set **Co-op mode** to **Join**.
+2. To join by **room code**: enter the same **Room broker** as the host and type the host's **Room code** (for example `HYRULE-4829`), plus the room password if set. The game uses STUN and UDP hole punching for direct movement/voice when NAT allows, and falls back automatically to an end-to-end encrypted blind TCP relay through the broker when direct connections are blocked.
+3. To join directly by address: leave **Room code** empty and type the host's address under **Server address**, and the password if there is one.
+4. Close the game, start it again and load your save, after the host is in the world.
+5. The host's name shows on the map and on the **Players** page. **Request teleport** there takes you to them once they accept.
 
 To play alone again, set **Co-op mode** to **Off** and start the game again.
 
@@ -85,7 +88,7 @@ This is what we know of. The list is updated with every version.
 **Connection**
 - With some connections a guest stands still for 7 to 9 seconds every few minutes. We do not know the cause yet.
 - With five or more players it has not been tested in real play.
-- The connection is not encrypted (see [Before you start](#before-you-start)).
+- Room codes require a reachable discovery/relay broker (`totk-coop-server --broker-server`, see [server/README.md](../server/README.md)); no default community endpoint is hardcoded yet.
 
 **Speed and memory**
 - Each player nearby costs some frames per second, and each far-away friend up to three costs memory. With 16 GB of RAM or a 4K texture pack, set **Far loaded areas** to 0 or 1.
@@ -114,7 +117,7 @@ With another player connected, open F1 → Online → Players → Room chat, typ
 
 Both text and voice go to whoever you are talking to: everyone, players near you (within 60 m, on the same map), your team, or one player. `K` turns local chat on and off, and `P` goes through the other players one by one and back to everyone. `O` turns team chat on and off. Talk to on the Players page does the same. While you are not talking to everyone, a line on screen says who hears you. A private message or word is sent only to that player, and the hosting game or server passes it on. Change the keys under Controls → Keybinds (`coop_chat_key`, `coop_local_key`, `coop_private_key`, `coop_team_key`). The same page has gamepad combos, off by default: `coop_local_pad`, `coop_private_pad`, `coop_team_pad`, and `coop_quick_pad`, which opens a list of ready-made messages (up and down choose, A sends, B leaves). They act only while another player is in the room; otherwise the keys keep their normal binding.
 
-Voice chat defaults to off. Enable it on both PCs and hold Right Ctrl with the game focused and F1 closed to speak. Choose Microphone and Voice output in F1 → Online → Voice chat or leave each on the system default. Game audio stays separate. If a selected microphone disconnects, transmission stops until it returns or you choose another input. Text and voice use the existing room connection. Use a private network with trusted players. The relay does not encrypt these messages. Where voice cannot go by UDP, a delay on the TCP connection delays it too.
+Voice chat defaults to off. Enable it on both PCs and hold Right Ctrl with the game focused and F1 closed to speak. Choose Microphone and Voice output in F1 → Online → Voice chat or leave each on the system default. Game audio stays separate. If a selected microphone disconnects, transmission stops until it returns or you choose another input. Text and voice travel over the encrypted room connection (ChaCha20-Poly1305 on TCP and UDP). Where voice cannot go by UDP, a delay on the TCP connection delays it too.
 
 F1 → Online → Connection shows connection health per guest on the host and for the server on each guest. One probe per second measures round-trip time (RTT), jitter (smoothed changes in RTT) and the age of the last reply. Warnings begin at 150 ms RTT, 40 ms jitter or three seconds without a reply after measurement starts. An older endpoint may never reply. These readings include game and relay delays and cannot measure packet loss directly.
 

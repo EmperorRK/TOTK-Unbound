@@ -119,7 +119,7 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_ROOM, {
-        {kNoText, "##coop_beta ##coop_status COOP_MODE COOP_HOST COOP_PORT COOP_PLAYER_LIMIT COOP_FAR_AREAS COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
+        {kNoText, "##coop_beta ##coop_status COOP_MODE COOP_BROKER COOP_ROOM_CODE ##coop_active_code ##coop_clear_code ##coop_clear_broker COOP_HOST COOP_PORT COOP_PLAYER_LIMIT COOP_FAR_AREAS COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
         {UI_MENU_COOP_GRP_IN_ROOM, "##coop_who* ##coop_mods", false}}},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, {
         {kNoText, "##ping ##waypoint ##clear_pin", false},
