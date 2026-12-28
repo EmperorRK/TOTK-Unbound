@@ -39,12 +39,14 @@ unsigned gfx_window_focus_messages(void) { return messages; }
 void wsys_client_size(int *w, int *h) { *w = win_w, *h = win_h; }
 int wsys_minimized(void) { return minimized; }
 int wsys_exclusive_shown(void) { return os_exclusive; }
+typedef struct { VkBaseOutStructure header; int exclusive; } MockPolicy;
+static int last_borderless;
 static int chained, no_chain, resized_meanwhile;
-void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next) {
+void *wsys_swapchain_pnext(int exclusive, void *buf, size_t cap, VkExtent2D ext, void *next) {
     CHECK(cap >= 64 && ext.width);
     if (no_chain) return next;
-    *(VkBaseOutStructure *)buf = (VkBaseOutStructure){VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, next};
-    chained++;
+    *(MockPolicy *)buf = (MockPolicy){{VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, next}, exclusive};
+    if (exclusive) chained++;
     return buf;
 }
 
@@ -104,8 +106,12 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateSwapchainKHR(VkDevice d, const VkSwapchai
     CHECK(i->minImageCount >= can_min && (!can_max || i->minImageCount <= can_max));
     if (old) chain[old].retired = 1;
     last = *i, last_exclusive = last_latency = 0, creates++;
+    last_borderless = 0;
     for (const VkBaseInStructure *b = i->pNext; b; b = b->pNext) {
-        last_exclusive |= b->sType == VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT;
+        if (b->sType == VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT) {
+            last_exclusive = ((const MockPolicy *)b)->exclusive;
+            last_borderless = !last_exclusive;
+        }
         last_latency |= b->sType == VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV;
     }
     *o = (VkSwapchainKHR)(uintptr_t)60000;
@@ -327,7 +333,16 @@ int main(int argc, char **argv) {
     CHECK(made_again() == 2 && !monitor_of && !last_exclusive && !last.oldSwapchain && !made_again());
     screen_stale(), chained = 0;
     CHECK(made_again() == 1 && !chained);
-    full = GFX_FS_BORDERLESS, screen_settings_changed(), made_again();
+    CHECK(last_borderless && last_latency);
+    take_works = 1;
+    strcpy(mode_set, "fifo"), screen_settings_changed();
+    CHECK(made_again() == 1 && monitor_of && last.presentMode == VK_PRESENT_MODE_FIFO_KHR);
+    strcpy(mode_set, "immediate"), screen_settings_changed();
+    CHECK(made_again() == 1 && monitor_of && last.presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR);
+    full = GFX_FS_BORDERLESS, screen_settings_changed(), chained = 0;
+    CHECK(made_again() == 1 && last_borderless && !monitor_of && last_latency && last.presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR);
+    strcpy(mode_set, "fifo"), screen_settings_changed();
+    CHECK(made_again() == 1 && last_borderless && !monitor_of && last_latency && last.presentMode == VK_PRESENT_MODE_FIFO_KHR);
     CHECK(gfx_window_fullscreen_mode() == GFX_FS_BORDERLESS && !chained);
     take_works = 1, full = GFX_FS_EXCLUSIVE, screen_settings_changed();
     CHECK(made_again() == 1 && monitor_of);

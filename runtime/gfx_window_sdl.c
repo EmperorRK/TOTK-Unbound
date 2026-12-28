@@ -279,7 +279,7 @@ VkSurfaceKHR wsys_surface(VkInstance inst) {
 }
 
 // The window has the exclusive mode, not the swapchain (set_full)
-void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next) { return (void)buf, (void)cap, (void)ext, next; }
+void *wsys_swapchain_pnext(int exclusive, void *buf, size_t cap, VkExtent2D ext, void *next) { return (void)exclusive, (void)buf, (void)cap, (void)ext, next; }
 int wsys_fs_exclusive(VkDevice dev, VkSwapchainKHR sc, int take) { return (void)dev, (void)sc, (void)take, 0; }
 
 // ---- made-up events for --probe-window
