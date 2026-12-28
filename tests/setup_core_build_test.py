@@ -7,7 +7,6 @@ import inspect
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -507,17 +506,57 @@ class BuildTest(unittest.TestCase):
             self.assertFalse((game / 'profile/.totk.lock').exists())
             self.assertFalse((game / 'profile/temp').exists())
 
+    def test_kit_keeps_all_stray_profiles_when_the_player_already_has_saves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            source.mkdir()
+            (source / 'VERSION').write_text('2.0.1')
+            (game / 'profile').mkdir(parents=True)
+            (game / 'profile/account.uid').write_bytes(b'current')
+            for name in ('profile', 'profile-v143'):
+                stray = game / 'build-kit/build' / name
+                stray.mkdir(parents=True)
+                (stray / 'account.uid').write_text(name)
+            Engine(game, [finishparts.KitCopy(source)]).run()
+            self.assertEqual((game / 'profile/account.uid').read_bytes(), b'current')
+            kept = sorted(p.read_text() for p in game.glob('profile-recovery-*/profile*/account.uid'))
+            self.assertEqual(kept, ['profile', 'profile-v143'])
+
+    def test_interrupted_recovery_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp)
+            stray = game / 'build-kit/build/profile'
+            (stray / 'save').mkdir(parents=True)
+            (stray / 'account.uid').write_bytes(b'uid')
+            (stray / 'save/progress.sav').write_bytes(b'save')
+            copy_file = buildparts.shutil.copy2
+
+            def fail_on_save(src, dst):
+                if Path(src).name == 'progress.sav':
+                    raise OSError('disk full')
+                return copy_file(src, dst)
+
+            with mock.patch.object(buildparts.shutil, 'copy2', side_effect=fail_on_save):
+                with self.assertRaises(OSError):
+                    buildparts.recover_profile(game)
+            self.assertFalse((game / 'profile').exists())
+            self.assertEqual(buildparts.recover_profile(game), stray)
+            self.assertEqual((game / 'profile/save/progress.sav').read_bytes(), b'save')
+
     def test_recover_profile_from_linux_appimage_modules_c_and_safety_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             game = Path(tmp, 'game')
             game.mkdir()
-            mount = Path(tempfile.gettempdir()) / f'.mount_TOTK-Utest{os.getpid()}'
+            mount = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='.mount_TOTK-U')))
             stray = mount / 'build/profile'
-            self.addCleanup(lambda: shutil.rmtree(mount, ignore_errors=True))
             save_file = stray / 'save/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/slot_00/progress.sav'
             save_file.parent.mkdir(parents=True)
             save_file.write_bytes(b'linux-save')
             (stray / 'account.uid').write_bytes(b'\x02' * 16)
+
+            if os.name == 'posix':
+                (stray / 'external').symlink_to(game, target_is_directory=True)
+                (stray / 'linked-file').symlink_to(save_file)
 
             mod_c = game / buildparts.WORK / 'v121/modules.c'
             mod_c.parent.mkdir(parents=True)
@@ -528,6 +567,8 @@ class BuildTest(unittest.TestCase):
             logs = []
             recovered = buildparts.recover_profile(game, 'v121', logs.append)
             self.assertEqual(recovered, stray)
+            self.assertFalse((game / 'profile/external').exists())
+            self.assertFalse((game / 'profile/linked-file').exists())
             self.assertEqual((game / 'profile/save/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/slot_00/progress.sav').read_bytes(), b'linux-save')
             self.assertEqual((game / 'profile/account.uid').read_bytes(), b'\x02' * 16)
             self.assertTrue(any('recovered profile' in line for line in logs))

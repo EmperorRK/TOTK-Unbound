@@ -272,10 +272,14 @@ def _temp_roots():
     return roots
 
 
+def _linked(path):
+    return path.is_symlink() or path.is_junction()
+
+
 def _is_stray_profile(candidate, folder):
     """Whether candidate is a 2.0.0 build-default profile path (build-kit/build/profile* or an AppImage mount temp path)."""
     try:
-        if candidate.is_symlink() or not candidate.is_dir():
+        if _linked(candidate) or _linked(candidate.parent) or not candidate.is_dir():
             return False
         target = folder / 'profile'
         if target.exists() and os.path.samefile(candidate, target):
@@ -287,7 +291,7 @@ def _is_stray_profile(candidate, folder):
         if candidate.parent.name != 'build':
             return False
         root = candidate.parent.parent
-        if root.is_symlink():
+        if _linked(root):
             return False
         if root.resolve() == (folder / 'build-kit').resolve():
             return True
@@ -359,35 +363,33 @@ def recover_profile(folder, version_tag=None, log=None):
                 return None
         except OSError:
             return None
-    if _has_profile_data(target):
+    # Companion may already have made an empty save directory. Leave any other contents alone.
+    save = target / 'save'
+    if _linked(target) or _linked(save):
+        return None
+    if target.exists() and (not target.is_dir() or any(p != save for p in target.iterdir())):
+        return None
+    if save.exists() and (not save.is_dir() or any(save.iterdir())):
         return None
     for candidate in _stray_profile_candidates(folder, version_tag):
         if not _is_stray_profile(candidate, folder) or not _has_profile_data(candidate):
             continue
-        target.mkdir(parents=True, exist_ok=True)
-        for root, dirs, files in os.walk(candidate):
-            rel = Path(root).relative_to(candidate)
-            if rel == Path('.'):
-                dirs[:] = [d for d in dirs if d not in PROFILE_SKIP and not (Path(root) / d).is_symlink()]
-            else:
-                dirs[:] = [d for d in dirs if not (Path(root) / d).is_symlink()]
-            dest_dir = target / rel
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            for name in files:
-                if rel == Path('.') and name in PROFILE_SKIP:
-                    continue
-                src = Path(root) / name
-                if src.is_symlink():
-                    continue
-                dst = dest_dir / name
-                if dst.exists():
-                    continue
-                new = dst.with_name(dst.name + '.new')
-                try:
-                    shutil.copy2(src, new)
-                    replace(new, dst)
-                finally:
-                    new.unlink(missing_ok=True)
+
+        def skip(root, names):
+            return [name for name in names if (Path(root) == candidate and name in PROFILE_SKIP)
+                    or _linked(Path(root) / name)]
+
+        # Publish only a complete profile. A failed copy must leave a retry free to recover every save.
+        with tempfile.TemporaryDirectory(dir=folder) as staging:
+            ready = Path(staging) / 'profile'
+            shutil.copytree(candidate, ready, ignore=skip, copy_function=shutil.copy2)
+            if not _has_profile_data(ready):
+                continue
+            if save.exists():
+                save.rmdir()
+            if target.exists():
+                target.rmdir()
+            ready.rename(target)
         if log:
             log(f'recovered profile from {candidate}')
         return candidate
