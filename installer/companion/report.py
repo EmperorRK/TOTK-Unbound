@@ -35,6 +35,10 @@ TOTAL_MAX = 24 << 20
 HEX32 = re.compile(r'(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])')
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+')
 KEYS_NAME = re.compile(r'[\w .()\[\]-]*\.keys\b', re.I)
+COOP_PRIVATE = re.compile(
+    r'(coop(?:_host|_port|_password|_name)?[ \t]*=[ \t]*|session: connected to |session: no such address: |connected from )[^\r\n]+',
+    re.I)
+COOP_PORT = re.compile(r'(on port )\d+', re.I)
 NEVER = re.compile(r'(\.keys|\.sav|\.dmp|config\.local\.toml|\.nsp|\.xci|\.nca)(\.|$)', re.I)
 
 
@@ -52,6 +56,8 @@ class Redactor:
                       if name and len(name) >= least]
 
     def __call__(self, text):
+        text = COOP_PRIVATE.sub(r'\1<private>', text)
+        text = COOP_PORT.sub(r'\1<private>', text)
         for pat, tag in self.pairs:
             text = pat.sub(tag, text)
         text = KEYS_NAME.sub('<keys>', text)
@@ -84,7 +90,7 @@ def _tail(path, limit):
         data = f.read()
     text = data.decode('utf-8', errors='replace')
     if size > limit:
-        text = f'[... the first {size - limit} bytes left out ...]\n' + text.split('\n', 1)[-1]
+        text = f'[... the first {size - limit} bytes left out ...]\n' + text.partition('\n')[2]
     return text
 
 
@@ -168,7 +174,7 @@ README = """TOTK: Unbound problem report, made by the TotK Companion on {time}.
 It holds the game's last logs, the setup's mod and patch reports, the settings the port knows and a short system
 line. It holds no saves, no game files and no keys. Paths above the game folder, your user name, the computer name, key
 files, 32-digit hex values and e-mail addresses were replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32>
-and <email> before this was written.
+and <email> before this was written. Co-op passwords, names in settings and connection details are marked <private>.
 
 Files:
 {files}

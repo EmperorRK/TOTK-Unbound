@@ -45,7 +45,9 @@ int frame_step_player_pos(float xyz[3]) { return 0; }
 int64_t frame_step_world_us(void) { return -1; }
 int mods_count(void) { return 0; }
 ModInfo *mods_at(int i) { return NULL; }
-int sysinfo_text(char *buf, size_t cap) { return 0; }
+int sysinfo_text(char *buf, size_t cap) {
+    return snprintf(buf, cap, "  COOP_PASSWORD = x\n  TOTK_COOP_HOST=example.lan (environment)\n  COOP_MODE = join\n");
+}
 size_t plat_getenv(const char *name, char *out, size_t cap) { return 0; }
 int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "game/totk.exe") < (int)cap; }
 int64_t plat_file_size(const char *path) { return -1; }

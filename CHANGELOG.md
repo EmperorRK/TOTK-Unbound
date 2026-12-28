@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Report privacy.** Problem reports and copied system info hide co-op passwords, player name settings and connection details. Older report ZIPs may still contain them.
+
 - **High-FPS camera follow on 1.2.1 and 1.4.3:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).
 - **Ragdoll spike crash guard on 1.2.1 and 1.4.3:** moved the null-body guard for multi-part ragdoll updates out of the 1.4.3 co-op set into its own patch set covering both game versions (`TOTK_BODY_PARTS_GUARD`, on by default).
 

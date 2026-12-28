@@ -12,8 +12,8 @@
 // reports/totk-report-<local time>.zip beside totk.exe from memory in one go.
 //
 // Privacy: the log, the mod names, the system text and the settings go through redact(), which replaces the install and
-// home folders, the user and computer names, key files, key-length hex values and e-mail addresses (redact.h). No saves,
-// keys or game files are read.
+// home folders, user and computer names, key files, key-length hex values, e-mail addresses and private co-op details
+// (redact.h). No saves, keys or game files are read.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -630,6 +630,7 @@ static const char g_readme[] =
     "update-fail.log   why in-game updates failed, when one ever did (logs/update-fail.log)\n\n"
     "Privacy: in the text files the game folder, your home folder, your user name, the computer name, key files, 32-digit\n"
     "hex values and e-mail addresses are replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32> and <email>.\n"
+    "Co-op passwords, names in settings and connection details are marked <private>.\n"
     "The report holds no keys, saves or game files. The video and the screenshot show the game as you saw it.\n";
 
 static void report_main(void *arg) {

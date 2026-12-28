@@ -5,10 +5,12 @@
 
 typedef void (*RedactPut)(void *out, const char *text, size_t n);
 
+// Hide these values before formatting settings, including overrides that may span lines.
+int redact_private_setting(const char *key);
 void redact_reset(void);
 // Replaces what with the tag from now on, case ignored and / equal to \. A value of 1 or 2 characters is ignored: it
 // would eat the text. Values are tried in the order they were added, so a folder goes before the one it is in.
 void redact_add(const char *what, const char *tag);
 // Sends text to put with the added values replaced, and also: a *.keys file with its folder by <keys>, a run of exactly
-// 32 hex digits (the length of a Switch key) by <hex32>, an e-mail address by <email>.
+// 32 hex digits (the length of a Switch key) by <hex32>, an e-mail address by <email>, private co-op fields by <private>.
 void redact_text(RedactPut put, void *out, const char *text, size_t n);

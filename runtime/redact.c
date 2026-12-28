@@ -32,6 +32,46 @@ static int same(const char *a, const char *b, size_t n) {
     return 1;
 }
 
+static int private_key(const char *key, size_t n) {
+    static const char *const keys[] = {"COOP", "COOP_HOST", "COOP_PORT", "COOP_PASSWORD", "COOP_NAME"};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
+        if (n == strlen(keys[i]) && same(key, keys[i], n)) return 1;
+    return 0;
+}
+
+int redact_private_setting(const char *key) { return private_key(key, strlen(key)); }
+
+// A log can contain earlier settings, a failed connection or another player's address. Match the field even when
+// the current settings differ. Keep the next line intact and the guest count after a listening port.
+static size_t private_field(const char *s, size_t n, size_t *start) {
+    if (n < 5) return 0;
+    size_t k = 0;
+    if (same(s, "coop", 4)) {
+        k = 4;
+        while (k < n && (s[k] == '_' || (fold(s[k]) >= 'a' && fold(s[k]) <= 'z'))) k++;
+        if (!private_key(s, k)) return 0;
+        while (k < n && (s[k] == ' ' || s[k] == '\t')) k++;
+        if (k == n || s[k++] != '=') return 0;
+        while (k < n && (s[k] == ' ' || s[k] == '\t')) k++;
+    } else if (n >= 8 && same(s, "on port ", 8)) {
+        k = 8;
+        while (k < n && s[k] >= '0' && s[k] <= '9') k++;
+        if (k == 8) return 0;
+        *start += 8;
+        return k;
+    } else {
+        static const char *const labels[] = {"session: connected to ", "session: no such address: ", "connected from "};
+        for (size_t i = 0; i < sizeof labels / sizeof *labels && !k; i++) {
+            size_t len = strlen(labels[i]);
+            if (n >= len && same(s, labels[i], len)) k = len;
+        }
+        if (!k) return 0;
+    }
+    *start += k;
+    while (k < n && s[k] != '\r' && s[k] != '\n') k++;
+    return k;
+}
+
 static int is_hex(char c) { return (c >= '0' && c <= '9') || (fold(c) >= 'a' && fold(c) <= 'f'); }
 // A letter, digit or underscore; every byte of a character outside ASCII counts as one.
 static int is_word(char c) { return (c >= '0' && c <= '9') || (fold(c) >= 'a' && fold(c) <= 'z') || c == '_' || (c & 0x80); }
@@ -71,7 +111,12 @@ void redact_text(RedactPut put, void *out, const char *text, size_t n) {
     for (size_t i = 0; i < n;) {
         const char *tag = NULL;
         size_t start = i, len = 0;
-        if (is_hex(text[i]) && (!i || !is_hex(text[i - 1]))) {
+        char c = fold(text[i]);
+        if (c == 'c' || c == 's' || c == 'o') {
+            len = private_field(text + i, n - i, &start);
+            if (len) tag = "<private>";
+        }
+        if (!tag && is_hex(text[i]) && (!i || !is_hex(text[i - 1]))) {
             size_t k = i;
             while (k < n && k - i <= 32 && is_hex(text[k])) k++;
             if (k - i == 32) tag = "<hex32>", len = 32;
