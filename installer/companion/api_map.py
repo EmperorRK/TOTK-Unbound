@@ -669,12 +669,16 @@ class Mismatch(ValueError):
     pass
 
 
+def _has_romfs(folder):
+    return bool(folder) and (Path(folder) / 'index.json').is_file() and (Path(folder) / 'romfs.bin').is_file()
+
+
 @route('POST', '/api/map/open')
 def open_map(app, query, body):
     """Open the vanilla map, or vanilla with ZGW over it. ZGW is only ever read from a folder the player chose:
     body.zgw (a new choice), body.source 'zgw' (the folder chosen before) or a stored, earlier successful choice.
-    body.source 'vanilla' opens vanilla; with remember false it leaves the stored choice alone. A failure keeps the
-    previous map and the stored choice."""
+    body.source 'vanilla' opens vanilla; with remember false it leaves the stored ZGW choice alone while still saving
+    a newly chosen or recovered RomFS folder. A failure keeps the previous map and the stored choice."""
     body = body or {}
     with app.lock:
         request = app.data['map_request'] = object()
@@ -682,14 +686,15 @@ def open_map(app, query, body):
     stored = paths.read_json(config) or {}
     chosen = str(player_path(body['folder'])) if body.get('folder') else None
     folder = chosen or stored.get('folder')
-    if not folder and app.install:
+    stale_folder = not chosen and bool(folder) and not _has_romfs(folder)
+    if (not folder or stale_folder) and app.install and _has_romfs(app.install / 'romfs'):
         folder = app.install / 'romfs'
     source = body.get('source')
     zgw = body.get('zgw') or (stored.get('zgw_folder') if source == 'zgw' else
                               None if source == 'vanilla' else stored.get('zgw'))
     if source == 'zgw' and not zgw:
         return 422, {'error': 'Choose the ZGW romfs folder first.'}
-    if not folder or not (Path(folder) / 'index.json').is_file() or not (Path(folder) / 'romfs.bin').is_file():
+    if not _has_romfs(folder):
         return 422, {'error': 'Choose the vanilla romfs folder containing index.json and romfs.bin.'}
     overlay = None
     if zgw:
@@ -709,10 +714,13 @@ def open_map(app, query, body):
     with app.lock:
         if request is not app.data['map_request']:
             return 409, {'error': 'A newer map was requested.'}
-        if chosen or body.get('zgw') or (source in ('vanilla', 'zgw') and body.get('remember', True)):
-            used = str(player_path(zgw).resolve()) if zgw else None
+        remember = body.get('remember', True)
+        save_source = bool(body.get('zgw')) or (source in ('vanilla', 'zgw') and remember)
+        if chosen or stale_folder or save_source:
+            resolved_zgw = str(player_path(zgw).resolve()) if zgw else None
+            used = resolved_zgw if (zgw or save_source) else stored.get('zgw')
             stored = {'folder': str(candidate.folder.resolve()), 'zgw': used,
-                      'zgw_folder': used or stored.get('zgw_folder')}
+                      'zgw_folder': resolved_zgw or stored.get('zgw_folder')}
             paths.write_json(config, stored)
         app.data['atlas'] = candidate
     return 200, dict(candidate.view, zgw_folder=stored.get('zgw_folder'))
