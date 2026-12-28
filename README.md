@@ -625,8 +625,11 @@ Share a 60-second run from **Lookout Landing** so players on similar GPUs and ha
 
 1. Fast-travel to **Lookout Landing** and stand on the central stone plaza facing **north toward Hyrule Castle** (Skyview Tower behind you, main gate ahead).
 2. Wait **30 seconds** after loading so shaders finish warming up.
-3. Press **Ctrl+F11** (or **F1 → Graphics → Frame rate → Benchmark**) and stay still for **60 seconds**.
-4. Open `totk-bench-<date>.txt` beside `totk.exe` (excludes usernames, paths and hardware serials) and paste or attach it in a **[Performance report](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=6-performance-report.yml)** issue.
+3. Press **Ctrl+F11** (or **F1 → Performance → Overlay and profiler → Community benchmark**) and stay still for **60 seconds**.
+4. Open **TotK Companion → Benchmarks**. Choose **Refresh** if the page was already open. Select a run to compare it with an earlier one on the same PC. If shader warm-up was active, let the scene settle and record again.
+5. Choose **Review and share**. Check the location, title and exact report for private information. Open the pre-filled [Performance report](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=6-performance-report.yml) and submit on GitHub, or copy the report for Discord `#performance-reports`. Use your GPU and resolution as the title and tag the post `Lookout Landing` or `Other scene`.
+
+The recorder checks whether you stayed near the centre of the plaza. It cannot verify the camera angle. If the location is missing, choose it in the preview. Only the scene label goes in the report. The original `totk-bench-<date>.txt` beside `totk.exe` stays unchanged.
 
 <!-- BENCH_TABLE_START -->
 | GPU | Resolution | CPU | Build / Game | Preset & scale | FG | Mods | Avg FPS | 1% / 0.1% low |

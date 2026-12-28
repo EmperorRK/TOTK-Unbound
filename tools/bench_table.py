@@ -14,65 +14,13 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from installer.companion.bench_report import BenchReport, parse_report_text  # noqa: E402
 
 START_MARKER = "<!-- BENCH_TABLE_START -->"
 END_MARKER = "<!-- BENCH_TABLE_END -->"
-
-REQUIRED_KEYS = (
-    "report_format",
-    "build",
-    "game_version",
-    "gpu",
-    "cpu",
-    "output_resolution",
-    "render_scale",
-    "preset",
-    "frame_gen",
-    "zgw",
-    "mods",
-    "duration_s",
-    "avg_fps",
-    "low_1_fps",
-    "low_01_fps",
-    "spikes",
-    "shader_warmup",
-)
-
-FLOAT_KEYS = ("duration_s", "avg_fps", "shown_fps", "low_1_fps", "low_01_fps", "avg_frame_ms", "max_frame_ms")
-INT_KEYS = ("report_format", "game_frames", "generated_frames", "spikes")
-
-# Detect accidental Windows/Unix paths or email-like identifiers that should never appear in published reports.
-_PRIVATE_RE = re.compile(
-    r"(?:[A-Za-z]:\\Users\\|/home/[^/\s]+|/Users/[^/\s]+|C:\\Documents and Settings\\)",
-    re.IGNORECASE,
-)
-
-
-@dataclass(frozen=True)
-class BenchReport:
-    source: str
-    fields: dict[str, str]
-    standard: bool
-    nonstandard_reasons: tuple[str, ...]
-
-    @property
-    def dedup_key(self) -> tuple[str, ...]:
-        f = self.fields
-        return (
-            f.get("timestamp_utc", ""),
-            f.get("build", ""),
-            f.get("game_version", ""),
-            f.get("gpu", ""),
-            f.get("cpu", ""),
-            f.get("output_resolution", ""),
-            f.get("render_scale", ""),
-            f.get("frame_gen", ""),
-            f.get("avg_fps", ""),
-            f.get("low_1_fps", ""),
-            f.get("low_01_fps", ""),
-        )
 
 
 def escape_cell(value: str) -> str:
@@ -80,85 +28,6 @@ def escape_cell(value: str) -> str:
     text = str(value or "").replace("\r", " ").replace("\n", " ").strip()
     text = text.replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
     return re.sub(r"\s+", " ", text)
-
-
-def parse_report_text(text: str, source: str = "<input>") -> tuple[BenchReport | None, list[str]]:
-    """Parse one benchmark report (raw file or pasted inside a GitHub issue body)."""
-    errors: list[str] = []
-    fields: dict[str, str] = {}
-    in_block = False
-
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("```") or line.startswith("#"):
-            continue
-        if ":" not in line:
-            continue
-        key, val = line.split(":", 1)
-        key = key.strip().lower()
-        val = val.strip()
-        if key == "report_format":
-            in_block = True
-        if in_block or key in REQUIRED_KEYS or key in (
-            "timestamp_utc", "os", "driver", "ram_gb", "upscaler", "fps_cap", "vsync",
-            "game_frames", "generated_frames", "shown_fps", "avg_frame_ms", "max_frame_ms",
-            "spike_threshold_ms", "peak_vram_mb", "vram_total_mb", "vram_source",
-            "shaders_translated", "shader_wait_ms", "scene",
-        ):
-            if _PRIVATE_RE.search(val):
-                errors.append(f"{source}: field '{key}' contains a local user path")
-            fields[key] = val
-
-    if not fields:
-        return None, [f"{source}: no benchmark report fields found"]
-
-    missing = [k for k in REQUIRED_KEYS if not fields.get(k)]
-    if missing:
-        errors.append(f"{source}: missing required fields: {', '.join(missing)}")
-
-    if fields.get("report_format") not in ("1",):
-        errors.append(f"{source}: unsupported report_format '{fields.get('report_format', '')}'")
-
-    for k in FLOAT_KEYS:
-        v = fields.get(k)
-        if v and v != "unavailable":
-            try:
-                num = float(v)
-                if num < 0:
-                    errors.append(f"{source}: negative numeric field '{k}': {v}")
-            except ValueError:
-                errors.append(f"{source}: invalid float for '{k}': {v}")
-
-    for k in INT_KEYS:
-        v = fields.get(k)
-        if v and v != "unavailable":
-            try:
-                num = int(v)
-                if num < 0:
-                    errors.append(f"{source}: negative integer field '{k}': {v}")
-            except ValueError:
-                errors.append(f"{source}: invalid integer for '{k}': {v}")
-
-    if errors:
-        return None, errors
-
-    reasons: list[str] = []
-    dur = float(fields["duration_s"])
-    if dur < 55.0 or dur > 65.0:
-        reasons.append(f"duration {dur:.1f}s != 60s")
-    if fields.get("shader_warmup", "").lower() == "yes":
-        reasons.append("shader warm-up")
-    if fields.get("frame_gen", "off").lower() != "off":
-        reasons.append(f"frame gen ({fields['frame_gen']})")
-    if fields.get("scene", "").lower() not in ("", "lookout landing", "lookout landing (standard 60 s standing spot)"):
-        reasons.append(f"scene: {fields['scene']}")
-
-    return BenchReport(
-        source=source,
-        fields=fields,
-        standard=(len(reasons) == 0),
-        nonstandard_reasons=tuple(reasons),
-    ), []
 
 
 def _res_sort_key(res: str) -> tuple[int, int, str]:
@@ -236,7 +105,7 @@ def render_markdown(reports: list[BenchReport]) -> str:
         return (
             "_No reviewed community benchmark runs published yet. "
             "Record a 60-second run at Lookout Landing with **Ctrl+F11** "
-            "(or **F1 → Screen → Community benchmark**) and submit it via the "
+            "(or **F1 → Performance → Overlay and profiler → Community benchmark**) and submit it via the "
             "**Performance report** issue form._"
         )
 
