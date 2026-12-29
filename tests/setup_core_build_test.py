@@ -430,6 +430,42 @@ class BuildTest(unittest.TestCase):
     def test_this_pc_has_a_level(self):
         self.assertIn(buildparts.cpu_level(), ('v2', 'v3'))
 
+    def test_cpuid_classification(self):
+        v2_ecx1 = (1 << 0) | (1 << 9) | (1 << 13) | (1 << 19) | (1 << 20) | (1 << 23)
+        v3_ecx1 = v2_ecx1 | (1 << 12) | (1 << 22) | (1 << 27) | (1 << 28) | (1 << 29)
+        v3_ebx7 = (1 << 3) | (1 << 5) | (1 << 8)
+
+        def fake(leaves):
+            return lambda leaf, subleaf=0: leaves.get((leaf, subleaf), (0, 0, 0, 0))
+
+        # No leaf 1 or missing SSE4.2 -> None
+        self.assertIsNone(buildparts._cpu_level_from_cpuid(fake({(0, 0): (0, 0, 0, 0)}), True))
+        self.assertIsNone(buildparts._cpu_level_from_cpuid(fake({(0, 0): (1, 0, 0, 0), (1, 0): (0, 0, v2_ecx1 ^ (1 << 20), 0)}), True))
+
+        # x86-64-v2 without AVX2
+        v2_leaves = {(0, 0): (7, 0, 0, 0), (1, 0): (0, 0, v2_ecx1, 0), (7, 0): (0, 0, 0, 0),
+                     (0x80000000, 0): (0x80000001, 0, 0, 0), (0x80000001, 0): (0, 0, 0, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v2_leaves), True), 'v2')
+
+        # Full x86-64-v3 with OS AVX enabled -> v3; with OS AVX disabled -> v2
+        v3_leaves = {(0, 0): (7, 0, 0, 0), (1, 0): (0, 0, v3_ecx1, 0), (7, 0): (0, v3_ebx7, 0, 0),
+                     (0x80000000, 0): (0x80000001, 0, 0, 0), (0x80000001, 0): (0, 0, 1 << 5, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v3_leaves), True), 'v3')
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v3_leaves), False), 'v2')
+
+        # Missing LZCNT/ABM -> stays v2
+        no_lzcnt = {**v3_leaves, (0x80000001, 0): (0, 0, 0, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(no_lzcnt), True), 'v2')
+
+    @unittest.skipUnless(buildparts.WINDOWS, 'Windows CPUID fallback')
+    def test_windows_cpuid_fallback_matches_api(self):
+        import ctypes
+        expected = buildparts.cpu_level()
+        self.assertEqual(buildparts._windows_cpuid_level(), expected)
+        # Simulate Windows 10 1909 (build 18363), where IsProcessorFeaturePresent(38/40) returns 0
+        with mock.patch.object(ctypes.windll.kernel32, 'IsProcessorFeaturePresent', return_value=0):
+            self.assertEqual(buildparts.cpu_level(), expected)
+
     def test_fresh_install_creates_profile_and_passes_profile_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
             kit, game = Path(tmp, 'kit'), Path(tmp, 'game')
