@@ -28,7 +28,28 @@ static RtGuestLayout layout;
 static MemMap map;
 static PlatMutex map_lock = PLAT_MUTEX_INIT;   // map and the counts below; shared for reading
 static uint64_t mapped_bytes;                  // of the alias region
+static uint64_t coop_pool_extra;
+static int coop_pool_visible;
 static int modules_added;
+
+static uint64_t pool_remaining(uint64_t limit, uint64_t used) {
+    return used < limit ? limit - used : 0;
+}
+
+// The co-op allowance is additive; hide it only while the game sizes its initial heap so it does not over-grow it.
+static uint64_t startup_pool(void) {
+    return coop_pool_extra < layout.pool ? layout.pool - coop_pool_extra : layout.pool;
+}
+
+// Under the exclusive map lock. Never re-hide room already made visible during gameplay.
+static void expose_coop_if_needed(uint64_t used, uint64_t heap) {
+    if (!coop_pool_visible && coop_pool_extra && startup_pool() < layout.pool &&
+        heap && !rt_config()->plugin_init && used >= startup_pool()) {
+        coop_pool_visible = 1;
+        rt_log("memory: co-op physical allowance now visible: %llu MiB; initial heap budget unchanged",
+               (unsigned long long)(coop_pool_extra / MIB));
+    }
+}
 
 // Owners in the map: blocks of the same kind that belong to different things stay apart. A moved stack has the address it came
 // from for an owner.
@@ -89,6 +110,7 @@ void mem_init(void) {
     // The settings are read here: after the fixed places are taken, and before the first of these functions asks for one.
     // They have an order: res_heap_extra_bytes decides on the resolution, which the size of the texture heap depends on.
     cfg_init();
+    coop_pool_extra = res_coop_pool_extra_bytes();
     uint64_t resolution = res_heap_extra_bytes(), grass = res_grass_heap_extra_bytes(), textures = res_tex_heap_pool_bytes();
     uint64_t actors = res_actor_heap_extra_bytes(), mods = mod_heaps_extra_bytes();
     uint64_t more_heap = textures + grass + actors + mods;
@@ -104,9 +126,13 @@ void mem_init(void) {
         .alias = {alias, ALIAS_SIZE},
         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
-        .pool = pool ? strtoull(pool, NULL, 0) : POOL_SIZE + resolution + more_heap + res_coop_pool_extra_bytes(),
+        .pool = pool ? strtoull(pool, NULL, 0) : POOL_SIZE + resolution + more_heap + coop_pool_extra,
     };
     if (!layout.pool) rt_fatal("memory: TOTK_APP_POOL is 0");
+    if (coop_pool_extra >= layout.pool) {
+        rt_log("memory: explicit pool cannot contain co-op allowance; treating override as total budget");
+        coop_pool_extra = 0;
+    }
     pages_init((RtRange){low, low_size}, layout.alias, layout.heap);
 
     // What is the host's looks like code to the guest, so that it does not try to put anything there
@@ -161,7 +187,8 @@ static void hold_pool_down(void) {
     if (decided || !ldr_count()) return;
     decided = 1;
     if (rt_game_version != 121 || cfg_get("TOTK_APP_POOL")) return;
-    uint64_t most = image_bytes() + LARGEST_HEAP + NOT_IN_HEAP;
+    // Keep the 1.2.1 heap cap on the local heap budget, not co-op's separate mapping allowance.
+    uint64_t most = image_bytes() + LARGEST_HEAP + NOT_IN_HEAP + coop_pool_extra;
     if (plugins_heap_known()) {
         rt_log("memory: the pool stays at %#llx, as no plugin of this build can change the layout of the game's heap",
                (unsigned long long)layout.pool);
@@ -185,8 +212,11 @@ int mem_info(uint32_t id, uint64_t *out) {
     case 6: case 21:   // memory in all, and without what the kernel uses for it
         lock_map();
         hold_pool_down();
-        // Not what co-op adds: the game would make its heap larger by it, and too large. The game can still map it.
-        *out = layout.pool - res_coop_pool_extra_bytes();
+        uint64_t heap = pages_heap_size(), used = image_bytes() + heap + mapped_bytes;
+        expose_coop_if_needed(used, heap);
+        // Hide co-op room while sizing the initial heap, then expose it before unsigned total - used can wrap.
+        uint64_t total = coop_pool_visible ? layout.pool : startup_pool();
+        *out = total < used ? used : total;
         plat_mutex_unlock(&map_lock);
         return 1;
     case 7: case 22:   // of that in use
@@ -208,7 +238,7 @@ uint32_t mem_set_heap_size(uint64_t size, uint64_t *addr) {
     hold_pool_down();
     uint64_t base = layout.heap.base, before = pages_heap_size(), image = image_bytes();
     const char *refused = size > layout.heap.size ? "more than the heap region" : size % (2 * MIB) ? "no multiple of 2 MiB" :
-                          size + image > layout.pool ? "more than the pool has left" : NULL;
+                          size > pool_remaining(layout.pool, image + mapped_bytes) ? "more than the pool has left" : NULL;
     if (size < before)   // memory that a stack was moved away from has to stay
         MEM_BLOCKS(&map, b, base + size, base + before) if (b.kind.attr == MOVED) refused = "a stack is in the way";
     // In the log each time: a refusal ends the game's start, and this shows how large its heap is
@@ -236,7 +266,8 @@ uint32_t mem_map_physical(uint64_t a, uint64_t n) {
     lock_map();
     uint64_t missing = 0;
     MEM_BLOCKS(&map, b, a, a + n) if (b.kind.state == FREE) missing += b.end - b.at;
-    int fits = missing + mapped_bytes + pages_heap_size() + image_bytes() <= layout.pool;
+    uint64_t heap = pages_heap_size(), used = mapped_bytes + heap + image_bytes();
+    int fits = used <= layout.pool && missing <= layout.pool - used;
     if (fits) {
         MEM_BLOCKS(&map, b, a, a + n) {
             if (b.kind.state != FREE) continue;
@@ -244,9 +275,10 @@ uint32_t mem_map_physical(uint64_t a, uint64_t n) {
             put(b.at, b.end, (MemKind){NORMAL, READ_WRITE, 0, OF_ALIAS});
         }
         mapped_bytes += missing;
+        expose_coop_if_needed(used + missing, heap);
     } else {   // the game can deal with it, but it should not happen
         rt_log("memory: MapPhysicalMemory %#llx+%#llx: only %#llx of the pool left", (unsigned long long)a, (unsigned long long)n,
-               (unsigned long long)(layout.pool - mapped_bytes - pages_heap_size() - image_bytes()));
+               (unsigned long long)pool_remaining(layout.pool, used));
     }
     plat_mutex_unlock(&map_lock);
     return fits ? DONE : LIMIT_REACHED;
