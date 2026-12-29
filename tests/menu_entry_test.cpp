@@ -17,6 +17,10 @@ extern "C" {
 #include "platform/platform.h"
 }
 
+static bool favorites_open;
+bool pose_favorites_drawer_open(void) { return favorites_open; }
+void pose_favorites_drawer(float, float) {}
+
 static std::map<std::string, std::string> g_cfg;
 static const CfgMeta kMetas[] = {{"TOTK_FPS_LIMIT", "60", nullptr, 1}, {"TOTK_VOLUME", "100", nullptr, 1},
                                  {"TOTK_SHARP", "1", nullptr, 1}};
@@ -129,6 +133,12 @@ int main(void) {
     opt_focus_first();
     frame();
     frame();
+
+    CHECK(!opt_list_open());
+    favorites_open = true;
+    CHECK(opt_list_open());
+    favorites_open = false;
+    CHECK(!opt_list_open());
 
     // digits typed on the selected row
     focus("##fps");
