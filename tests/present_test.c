@@ -71,6 +71,8 @@ void screen_settings_changed(void) { screens_told++; }
 void low_latency_follow(void) { followed++; }
 void coop_view_shown(int w, int h, int cx, int cy, int cw, int ch, const int to[4], int sw, int sh) { (void)w, (void)h, (void)cx, (void)cy, (void)cw, (void)ch, (void)to, (void)sw, (void)sh; }
 void gfx_vsync_start(void) {}
+void lw_op(int s, const char *detail) { (void)s, (void)detail; }
+void lw_first_frame(void) {}
 VkProfSpan vk_prof_present_begin(VkCommandBuffer cb, int s, VkProfScope p) { (void)cb, (void)s, (void)p; VkProfSpan v; memset(&v, 0, sizeof v); return v; }
 void vk_prof_present_end(VkCommandBuffer cb, const VkProfSpan *s) { (void)cb, (void)s; }
 void vk_prof_present_slot_begin(VkCommandBuffer cb, int s) { (void)cb, (void)s; }

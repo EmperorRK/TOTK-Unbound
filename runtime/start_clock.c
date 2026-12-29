@@ -3,7 +3,7 @@
 // loading-time.txt, in the profile folder:
 //   start_ms <process start to game window>
 //   stages_ms <begin> <end> per stage, 0 0 for one that did not run
-// A file that cannot be read gives no estimate; one with a broken second line gives the length alone.
+// A file that cannot be read gives no estimate; one with a broken or older-stage-count second line gives the length alone.
 #include "start_clock.h"
 
 #include <math.h>
@@ -14,6 +14,15 @@
 #define KNEE 0.95   // of a stage's kept length: from there on it is late
 
 static double span_length(Span s) { return s.to - s.from; }
+
+const char *start_clock_stage_key(int s) {
+    static const char *const keys[LW_STAGES] = {
+        [LW_START] = "start",       [LW_GPU] = "gpu",             [LW_FILES] = "files",
+        [LW_MODS] = "mods",         [LW_MOD_MERGE] = "mod_merge", [LW_SHADERS] = "shaders",
+        [LW_PIPELINES] = "pipelines", [LW_GAME] = "game",
+    };
+    return s >= 0 && s < LW_STAGES ? keys[s] : "unknown";
+}
 
 static int read_spans(const char *p, unsigned long long most, Span *out) {
     for (int s = 0; s < LW_STAGES; s++) {
@@ -42,20 +51,48 @@ void start_clock_init(StartClock *c, const char *kept) {
 }
 
 void start_clock_begin(StartClock *c, LwStage s, double now) {
+    if (s < 0 || s >= LW_STAGES) return;
     if (c->state[s] == STAGE_RUNS) return;
     c->state[s] = STAGE_RUNS;
     c->span[s] = (Span){now, now};
     c->work[s] = (Work){0};
+    c->last_progress[s] = now;
+    c->op[s][0] = 0;
 }
 
 void start_clock_end(StartClock *c, LwStage s, double now) {
+    if (s < 0 || s >= LW_STAGES) return;
     if (c->state[s] == STAGE_RUNS) c->span[s].to = now;
+    // A nested file or mod step just finished. Its caller has made progress too.
+    if (s == LW_MOD_MERGE || s == LW_MODS || s == LW_FILES) {
+        if (c->state[LW_START] == STAGE_RUNS) c->last_progress[LW_START] = now;
+        if (c->state[LW_FILES] == STAGE_RUNS) c->last_progress[LW_FILES] = now;
+    }
     c->state[s] = STAGE_OVER;
+    c->last_progress[s] = now;
+    c->op[s][0] = 0;
+}
+
+void start_clock_op(StartClock *c, LwStage s, const char *detail, double now) {
+    if (s < 0 || s >= LW_STAGES) return;
+    if (c->state[s] != STAGE_RUNS) return;
+    if (!detail || !*detail) {
+        c->op[s][0] = 0;
+        return;
+    }
+    char next[LW_OP_MAX];
+    snprintf(next, sizeof next, "%s", detail);
+    if (strcmp(c->op[s], next)) {
+        strcpy(c->op[s], next);
+        c->last_progress[s] = now;
+    }
 }
 
 // ---- counted work
 void start_clock_count(StartClock *c, LwStage s, uint64_t total, double now) {
+    if (s < 0 || s >= LW_STAGES) return;
     c->work[s] = (Work){.total = total, .since = now, .tick = -1, .left = -1, .asked = now};
+    c->last_progress[s] = now;
 }
 
 // The time left at the tempo of the last twelve seconds; negative before two seconds and 3% of the work, which say little
@@ -70,8 +107,11 @@ static double at_tempo(const Work *w) {
 }
 
 void start_clock_done(StartClock *c, LwStage s, uint64_t done, double now) {
+    if (s < 0 || s >= LW_STAGES) return;
     Work *w = &c->work[s];
-    w->done = done < w->total ? done : w->total;
+    uint64_t clamped = done < w->total ? done : w->total;
+    if (clamped > w->done) c->last_progress[s] = now;
+    w->done = clamped;
     int64_t tick = (int64_t)((now - w->since) * TEMPO_PER_S);
     if (tick <= w->tick) return;
     // Ticks nobody asked at get the count of now
@@ -151,32 +191,53 @@ static double to_window(const StartClock *c, double now) {
     return ready - now + fmax(c->kept[LW_GAME].from - kept_ready, 0) + game;
 }
 
-// Without a kept start: every stage has a fixed share, filled by its count, or within a few seconds without one
+// Without a kept start: every stage has a fixed share, filled by its count, or within a few seconds without one.
+// Optional stages that never ran (LW_MODS, LW_MOD_MERGE on vanilla or warm boots) do not hold back the total share.
 static double share_of_stages(const StartClock *c, double now) {
     static const double part[LW_STAGES] = {
-        [LW_START] = 0.05, [LW_GPU] = 0.05, [LW_FILES] = 0.15, [LW_SHADERS] = 0.35, [LW_PIPELINES] = 0.25, [LW_GAME] = 0.15};
-    double sum = 0;
+        [LW_START] = 0.05,     [LW_GPU] = 0.05,      [LW_FILES] = 0.14,  [LW_MODS] = 0.06,
+        [LW_MOD_MERGE] = 0.08, [LW_SHADERS] = 0.28,  [LW_PIPELINES] = 0.20, [LW_GAME] = 0.14};
+    double sum = 0, weight = 0;
     for (int s = 0; s < LW_STAGES; s++) {
+        // Optional mod stages only count toward the denominator once entered
+        if ((s == LW_MODS || s == LW_MOD_MERGE) && c->state[s] == STAGE_AHEAD) continue;
         double in = c->state[s] == STAGE_OVER;
         if (c->state[s] == STAGE_RUNS)
             in = c->work[s].total ? (double)c->work[s].done / (double)c->work[s].total : 1 - exp((c->span[s].from - now) / 4);
         sum += part[s] * in;
+        weight += part[s];
     }
-    return sum;
+    return weight > 0 ? sum / weight : 0;
+}
+
+// File and mod work can run inside startup. Show the innermost step, with parallel counted work beside it.
+// Once the game starts, background shader compilation no longer blocks it.
+static int foreground(const StartClock *c) {
+    static const LwStage order[] = {LW_GAME, LW_MOD_MERGE, LW_MODS, LW_FILES, LW_PIPELINES, LW_SHADERS, LW_GPU, LW_START};
+    for (size_t i = 0; i < sizeof order / sizeof *order; i++)
+        if (c->state[order[i]] == STAGE_RUNS) return order[i];
+    return LW_GAME;
 }
 
 StartView start_clock_view(StartClock *c, double now) {
-    StartView v = {.stage = -1, .task_left_s = -1, .other = -1, .game_left_s = -1};
-    // The furthest stage that runs is the one to name; the next one with a count goes beside it
+    StartView v = {.stage = foreground(c), .task_left_s = -1, .other = -1, .game_left_s = -1, .stall_stage = -1};
     for (int s = LW_STAGES - 1; s >= 0; s--) {
         if (c->state[s] != STAGE_RUNS) continue;
-        if (v.stage < 0) v.stage = s;
-        else if (v.other < 0 && c->work[s].total) v.other = s;
+        if (s != v.stage && c->work[s].total && v.other < 0) v.other = s;
+        // A long-running parent is not stuck while its nested operation advances.
+        if (s != v.stage && !(s == LW_START && c->overlap && (v.stage == LW_SHADERS || v.stage == LW_PIPELINES))) continue;
+        double idle = now - c->last_progress[s];
+        if (!c->window && idle >= LW_STALL_DEFAULT_S && idle > v.stall_for_s) {
+            v.stalled = 1;
+            v.stall_stage = s;
+            v.stall_for_s = idle;
+            memcpy(v.stall_op, c->op[s], sizeof v.stall_op);
+        }
     }
-    if (v.stage < 0) v.stage = LW_GAME;
     const Work *w = &c->work[v.stage];
     if (w->total) v.done = w->done, v.total = w->total, v.task_left_s = w->left;
     if (v.other >= 0) v.other_done = c->work[v.other].done, v.other_total = c->work[v.other].total;
+    memcpy(v.op, c->op[v.stage], sizeof v.op);
 
     double share;
     if (c->kept_window > 0) {

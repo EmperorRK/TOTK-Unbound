@@ -140,6 +140,10 @@ const char *plat_user_locale(void) { return language(user_locale); }
 int plat_clipboard_set(const char *utf8) { return SDL_SetClipboardText(utf8); }
 
 static int open_apart(const char *what) { return plat_linux_start_apart("xdg-open", (char *[]){"xdg-open", (char *)what, NULL}, NULL); }
+int plat_open_log(const char *path) {
+    size_t n = strlen(path);
+    return n > 4 && !strcmp(path + n - 4, ".log") && plat_file_exists(path) && open_apart(path);
+}
 int plat_open_folder(const char *path) { return plat_dir_exists(path) && open_apart(path); }
 int plat_open_url(const char *url) { return !strncmp(url, "https://", 8) && open_apart(url); }   // it would also open a file named here
 

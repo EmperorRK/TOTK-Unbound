@@ -14,6 +14,8 @@
 #include "host.h"
 #include "input.h"
 #include "input_sdl.h"
+#include "loadwin.h"
+#include "loadwin_sdl.h"
 #include "platform/platform.h"
 #include "ui/menu.h"
 #include "vk.h"
@@ -140,7 +142,7 @@ static void on_event(const SDL_Event *e) {
         plat_event_set(&t->done);
     } else if (e->type == video.close) {
         gfx_window_closed();
-    } else if (!window) {
+    } else if (lw_sdl_event(e) || !window) {
         return;
     } else if (e->type == video.settings) {
         follow_settings();
@@ -176,9 +178,11 @@ static void video_thread(void *arg) {
     video.thread = plat_thread_id();
     video.works = start_video();
     plat_event_set(&video.up);
-    while (video.works)
+    while (video.works) {
+        lw_sdl_tick();
         if (SDL_WaitEventTimeout(&e, 100)) on_event(&e);
         else input_sdl_idle();
+    }
 }
 
 static void begin(void *arg) {
@@ -192,6 +196,8 @@ static int video_works(void) {
     plat_once(&video.once, begin, NULL);
     return video.works;
 }
+
+int gfx_sdl_ready(void) { return video_works(); }
 
 // ---- from other threads
 static int push(uint32_t type, void *data) {
@@ -232,6 +238,7 @@ static void open_window(void *arg) {
     SDL_SyncWindow(made);
     look();
     input_sdl_window(made);
+    lw_game_window();
 }
 
 int wsys_open(void) {

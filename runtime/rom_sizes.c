@@ -83,7 +83,7 @@ typedef struct { Unpacked now, was; RestblWants wants; int pack; } Found;   // p
 typedef struct { const Restbl *game; Found *at; } Reading;
 
 static volatile size_t reading;   // for the loading window: the files looked at, then the packs
-static uint64_t progress(void *ctx) { return (void)ctx, (uint64_t)reading; }
+static uint64_t progress(void *ctx) { return (void)ctx, __atomic_load_n(&reading, __ATOMIC_RELAXED); }
 
 // The sizes the start of a file states: of the one at path, or of the image's at off when path is NULL.
 static Unpacked look(const char *path, uint64_t off, uint64_t size, const char *name) {
@@ -333,13 +333,20 @@ void rom_sizes_build(void) {
     Count c = {0};
     Reading r = {game, calloc(overlays.n + 1, sizeof *r.at)};
     rom_need(r.at != NULL, "sizes of the mods' files");
+    lw_begin(LW_MOD_MERGE);
+    lw_op(LW_MOD_MERGE, "Combining resource size tables");
     merge_shipped(out, game, &c);
     reading = 0;
-    lw_count(LW_FILES, 2 * (uint64_t)overlays.n, progress, NULL);
+    lw_op(LW_MOD_MERGE, "Checking file sizes");
+    lw_count(LW_MOD_MERGE, 2 * (uint64_t)overlays.n, progress, NULL);
     rom_each(overlays.n, read_size, &r, "restbl files");
     raise_files(out, &r, &c);
+    lw_op(LW_MOD_MERGE, "Checking pack contents");
     raise_members(out, &r, &c);
-    lw_count_end(LW_FILES);
+    __atomic_store_n(&reading, 2 * overlays.n, __ATOMIC_RELAXED);   // the pack pass can be skipped
+    lw_count_end(LW_MOD_MERGE);
+    lw_end(LW_MOD_MERGE);
+    lw_op(LW_FILES, "Finalizing resource sizes");
     c.files += char_model_sizes(out);
     mod_heaps_restbl_learned(raise_learned, &(Learned){out, &c});
     free(r.at);

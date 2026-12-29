@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include <time.h>
 
 #include "cfg.h"
 #include "host.h"
@@ -18,12 +19,20 @@ const RtConfig *rt_config(void) { return &config; }
 int cfg_bool(const char *n) { (void)n; return 0; }
 const char *cfg_get(const char *n) { return strcmp(n, "TOTK_BACKGROUND_WINDOW") ? NULL : "1"; }
 const int rt_game_version = 143;
+const char rt_port_version[] = "test+full";
+const char *rt_log_path(void) { return "p/logs/totk.log"; }
+int plat_open_log(const char *path) { return printf("open %s\n", path), 1; }
+void plat_file_mkdir_p(const char *path) { (void)path; }
+int plat_file_exists(const char *path) { (void)path; return 0; }
+int plat_open_folder(const char *path) { return printf("folder %s\n", path), 1; }
+void plat_local_time(struct tm *out) { *out = (struct tm){.tm_year = 126, .tm_mday = 1}; }
 const char rt_port_label[] = "test";
 const char *menu_text(UiTextId id) {
     switch (id) {
     case UI_LW_VERSION: case UI_LW_COUNT: return "%s of %s";
     case UI_LW_LEFT_ITEMS: case UI_LW_ALSO: return "%s";
     case UI_LW_LEFT_SEC: case UI_LW_LEFT_MIN: case UI_LW_GAME_SEC: case UI_LW_GAME_MIN: return "%d";
+    case UI_LW_STALL_MSG: return "%s %d:%02d";
     case UI_LW_ELAPSED: return "%d:%02d";
     default: return "text";
     }
@@ -31,7 +40,8 @@ const char *menu_text(UiTextId id) {
 uint8_t *plat_file_read(const char *p, uint64_t *n) { return (void)p, *n = 0, NULL; }
 int plat_file_write_atomic(const char *p, const void *d, size_t n) { return printf("kept %s %.*s", p, (int)n, (const char *)d), 1; }
 int plat_clipboard_set(const char *t) { return printf("clipboard %zu %.12s\n", strlen(t), t), 1; }
-uint64_t plat_process_uptime_ns(void) { return GetTickCount64() * 1000000ull; }
+static LONG offset;
+uint64_t plat_process_uptime_ns(void) { return (GetTickCount64() + InterlockedCompareExchange(&offset, 0, 0)) * 1000000ull; }
 _Noreturn void plat_exit(int code) { printf("exit %d\n", code), fflush(stdout), ExitProcess(code); }
 void plat_mutex_lock(PlatMutex *m) { AcquireSRWLockExclusive((PSRWLOCK)m); }
 void plat_mutex_unlock(PlatMutex *m) { ReleaseSRWLockExclusive((PSRWLOCK)m); }
@@ -63,13 +73,13 @@ static BOOL CALLBACK find_panel(HWND h, LPARAM l) {
     if (pid == GetCurrentProcessId() && GetClassNameW(h, name, 64) && !wcscmp(name, L"TotKRecompLoading")) panel = h;
     return TRUE;
 }
-static HWND button[3];   // in the order they were made: close, details, copy
+static HWND button[5];   // in the order they were made: close, details, copy
 static BOOL CALLBACK find_child(HWND h, LPARAM l) {
     wchar_t name[64];
     int *n = (int *)l;
     GetClassNameW(h, name, 64);
     if (!_wcsicmp(name, L"Edit")) log_view = h;
-    else if (*n < 3) button[(*n)++] = h;
+    else if (*n < 5) button[(*n)++] = h;
     return TRUE;
 }
 static int height(void) { RECT r; return GetWindowRect(panel, &r) ? r.bottom - r.top : 0; }
@@ -134,6 +144,12 @@ int main(int argc, char **argv) {
         lw_fatal("again");
     } else {
         lw_game_window();
+        lw_op(LW_GAME, "Waiting for the first frame");
+        InterlockedExchange(&offset, 31000);
+        Sleep(300);
+        SendMessageW(button[3], BM_CLICK, 0, 0);
+        SendMessageW(button[4], BM_CLICK, 0, 0);
+        lw_first_frame();
         Sleep(400);
         printf("gone %d taking %d\n", !IsWindow(panel), lw_taking_log);
     }

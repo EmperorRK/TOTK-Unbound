@@ -291,7 +291,7 @@ static int open_window(void) {
         come_forward();
         FlashWindowEx(&(FLASHWINFO){.cbSize = sizeof(FLASHWINFO), .hwnd = made, .dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG});
     }
-    lw_game_window();   // the loading window may go
+    lw_game_window();   // keep the panel above the empty window
     tell_rate(1);
     keep_awake(1);
     return 1;

@@ -187,6 +187,31 @@ class WindowTest(unittest.TestCase):
         self.until('left')
         self.assertEqual(self.played, [])
 
+    def test_rebuild_stall(self):
+        setup = window.Rebuild(self.tmp / 'state', self.tmp)
+        setup.page, setup.engine = 'work', mock.Mock()
+        event = dict(name='mods', state='working', now=3, all=10, unit='files')
+        with mock.patch.object(window.time, 'monotonic', return_value=100) as clock:
+            setup.started = 100
+            setup._event(event)
+            clock.return_value = 129
+            setup.tick()
+            self.assertFalse(setup.view()['stalled'])
+            setup._event(event)
+            setup._event(dict(event, name='shaders'))
+            clock.return_value = 130
+            setup.tick()
+            setup.tick()
+            self.assertEqual(setup.view()['elapsed'], 30)
+            self.assertEqual(setup.view()['stalled'], ['mods'])
+            setup.engine.log.assert_called_once_with('startup stall in mods (3/10 files), no progress for 30 s')
+            setup._event(dict(event, now=4))
+            self.assertFalse(setup.view()['stalled'])
+            setup._event(dict(event, state='done'))
+            clock.return_value = 165
+            setup.tick()
+            self.assertEqual(setup.view()['stalled'], ['shaders'])
+
     def test_rebuild_with_trouble(self):
         self.part.problem = 'compile'
         self.rebuild(update=True)
