@@ -659,10 +659,30 @@ def prepare_full(root, dest, asset, status, opener=urllib.request.urlopen):
 
 # ---- release notes ----------------------------------------------------------------------------------------------
 
-def write_notes(dest, local, latest, opener=urllib.request.urlopen):
+def configured_channel(dest):
+    """Read update_channel from <dest>/totk.ini ('stable' or 'nightly', default 'stable')."""
+    ini_path = Path(dest) / 'totk.ini'
+    if not ini_path.is_file():
+        return 'stable'
+    pat = re.compile(r'^\s*(?:totk_)?update_channel\s*=\s*(.*?)\s*$', re.I)
+    channel = 'stable'
+    try:
+        for line in ini_path.read_text(encoding='utf-8-sig', errors='replace').splitlines():
+            m = pat.match(line)
+            if m:
+                val = m.group(1).strip().strip('"').lower()
+                if val in ('stable', 'nightly'):
+                    channel = val
+    except OSError:
+        pass
+    return channel
+
+
+def write_notes(dest, local, latest, opener=urllib.request.urlopen, channel='stable'):
     """notes.txt with the changes of every release after local up to latest; left as it is when the list could not
     be read, so an offline check does not wipe notes an earlier one wrote."""
-    entries = updatecheck.notes_since(updatecheck.release_list(opener=opener), local, latest)
+    entries = updatecheck.notes_since(updatecheck.release_list(opener=opener), local, latest,
+                                      include_prereleases=(channel == 'nightly'))
     if not entries:
         return
     text = ''
@@ -709,8 +729,9 @@ def check(root, dest, opener=urllib.request.urlopen, fetch=True):
     before = read_status(dest)   # what the last command left: the release an in-game update staged
     status = Status(dest, local)
     status.set(state='checking')
+    channel = configured_channel(dest)
     try:
-        release = updatecheck.latest_answer(opener=opener)
+        release = updatecheck.latest_answer(opener=opener, channel=channel)
     except Exception as e:   # no network, a proxy, a rate limit, a broken answer
         status.set(state='error', error=f'GitHub did not answer: {e}'[:300])
         return status, None, (None, None)

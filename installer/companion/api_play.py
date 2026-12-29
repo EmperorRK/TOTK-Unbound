@@ -1,7 +1,8 @@
 """The Play page's calls (play.py does the work)."""
 import threading
 
-from . import api_map, modlist, play, profiles, quickstart, ready, saves, startset
+from .. import steam
+from . import api_map, launch_opts, modlist, play, profiles, quickstart, ready, saves, startset
 from .api_mods import _guard, _install
 from .server import Raw, route
 
@@ -41,14 +42,47 @@ def _picture(app, query, body):
 @_guard
 def _start(app, query, body):
     install, safe = _install(app), bool(body.get('safe'))
+    no_launch_flags = bool(body.get('no_launch_flags'))
     with _starting:   # the game takes its lock a moment after it starts: a second click in between starts nothing
         proc = app.data.get('game')
         if proc and proc.poll() is None:
             raise play.Refused('The game is already running.')
         _no_setup(app)
-        app.data['game'] = play.safe_start(install) if safe else play.start(install)
+        app.data['game'] = play.safe_start(install) if safe else play.start(install, no_launch_flags=no_launch_flags)
         app.data['safe'] = safe
     return 200, {'ok': True}
+
+
+@route('POST', '/api/play/steam')
+@_guard
+def _add_to_steam(app, query, body):
+    install = _install(app)
+    app_name = str(body.get('app_name') or 'TOTK: Unbound').strip() or 'TOTK: Unbound'
+    launch_options = str(body.get('launch_options') or '').strip()
+    try:
+        return 200, steam.add_shortcut(install, app_name=app_name, launch_options=launch_options)
+    except (FileNotFoundError, OSError, steam.VdfError) as e:
+        raise play.Refused(str(e)) from None
+
+
+@route('GET', '/api/launch-options')
+@_guard
+def _get_launch_options(app, query, body):
+    install = _install(app)
+    return 200, {
+        'options': launch_opts.load(install),
+        'catalog': launch_opts.catalog(install),
+        'running': play.running(install),
+        'building': play.building(install),
+    }
+
+
+@route('POST', '/api/launch-options')
+@_guard
+def _save_launch_options(app, query, body):
+    install = _install(app)
+    saved = launch_opts.save(install, body)
+    return 200, {'ok': True, 'options': saved}
 
 
 @route('GET', '/api/play/problem')

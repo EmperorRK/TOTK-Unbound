@@ -72,8 +72,14 @@ def api_answer(url, timeout=TIMEOUT, opener=urllib.request.urlopen, limit=1 << 2
         return json.loads(response.read(limit).decode('utf-8'))
 
 
-def latest_answer(timeout=TIMEOUT, opener=urllib.request.urlopen):
-    """The GitHub API's record of the latest release, as it answered (a dict; its assets list the downloads)."""
+def latest_answer(timeout=TIMEOUT, opener=urllib.request.urlopen, channel='stable'):
+    """The GitHub API's record of the latest release for the requested channel ('stable' or 'nightly')."""
+    if str(channel or 'stable').lower() == 'nightly':
+        releases = release_list(timeout=timeout, opener=opener)
+        for r in releases:
+            if not r.get('draft'):
+                return r
+        raise ValueError('no published or nightly release found')
     release = api_answer(LATEST_URL, timeout, opener)
     if not isinstance(release, dict):
         raise ValueError('the release answer is not an object')
@@ -130,13 +136,13 @@ def release_changes(body):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
-def notes_since(releases, local, latest):
+def notes_since(releases, local, latest, include_prereleases=False):
     """The changes of every published release newer than local and no newer than latest, newest first:
-    [(version, date 'YYYY-MM-DD', text)]. Drafts and pre-releases are left out, as GitHub's latest release does."""
+    [(version, date 'YYYY-MM-DD', text)]. Drafts are always skipped; pre-releases are included only on nightly."""
     top = version_tuple(latest)
     found = {}
     for r in releases:
-        if r.get('draft') or r.get('prerelease'):
+        if r.get('draft') or (r.get('prerelease') and not include_prereleases):
             continue
         version = str(r.get('tag_name') or '').lstrip('vV')
         number = version_tuple(version)
@@ -148,17 +154,18 @@ def notes_since(releases, local, latest):
     return [found[k] for k in sorted(found, reverse=True)]
 
 
-def latest_release(timeout=TIMEOUT, opener=urllib.request.urlopen):
+def latest_release(timeout=TIMEOUT, opener=urllib.request.urlopen, channel='stable'):
     """The latest release's version, tag and release page from the GitHub API."""
-    release = latest_answer(timeout, opener)
+    release = latest_answer(timeout, opener, channel=channel)
     tag = str(release.get('tag_name') or '')
-    return {'version': tag.lstrip('vV'), 'tag': tag, 'url': release.get('html_url') or RELEASES_URL}
+    return {'version': tag.lstrip('vV'), 'tag': tag, 'url': release.get('html_url') or RELEASES_URL,
+            'prerelease': bool(release.get('prerelease')), 'channel': str(channel or 'stable').lower()}
 
 
-def available(local, timeout=TIMEOUT, opener=urllib.request.urlopen):
+def available(local, timeout=TIMEOUT, opener=urllib.request.urlopen, channel='stable'):
     """The newer release's record, or None when this release is current or the answer could not be read."""
     try:
-        found = latest_release(timeout, opener)
+        found = latest_release(timeout, opener, channel=channel)
     except (OSError, ValueError, http.client.HTTPException, AttributeError):
         return None
     return found if newer(local, found['version']) else None
