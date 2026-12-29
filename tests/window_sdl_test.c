@@ -17,6 +17,10 @@
 #include "ui/menu.h"
 #include "vk.h"
 
+void lw_game_window(void) {}
+void lw_sdl_tick(void) {}
+int lw_sdl_event(const SDL_Event *e) { (void)e; return 0; }
+
 #define WIN ((SDL_Window *)(uintptr_t)0x77)
 #define CHECK(c, ...) do { if (!(c)) { printf("step %d, line %d: ", step, __LINE__); printf(__VA_ARGS__); printf("\n"); exit(1); } } while (0)
 
@@ -276,7 +280,7 @@ int main(int argc, char **argv) {
         CHECK(closed == 1, "closing by request");
         happens(SDL_EVENT_WINDOW_CLOSE_REQUESTED), happens(SDL_EVENT_QUIT), events();
         CHECK(closed == 3, "closing");
-        CHECK(wsys_swapchain_pnext(NULL, 0, (VkExtent2D){0}, &w) == &w && !wsys_fs_exclusive(NULL, 0, 1), "nothing for the swapchain");
+        CHECK(wsys_swapchain_pnext(1, NULL, 0, (VkExtent2D){0}, &w) == &w && !wsys_fs_exclusive(NULL, 0, 1), "nothing for the swapchain");
     }
     if (!trace) printf("ok, %d steps\n", step);
     return 0;

@@ -550,7 +550,7 @@ void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
         snprintf(replaces, sizeof replaces, "%s", m->overrides);
         for (char *own = strtok_r(replaces, ",", &rest); own; own = strtok_r(NULL, ",", &rest)) {
             int set = rt_patch_set(own);
-            if (set >= 0) rt_patch_switch(set, 0);
+            if (set >= 0) rt_patch_hold_off(set);
             if (!strcmp(own, "descend") && descend_state == 1) {   // so that the menu's switch leaves it off too
                 descend_state = 3;
                 snprintf(descend_by, sizeof descend_by, "%s", m->name);

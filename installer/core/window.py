@@ -240,6 +240,9 @@ class Rebuild(Setup):
         if self.jobs is None:
             self.jobs = _valid_jobs(read_json(self.state.with_name('setup-window') / 'setup.json').get('jobs'))
         self.dest, self.start, self.update, self.left = str(folder), start, update, None
+        self.started = time.monotonic()
+        self.progress, self.stalled = {}, set()
+        self.watch = self._progress
         self.found = installed(folder)
         if self.found:
             self.language = self.found['language']
@@ -247,8 +250,49 @@ class Rebuild(Setup):
                        for name, part in (('dlss', finishparts.Dlss()), ('fsr', finishparts.Fsr()))}
 
     def view(self):
-        return {**super().view(), 'rebuild': 'update' if self.update else 'mods', 'starts': self.start,
-                'playable': (Path(self.dest) / buildparts.GAME).is_file()}
+        with self.guard:
+            return {**super().view(), 'rebuild': 'update' if self.update else 'mods', 'starts': self.start,
+                    'elapsed': int(time.monotonic() - self.started), 'stalled': sorted(self.stalled),
+                    'playable': (Path(self.dest) / buildparts.GAME).is_file()}
+
+    def install(self):
+        with self.guard:
+            if self.page == 'work':
+                return
+            self.started = time.monotonic()
+            self.progress.clear()
+            self.stalled.clear()
+            super().install()
+
+    def _progress(self, event):
+        # Setup._event holds the lock. Other parts and duplicate helper messages cannot reset this part's clock.
+        name = event['name']
+        if event['state'] == 'working':
+            count = event.get('now'), event.get('all'), event.get('unit')
+            if name in self.progress and self.progress[name][0] == count:
+                return
+            self.progress[name] = count, time.monotonic()
+        else:
+            self.progress.pop(name, None)
+        self.stalled.discard(name)
+
+    def tick(self):
+        """The server calls this once a second even when a helper has stopped sending progress."""
+        with self.guard:
+            if self.page != 'work':
+                return
+            now, engine = time.monotonic(), self.engine
+            late = [(name, count, int(now - at)) for name, (count, at) in self.progress.items()
+                    if now - at >= 30 and name not in self.stalled]
+            self.stalled.update(name for name, _, _ in late)
+        # Engine.say takes the engine lock before the window lock. Never acquire them in reverse order here.
+        for name, (done, total, unit), seconds in late:
+            detail = f' ({done}/{total} {unit})' if total else ''
+            try:
+                engine.log(f'startup stall in {name}{detail}, no progress for {seconds} s')
+            except OSError:
+                pass  # the window and downloadable report still work with a full disk
+        self.changed()
 
     def remember(self):
         pass            # the next Setup keeps the player's own choices
@@ -441,6 +485,8 @@ class App(server.App):
         return 'opened'
 
     def should_exit(self):
+        if isinstance(self.setup, Rebuild):
+            self.setup.tick()
         left = getattr(self.setup, 'left', None)
         if left is not None and time.monotonic() - left > 5:
             return True         # the rebuild is done and its window had time to close

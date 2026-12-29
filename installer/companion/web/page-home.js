@@ -88,6 +88,7 @@
     const { get, post, h } = c;
     const box = h('div', null);
     const before = readyBox({ ...c, changed: () => refresh(true) });
+    const coopBanner = CoopSync.banner(c, { onRestored: () => refresh(true), defer: true });
     const note = h('p', { class: 'bad', role: 'alert', hidden: true });
     let shown = '', checked = '', creating = false, renaming = null, busy = false, loading = null, playing = false, said = '';
 
@@ -171,6 +172,7 @@
             h('p', { class: 'dim' }, here ? [time(here), modText(here.mods)].filter(Boolean).join(' · ') : v.folder),
             here && h('p', { class: 'dim' }, here.saved ? 'Saved ' + when(here.saved) : 'No saves yet'), start)),
         note,
+        coopBanner,
         !v.ready && h('p', { class: 'warn' }, 'The game is not built in this install yet. Run the setup first.'),
         !busy && v.exit_code ? h('div', { class: 'list' }, h('div', { class: 'item' }, h('div', { class: 'what' }, h('div', { class: 'warn' }, `The game closed with an error (code ${v.exit_code})`),
           h('div', { class: 'dim' }, v.safe ? 'Also without mods, so a mod is not the cause.' : 'A safe start shows whether a mod or a setting is the cause: no mods, plain picture settings and a copy of your save.')),
@@ -203,7 +205,11 @@
       before.setBusy(v.running || v.building);
       draw(v);
       const state = JSON.stringify([v.running, v.building, v.profiles.map(p => [p.current, p.mods])]);
-      if (state !== checked) { checked = state; before.load(); }
+      if (state !== checked) {
+        checked = state;
+        before.load();
+        coopBanner.refresh();
+      }
     }
     await refresh(true);
     const { problem } = await get('/api/play/problem');   // a desktop shortcut that could not start the game

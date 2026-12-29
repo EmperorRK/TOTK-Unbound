@@ -1,9 +1,11 @@
 // Unit test for player-hosted room backup-host announcements (~host) and handover promotion.
 //   clang -std=gnu2x -Wall -Wextra -O1 -Iruntime tests/coop_handover_test.c runtime/coop_relay.c \
-//     runtime/coop_world.c runtime/coop_areas.c -o t_handover -lws2_32 -lbcrypt
+//     runtime/coop_world.c runtime/coop_areas.c runtime/coop_crypto.c runtime/coop_discovery.c \
+//     runtime/sha256.c runtime/third_party/monocypher/monocypher.c -o t_handover -lws2_32 -lbcrypt
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "coop_crypto.h"
 #include "coop_net.h"
 #include "coop_relay.h"
 
@@ -26,9 +28,16 @@ static COOP_THREAD run_hosted(void *arg) {
 
 typedef struct {
     coop_sock s;
+    CoopStream st;
     char buf[4096];
     size_t have;
 } Conn;
+
+static int send_enc(Conn *c, const char *text) {
+    char wire[512];
+    size_t n = coop_stream_seal(&c->st, text, strlen(text), wire, sizeof wire);
+    return n > 0 && send(c->s, wire, (int)n, 0) == (int)n;
+}
 
 static int read_until(Conn *c, const char *prefix, char *out, size_t cap) {
     for (int tries = 0; tries < 200; tries++) {
@@ -47,12 +56,23 @@ static int read_until(Conn *c, const char *prefix, char *out, size_t cap) {
                 return 1;
             }
         }
-        coop_ssize n = recv(c->s, c->buf + c->have, (int)(sizeof c->buf - 1 - c->have), 0);
-        if (n <= 0) {
-            if (n < 0 && coop_would_block()) { nap(10); continue; }
-            return 0;
+        if (c->st.active) {
+            char raw[2048];
+            coop_ssize n = recv(c->s, raw, (int)sizeof raw, 0);
+            if (n <= 0) {
+                if (n < 0 && coop_would_block()) { nap(10); continue; }
+                return 0;
+            }
+            size_t used = 0;
+            if (!coop_stream_open(&c->st, raw, (size_t)n, &used, c->buf, sizeof c->buf - 1, &c->have)) return 0;
+        } else {
+            coop_ssize n = recv(c->s, c->buf + c->have, (int)(sizeof c->buf - 1 - c->have), 0);
+            if (n <= 0) {
+                if (n < 0 && coop_would_block()) { nap(10); continue; }
+                return 0;
+            }
+            c->have += (size_t)n;
         }
-        c->have += (size_t)n;
     }
     return 0;
 }
@@ -66,9 +86,26 @@ static Conn join_local(int port) {
     }
     if (!coop_sock_ok(c.s)) return c;
     coop_nonblocking(c.s);
-    char hello[64];
-    int n = snprintf(hello, sizeof hello, "%s%d m=any p=0000000000000000\n", COOP_PROTO_LINE, COOP_PROTO);
-    send(c.s, hello, n, 0);
+    char greet[160] = "";
+    int id = 0, v = 0;
+    const char *e = NULL;
+    uint8_t srv_pk[32], cli_sk[32], cli_pk[32], shared[32];
+    if (!read_until(&c, "I ", greet, sizeof greet) || sscanf(greet, "I %d - v%d", &id, &v) != 2 ||
+        v != COOP_PROTO || !(e = strstr(greet, " e=x25519:")) || !coop_hex_decode(e + 10, srv_pk, 32) ||
+        !coop_x25519_keypair(cli_sk, cli_pk) || !coop_x25519(shared, cli_sk, srv_pk)) {
+        coop_sock_close(c.s);
+        c.s = COOP_SOCK_BAD;
+        return c;
+    }
+    char pk_hex[65], kx[96], hello[96];
+    coop_hex_encode(cli_pk, 32, pk_hex);
+    int kn = snprintf(kx, sizeof kx, "%sx25519:%s\n", COOP_KX_LINE, pk_hex);
+    send(c.s, kx, kn, 0);
+    CoopSessionKeys keys;
+    coop_derive_session_keys(&keys, shared, srv_pk, cli_pk, (uint8_t)id);
+    coop_stream_init(&c.st, keys.c2s_tcp, keys.s2c_tcp);
+    snprintf(hello, sizeof hello, "%s%d m=any p=0\n", COOP_PROTO_LINE, COOP_PROTO);
+    send_enc(&c, hello);
     return c;
 }
 
@@ -106,7 +143,7 @@ int main(void) {
 
     // Spoofed ~host from a client must never be relayed.
     const char *spoof = "~host 2 9.9.9.9 1234\nE 1 ok\n";
-    send(p2.s, spoof, (int)strlen(spoof), 0);
+    send_enc(&p2, spoof);
     if (!read_until(&p1, "E 1 ok", line, sizeof line)) {
         fprintf(stderr, "FAIL: marker line missing\n");
         relay_stop();

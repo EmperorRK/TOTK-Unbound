@@ -15,6 +15,7 @@
 #include "gfx_wsys.h"
 #include "host.h"
 #include "host_copy.h"
+#include "loadwin.h"
 #include "look_presets.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
@@ -234,6 +235,12 @@ static void show_one(void) {
     low_latency_present_end(w.frame, id, w.generated);
     vk_device_fault_report(r);
     screen_result(r);
+    // Present jobs are serialized. A stale swapchain can reject the first attempt.
+    static int first_frame;
+    if (!first_frame && (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR)) {
+        first_frame = 1;
+        lw_first_frame();
+    }
     __atomic_add_fetch(&shown, 1, __ATOMIC_RELAXED);
 }
 
@@ -584,6 +591,7 @@ static void open_window(void) {
     screen_open(surface);
     screen_rebuild();
     window_surface = surface;
+    lw_op(LW_GAME, "Waiting for the first frame");
     vk_present_unlock();
     int w = 0, h = 0;
     wsys_client_size(&w, &h);

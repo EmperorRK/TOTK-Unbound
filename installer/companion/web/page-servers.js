@@ -9,6 +9,23 @@ Companion.page('servers', {
     const say = (cls, text) => msg.replaceChildren(h('span', { class: cls }, text));
     const localBox = h('div', { class: 'card' });
     const listBox = h('div', { class: 'mcards' });
+    const syncSlot = h('div', null);
+    const coopBanner = CoopSync.banner(c, { onRestored: () => {
+      syncSlot.replaceChildren();
+      say('ok', 'Restored your single-player profile.');
+      refresh();
+    } });
+
+    function openSync() {
+      syncSlot.replaceChildren(CoopSync.panel(c, {
+        onReady: res => {
+          say('ok', 'Ready for co-op on ' + res.coop_session.coop_profile_name + '.');
+          syncSlot.replaceChildren();
+          coopBanner.refresh();
+        },
+        onCancel: () => syncSlot.replaceChildren(),
+      }));
+    }
 
     const sName = h('input', { value: 'My Co-op Server', placeholder: 'Server name', 'aria-label': 'Server name' });
     const sPort = h('input', { type: 'number', value: '5578', min: 1, max: 65533, style: 'width:90px', 'aria-label': 'Port' });
@@ -66,7 +83,7 @@ Companion.page('servers', {
         } }, 'Start server');
         localBox.replaceChildren(
           h('h2', null, 'Run my own server'),
-          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Friends join at the address in the invite; use Tailscale or your home network, because the connection is not encrypted yet. Windows may ask to let the server through the firewall.'),
+          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Traffic is encrypted (X25519 + ChaCha20-Poly1305); set a room password before exposing it beyond your home network or Tailscale. Windows may ask to let the server through the firewall.'),
           h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn));
       }
     }
@@ -84,6 +101,14 @@ Companion.page('servers', {
         const names = p.online && p.players.length ? 'Playing: ' + p.players.map(x => x.name).join(', ') : '';
         const useBtn = h('button', { class: 'primary', onclick: async () => {
           try {
+            const outcome = await CoopSync.openJoinSync(c, {
+              roomId: s.id, roomName: s.name, manifest: s.manifest, allowSkip: !s.manifest,
+            });
+            if (!outcome.synced && !outcome.skipped) return;
+            if (outcome.synced) {
+              syncSlot.replaceChildren();
+              coopBanner.refresh();
+            }
             await post('/api/servers/use', { address: `${s.host}:${s.port}` });
             say('ok', `Set game to join ${s.host}:${s.port}. Start the game from Play.`);
           } catch (e) { say('bad', e.message); }
@@ -111,11 +136,23 @@ Companion.page('servers', {
       } catch (e) { say('bad', e.message); }
     } }, 'Add server');
 
+    const exportBtn = h('button', { onclick: async () => {
+      try {
+        const m = await CoopSync.exportManifest(c, { room: sName.value });
+        CoopSync.downloadManifestFile(c, m, m.name);
+        say('ok', `Saved co-op mod list (${m.mods.length} mod${m.mods.length === 1 ? '' : 's'}) to your downloads.`);
+      } catch (e) { say('bad', e.message); }
+    } }, 'Export co-op mod list');
+    const syncStandaloneBtn = h('button', { onclick: openSync }, 'Sync mods from .totkmods');
+
     refresh();
     return h('div', { class: 'wide' },
       h('h1', null, 'Co-op Servers'),
       msg,
+      coopBanner,
       localBox,
+      h('div', { class: 'row', style: 'margin: 12px 0' }, syncStandaloneBtn, exportBtn),
+      syncSlot,
       h('h2', null, 'My servers'),
       h('div', { class: 'row' }, addAddr, addName, addBtn, h('button', { onclick: refresh }, 'Refresh')),
       listBox);

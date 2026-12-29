@@ -277,8 +277,10 @@ enum { HIT_CHOICE = 9000, HIT_ITEM = 10000 };   // plus its index
 static const float ROW = 44;
 static void draw_choices(float x, float y, float dt, bool middle) {   // x: its left side, or its middle; y: its middle
     const InvChoices &c = window.is;
+    const auto confirm_prompt = resolve_prompt("A");
+    const float badge_w = badge_width(confirm_prompt, 24.f);
     float w = 232;
-    for (int i = 0; i < c.count; i++) w = fmaxf(w, wide(c.choice[i].text, 21, true) + 84);
+    for (int i = 0; i < c.count; i++) w = fmaxf(w, wide(c.choice[i].text, 21, true) + 60 + badge_w);
     std::vector<std::string> lines;
     for (const char *p = c.ask; *p;) {
         const char *end = strchr(p, '\n');
@@ -303,11 +305,8 @@ static void draw_choices(float x, float y, float dt, bool middle) {   // x: its 
     for (int i = 0; i < c.count; i++) {
         const float r = y + top + i * ROW, mid = r + ROW / 2;
         const bool on = fabsf(window.mark - i) < .5f && c.at >= 0;
-        say(x + 26, mid + 7.5f, 21, on ? NIGHT : c.choice[i].enabled ? INK : LOW, c.choice[i].text, on, 0, w - 84);
-        if (on) {
-            dl->AddCircleFilled(at(x + w - 32, mid), 12 * S, color(NIGHT));
-            say(x + w - 32, mid + 5.4f, 15, INK, "A", true, .5f);
-        }
+        say(x + 26, mid + 7.5f, 21, on ? NIGHT : c.choice[i].enabled ? INK : LOW, c.choice[i].text, on, 0, w - 58 - badge_w);
+        if (on) draw_badge(x + w - 20 - badge_w, mid + 6.f, confirm_prompt, NIGHT, INK, 24.f);
         hits.push_back({at(x + 10, r), at(x + w - 10, r + ROW), 0, 0, HIT_CHOICE + i});
     }
     A = was;
@@ -797,15 +796,17 @@ static const char *use_of(const Item *it) {   // the first choice of the game's 
 // The space to the right of the tabs is outside both the grid and the game's sort window.
 static void draw_search(bool typing) {
     const bool active = typing || !v.query.empty();
-    const float end = active ? 1190 : 1232;
+    const float clear_w = badge_width(resolve_prompt("B"));
+    const float end = active ? fminf(1190.f, 1232.f - clear_w - 10.f) : 1232.f;
     dl->AddRectFilled(at(966, 29), at(end, 69), color(NIGHT, .85f), 8 * S);
     dl->AddRect(at(966, 29), at(end, 69), color(typing ? GOLD : DIM, typing ? 1 : .55f), 8 * S);
     hits.push_back({at(966, 29), at(end, 69), 0, 0, ARMOR_ACT_FIND});
     if (active) {
         std::string text = v.query + (typing ? "_" : "");
-        while (text.size() > 1 && wide(text.c_str(), 19) > 200) text.erase(0, 1);
+        const float text_room = fmaxf(60.f, end - 988.f);
+        while (text.size() > 1 && wide(text.c_str(), 19) > text_room) text.erase(0, 1);
         say(978, 57, 19, typing ? GOLD : INK, text.c_str());
-        key(1204, 56, "B", "", ARMOR_ACT_BACK);
+        key(end + 10.f, 56, "B", "", ARMOR_ACT_BACK);
     } else {
         say(978, 57, 19, DIM, menu_text(UI_MENU_POUCH_FIND), false, 0, 156);
         key(1152, 56, "Ctrl+F", "", ARMOR_ACT_FIND);
@@ -874,17 +875,21 @@ static void draw_system(float dt) {
         const auto &l = pad.line[i];
         const float x = l.right ? 920 : 560;
         float &at_y = y[l.right];
+        float badge_end = x + 40;
         if (*l.key) {
             if (at_y > 206) at_y += 10;
-            if (l.key[1] > 'Z') cross(x + 20, at_y - 6, l.key);   // "up", "down", "sides"
-            else if (!l.key[1] && (*l.key == 'L' || *l.key == 'R')) bumper(x, at_y, *l.key == 'R');
+            if (l.key[1] > 'Z' && active_prompts != PROMPTS_PC) cross(x + 20, at_y - 6, l.key);   // "up", "down", "sides"
+            else if (!l.key[1] && (*l.key == 'L' || *l.key == 'R')) badge_end = bumper(x, at_y, *l.key == 'R');
             else {
-                const float w = l.key[1] ? 40 : 26;
-                dl->AddRectFilled(at(x + 20 - w / 2, at_y - 19), at(x + 20 + w / 2, at_y + 7), color(INK), (l.key[1] ? 8 : 13) * S);
-                say(x + 20, at_y - .6f, 15, NIGHT, l.key, true, .5f);
+                const auto p = resolve_prompt(l.key);
+                const float w = badge_width(p);
+                const float bx = w <= 40.f ? x + 20.f - w * .5f : x;
+                draw_badge(bx, at_y, p);
+                badge_end = bx + w;
             }
         }
-        say(x + 54, at_y, 19, *l.key ? INK : DIM, l.text, false, 0, 290);
+        const float text_x = fmaxf(x + 54.f, badge_end + 12.f);
+        say(text_x, at_y, 19, *l.key ? INK : DIM, l.text, false, 0, fmaxf(120.f, 290.f - (text_x - (x + 54.f))));
         at_y += 29;
     }
     const float x = key(48, 700, "A", item_text("guide 1001"), 0);
@@ -1013,7 +1018,9 @@ void draw(const MenuTarget *t, bool looking) {
         for (size_t i = hits.size(); i-- > 0;) {   // the one drawn last is on top
             const Hit &h = hits[i];
             if (c.x < h.a.x || c.x >= h.b.x || c.y < h.a.y || c.y >= h.b.y) continue;
-            if (up) {
+            if (h.act >= HIT_TAB && h.act < HIT_TAB + 9) {
+                if (!inv_items_popup() && !holding.on) inv_item_search_end(), inv_armor_tab_want(h.act - HIT_TAB);
+            } else if (up) {
                 if (h.act < HIT_CHOICE || h.act >= HIT_ITEM) continue;
                 inv_items_choose(h.act - HIT_CHOICE);
             } else if (h.act == ARMOR_ACT_FIND) inv_item_search_begin();
@@ -1038,6 +1045,7 @@ void draw(const MenuTarget *t, bool looking) {
     take_pictures();
     dl = inv_draw_list();
     A = inv_alpha(now);
+    refresh_prompts();
     game_art::wanted(t, S, all_letters());
     const size_t line = (size_t)CELL * ACROSS;
     pictures = menu_texture(MENU_TEX_ITEMS, t, icons.empty() ? nullptr : icons.data(), (int)line, (int)(icons.size() / 4 / line), new_icons);
@@ -1047,7 +1055,7 @@ void draw(const MenuTarget *t, bool looking) {
     char label[48];
     snprintf(label, sizeof label, "Pa_SlideList_00-Pa_Category_0%d-T_Text_00", tab + 1);
     say(48, 62, 34, INK, item_text(label), true, 0, 270);
-    tabs(tab + 1);
+    tabs(tab + 1, !window.open && !holding.on);
     if (!up) draw_search(typing);
     const Item *it = have && v.pouch.count ? &v.pouch.item[v.at] : nullptr;
     if (system) draw_system(dt);

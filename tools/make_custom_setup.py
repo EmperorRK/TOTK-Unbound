@@ -229,7 +229,9 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
 
     # The co-op server program, shipped in bin/: its own main and the room, world and areas a hosting game has too.
     run([llvm / 'bin' / 'clang.exe', '-O2', '-std=gnu2x', '-I', ROOT / 'runtime', ROOT / 'server' / 'totk_coop_server.c',
-         *(ROOT / 'runtime' / f for f in ('coop_relay.c', 'coop_world.c', 'coop_areas.c')),
+         ROOT / 'server' / 'coop_broker.c',
+         *(ROOT / 'runtime' / f for f in ('coop_relay.c', 'coop_world.c', 'coop_areas.c', 'coop_crypto.c',
+                                         'coop_discovery.c', 'sha256.c', 'third_party/monocypher/monocypher.c')),
          '-lws2_32', '-lbcrypt', '-o', out / 'bin' / 'totk-coop-server.exe'], env=env)
 
 

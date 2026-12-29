@@ -4,6 +4,7 @@ Code and files from other projects that are part of this repository or a release
 
 | Component | Source and commit | License | Used in |
 |---|---|---|---|
+| Monocypher 4.0.3 | https://github.com/LoupVaillant/Monocypher @ `ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f`, Loup Vaillant | CC0-1.0 | `runtime/third_party/monocypher/` |
 | MacNativeGames verification hashes | https://github.com/ly05010419/MacNativeGames @ `b75be8cfa704df3701e86130c8ced268e79d6b11`, Copyright (c) 2026 MacNativeGames contributors | MIT | `tools/data/expected-v*.json` |
 | LAS Recomp CPU headers and differential tests | https://github.com/peiikai/LASRecomp @ `da35b83a9611d046a9a681aae668d7085954d37f`, Copyright (c) 2026 Peiikai | MIT | `tests/jumptables_check.py`, `runtime/cpu.h`, `runtime/simd.h`, `runtime/simd_fp.h`, `tests/diff/` |
 | LAS Recomp host runtime: Vulkan renderer parts, texture decoding | https://github.com/peiikai/LASRecomp @ `da35b83a9611d046a9a681aae668d7085954d37f`, Copyright (c) 2026 Peiikai | MIT | `runtime/vk_device.c`, `runtime/gfx_window.c`, `runtime/shaders/astc_decode.comp` (the decode of `runtime/nvn/astc.c` ported to GLSL, compiled into `runtime/astc_decode_spv.h`; its tables copied into `runtime/vk_astc.c`), `runtime/vk_pipeline.c` (blend, compare and stencil mappings, vertex format table with its 3-component fallback and pipeline cache file of `runtime/nvn/vulkan/exec.c` and `device.c`), `runtime/vk_exec_draw.c` (uniform buffer spans, texture and sampler descriptors and dispatch flow of `runtime/nvn/vulkan/exec.c`) |

@@ -66,15 +66,16 @@ static const RtPatchPick generated_sites[SITES + 1] = {
 enum { BEFORE_ALL = 0x10000 };   // the precedence of rank 0; each rank after it has one less, and a set without a rank 0
 
 static uint32_t generated_precedence[SETS + 1];
+static uint8_t generated_held[SETS + 1];
 typedef struct {
     int sets, sites;
     const char *const *names;   // NULL: those of generated_sets
     const RtPatchPick *site;
-    uint8_t *on, *pick;
+    uint8_t *on, *pick, *held;
     uint32_t *precedence;
 } Tables;
-static const Tables generated = {SETS, SITES, NULL, generated_sites, rt_patch_on, rt_patch_pick, generated_precedence};
-static Tables in_use = {SETS, SITES, NULL, generated_sites, rt_patch_on, rt_patch_pick, generated_precedence};
+static const Tables generated = {SETS, SITES, NULL, generated_sites, rt_patch_on, rt_patch_pick, generated_held, generated_precedence};
+static Tables in_use = {SETS, SITES, NULL, generated_sites, rt_patch_on, rt_patch_pick, generated_held, generated_precedence};
 
 static int is_set(int set) { return set >= 0 && set < in_use.sets; }
 
@@ -127,12 +128,21 @@ int rt_patch_pick_winner(int i) {
 
 void rt_patch_switch(int set, int on) {
     if (!is_set(set)) return;
+    if (on && rt_patch_held_off(set)) on = 0;
     __atomic_store_n(&in_use.on[set], on != 0, __ATOMIC_RELAXED);
     rt_patch_picks();
     rt_replace_update();
 }
 
 void rt_patch_disable(int set) { rt_patch_switch(set, 0); }
+
+void rt_patch_hold_off(int set) {
+    if (!is_set(set)) return;
+    __atomic_store_n(&in_use.held[set], 1, __ATOMIC_RELAXED);
+    rt_patch_switch(set, 0);
+}
+
+int rt_patch_held_off(int set) { return is_set(set) && __atomic_load_n(&in_use.held[set], __ATOMIC_RELAXED); }
 
 // What a set is when the game starts. The sets of cheat files wait for cheats.c, which knows the enabled mods: a setting of
 // that name may be left from a mod that is no longer on. A setting of the settings table has its default there.
@@ -167,9 +177,9 @@ void rt_patches_init(void) {
 }
 
 void rt_patch_probe_table(const char *const *names, int n, const RtPatchPick *site, int sites) {
-    if (in_use.names) free(in_use.on), free(in_use.pick), free(in_use.precedence);
+    if (in_use.names) free(in_use.on), free(in_use.pick), free(in_use.held), free(in_use.precedence);
     in_use = generated;
     if (!names) return;
     in_use = (Tables){n, sites, names, site, calloc((size_t)n + 1, 1), calloc((size_t)sites + 1, 1),
-                      calloc((size_t)n + 1, sizeof(uint32_t))};
+                      calloc((size_t)n + 1, 1), calloc((size_t)n + 1, sizeof(uint32_t))};
 }

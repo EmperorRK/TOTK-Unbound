@@ -1018,9 +1018,12 @@ typedef enum {
     UI_MENU_CHOOSE,
     UI_RES_FALLBACK,
 
-    // The loading window (loadwin_win.c): its stages, the failure, the counts and times under the bar ("%s of %s"
-    // with grouped numbers, "%d" seconds or minutes, "%d:%02d" elapsed), its buttons and the digit group separator
-    UI_LW_STAGE_START, UI_LW_STAGE_GPU, UI_LW_STAGE_FILES, UI_LW_STAGE_SHADERS, UI_LW_STAGE_PIPELINES, UI_LW_STAGE_GAME,
+    // The loading window (loadwin_win.c, loadwin_sdl.c): its stages, milestones, stall banner, failure, counts and
+    // times under the bar ("%s of %s" with grouped numbers, "%d" seconds or minutes, "%d:%02d" elapsed), its buttons
+    // and the digit group separator
+    UI_LW_STAGE_START, UI_LW_STAGE_GPU, UI_LW_STAGE_FILES, UI_LW_STAGE_MODS, UI_LW_STAGE_MOD_MERGE, UI_LW_STAGE_SHADERS,
+    UI_LW_STAGE_PIPELINES, UI_LW_STAGE_GAME,
+    UI_LW_STALL_MSG, UI_LW_OPEN_LOG, UI_LW_SAVE_REPORT, UI_LW_REPORT_SAVED,
     UI_LW_FAILED, UI_LW_FAILED_HINT, UI_LW_VERSION /* "v%s, game %s" */, UI_LW_COUNT, UI_LW_LEFT_ITEMS,
     UI_LW_LEFT_SEC, UI_LW_LEFT_MIN, UI_LW_LEFT_FEW, UI_LW_ALSO, UI_LW_GAME_SEC, UI_LW_GAME_MIN, UI_LW_GAME_SOON,
     UI_LW_ELAPSED, UI_LW_DETAILS, UI_LW_HIDE, UI_LW_COPY, UI_LW_COPIED, UI_LW_CLOSE, UI_LW_THOUSANDS,
@@ -1243,6 +1246,8 @@ typedef enum {
     UI_MENU_OUTFIT_WEAR, UI_MENU_OUTFIT_WEAR_DESC, UI_MENU_OUTFIT_SET, UI_MENU_OUTFIT_SET_DESC, UI_MENU_OUTFIT_COPY,
     UI_MENU_OUTFIT_COPY_DESC, UI_MENU_OUTFIT_DISCORD, UI_MENU_OUTFIT_DISCORD_DESC, UI_MENU_OUTFIT_DELETE,
     UI_MENU_OUTFIT_DELETE_DESC, UI_MENU_OUTFIT_CARD, UI_MENU_OUTFIT_CARD_DESC, UI_MENU_OUTFIT_NO_CARDS,
+    UI_MENU_COOP_BROKER, UI_MENU_COOP_BROKER_DESC, UI_MENU_COOP_ROOM_CODE, UI_MENU_COOP_ROOM_CODE_DESC,
+    UI_MENU_COOP_CLEAR_CODE, UI_MENU_COOP_CLEAR_CODE_DESC, UI_MENU_COOP_CLEAR_BROKER, UI_MENU_COOP_CLEAR_BROKER_DESC,
     UI_TEXT_COUNT
 } UiTextId;
 

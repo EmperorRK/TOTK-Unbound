@@ -345,14 +345,26 @@ static inline int coop_rename_over(const char *from, const char *to) {   // also
     return rename(from, to);
 #endif
 }
-static inline uint32_t coop_random_id(void) {   // never 0
-    uint32_t id = 0;
+static inline int coop_random_bytes(void *out, size_t n) {   // cryptographically secure random bytes; 0 on failure
+    if (!n) return 1;
 #ifdef _WIN32
-    if (BCryptGenRandom(NULL, (PUCHAR)&id, sizeof id, BCRYPT_USE_SYSTEM_PREFERRED_RNG)) id = GetTickCount() * 2654435761u;
+    return BCryptGenRandom(NULL, (PUCHAR)out, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 #else
     FILE *f = fopen("/dev/urandom", "rb");
-    if (!f || fread(&id, sizeof id, 1, f) != 1) id = (uint32_t)time(NULL) * 2654435761u;
-    if (f) fclose(f);
+    if (!f) return 0;
+    size_t got = fread(out, 1, n, f);
+    fclose(f);
+    return got == n;
 #endif
+}
+static inline uint32_t coop_random_id(void) {   // never 0
+    uint32_t id = 0;
+    if (!coop_random_bytes(&id, sizeof id)) {
+#ifdef _WIN32
+        id = GetTickCount() * 2654435761u;
+#else
+        id = (uint32_t)time(NULL) * 2654435761u;
+#endif
+    }
     return id ? id : 1;
 }

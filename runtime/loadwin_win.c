@@ -18,9 +18,9 @@
 #include "ui_text.h"
 
 // ---- the look
-enum { WIDTH = 600, HEIGHT = 376, MARGIN = 28, ICON = 72, HEARTS_AT = 222 };
-enum { BUTTON_W = 150, BUTTON_H = 32, BUTTON_TOP = 324 };
-enum { LOG_H = 300, LOG_GAP = 12, LOG_FOOT = 20 };   // under the panel once Details is open, with the copy button below it
+enum { WIDTH = 600, HEIGHT = 424, MARGIN = 28, ICON = 72, HEARTS_AT = 222 };
+enum { BUTTON_W = 150, BUTTON_H = 32, BUTTON_TOP = 372 };
+enum { LOG_H = 250, LOG_GAP = 12, LOG_FOOT = 20 };   // under the panel once Details is open, with the copy button below it
 enum { COPIED_MS = 2000, TICK_MS = 33 };
 
 #define INK RGB(243, 234, 216)
@@ -43,13 +43,13 @@ static const struct { int height, weight; const wchar_t *face; } font_table[FONT
     [F_LOG] = {13, FW_NORMAL, L"Consolas"},
 };
 
-enum { SAY_LEAVE = WM_APP + 1, SAY_FAIL };
-enum { B_DETAILS = 1, B_COPY, B_CLOSE, LOG_VIEW };
+enum { SAY_LEAVE = WM_APP + 1, SAY_FAIL, SAY_RAISE };
+enum { B_DETAILS = 1, B_COPY, B_CLOSE, LOG_VIEW, B_OPEN, B_SAVE };
 
 // The window's thread owns all of it; other threads use hwnd, thread and the events
 static struct {
     HWND volatile hwnd;
-    HWND close, details, copy, log;
+    HWND close, details, copy, log, open, save;
     DWORD thread;
     PlatEvent ready, gone;
     int background, expanded, by_player;
@@ -63,6 +63,8 @@ static struct {
     SIZE canvas_size;
     LARGE_INTEGER ticked;    // when the last tick was
     unsigned ticks, copied_until;
+    unsigned result_until;
+    UiTextId result;
     HeartRow hearts;
     LwView view;
 } g;
@@ -126,6 +128,7 @@ static void add_wait(Text *t, double s, double few, UiTextId soon, UiTextId seco
 static const char *stage_name(int s) {
     static const UiTextId name[LW_STAGES] = {
         [LW_START] = UI_LW_STAGE_START,     [LW_GPU] = UI_LW_STAGE_GPU,             [LW_FILES] = UI_LW_STAGE_FILES,
+        [LW_MODS] = UI_LW_STAGE_MODS, [LW_MOD_MERGE] = UI_LW_STAGE_MOD_MERGE,
         [LW_SHADERS] = UI_LW_STAGE_SHADERS, [LW_PIPELINES] = UI_LW_STAGE_PIPELINES, [LW_GAME] = UI_LW_STAGE_GAME};
     return menu_text(name[s]);
 }
@@ -140,9 +143,12 @@ static void say_stage(Text *t, const StartView *v) {
     char left[64];
     add(t, "%s", stage_name(v->stage));
     if (!v->total) return;
-    add_dot(t), add_count(t, v->done, v->total);
+    if (v->stage == LW_MOD_MERGE) {
+        char a[64], b[64];
+        add(t, " (%s/%s)", number(v->done, a), number(v->total, b));
+    } else add_dot(t), add_count(t, v->done, v->total);
     add_dot(t), add(t, menu_text(UI_LW_LEFT_ITEMS), number(v->total - v->done, left));
-    if (v->task_left_s < 0 || v->done >= v->total) return;
+    if (v->stalled || v->task_left_s < 0 || v->done >= v->total) return;
     add_dot(t), add_wait(t, v->task_left_s, 10, UI_LW_LEFT_FEW, UI_LW_LEFT_SEC, UI_LW_LEFT_MIN);
 }
 
@@ -156,7 +162,7 @@ static void say_beside(Text *t, const StartView *v) {
 static void say_time(Text *t, const LwView *v) {
     int s = (int)v->elapsed_s;
     add(t, menu_text(UI_LW_ELAPSED), s / 60, s % 60);
-    if (v->failed || v->at.game_left_s < 0) return;
+    if (v->failed || v->at.stalled || v->at.game_left_s < 0) return;
     add_dot(t), add_wait(t, v->at.game_left_s, 3, UI_LW_GAME_SOON, UI_LW_GAME_SEC, UI_LW_GAME_MIN);
 }
 
@@ -231,15 +237,23 @@ static void paint(HDC dc, uint32_t *pixels, int w, int h) {
         Text stage = {.n = 0}, beside = {.n = 0};
         say_stage(&stage, &v->at);
         write_in(dc, ROW(254, 276), F_TEXT, INK, DT_CENTER | ONE_LINE, stage.s);
+        if (v->at.op[0]) add(&beside, "%s", v->at.op);
         if (v->at.other >= 0) {
+            if (beside.n) add_dot(&beside);
             say_beside(&beside, &v->at);
-            write_in(dc, ROW(277, 297), F_SMALL, INK_SOFT, DT_CENTER | ONE_LINE, beside.s);
+        }
+        write_in(dc, ROW(277, 297), F_SMALL, INK_SOFT, DT_CENTER | ONE_LINE, beside.s);
+        if (v->at.stalled) {
+            int idle = (int)v->at.stall_for_s;
+            Text warning = {0};
+            add(&warning, menu_text(UI_LW_STALL_MSG), stage_name(v->at.stall_stage), idle / 60, idle % 60);
+            write_in(dc, ROW(302, 324), F_TEXT, INK_FAILED, DT_CENTER | ONE_LINE, warning.s);
         }
     }
     say_time(&time, v);
-    RECT foot = ROW(BUTTON_TOP, BUTTON_TOP + BUTTON_H);
-    foot.right -= px(BUTTON_W) + px(12);
-    write_in(dc, foot, F_SMALL, INK_SOFT, DT_LEFT | ONE_LINE, time.s);
+    write_in(dc, ROW(330, 358), F_SMALL, INK_SOFT, DT_LEFT | ONE_LINE, time.s);
+    if (g.result_until)
+        write_in(dc, ROW(330, 358), F_SMALL, GOLD, DT_RIGHT | ONE_LINE, menu_text(g.result));
     SetDCBrushColor(dc, BORDER);
     FrameRect(dc, &all, GetStockObject(DC_BRUSH));
 #undef ROW
@@ -297,6 +311,8 @@ static void paint_button(const DRAWITEMSTRUCT *b) {
     RoundRect(dc, b->rcItem.left, b->rcItem.top, b->rcItem.right, b->rcItem.bottom, px(8), px(8));
     Text t = {.n = 0};
     if (b->CtlID == B_COPY) add(&t, "%s", menu_text(g.copied_until ? UI_LW_COPIED : UI_LW_COPY));
+    else if (b->CtlID == B_OPEN) add(&t, "%s", menu_text(UI_LW_OPEN_LOG));
+    else if (b->CtlID == B_SAVE) add(&t, "%s", menu_text(UI_LW_SAVE_REPORT));
     else if (g.expanded) add(&t, "%s \xe2\x96\xb4", menu_text(UI_LW_HIDE));   // U+25B4, U+25BE: up, down
     else add(&t, "%s \xe2\x96\xbe", menu_text(UI_LW_DETAILS));
     write_in(dc, b->rcItem, F_BUTTON, INK, DT_CENTER | ONE_LINE, t.s);
@@ -321,6 +337,8 @@ static void arrange(void) {
     SetWindowPos(g.hwnd, NULL, at.left, top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     int margin = px(MARGIN), button = px(BUTTON_W), buttons = w - margin - button;
     place(g.close, w - px(40), px(8), px(32), px(32), 1);
+    place(g.open, margin, px(BUTTON_TOP), button, px(BUTTON_H), 1);
+    place(g.save, margin + button + px(12), px(BUTTON_TOP), buttons - margin - button - px(24), px(BUTTON_H), 1);
     place(g.details, buttons, px(BUTTON_TOP), button, px(BUTTON_H), 1);
     place(g.log, margin, px(HEIGHT), w - 2 * margin, px(LOG_H), g.expanded);
     place(g.copy, buttons, px(HEIGHT) + px(LOG_H) + px(LOG_GAP), button, px(BUTTON_H), g.expanded);
@@ -426,6 +444,7 @@ static void tick(void) {
     double dt = seconds_since_tick();
     int ask = g.ticks++ % 2 == 0;   // the state and the log move slower than the picture
     if (g.copied_until && g.ticks >= g.copied_until) g.copied_until = 0, InvalidateRect(g.copy, NULL, FALSE);
+    if (g.ticks >= g.result_until) g.result_until = 0;
     if (ask && g.hearts.leaving < 0) lw_view(&g.view);
     hearts_share(&g.hearts, g.view.at.share, dt);
     if (g.hearts.leaving >= 0) {
@@ -492,6 +511,13 @@ static LRESULT CALLBACK panel_proc(HWND h, UINT message, WPARAM w, LPARAM l) {
         switch (LOWORD(w)) {
         case B_DETAILS: expand(!g.expanded); break;
         case B_COPY: log_copy(); break;
+        case B_OPEN:
+            if (!lw_open_log()) expand(1);
+            break;
+        case B_SAVE:
+            g.result = lw_save_diagnostic() ? UI_LW_REPORT_SAVED : UI_MENU_ACTION_FAILED;
+            g.result_until = g.ticks + 4000 / TICK_MS;
+            break;
         case B_CLOSE: PostMessageW(h, WM_CLOSE, 0, 0); break;
         }
         return 0;
@@ -503,6 +529,9 @@ static LRESULT CALLBACK panel_proc(HWND h, UINT message, WPARAM w, LPARAM l) {
         arrange();
         return 0;
     }
+    case SAY_RAISE:
+        if (!g.background && !IsIconic(h)) put_at(HWND_TOP);
+        return 0;
     case SAY_LEAVE: return leave(), 0;
     case SAY_FAIL: return fail(), 0;
     case WM_CLOSE:   // the player: the close button, Alt+F4, the taskbar
@@ -526,6 +555,8 @@ static void make_children(void) {
     g.close = child(L"BUTTON", BS_OWNERDRAW, B_CLOSE);
     g.details = child(L"BUTTON", BS_OWNERDRAW, B_DETAILS);
     g.copy = child(L"BUTTON", BS_OWNERDRAW, B_COPY);
+    g.open = child(L"BUTTON", BS_OWNERDRAW, B_OPEN);
+    g.save = child(L"BUTTON", BS_OWNERDRAW, B_SAVE);
     g.log = child(L"EDIT", WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_NOHIDESEL, LOG_VIEW);
     g.log_paper = CreateSolidBrush(PAPER_LOG);
     g.edit_proc = (WNDPROC)SetWindowLongPtrW(g.log, GWLP_WNDPROC, (LONG_PTR)log_proc);
@@ -612,6 +643,7 @@ static void say(UINT message) {
     if (h) PostMessageW(h, message, 0, 0);
 }
 
+void lw_panel_raise(void) { say(SAY_RAISE); }
 void lw_panel_leave(void) { say(SAY_LEAVE); }
 void lw_panel_fail(void) { say(SAY_FAIL); }
 void lw_panel_wait(void) { plat_event_wait(&g.gone); }

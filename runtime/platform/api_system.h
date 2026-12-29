@@ -29,6 +29,7 @@ int plat_font_path(const char *lang, char *out, size_t cap);
 
 // ---- the desktop. 1: done, or for the opens: asked for
 int plat_clipboard_set(const char *utf8);
+int plat_open_log(const char *path);                // a .log file in the desktop viewer
 int plat_open_folder(const char *path);             // in the file manager
 int plat_open_url(const char *url);                 // in the browser; https:// only
 

@@ -15,9 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BEGIN = ['open 1 buttons 3', 'asked 1 chars 38 small 1', 'details 1 1', 'clipboard 44 early line', 'details closed 1']
+BEGIN = ['open 1 buttons 5', 'asked 1 chars 38 small 1', 'details 1 1', 'clipboard 44 early line', 'details closed 1']
 ENDS = {
-    'leave': ['gone 1 taking 0', 'kept p/loading-time.txt start_ms'],
+    'leave': ['open p/logs/totk.log', 'folder p/reports', 'stalled_stage: game', 'Waiting for the first frame',
+              "startup stall detected in stage 'game'", 'gone 1 taking 0', 'kept p/loading-time.txt start_ms'],
     'burst': ['follows 1', 'reader stays 1, moved up 1', 'gone 1 taking 0'],
     'close': ['the player closed the loading window; the game exits', 'exit 0'],
     'fatal': ['failed: window 1, log open 1', 'back from lw_fatal'],
@@ -36,7 +37,7 @@ def main():
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / 'window.exe'
-        sources = [a.runtime / f for f in ('loadwin.c', 'loadwin_win.c', 'start_clock.c', 'hearts.c')]
+        sources = [a.runtime / f for f in ('loadwin.c', 'loadwin_diag.c', 'loadwin_win.c', 'start_clock.c', 'hearts.c')]
         subprocess.check_call([a.cc, '-std=gnu17', '-O1', '-Wall', '-D_WIN32_WINNT=0x0A00', '-I', str(a.runtime), '-I',
                                str(ROOT / 'runtime'), str(ROOT / 'tests/loadwin_window.c'),
                                *[str(s) for s in sources if s.exists()], '-o', str(exe), '-lgdi32', '-luser32', '-ldwmapi'])
@@ -45,6 +46,8 @@ def main():
             for end, r in zip(ENDS, runs):
                 said = r.stdout.decode('utf-8', 'replace')
                 missing = [x for x in BEGIN + ENDS[end] if x not in said]
+                if end == 'leave' and said.count('startup stall detected') != 1:
+                    missing.append('one stall log entry')
                 if r.returncode or 'still here' in said:
                     missing.append(f'a clean end (exit {r.returncode})')
                 print(f'{end}: ' + ('ok' if not missing else f'MISSING {missing}\n{said}'))

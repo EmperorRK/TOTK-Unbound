@@ -32,6 +32,7 @@ uint64_t perf_begin(void) { return 0; }
 void perf_end(int k, uint64_t t) { (void)k, (void)t; }
 uint64_t kern_now_ns(void) { return 0; }
 VkCtx *vk_ctx(void) { static VkCtx c; return &c; }
+VkCaps vk_caps;
 VkAheadGuards vk_ahead_g;
 int vk_ahead_on;
 void vk_ahead_read(uint64_t a, uint64_t n, int use, uint64_t v) { (void)a, (void)n, (void)use, (void)v; }
@@ -50,6 +51,7 @@ static int pool_there, gpu_astc, no_scratch, takes_none, cpu_only;       // the 
 typedef struct { uint8_t *gpu, *map; uint64_t size; int kept, back; } Buf;   // kept: the caller frees it; back: written for the CPU
 static Buf pool = {store, NULL, sizeof store, 1, 0}, *all[64];
 static int nall, live, batch, inlined, flushed, invalidated;
+static int layout_inline;
 static Buf *buffer(uint64_t size, int mapped, int kept) {
     Buf *b = calloc(1, sizeof *b);
     *b = (Buf){malloc(size), mapped ? malloc(size) : NULL, size, kept, 0};
@@ -164,6 +166,7 @@ void vkCmdPipelineBarrier2(VkCommandBuffer cb, const VkDependencyInfo *d) {
     CHECK(b->oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && b->newLayout == VK_IMAGE_LAYOUT_GENERAL && !i->laid);
     CHECK(b->subresourceRange.levelCount == i->pub.levels && b->subresourceRange.layerCount == i->pub.layers && b->subresourceRange.aspectMask == i->pub.aspect);
     hz_layout(b, i->lies, i->span);
+    layout_inline = !!inlined;
     i->laid = 1, trash(i), memset(i->is, 0x77, i->size);
 }
 void vkGetImageMemoryRequirements(VkDevice d, VkImage i, VkMemoryRequirements *r) { (void)d; *r = (VkMemoryRequirements){.size = ((Img *)i)->span}; }
@@ -174,8 +177,8 @@ VkCommandBuffer vk_upload_begin(void) { CHECK(!batch && !inlined); batch = 1; re
 void vk_upload_end(void) { CHECK(batch); batch = 0; }
 VkDeviceSize vk_upload_held(void) { return rnd(3) ? 0 : 1ull << 30; }
 uint64_t vk_upload_flush(int wait) { CHECK(!wait && !batch); flushes++; return 0; }
-static int recording, zeroes;
-uint32_t vk_exec_replay_pos(void) { return recording ? 5 : UINT32_MAX; }
+static int recording, zeroes, split;
+uint32_t vk_exec_replay_pos(void) { return recording && !split ? 5 : UINT32_MAX; }
 VkCommandBuffer vk_exec_inline_begin(int *again) { *again = 7; CHECK(!batch); inlined = recording; return recording ? (VkCommandBuffer)2 : VK_NULL_HANDLE; }
 void vk_exec_inline_end(int again) { CHECK(again == 7 && inlined); inlined = 0; }
 int vk_fix_zero(void) { return zeroes; }
@@ -404,20 +407,28 @@ static void starts(void) {      // a new image: from another one, or from nothin
     i = make(0, (int)rnd(5), NULL), t = tex(i);
     i->pub.bound = n || rnd(2), zeroes = (int)rnd(2);
     if (i->pub.bound) i->lies = i->t.mem;
-    i->span = i->pub.bound ? 3 * ROOM : i->size;        // over the next ones' too
+    int overlap = n && rnd(4);
+    i->span = overlap ? 3 * ROOM : i->pub.bound ? ROOM : i->size;
     for (int k = 0; k < n; k++) {
         Img *o = make(1 + k, (int)rnd(4), NULL);        // the last may lie behind it
         o->lies = o->t.mem, o->pub.bound = 1, o->laid = 1, o->span = ROOM;
         random_texels(o), memcpy(want[k], o->is, o->size), before[k] = tex(o);
     }
-    recording = i->pub.bound && !rnd(3);
-    int inside = recording;
+    // Both kinds of replay have a command buffer, but only chunks report an op position.
+    // On RADV the first use of shared memory after a split must stay in the replay too.
+    vk_caps.amd = (int)rnd(2), vk_caps.mesa = (int)rnd(2);
+    split = (int)rnd(2);
+    recording = split || (i->pub.bound && !rnd(3));
+    int inside = recording && (!split || (overlap && vk_caps.amd && vk_caps.mesa));
+    int expected = overlap && !inside ? (n < 2 ? n : 2) : 0;
     game();
     kept = vkf_start(&t, before, n);
+    CHECK(layout_inline == inside);
+    if (inside) CHECK(!nall);
     game(), done();
-    recording = 0;
-    CHECK(i->laid && (!inside || !kept) && kept <= (n < 2 ? n : 2));
-    if (!inside && !no_scratch) CHECK(kept == (n < 2 ? n : 2));
+    recording = split = 0;
+    CHECK(i->laid && kept <= expected);
+    if (!no_scratch) CHECK(kept == expected);
     if (!no_scratch && !inside) for (int k = 0; k < n; k++) CHECK(!memcmp(want[k], img[1 + k].is, img[1 + k].size));
     int zero = i->f.depth || (!i->pub.mirrored && !i->pub.bound && zeroes && i->form.image.bw == 1);
     if (!kept) for (uint64_t k = 0; k < i->size; k++) CHECK(i->is[k] == (zero ? 0 : 0x77));

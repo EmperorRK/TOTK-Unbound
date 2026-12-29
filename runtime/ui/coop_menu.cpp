@@ -16,6 +16,8 @@ extern "C" {
 #include "coop_chat.h"
 #include "coop_player.h"
 #include "coop_core.h"
+#include "coop_relay.h"
+#include "coop_session.h"
 #include "menu_palette.h"
 #include "ui_text.h"
 }
@@ -216,6 +218,35 @@ extern "C" void coop_menu_tab(float scale) {
     {
         static const UiTextId mode_names[] = {UI_MENU_COOP_MODE_OFF, UI_MENU_COOP_MODE_HOST, UI_MENU_COOP_MODE_JOIN};
         opt_choice("TOTK_COOP_MODE", UI_MENU_COOP_MODE, mode_names, 3, UI_MENU_COOP_MODE_DESC);
+    }
+    {
+        const char *broker = cfg_get("TOTK_COOP_BROKER"), *code = cfg_get("TOTK_COOP_ROOM_CODE");
+        char out[128], active[24];
+        if (opt_typed_row("TOTK_COOP_BROKER", UI_MENU_COOP_BROKER, UI_MENU_COOP_BROKER_DESC,
+                          broker && *broker ? broker : "Off", ".-:", out, sizeof out)) {
+            cfg_set("TOTK_COOP_BROKER", out);
+            opt_save_soon();
+        }
+        if (opt_typed_row("TOTK_COOP_ROOM_CODE", UI_MENU_COOP_ROOM_CODE, UI_MENU_COOP_ROOM_CODE_DESC,
+                          code && *code ? code : "None", " -", out, sizeof out)) {
+            cfg_set("TOTK_COOP_ROOM_CODE", out);
+            opt_save_soon();
+        }
+        if (relay_room_code(active, sizeof active))
+            opt_text_row("##coop_active_code", "Active room code", active, nullptr,
+                         "Share this code and the broker address with friends. If the requested code was taken, this one is different.", false);
+        else if (broker && *broker && coop_role() == 1)
+            opt_text_row("##coop_active_code", "Active room code", "Unavailable", nullptr,
+                         "Check the broker address and local-only setting. Registration retries automatically while hosting.", false);
+        if (code && *code && opt_button("##coop_clear_code", UI_MENU_COOP_CLEAR_CODE, UI_MENU_COOP_CLEAR_CODE_DESC)) {
+            cfg_set("TOTK_COOP_ROOM_CODE", "");
+            opt_save_soon();
+        }
+        if (broker && *broker && opt_button("##coop_clear_broker", UI_MENU_COOP_CLEAR_BROKER, UI_MENU_COOP_CLEAR_BROKER_DESC)) {
+            cfg_set("TOTK_COOP_BROKER", "");
+            cfg_set("TOTK_COOP_ROOM_CODE", "");
+            opt_save_soon();
+        }
     }
     {
         const char *host = cfg_get("TOTK_COOP_HOST");
