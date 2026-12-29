@@ -12,6 +12,10 @@ extern "C" {
 // 1 while a benchmark recording is in progress (any thread).
 int bench_is_active(void);
 
+// 1 while a benchmark is active and the player enabled spoiler-free hiding or muting (any thread).
+int bench_should_hide(void);
+int bench_should_mute(void);
+
 // Start a new benchmark run (default 60 s, or TOTK_BENCH_SECONDS for testing), or cancel an active run.
 // Safe to call from the window thread (Ctrl+F11) or the present thread (F1 menu).
 void bench_toggle(void);

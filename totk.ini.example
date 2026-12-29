@@ -32,6 +32,10 @@
 # start over until stopped. The flight itself starts from the menu.
 # bench_flight = all
 # bench_loop = 0
+# Spoiler-free benchmark mode: bench_hide covers the window with a plain progress screen during
+# a benchmark; bench_mute silences game audio during a benchmark. Both off by default.
+# bench_hide = 0
+# bench_mute = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -1014,6 +1018,10 @@
 # kept. Needs an install made by the setup (its build-kit folder). The General tab of the settings menu (F1) switches
 # it and has Check for updates and Install now. 0: nothing is checked unless you press Check for updates.
 # auto_update = 0
+# Update channel: stable (tagged releases, default) or nightly (includes pre-releases).
+# update_channel = stable
+# Quake-style in-game developer console toggled with ` (backtick). Off by default; also enabled by -dev.
+# dev_console = 0
 
 [audio]
 # none mixes without opening an audio device.

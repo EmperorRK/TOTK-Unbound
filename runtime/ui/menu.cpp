@@ -43,6 +43,7 @@
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
 #include "ui/binds_page.h"
+#include "ui/dev_console_ui.h"
 #include "ui/armor_screen.h"
 #include "ui/item_screen.h"
 #include "ui/color_picker.h"
@@ -5196,6 +5197,26 @@ static bool mods_overlay_live(void) {
     return !g_mods_overlay_done && cfg_bool("TOTK_MODS_OVERLAY");
 }
 
+static void bench_hide_overlay_draw(const MenuTarget *t, float scale) {
+    if (!bench_should_hide()) return;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    const float w = (float)t->width, h = (float)t->height;
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), IM_COL32(12, 14, 18, 255));
+    const float bar_w = w * 0.42f, bar_h = 14.0f * scale;
+    const float cx = w * 0.5f, cy = h * 0.5f;
+    const float x0 = cx - bar_w * 0.5f, y0 = cy;
+    float prog = (float)bench_progress();
+    if (prog < 0.0f) prog = 0.0f;
+    if (prog > 1.0f) prog = 1.0f;
+    dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + bar_w, y0 + bar_h), IM_COL32(45, 50, 62, 255), 6.0f * scale);
+    dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + bar_w * prog, y0 + bar_h), IM_COL32(78, 161, 255, 255), 6.0f * scale);
+    char label[128];
+    snprintf(label, sizeof label, "Benchmark running (spoiler-free)  %.0f / %.0f s  —  Ctrl+F11 to cancel",
+             bench_elapsed_s(), bench_target_s());
+    ImVec2 ts = ImGui::CalcTextSize(label);
+    dl->AddText(ImVec2(cx - ts.x * 0.5f, y0 - ts.y - 12.0f * scale), IM_COL32(230, 235, 245, 255), label);
+}
+
 static void mods_overlay_draw(const MenuTarget *t, float scale) {
     if (menu_is_open() || !mods_overlay_live()) return;
     int64_t world = frame_step_world_us();
@@ -5891,6 +5912,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
+    bench_hide_overlay_draw(t, scale);
+    dev_console_ui_draw(t->width, t->height, scale);
     toast_draw(t, scale);
     m1_durability_draw(t, scale);
     const bool looking = inv_look_open();   // no hints of the hidden panels over Look mode's picture

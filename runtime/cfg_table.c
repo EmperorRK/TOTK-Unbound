@@ -141,6 +141,8 @@ const CfgMeta cfg_rows[] = {
     {"BG_FPS", "0", "0|10|15|20|30", LIVE, "frame rate"},   // frame_rate.c frame_bg_period_ns
     {"BENCH_FLIGHT", "all", "all|kakariko|lookout-landing|faron-forest", LIVE, "frame rate"},   // bench_flight.c, with the one below
     {"BENCH_LOOP", "0", "0|1", LIVE, "frame rate"},
+    {"BENCH_HIDE", "0", "0|1", LIVE, "frame rate"},   // bench.c: spoiler-free dark progress screen during a benchmark
+    {"BENCH_MUTE", "0", "0|1", LIVE, "frame rate"},   // bench.c, snd_volume.c: mute audio during a benchmark
     {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},   // fps_scene.c, with the one below
     {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},
     // ---- sound, controls, menu
@@ -347,6 +349,8 @@ const CfgMeta cfg_rows[] = {
     // In-game updates (update.c): off by default, as it downloads from GitHub and rebuilds the game; a start reads it.
     // The General tab switches it, and switching it on starts a download at once.
     {"AUTO_UPDATE", "0", "0|1", LIVE, "updates"},
+    {"UPDATE_CHANNEL", "stable", "stable|nightly", LIVE, "updates"},   // installer/updatecheck.py, selfupdate.py
+    {"DEV_CONSOLE", "0", "0|1", LIVE, "debug"},   // dev_console.c: Quake-style developer console toggled with `
     // loadwin.c: 1 is a console window in place of the loading window
     {"CONSOLE", "0", "0|1", RESTART, "diagnostics"},
     // ---- threads and waiting
