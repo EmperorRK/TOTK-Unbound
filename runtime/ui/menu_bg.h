@@ -28,5 +28,5 @@ unsigned char *menu_image_shrink(const unsigned char *rgba, int w, int h, int to
 // The textures of the views over the inventory (armor_screen.cpp, item_screen.cpp, game_art.cpp,
 // armor_effects_ui.cpp, outfits_page.cpp): uploaded when changed, and again after
 // the Vulkan backend restarts.
-enum MenuTextureId { MENU_TEX_ARMOR, MENU_TEX_ITEMS, MENU_TEX_ART, MENU_TEX_EFFECTS, MENU_TEX_OUTFITS, MENU_TEX_COUNT };
+enum MenuTextureId { MENU_TEX_ARMOR, MENU_TEX_ITEMS, MENU_TEX_ART, MENU_TEX_EFFECTS, MENU_TEX_OUTFITS, MENU_TEX_ZGW_POSES, MENU_TEX_COUNT };
 VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed);

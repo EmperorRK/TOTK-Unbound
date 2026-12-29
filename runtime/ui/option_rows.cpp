@@ -347,8 +347,10 @@ void opt_long_desc_next(const char *text) {
     g_ui.long_desc_pending = (text && *text) ? text : nullptr;
 }
 
+bool pose_favorites_drawer_open(void);
+void pose_favorites_drawer(float anchor, float scale);
 bool opt_list_open(void) {
-    return g_ui.drawer.open || g_ui.drawer.close_frame == ImGui::GetFrameCount();
+    return g_ui.drawer.open || g_ui.drawer.close_frame == ImGui::GetFrameCount() || pose_favorites_drawer_open();
 }
 
 bool opt_entry_active(void) {
@@ -1441,6 +1443,10 @@ void opt_host_desc(ImVec2 size) {
 }
 
 void opt_host_choices(void) {
+    if (pose_favorites_drawer_open()) {
+        pose_favorites_drawer(g_host.pop_at.x, g_ui.scale);
+        return;
+    }
     DrawerState &d = g_ui.drawer;
     if (!d.open) return;
     if (g_host.pop_new) {
