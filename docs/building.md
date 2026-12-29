@@ -224,6 +224,12 @@ well: the shadow copies are chosen for the measured cost above, not for a missin
 The Deck's GPU (Van Gogh) has no native ASTC, so its textures go through the compute decoder (`runtime/vk_astc.c`,
 `TOTK_ASTC`) as on desktop AMD GPUs without it; frame times measured there include it.
 
+### Linux ARM64 (experimental)
+
+`tools/make_release_linux.py --arch aarch64` scaffolds the `aarch64-linux-gnu` target triple, NEON `astcenc`, and
+`ARCH=aarch64` AppImage packaging alongside the default `x86_64` release. Native ARM64 runtime execution requires an
+ARM64 Linux host (or sysroot) with Linux 6.7+, Vulkan 1.3, and SDL3, and is currently unverified on hardware.
+
 ## Checks
 
 Before a commit:

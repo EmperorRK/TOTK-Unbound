@@ -193,6 +193,27 @@
           h('ul', { class: 'bench-steps' }, invalid.map(x => h('li', null, h('span', { class: 'mono' }, x.id), ': ', (x.errors || []).join('; ')))));
       }
 
+      function drawHistogram(run, comp) {
+        const hist = run.histogram || [];
+        if (!hist.length) return null;
+        const baseHist = (comp && comp.baseline_histogram) || [];
+        const baseMap = Object.fromEntries(baseHist.map(b => [b.bucket, b]));
+        const maxPct = Math.max(1, ...hist.map(b => b.pct), ...baseHist.map(b => b.pct));
+        return h('div', { class: 'bench-hist' },
+          h('h4', null, 'Frame-time distribution (ms)'),
+          h('div', { class: 'bench-hist-rows' }, hist.map(b => {
+            const base = baseMap[b.bucket];
+            const barW = Math.min(100, (b.pct / maxPct) * 100).toFixed(1);
+            const baseW = base ? Math.min(100, (base.pct / maxPct) * 100).toFixed(1) : null;
+            return h('div', { class: 'bench-hist-row', style: 'display:grid;grid-template-columns:5.5em 1fr 7em;gap:0.6em;align-items:center;margin:0.25em 0;' },
+              h('span', { class: 'mono dim' }, b.bucket),
+              h('div', { style: 'background:rgba(128,128,128,0.18);border-radius:3px;height:12px;position:relative;overflow:hidden;' },
+                baseW !== null ? h('div', { style: `position:absolute;top:0;left:0;height:50%;width:${baseW}%;background:rgba(160,160,180,0.65);`, title: `Baseline: ${base.pct}%` }) : null,
+                h('div', { style: `position:absolute;bottom:0;left:0;height:${baseW !== null ? '50%' : '100%'};width:${barW}%;background:var(--accent,#4ea1ff);`, title: `Selected: ${b.pct}%` })),
+              h('span', { class: 'num-cell dim' }, `${b.pct.toFixed(1)}% (${fmtInt(b.count)})`));
+          })));
+      }
+
       function drawRunOverview(run, comp) {
         const m = run.metrics;
         const f = run.fields;
@@ -261,6 +282,7 @@
             h('b', { class: deltaClass(comp.deltas.avg_fps) }, fmtDelta(comp.deltas.avg_fps, 'FPS')),
             ' vs. ', fmtWhen(comp.baseline_timestamp_utc), ' · ', comp.match_reason) : null,
           h('div', { class: 'stat-grid' }, tiles),
+          drawHistogram(run, comp),
           h('div', { class: 'bench-flags' }, fgLine, wuLine, locLine),
           h('details', { class: 'bench-specs' },
             h('summary', null, 'Hardware & settings'),

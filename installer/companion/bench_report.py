@@ -24,13 +24,14 @@ REQUIRED_KEYS = (
     "shader_warmup",
 )
 
-FLOAT_KEYS = ("duration_s", "avg_fps", "shown_fps", "low_1_fps", "low_01_fps", "avg_frame_ms", "max_frame_ms",
-              "spike_threshold_ms", "shader_wait_ms", "ram_gb")
+FLOAT_KEYS = ("duration_s", "avg_fps", "shown_fps", "low_1_fps", "low_01_fps", "avg_frame_ms", "p50_frame_ms",
+              "p95_frame_ms", "p99_frame_ms", "max_frame_ms", "spike_threshold_ms", "shader_wait_ms", "ram_gb")
 INT_KEYS = ("report_format", "game_frames", "generated_frames", "spikes", "peak_vram_mb", "vram_total_mb",
             "shaders_translated", "route_version")
 # Ignore anything outside the recorder's schema, including notes in a pasted issue.
 KNOWN_KEYS = frozenset(REQUIRED_KEYS + FLOAT_KEYS + INT_KEYS + (
     "timestamp_utc", "os", "driver", "upscaler", "fps_cap", "vsync", "vram_source", "scene", "route",
+    "frametime_hist_ms",
 ))
 LOOKOUT = "Lookout Landing (standard 60 s standing spot)"
 OTHER = "Other scene (nonstandard)"

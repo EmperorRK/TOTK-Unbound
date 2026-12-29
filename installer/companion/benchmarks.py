@@ -51,6 +51,26 @@ def _scene_status(fields):
     return 'other'
 
 
+def parse_histogram(raw: str | None) -> list[dict]:
+    """Parse frametime_hist_ms ('<8:10,8-12:50,...') into [{bucket, count, pct}]."""
+    if not raw or raw == 'unavailable':
+        return []
+    pairs: list[tuple[str, int]] = []
+    for part in raw.split(','):
+        if ':' not in part:
+            continue
+        label, count_s = part.split(':', 1)
+        label = label.strip()
+        try:
+            count = int(count_s.strip())
+        except ValueError:
+            continue
+        if label and count >= 0:
+            pairs.append((label, count))
+    total = sum(c for _, c in pairs) or 1
+    return [{'bucket': label, 'count': count, 'pct': round(count * 100.0 / total, 2)} for label, count in pairs]
+
+
 def _run(report):
     f = report.fields
     metrics = {}
@@ -59,6 +79,7 @@ def _run(report):
         convert = float if key in bench_report.FLOAT_KEYS else int
         metrics[key] = None if value == 'unavailable' else convert(value)
     metrics['vram_source'] = f.get('vram_source', 'unavailable')
+    histogram = parse_histogram(f.get('frametime_hist_ms'))
     scene = _scene_status(f)
     return {
         'id': report.source,
@@ -67,6 +88,7 @@ def _run(report):
         'game_version': f['game_version'],
         'fields': f,
         'metrics': metrics,
+        'histogram': histogram,
         'flags': {
             'standard': report.standard and scene == 'lookout_landing',
             'frame_gen_on': f['frame_gen'].lower() != 'off',
@@ -212,6 +234,7 @@ def compare_runs(run: dict, baseline: dict | None, match_reason: str = '') -> di
         'baseline_timestamp_utc': baseline['timestamp_utc'],
         'baseline_build_label': baseline['build_label'],
         'baseline_game_version': baseline['game_version'],
+        'baseline_histogram': baseline.get('histogram') or [],
         'match_reason': match_reason or 'Selected baseline run',
         'deltas': deltas,
         'changes': changes,

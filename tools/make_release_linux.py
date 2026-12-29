@@ -108,6 +108,29 @@ ASTCENC_BUILDS = {
     ),
 }
 
+ASTCENC_BUILDS_ARM64 = {
+    'neon': (
+        ['-DASTCENC_SSE=0', '-DASTCENC_AVX=0', '-DASTCENC_POPCNT=0', '-DASTCENC_F16C=0', '-DASTCENC_X86_GATHERS=0',
+         '-DASTCENC_NEON=1', '-DASTCENC_SVE=0'],
+        ['-march=armv8-a+simd'],
+    ),
+}
+
+ARCH_CONFIG = {
+    'x86_64': {
+        'triple': 'x86_64-linux-gnu',
+        'appimage_arch': 'x86_64',
+        'llvm_tag': f'LLVM-{LLVM_VERSION}-Linux-X64',
+        'astcenc': ASTCENC_BUILDS,
+    },
+    'aarch64': {
+        'triple': 'aarch64-linux-gnu',
+        'appimage_arch': 'aarch64',
+        'llvm_tag': f'LLVM-{LLVM_VERSION}-Linux-ARM64',
+        'astcenc': ASTCENC_BUILDS_ARM64,
+    },
+}
+
 PYTHON_EXCLUDE = (
     'test', 'idlelib', 'turtledemo', '__pycache__', '*.a', '_dbm.*.so',
     'tkinter', '_tkinter*.so', 'tcl9.0', 'tk9.0', 'libtcl*', 'libtk*',
@@ -136,9 +159,10 @@ def package(out, sysroot=None):
                    python_env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
 
 
-def for_sysroot(sysroot):
+def for_sysroot(sysroot, arch='x86_64'):
     """clang's arguments to compile for the systems the release is for, whatever this one is."""
-    return ['--target=x86_64-linux-gnu', f'--sysroot={sysroot}']
+    triple = ARCH_CONFIG[arch]['triple']
+    return [f'--target={triple}', f'--sysroot={sysroot}']
 
 
 def strip_programs(folder, strip):
@@ -380,13 +404,13 @@ def build_entry(out):
     (out / '.DirIcon').symlink_to('totk-setup.png')
 
 
-def write_appimage(out, path):
+def write_appimage(out, path, arch='x86_64'):
     """APPIMAGE_EXTRACT_AND_RUN: the packer is an AppImage too, and starts without FUSE that way."""
     packer = DOWNLOADS.fetch('appimagetool')
     packer.chmod(0o755)
     path.parent.mkdir(parents=True, exist_ok=True)
     run([packer, '--no-appstream', '--runtime-file', DOWNLOADS.fetch('appimage-runtime'), out, path],
-        env={**os.environ, 'ARCH': 'x86_64', 'APPIMAGE_EXTRACT_AND_RUN': '1'})
+        env={**os.environ, 'ARCH': ARCH_CONFIG[arch]['appimage_arch'], 'APPIMAGE_EXTRACT_AND_RUN': '1'})
     print(f'{path}: {mib(path.stat().st_size)}')
 
 
@@ -442,8 +466,12 @@ def main(argv=None):
     parser.add_argument('--no-pgo', action='store_true', help='omit PGO profiles')
     parser.add_argument('--prove', action='store_true', help='compile and probe an existing release folder')
     parser.add_argument('--cpu', choices=('v2', 'v3'), default='v3', help='CPU target for --prove')
+    parser.add_argument('--arch', choices=('x86_64', 'aarch64'), default='x86_64',
+                        help='target Linux architecture (default x86_64; aarch64 requires an arm64 Linux host/sysroot)')
     a = parser.parse_args(argv)
     out = a.out.resolve()
+    if a.arch == 'aarch64' and os.uname().machine not in ('aarch64', 'arm64') if hasattr(os, 'uname') else False:
+        print('note: --arch aarch64 cross-packaging uses target triple aarch64-linux-gnu and NEON astcenc', flush=True)
     if a.prove:
         package(out).prove(CHECK / 'game', a.cpu)
         return 0
@@ -474,7 +502,7 @@ def main(argv=None):
     release.check_setup()
     release.print_sizes()
     if a.appimage:
-        write_appimage(out, a.appimage.resolve())
+        write_appimage(out, a.appimage.resolve(), arch=a.arch)
     return 0
 
 
