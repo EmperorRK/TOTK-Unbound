@@ -890,6 +890,7 @@ static _Atomic uint64_t cam_at, hook_at;   // when our camera last moved Link's,
 // is slow, so that is only done after Plus and while the camera runs; the screen it finds is then asked directly. Other
 // menus may use the same layout: the inventory is the one that came with Plus or that has Link's camera.
 static _Atomic int tab_open, item_tab = -1;   // item_tab: ITEM_*, the open tab with a screen of ours
+static _Atomic int current_tab = -1, wanted_tab = -1;   // 0..8 (Armor..System): current tab, and click-requested target
 static _Atomic int screen_wanted = 1, screen_back;   // R3: ours or the game's own grid; B goes a step back in our screen
 static _Atomic unsigned openings, polls, leaving_polls;
 static _Atomic uint64_t leaving_until;
@@ -919,6 +920,8 @@ static void watch_tab(uint64_t buttons) {
     const int valid_tab = is_ptr(g) && read_guest(g + G_TAB, &tab, 4) && read_guest(g + G_CURSOR, &cursor, 4) && tab >= TAB_ARMOR && tab <= TAB_SYSTEM;
     const int known = valid_tab && (was_known || cursor >= 0 || tab == TAB_SYSTEM);
     was_known = known;
+    atomic_store(&current_tab, known ? tab : -1);
+    if (!known) atomic_store(&wanted_tab, -1);
     const int active = known && tab == TAB_ARMOR;
     int items = known && tab >= TAB_BOWS && tab <= TAB_SYSTEM && cfg_bool("TOTK_ARMOR_BROWSER") ? tab - TAB_BOWS : -1;
     if (active) {
@@ -971,6 +974,9 @@ int inv_items_drawn(void) { return inv_items_tab() >= 0 && stays() && (inv_items
 static _Atomic int naming;
 void inv_armor_typing(int on) { atomic_store(&naming, on); }
 void inv_armor_back(int wanted) { atomic_store(&screen_back, wanted); }
+void inv_armor_tab_want(int tab) {
+    atomic_store(&wanted_tab, tab >= TAB_ARMOR && tab <= TAB_SYSTEM ? tab : -1);
+}
 
 // The input poll owns edits and queues the presses. The renderer takes them once per frame.
 static PlatMutex search_lock = PLAT_MUTEX_INIT;
@@ -1333,9 +1339,42 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     }
     if (!open) return;
     if (popup) {   // the game's window has the pad
+        atomic_store(&wanted_tab, -1);
         inv_item_search_end();
         if (inv_items_pressing()) *buttons |= BIT(B_A);
         return;
+    }
+    // Step L or R until the game reaches a clicked tab icon. Any manual input, popup, or stall cancels it.
+    static int tab_last_cur = -1, tab_pressing = 0;
+    static uint64_t tab_step_ns = 0, tab_press_ns = 0;
+    const int want_tab = atomic_load(&wanted_tab);
+    uint64_t tab_pulse = 0;
+    if (want_tab >= 0) {
+        const int cur_tab = atomic_load(&current_tab);
+        const uint64_t now = plat_now_ns();
+        if (press || cur_tab < 0 || cur_tab == want_tab) {
+            atomic_store(&wanted_tab, -1);
+            tab_last_cur = -1, tab_pressing = 0, tab_step_ns = 0;
+        } else {
+            const int right_steps = (want_tab - cur_tab + 9) % 9, left_steps = (cur_tab - want_tab + 9) % 9;
+            const uint64_t dir_bit = right_steps <= left_steps ? BIT(B_R) : BIT(B_L);
+            if (cur_tab != tab_last_cur) {
+                const int first = tab_last_cur < 0;
+                tab_last_cur = cur_tab, tab_step_ns = now;
+                if (first) tab_pressing = 1, tab_press_ns = now, tab_pulse = dir_bit;
+                else tab_pressing = 0;   // release cleanly before the next step
+            } else if (now - tab_step_ns > 400000000ull) {
+                atomic_store(&wanted_tab, -1);
+                tab_last_cur = -1, tab_pressing = 0, tab_step_ns = 0;
+            } else if (tab_pressing) {
+                if (now - tab_press_ns < 55000000ull) tab_pulse = dir_bit;
+                else tab_pressing = 0, tab_press_ns = now;
+            } else if (now - tab_press_ns >= 35000000ull) {
+                tab_pressing = 1, tab_press_ns = now, tab_pulse = dir_bit;
+            }
+        }
+    } else {
+        tab_last_cur = -1, tab_pressing = 0, tab_step_ns = 0;
     }
     if (items && (press & BIT(B_B))) {
         if (!inv_armor_close()) return;
@@ -1350,10 +1389,12 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     }
     if (items && inv_items_tab() == ITEM_SYSTEM) {   // its buttons take the pad as they are
         if (inv_items_pressing()) *buttons |= BIT(B_A);
+        *buttons |= tab_pulse;
         return;
     }
     if (items) {
         items_input(buttons, raw, press, &held);
+        *buttons |= tab_pulse;
         inv_look_turn(right[0]);
         stick[0] = stick[1] = right[0] = right[1] = 0;
         return;
@@ -1374,6 +1415,7 @@ void inv_armor_input(uint64_t *buttons, int32_t stick[2], int32_t right[2]) {
     screen_poses(raw);
     held |= raw & ~to_game;
     *buttons &= to_game & ~held;
+    *buttons |= tab_pulse;
     inv_look_turn(right[0]);
     stick[0] = stick[1] = right[0] = right[1] = 0;
 }
