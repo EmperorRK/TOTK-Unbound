@@ -17,6 +17,10 @@
 #include "ui/menu.h"
 #include "vk.h"
 
+void lw_game_window(void) {}
+void lw_sdl_tick(void) {}
+int lw_sdl_event(const SDL_Event *e) { (void)e; return 0; }
+
 #define WIN ((SDL_Window *)(uintptr_t)0x77)
 #define CHECK(c, ...) do { if (!(c)) { printf("step %d, line %d: ", step, __LINE__); printf(__VA_ARGS__); printf("\n"); exit(1); } } while (0)
 

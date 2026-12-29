@@ -19,6 +19,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods_list.h"
+#include "loadwin.h"
 #include "platform/platform.h"
 #include "texpacks.h"
 
@@ -232,9 +233,8 @@ static int by_place(const void *a, const void *b) {
     return x->start_place != y->start_place ? (x->start_place < y->start_place ? -1 : 1) : strcmp(x->name, y->name);
 }
 
-void mods_scan(void) {
-    if (read_already) return;
-    read_already = 1;
+static void scan_folder(void) {
+    lw_op(LW_MODS, "Reading mod folders");
     if (!find_folder(folder, sizeof folder)) return;
     if (!plat_dir_exists(folder)) {
         rt_log("mods: no folder %s", folder);
@@ -251,7 +251,9 @@ void mods_scan(void) {
         ModInfo *m = &mod_list.at[i];
         m->start_place = i, m->start_enabled = m->enabled, m->start_no_code = m->no_code;
     }
+    lw_op(LW_MODS, "Checking archive and folder conflicts");
     mods_merge_resolve();
+    lw_op(LW_MODS, "Inspecting patches and texture packs");
     mods_patches_find();
     int zgw = ZGW_NO_ROW;
     for (ModInfo *m = mod_list.at; m < mod_list.at + mod_list.n; m++) {
@@ -264,6 +266,14 @@ void mods_scan(void) {
     }
     rt_log("mods: %d folders in %s", mod_list.n, folder);
     zgw_at_start = zgw;
+}
+
+void mods_scan(void) {
+    if (read_already) return;
+    read_already = 1;
+    lw_begin(LW_MODS);
+    scan_folder();
+    lw_end(LW_MODS);
 }
 
 void mods_rescan(void) {

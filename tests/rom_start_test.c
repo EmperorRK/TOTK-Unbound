@@ -65,6 +65,9 @@ int mod_heaps_restbl_learned(void (*raise)(const char *, int, void *), void *ctx
     if (value_of("learned")) raise("Font/F.bfarc", 3, ctx), raise("no/entry", 3, ctx);
     return 0;
 }
+void lw_begin(int s) { (void)s; }
+void lw_end(int s) { (void)s; }
+void lw_op(int s, const char *detail) { (void)s, (void)detail; }
 void lw_count(int s, uint64_t n, uint64_t (*d)(void *), void *c) { (void)s, (void)n, (void)d, (void)c; }
 void lw_count_end(int s) { (void)s; }
 

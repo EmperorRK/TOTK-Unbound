@@ -133,7 +133,7 @@ const pages = {
     const stop = button('', stopping ? 'stopping' : 'stop', () => { stopping = true; draw(); act('stop'); });
     stop.disabled = stopping;
     return [head(...(view.rebuild ? rebuildWords[view.rebuild]() : [say('work_head'), say('work_text')]), [stop, logButton()]),
-      el('dl', 'steps', ...view.parts.map(part)), logBox()];
+      view.rebuild ? rebuildStatus() : null, el('dl', 'steps', ...view.parts.map(part)), logBox()];
   },
 
   bad: () => {
@@ -163,6 +163,32 @@ const pages = {
       ...view.warnings.map(w => row('part_' + w.name, (text['bad_' + w.reason] || text.bad_unexpected)[0], button('link', 'again', () => act('install'), 'part_' + w.name), 'warn')))],
 };
 
+function saveStall() {
+  // Whitelist timing and progress fields. The complete setup state includes local paths.
+  const report = { elapsed_s: view.elapsed, stalled: view.stalled, game: view.version,
+    parts: view.parts.map(({ name, state, now, all, unit }) => ({ name, state, now, all, unit })) };
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+  link.download = 'totk-rebuild-stall.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function rebuildStatus() {
+  const box = el('div', 'act', el('span', 'elapsed'), el('span', 'warn'), button('', 'save_stall', saveStall));
+  box.id = 'startup';
+  updateStatus(box);
+  return box;
+}
+
+function updateStatus(box) {
+  const seconds = view.elapsed;
+  box.querySelector('.elapsed').textContent = say('elapsed') + ' ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  box.querySelector('.warn').textContent = view.stalled.length
+    ? say('stalled') + ' ' + view.stalled.map(name => say('part_' + name)).join(', ') : '';
+  box.querySelector('button').hidden = !view.stalled.length;
+}
+
 function part(p) {
   let words = say(p.state), share = null;
   if (p.state === 'working' && p.all) {
@@ -170,7 +196,8 @@ function part(p) {
     words = say('of', { now: size(p.now), all: size(p.all), unit: say('unit_' + p.unit) });
     share = 100 * p.now / p.all;
   }
-  const line = el('div', p.state, el('dt', '', say('part_' + p.name)), el('dd', '', words));
+  const count = p.name === 'mods' && share !== null ? ' (' + p.now + '/' + p.all + ')' : '';
+  const line = el('div', p.state, el('dt', '', say('part_' + p.name) + count), el('dd', '', words));
   if (share !== null) {
     const bar = el('div', 'bar'), fill = el('i');
     bar.setAttribute('role', 'progressbar');
@@ -214,8 +241,10 @@ function show(next) {
   if (view.page === 'left') { events.close(); draw(); window.close(); return; }
   const steps = view.page === 'work' && drawn === 'work' && page.querySelector('.steps');
   // Progress comes several times a second: only the list changes, or a click on Stop could fall between two buttons
-  if (steps) steps.replaceChildren(...view.parts.map(part));
-  else draw();
+  if (steps) {
+    steps.replaceChildren(...view.parts.map(part));
+    if (view.rebuild) updateStatus(document.getElementById('startup'));
+  } else draw();
 }
 
 function listen() {

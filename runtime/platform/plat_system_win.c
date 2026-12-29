@@ -144,6 +144,10 @@ static int open_apart(const char *what) {
     free(w);
     return 0;
 }
+int plat_open_log(const char *path) {
+    size_t n = strlen(path);
+    return n > 4 && !strcmp(path + n - 4, ".log") && plat_file_exists(path) && open_apart(path);
+}
 int plat_open_folder(const char *path) { return plat_dir_exists(path) && open_apart(path); }
 int plat_open_url(const char *url) { return !strncmp(url, "https://", 8) && open_apart(url); }   // the shell would also start a program named here
 
