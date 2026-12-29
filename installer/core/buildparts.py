@@ -41,12 +41,93 @@ def digest(*paths):
     return total.hexdigest()
 
 
+def _cpu_level_from_cpuid(cpuid, os_avx):
+    """Classify an x86-64 CPU from CPUID leaves and OS AVX state support."""
+    max_leaf = cpuid(0, 0)[0]
+    if max_leaf < 1:
+        return None
+    _, _, ecx1, _ = cpuid(1, 0)
+    # x86-64-v2: SSE3 (0), SSSE3 (9), CMPXCHG16B (13), SSE4.1 (19), SSE4.2 (20), POPCNT (23)
+    v2_ecx1 = (1 << 0) | (1 << 9) | (1 << 13) | (1 << 19) | (1 << 20) | (1 << 23)
+    if (ecx1 & v2_ecx1) != v2_ecx1:
+        return None
+    # x86-64-v3: FMA (12), MOVBE (22), OSXSAVE (27), AVX (28), F16C (29) in leaf 1 ECX,
+    # BMI1 (3), AVX2 (5), BMI2 (8) in leaf 7 subleaf 0 EBX, and LZCNT/ABM (5) in leaf 0x80000001 ECX.
+    v3_ecx1 = (1 << 12) | (1 << 22) | (1 << 27) | (1 << 28) | (1 << 29)
+    v3_ebx7 = (1 << 3) | (1 << 5) | (1 << 8)
+    if os_avx and (ecx1 & v3_ecx1) == v3_ecx1 and max_leaf >= 7:
+        _, ebx7, _, _ = cpuid(7, 0)
+        max_ext = cpuid(0x80000000, 0)[0]
+        ecx_ext = cpuid(0x80000001, 0)[2] if max_ext >= 0x80000001 else 0
+        if (ebx7 & v3_ebx7) == v3_ebx7 and (ecx_ext & (1 << 5)):
+            return 'v3'
+    return 'v2'
+
+
+def _windows_cpuid_level():
+    """Fallback CPUID probe for Windows builds before 10 2004 (19041), where PF_SSE4_2 / PF_AVX2 are unknown."""
+    import ctypes
+    import platform
+    if ctypes.sizeof(ctypes.c_void_p) != 8 or platform.machine().lower() not in ('amd64', 'x86_64'):
+        return None
+    # Windows x64 ABI: void cpuid(uint32_t leaf [ecx], uint32_t subleaf [edx], uint32_t out[4] [r8])
+    # push rbx; mov eax, ecx; mov ecx, edx; cpuid;
+    # mov [r8], eax; mov [r8+4], ebx; mov [r8+8], ecx; mov [r8+12], edx; pop rbx; ret
+    code = (
+        b'\x53'
+        b'\x89\xc8'
+        b'\x89\xd1'
+        b'\x0f\xa2'
+        b'\x41\x89\x00'
+        b'\x41\x89\x58\x04'
+        b'\x41\x89\x48\x08'
+        b'\x41\x89\x50\x0c'
+        b'\x5b'
+        b'\xc3'
+    )
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.VirtualAlloc.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32)
+    kernel32.VirtualAlloc.restype = ctypes.c_void_p
+    kernel32.VirtualProtect.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))
+    kernel32.VirtualProtect.restype = ctypes.c_int
+    kernel32.VirtualFree.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32)
+    kernel32.VirtualFree.restype = ctypes.c_int
+    addr = kernel32.VirtualAlloc(None, len(code), 0x3000, 0x04)      # MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
+    if not addr:
+        return None
+    try:
+        ctypes.memmove(addr, code, len(code))
+        old = ctypes.c_uint32()
+        if not kernel32.VirtualProtect(addr, len(code), 0x20, ctypes.byref(old)):   # PAGE_EXECUTE_READ
+            return None
+        raw_cpuid = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))(addr)
+
+        def cpuid(leaf, subleaf=0):
+            regs = (ctypes.c_uint32 * 4)()
+            raw_cpuid(leaf, subleaf, regs)
+            return regs[0], regs[1], regs[2], regs[3]
+
+        os_avx = False
+        get_xstate = getattr(kernel32, 'GetEnabledXStateFeatures', None)
+        if get_xstate is not None:
+            get_xstate.argtypes = ()
+            get_xstate.restype = ctypes.c_uint64
+            os_avx = (get_xstate() & 0x6) == 0x6                   # XSTATE_MASK_LEGACY_SSE | XSTATE_MASK_AVX
+        return _cpu_level_from_cpuid(cpuid, os_avx)
+    finally:
+        kernel32.VirtualFree(addr, 0, 0x8000)                      # MEM_RELEASE
+
+
 def cpu_level():
     """v3 with AVX2, v2 with SSE4.2, None below: the game cannot run there."""
     if WINDOWS:
         import ctypes
         has = ctypes.windll.kernel32.IsProcessorFeaturePresent
-        return 'v3' if has(40) else 'v2' if has(38) else None      # PF_AVX2, PF_SSE4_2
+        if has(40):                                                # PF_AVX2_INSTRUCTIONS_AVAILABLE (Win10 2004+)
+            return 'v3'
+        if has(38):                                                # PF_SSE4_2_INSTRUCTIONS_AVAILABLE (Win10 2004+)
+            return 'v2'
+        return _windows_cpuid_level()
     try:
         flags = set(re.search(r'^flags\s*:(.*)$', Path('/proc/cpuinfo').read_text(), re.M)[1].split())
     except (OSError, TypeError):
