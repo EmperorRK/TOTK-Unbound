@@ -28,7 +28,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 - **2.0.0 saves kept safe & recovered:** fresh installs save into `<install>/profile` again, and Setup automatically recovers misplaced 2.0.0 saves before rebuilding.
 - **Gameplay clips & Inventory+ upgrades:** hold the screenshot button for 20-second clips (*F1 › Camera › Photos*), search Inventory+ item tabs (**Ctrl+F**), fast-scroll Materials, see fused base weapon damage, view all multi-part armor variants, apply outfit cards to upgraded armor, and decode more custom mod icons.
-- **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
+- **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Windows borderless/exclusive fullscreen and Win10 SSE4.2 fixes, mod-replaced built-in patch conflict fix, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
 
 > [!WARNING]
 > **Online co-op is a beta (game 1.4.3 on Windows only). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
