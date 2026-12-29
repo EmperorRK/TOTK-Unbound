@@ -77,7 +77,6 @@ static struct { uint64_t used, size, peak, largest, blocks, ms, tries, misses, n
 // The same native world-manager singleton and clock offsets as world_env.c. The native
 // SeqExecuteRequestBloodyMoonIfMemoryShortage sets world+0x60 bit 19 in 1.2.1 at
 // main+0x280ef38, and in 1.4.3 at main+0x1fdc990. This reader never writes to either.
-extern int mem_reserve_snapshot(uint64_t v[5]);
 static int guest_ptr_ok(uint64_t at) {
     return at >= 0x1000000 && at < 0x8000000000ull && !(at & 7);
 }

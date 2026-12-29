@@ -106,6 +106,10 @@ def main():
             def exes(name, objects):
                 return [link(f'{name}-{i}', *layer, t, *objects.values()) for i, t in enumerate(tests)]
 
+            fixture = cc(ROOT / 'tests/memory_check.c', work / 'fixture.o', a.runtime, '-Dmain=page_model_main')
+            reserve = cc(ROOT / 'tests/memory_reserve_test.c', work / 'reserve.o', a.runtime)
+            service = [o for name, o in parts.items() if name != 'memory.c']
+            subprocess.run([link('reserve', *layer, fixture, reserve, *service)], check=True)
             ours = exes('ours', parts)
             runs = [pool.submit(run, ours[is_121], seed, **settings) for seed in range(1, a.seeds + 1) for settings, is_121 in cases]
             wrong = [w for w in (r.result() for r in runs) if w]
