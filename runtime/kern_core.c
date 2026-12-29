@@ -254,31 +254,25 @@ void kern_core_back(int *away) {
 // then the loop would only end when that thread interrupts someone. So after a while each pass offers the core to whoever waits
 // for one. Not at once: most loops wait for a moment, and would lose the core for much longer than that.
 void rt_spin_gate(Cpu *c, uint64_t loop) {
-    enum { SAME_WAIT_NS = 20000, CLOCK_EVERY = 16 };   // passes further apart than SAME_WAIT_NS belong to two waits
-    static _Thread_local struct { uint64_t loop, since, last; uint32_t passes; } spin;
+    enum { SAME_WAIT_NS = 20000 };   // passes further apart than this belong to two waits
+    static _Thread_local struct { uint64_t loop, since, last; } spin;
     static uint64_t patience = UINT64_MAX;
-    (void)c;
     plat_pause();
     RtThread *t = kern_self;
     if (!t) return;
-    t->account.spins++;
-    t->account.spin_at = loop;
-    // Fast path: when no thread is waiting for a core or this thread holds no core, skip the clock read.
-    if (t->core < 0 || !__atomic_load_n(&hopefuls, __ATOMIC_RELAXED)) return;
     if (__builtin_expect(patience == UINT64_MAX, 0))
         patience = cfg_get("TOTK_SPIN") && !cfg_bool("TOTK_SPIN") ? UINT64_MAX - 1 : setting_us("TOTK_SPIN_HANDOFF_US", 50, 0, 1000000);
-    if (patience == UINT64_MAX - 1) return;
-    if (patience > 0 && loop == spin.loop && (++spin.passes & (CLOCK_EVERY - 1))) return;
     uint64_t now = kern_now_ns();
-    if (loop != spin.loop || now - spin.last > SAME_WAIT_NS) spin.loop = loop, spin.since = now, spin.passes = 0;
+    if (loop != spin.loop || now - spin.last > SAME_WAIT_NS) spin.loop = loop, spin.since = now;
     spin.last = now;
-    if (now - spin.since < patience) return;
+    t->account.spins++;
+    t->account.spin_at = loop;
+    if (now - spin.since < patience || t->core < 0 || !__atomic_load_n(&hopefuls, __ATOMIC_RELAXED)) return;
     t->account.spin_hands++;
     int away = kern_core_away();
     plat_yield();
     kern_core_back(&away);
     spin.last = kern_now_ns();
-    spin.passes = 0;
 }
 
 // ---------------------------------------------------------------- numbers

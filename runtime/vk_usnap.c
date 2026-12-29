@@ -175,7 +175,7 @@ void vk_usnap_exit_log(void) { if (sums.with + sums.without) log_sums(); }
 
 static void changed(void) { __atomic_fetch_add(&generation, 1, __ATOMIC_RELAXED), vk_bind_epoch_bump(); }
 
-void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
+static void usnap_run(const uint64_t *handles, int n, uint64_t fence, const p_bind_buf *binds, uint32_t nbinds, int has_binds) {
     if (mode < 0) mode = rt_knob("UBO_SNAPSHOT", "1"), nvn_submit_ubo_log(mode != 0);
     if (sums.with + sums.without >= 3600) log_sums();
     submission = fence;
@@ -185,9 +185,7 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
     if (!RT_KNOB_ON(mode)) { sums.without++; return; }
 
     uint64_t t0 = plat_now_ns();
-    const p_bind_buf *binds;
-    uint32_t nbinds;
-    if (nvn_submit_ubo_binds(handles, n, &binds, &nbinds)) for (uint32_t i = 0; i < nbinds; i++) bound(&binds[i]);
+    if (has_binds) for (uint32_t i = 0; i < nbinds; i++) bound(&binds[i]);
     else {                              // on another thread than the game's
         sums.walks++;
         for (int i = 0; i < n; i++) if (handles[i]) walk(nvn_op_first(handles[i]), 0);
@@ -203,13 +201,22 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
     } else gr_clear(&cur->set);
 }
 
+void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
+    const p_bind_buf *binds = NULL;
+    uint32_t nbinds = 0;
+    int has = nvn_submit_ubo_binds(handles, n, &binds, &nbinds);
+    usnap_run(handles, n, fence, binds, nbinds, has);
+}
+
 // Persistent worker so vk_usnap_begin overlaps with vk_mem_mirror_begin on the single-threaded replay path.
 static struct {
-    int mode;                           // -1: uninitialised, 0: inline, 1: worker thread
+    int mode;                           // -1: uninitialised, 0: inline, 1: worker thread, 2: ab
     PlatThread *thread;
     PlatEvent go, finished;
     const uint64_t *handles;
-    int n;
+    const p_bind_buf *binds;
+    uint32_t nbinds;
+    int n, has_binds;
     uint64_t fence;
     int busy, stop;
     _Alignas(64) int done;
@@ -220,7 +227,7 @@ static void usnap_worker(void *prio) {
     for (;;) {
         plat_event_wait(&W.go);
         if (__atomic_load_n(&W.stop, __ATOMIC_ACQUIRE)) break;
-        vk_usnap_begin(W.handles, W.n, W.fence);
+        usnap_run(W.handles, W.n, W.fence, W.binds, W.nbinds, W.has_binds);
         __atomic_store_n(&W.done, 1, __ATOMIC_RELEASE);
         plat_event_set(&W.finished);
     }
@@ -237,12 +244,15 @@ void vk_usnap_begin_async(const uint64_t *handles, int n, uint64_t fence) {
             if (!W.thread) W.mode = 0;
         }
     }
+    const p_bind_buf *binds = NULL;
+    uint32_t nbinds = 0;
+    int has = nvn_submit_ubo_binds(handles, n, &binds, &nbinds);
     if (!RT_KNOB_ON(W.mode)) {
         W.busy = 0;
-        vk_usnap_begin(handles, n, fence);
+        usnap_run(handles, n, fence, binds, nbinds, has);
         return;
     }
-    W.handles = handles, W.n = n, W.fence = fence, W.busy = 1;
+    W.handles = handles, W.n = n, W.fence = fence, W.binds = binds, W.nbinds = nbinds, W.has_binds = has, W.busy = 1;
     __atomic_store_n(&W.done, 0, __ATOMIC_RELAXED);
     plat_event_set(&W.go);
 }
