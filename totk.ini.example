@@ -1415,6 +1415,10 @@
 # mods_order =
 # Mods switched off, names separated by |.
 # mods_disabled =
+# Extra physical mapping reserve in MiB granted on demand in 512 MiB steps (0..2048; 0 disables) when heavy mods
+# outgrow the guest's default physical pool, provided the host still has at least 1536 MiB of RAM and commit headroom.
+# Read at start.
+# phys_reserve_mib = 2048
 # Selected option IDs from each prepared archive's options.tsv. Omit an archive to use its defaults.
 # mods_options = A.tkcl=id1,id2|B.tkcl=id3
 # auto: the setup merges the enabled .tkcl mod archives into build-cache/mods-merged at start (a minute or two) and
@@ -1798,6 +1802,15 @@
 # The favorites among them, by number: 001|014. The key and the poses when left alone (a switch under ZGW on the Mods
 # tab) use only these; empty: all of ZGW's poses. The Poses page (Camera) sets it. Default: empty.
 # zgw_poses = 001|014
+# Independent favorites for inventory poses, plus custom cycling orders for exploration and inventory (pipe-separated
+# pose IDs). Empty uses Pose Wheel order. Managed from the Poses page (Camera). Default: empty.
+# zgw_inventory_poses = 001|014
+# zgw_pose_order = 014|001
+# zgw_inventory_pose_order = 014|001
+# Inventory pose cycling filters (only active when at least one inventory favorite is selected): omit vanilla selfie
+# poses, or use the first available inventory favorite instead of neutral as the default/reset pose.
+# inv_pose_ignore_vanilla = 0
+# inv_pose_ignore_neutral = 0
 
 # Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as
 # Cece in Hateno Village does. The key is a key name of the bind_ lines; none by default. The combo is none, l+r+east or

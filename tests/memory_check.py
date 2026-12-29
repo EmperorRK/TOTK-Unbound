@@ -25,7 +25,7 @@ FAULTS = {   # name: file, its line, the wrong one
     'the list does not grow': ('mem_map.c', 'm->room *= 2;', ''),
     'a wrong block at its first address': ('mem_map.c', 'm->list[middle].at <= a', 'm->list[middle].at < a'),
     'mapping counts what is there': ('memory.c', 'if (b.kind.state == FREE) missing', 'missing'),
-    'the pool is not a limit': ('memory.c', 'missing <= layout.pool - used;', 'missing <= layout.pool + 64 * GIB - used;'),
+    'the pool is not a limit': ('memory.c', 'int fits = phys_reserve_fit(used, missing, heap);', 'int fits = 1;'),
     'heap growth ignores mappings': ('memory.c', 'pool_remaining(layout.pool, image + mapped_bytes)', 'pool_remaining(layout.pool, image)'),
     'the heap is not counted': ('memory.c', 'used = mapped_bytes + heap + image_bytes()', 'used = mapped_bytes + image_bytes()'),
     'mapping over a moved stack': ('memory.c', 'if (b.kind.state != FREE) continue;', 'if (b.kind.perm) continue;'),

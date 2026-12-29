@@ -28,9 +28,40 @@ static RtGuestLayout layout;
 static MemMap map;
 static PlatMutex map_lock = PLAT_MUTEX_INIT;   // map and the counts below; shared for reading
 static uint64_t mapped_bytes;                  // of the alias region
+// Runtime physical mappings may need extra backing for content mods. Keep this separate from
+// layout.pool, which controls the game's own heap sizing and GetInfo totals (as with co-op room).
+static uint64_t phys_reserve_limit, phys_reserve_granted;
+static int phys_reserve_denied, coop_pool_visible;
 static uint64_t coop_pool_extra;
-static int coop_pool_visible;
 static int modules_added;
+
+#define PHYS_RESERVE_STEP_MIB 512u
+#define PHYS_RESERVE_DEFAULT_MIB 2048u
+#define PHYS_RESERVE_MAX_MIB 2048u
+#define PHYS_RESERVE_KEEP (1536ull * MIB)
+
+static uint64_t phys_reserve_setting(int explicit_pool) {
+    const char *text = cfg_get("TOTK_PHYS_RESERVE_MIB");
+    if (!text || !*text) return explicit_pool ? 0 : PHYS_RESERVE_DEFAULT_MIB * MIB;
+    char *end;
+    unsigned long long mib = strtoull(text, &end, 10);
+    if (end == text || *end || mib > PHYS_RESERVE_MAX_MIB || *text == '-') {
+        rt_log("memory: phys_reserve_mib must be 0..%u; reserve disabled", PHYS_RESERVE_MAX_MIB);
+        return 0;
+    }
+    return mib * MIB;
+}
+
+// Called only for an allocation that needs the reserve, never for frames or ordinary mappings.
+static int phys_reserve_host_room(uint64_t bytes) {
+    uint64_t commit, phys;
+    plat_mem_room(&commit, &phys);
+    if (phys == UINT64_MAX || phys < PHYS_RESERVE_KEEP || bytes > phys - PHYS_RESERVE_KEEP) return 0;
+#ifdef _WIN32
+    if (commit == UINT64_MAX) return 0;
+#endif
+    return commit == UINT64_MAX || (commit >= PHYS_RESERVE_KEEP && bytes <= commit - PHYS_RESERVE_KEEP);
+}
 
 static uint64_t pool_remaining(uint64_t limit, uint64_t used) {
     return used < limit ? limit - used : 0;
@@ -41,6 +72,19 @@ static uint64_t startup_pool(void) {
     return coop_pool_extra < layout.pool ? layout.pool - coop_pool_extra : layout.pool;
 }
 
+static uint64_t physical_pool(void) {
+    return layout.pool + phys_reserve_granted;
+}
+
+static uint64_t reported_pool(uint64_t used, uint64_t heap) {
+    uint64_t initial = startup_pool();
+    uint64_t total = (phys_reserve_granted || coop_pool_visible ||
+                      (coop_pool_extra && heap && !rt_config()->plugin_init && used >= initial))
+                         ? physical_pool()
+                         : initial;
+    return total < used ? used : total;
+}
+
 // Under the exclusive map lock. Never re-hide room already made visible during gameplay.
 static void expose_coop_if_needed(uint64_t used, uint64_t heap) {
     if (!coop_pool_visible && coop_pool_extra && startup_pool() < layout.pool &&
@@ -49,6 +93,44 @@ static void expose_coop_if_needed(uint64_t used, uint64_t heap) {
         rt_log("memory: co-op physical allowance now visible: %llu MiB; initial heap budget unchanged",
                (unsigned long long)(coop_pool_extra / MIB));
     }
+}
+
+// Under map_lock. Reserve growth is demand-driven and bounded, and never happens
+// in plugin pre-init or before the game's heap exists. A grant is a ceiling, not
+// an allocation. Keep host RAM and Windows commit headroom on every grant.
+static int phys_reserve_fit(uint64_t used, uint64_t missing, uint64_t heap) {
+    if (used <= layout.pool && missing <= layout.pool - used) return 1;
+    if (!phys_reserve_limit || !heap || rt_config()->plugin_init) return 0;
+    uint64_t limit = layout.pool + phys_reserve_limit;
+    if (limit < layout.pool || used > limit || missing > limit - used) return 0;
+    uint64_t needed = used + missing - layout.pool;
+    uint64_t grant = phys_reserve_granted;
+    if (needed > grant) {
+        const uint64_t step = PHYS_RESERVE_STEP_MIB * MIB;
+        grant = ((needed + step - 1) / step) * step;
+        if (grant > phys_reserve_limit) grant = phys_reserve_limit;
+        if (grant < needed) return 0;
+    }
+    if (!missing && grant == phys_reserve_granted) return 1;
+    // On expansion, ensure the host can cover the requested pages and any
+    // additional headroom just granted. Otherwise check only the actual new pages.
+    uint64_t room = grant > phys_reserve_granted ? layout.pool + grant - used : missing;
+    if (!phys_reserve_host_room(room)) {
+        if (!phys_reserve_denied)
+            rt_log("memory: physical reserve refused by host RAM/commit guard (needs %llu MiB plus 1536 MiB headroom)",
+                   (unsigned long long)((room + MIB - 1) / MIB));
+        phys_reserve_denied = 1;
+        return 0;
+    }
+    phys_reserve_denied = 0;
+    if (grant > phys_reserve_granted) {
+        rt_log("memory: physical reserve %s: %llu -> %llu MiB extra mapping allowance (max %llu MiB); initial heap budget unchanged",
+               phys_reserve_granted ? "grew" : "opened",
+               (unsigned long long)(phys_reserve_granted / MIB), (unsigned long long)(grant / MIB),
+               (unsigned long long)(phys_reserve_limit / MIB));
+        phys_reserve_granted = grant;
+    }
+    return 1;
 }
 
 // Owners in the map: blocks of the same kind that belong to different things stay apart. A moved stack has the address it came
@@ -110,6 +192,8 @@ void mem_init(void) {
     // The settings are read here: after the fixed places are taken, and before the first of these functions asks for one.
     // They have an order: res_heap_extra_bytes decides on the resolution, which the size of the texture heap depends on.
     cfg_init();
+    const char *pool = cfg_get("TOTK_APP_POOL");
+    phys_reserve_limit = phys_reserve_setting(pool != NULL);
     coop_pool_extra = res_coop_pool_extra_bytes();
     uint64_t resolution = res_heap_extra_bytes(), grass = res_grass_heap_extra_bytes(), textures = res_tex_heap_pool_bytes();
     uint64_t actors = res_actor_heap_extra_bytes(), mods = mod_heaps_extra_bytes();
@@ -118,7 +202,6 @@ void mem_init(void) {
 
     uint64_t low = reserve_low(4 * GIB, low_size, GIB, "the stack and heap regions");
     uint64_t alias = reserve_low(low + low_size, ALIAS_SIZE, 4 * GIB, "the alias region");
-    const char *pool = cfg_get("TOTK_APP_POOL");
     layout = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_AT, 256 * MIB},
@@ -215,8 +298,7 @@ int mem_info(uint32_t id, uint64_t *out) {
         uint64_t heap = pages_heap_size(), used = image_bytes() + heap + mapped_bytes;
         expose_coop_if_needed(used, heap);
         // Hide co-op room while sizing the initial heap, then expose it before unsigned total - used can wrap.
-        uint64_t total = coop_pool_visible ? layout.pool : startup_pool();
-        *out = total < used ? used : total;
+        *out = reported_pool(used, heap);
         plat_mutex_unlock(&map_lock);
         return 1;
     case 7: case 22:   // of that in use
@@ -229,6 +311,21 @@ int mem_info(uint32_t id, uint64_t *out) {
     case 28: *out = 0; return 1;                       // what the alias region has beyond its size
     default: return 0;
     }
+}
+
+// Read-only diagnostic snapshot, called at low frequency from the render thread. All counts
+// are captured under the same lock (not separate GetInfo calls). No guest memory is changed.
+int mem_reserve_snapshot(uint64_t v[5]) {
+    plat_mutex_lock_shared(&map_lock);
+    uint64_t granted = phys_reserve_granted;
+    uint64_t heap = pages_heap_size();
+    v[1] = image_bytes() + heap + mapped_bytes;
+    v[0] = reported_pool(v[1], heap);
+    v[2] = mapped_bytes;
+    v[3] = granted;
+    v[4] = heap;
+    plat_mutex_unlock_shared(&map_lock);
+    return granted != 0;
 }
 
 // ---------------------------------------------------------------- SetHeapSize
@@ -267,7 +364,7 @@ uint32_t mem_map_physical(uint64_t a, uint64_t n) {
     uint64_t missing = 0;
     MEM_BLOCKS(&map, b, a, a + n) if (b.kind.state == FREE) missing += b.end - b.at;
     uint64_t heap = pages_heap_size(), used = mapped_bytes + heap + image_bytes();
-    int fits = used <= layout.pool && missing <= layout.pool - used;
+    int fits = phys_reserve_fit(used, missing, heap);
     if (fits) {
         MEM_BLOCKS(&map, b, a, a + n) {
             if (b.kind.state != FREE) continue;
@@ -278,7 +375,7 @@ uint32_t mem_map_physical(uint64_t a, uint64_t n) {
         expose_coop_if_needed(used + missing, heap);
     } else {   // the game can deal with it, but it should not happen
         rt_log("memory: MapPhysicalMemory %#llx+%#llx: only %#llx of the pool left", (unsigned long long)a, (unsigned long long)n,
-               (unsigned long long)pool_remaining(layout.pool, used));
+               (unsigned long long)pool_remaining(physical_pool(), used));
     }
     plat_mutex_unlock(&map_lock);
     return fits ? DONE : LIMIT_REACHED;
