@@ -276,7 +276,7 @@ int main(int argc, char **argv) {
         CHECK(closed == 1, "closing by request");
         happens(SDL_EVENT_WINDOW_CLOSE_REQUESTED), happens(SDL_EVENT_QUIT), events();
         CHECK(closed == 3, "closing");
-        CHECK(wsys_swapchain_pnext(NULL, 0, (VkExtent2D){0}, &w) == &w && !wsys_fs_exclusive(NULL, 0, 1), "nothing for the swapchain");
+        CHECK(wsys_swapchain_pnext(1, NULL, 0, (VkExtent2D){0}, &w) == &w && !wsys_fs_exclusive(NULL, 0, 1), "nothing for the swapchain");
     }
     if (!trace) printf("ok, %d steps\n", step);
     return 0;

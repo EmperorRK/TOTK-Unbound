@@ -13,10 +13,9 @@ VkSurfaceKHR wsys_surface(VkInstance inst);   // a new Vulkan surface of the win
 void wsys_client_size(int *w, int *h);     // the drawable area in pixels
 int wsys_minimized(void);                  // nothing to present into
 void wsys_resize(int w, int h);            // gfx_window_resize: the drawable area becomes w x h
-// Win32, VK_EXT_full_screen_exclusive: the create info for a swapchain that can hold exclusive fullscreen, built in buf in
-// front of next. Returns next itself where that does not apply: no extension, or ext, the size the swapchain gets, is not
-// the monitor's (the surface was read before the window filled the screen; the resize builds the swapchain again).
-void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next);
+// Win32 prepends the fullscreen policy to next in buf. Exclusive also needs a focused window
+// matching the monitor. Returns next unchanged if the requested policy cannot be set.
+void *wsys_swapchain_pnext(int exclusive, void *buf, size_t cap, VkExtent2D ext, void *next);
 // Takes (1) or gives back (0) exclusive fullscreen on such a swapchain; returns 1 while sc holds it.
 int wsys_fs_exclusive(VkDevice dev, VkSwapchainKHR sc, int take);
 int wsys_exclusive_shown(void);            // the window system itself runs the window in an exclusive mode (SDL)
