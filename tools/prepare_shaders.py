@@ -37,6 +37,8 @@ from shader_census import inventory  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGED_LISTS = (ROOT / 'tools' / 'data' / 'shader_list.tsv', ROOT / 'data' / 'shader_list.tsv')
+KNOWN_PIPELINE_LISTS = (ROOT / 'tools' / 'data' / 'known-pipelines.tsv', ROOT / 'data' / 'known-pipelines.tsv')
+PRECOMPILE_STAMP = Path('build-cache') / 'shader-precompile.stamp'
 
 # runtime/gfx.h GFX_STAGE_*
 STAGES = {'vs': 0, 'ps': 4, 'cs': 5}
@@ -182,6 +184,59 @@ def run_game(build):
     return code
 
 
+def read_known_pipelines(build: Path, extra_paths: list[Path] | None = None) -> list[tuple[str, str]]:
+    """Read optional known-pipelines.tsv files (packaged, build-cache, and --known-pipelines)."""
+    candidates: list[Path] = list(KNOWN_PIPELINE_LISTS) + [
+        build / 'build-cache' / 'known-pipelines.tsv',
+        build / 'known-pipelines.tsv',
+    ]
+    if extra_paths:
+        candidates.extend(Path(p) for p in extra_paths)
+    seen: set[Path] = set()
+    out: list[tuple[str, str]] = []
+    for p in candidates:
+        try:
+            rp = p.resolve()
+        except OSError:
+            continue
+        if rp in seen or not rp.is_file():
+            continue
+        seen.add(rp)
+        out.append((str(rp), rp.read_text(encoding='utf-8', errors='replace')))
+    return out
+
+
+def merge_known_pipelines(variants, order, extra_texts):
+    """Merge additional known-pipelines TSV texts into (variants, order) without duplicate entries."""
+    seen_variants = {(k, json.dumps(ans, sort_keys=True)) for k, ans in variants}
+    merged_variants = list(variants)
+    merged_order = dict(order)
+    added = 0
+    for text in extra_texts:
+        ev, eo = parse_list(text)
+        for k, ans in ev:
+            sig = (k, json.dumps(ans, sort_keys=True))
+            if sig not in seen_variants:
+                seen_variants.add(sig)
+                merged_variants.append((k, ans))
+                added += 1
+        for k, when in eo.items():
+            merged_order[k] = min(merged_order.get(k, REST), when)
+    return merged_variants, merged_order, added
+
+
+def precompile_stamp_key(build: Path, record_count: int, extra_texts: list[str]) -> str:
+    h = hashlib.sha256()
+    for p in (build / 'VERSION', build / 'build-kit' / 'VERSION'):
+        if p.is_file():
+            h.update(p.read_bytes())
+            break
+    h.update(f'|records={record_count}|'.encode('utf-8'))
+    for t in extra_texts:
+        h.update(hashlib.sha256(t.encode('utf-8')).digest())
+    return h.hexdigest()[:32]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('build', type=Path, help='the folder with the built game')
@@ -189,6 +244,10 @@ def main():
     ap.add_argument('--romfs', type=Path, help='default: build/extracted/<version>/romfs')
     ap.add_argument('--exefs', type=Path, help='default: build/extracted/<version>/exefs')
     ap.add_argument('--list', help='a shader_list.tsv to use')
+    ap.add_argument('--known-pipelines', action='append', type=Path, default=[],
+                    help='extra known-pipelines.tsv file(s) (e.g. from problem reports) to merge into AOT precompilation')
+    ap.add_argument('--if-needed', action='store_true',
+                    help='skip precompilation when the build-cache stamp already matches this build and pipeline list')
     ap.add_argument('--no-run', action='store_true', help='only write the seed files')
     a = ap.parse_args()
     extracted = ROOT / 'build' / 'extracted' / a.version
@@ -197,6 +256,9 @@ def main():
 
     started = time.monotonic()
     variants, order = parse_list(read_list(a.list))
+    extra_files = read_known_pipelines(build, a.known_pipelines)
+    extra_texts = [t for _, t in extra_files]
+    variants, order, extra_added = merge_known_pipelines(variants, order, extra_texts)
     shaders, _ = inventory(*game_files, everything=False)
     # Rows without a shader are normal, the list covers all versions of the game. Hardly any shader at all is not: then
     # this version keeps them in other folders.
@@ -206,15 +268,24 @@ def main():
         shaders, _ = inventory(*game_files)
     found = time.monotonic()
     programs, records, unknown = seeds(shaders, variants, order)
+    stamp_path = build / PRECOMPILE_STAMP
+    stamp_val = precompile_stamp_key(build, len(records), extra_texts)
+    if a.if_needed and stamp_path.is_file() and stamp_path.read_text(encoding='utf-8').strip() == stamp_val:
+        print(f'shader precompilation already up to date ({len(records)} variants, stamp {stamp_val})', flush=True)
+        return 0
     write_records(build / 'seed-programs.bin', b'TOTKSPRG', 0, programs)
     write_records(build / 'seed-answers.bin', b'TOTKSANS', RECORD_SIZE, [record for _, record in records])
     count = Counter(when for when, _ in records)
-    print(f'{len(variants)} listed variants, {unknown} of them of other game versions, and {len(shaders)} default ones: '
+    extra_note = f' (+{extra_added} from {len(extra_files)} known-pipelines file(s))' if extra_files else ''
+    print(f'{len(variants)} listed variants{extra_note}, {unknown} of them of other game versions, and {len(shaders)} default ones: '
           f'{len(records)} to prepare (title and menus {count[FIRST]}, seen in play {count[WARM]}, others '
           f'{count[REST]}); search {found - started:.1f} s, seeds {time.monotonic() - found:.1f} s', flush=True)
     if a.no_run:
         return 0
     code = run_game(build)
+    if code == 0:
+        stamp_path.parent.mkdir(parents=True, exist_ok=True)
+        stamp_path.write_text(stamp_val + '\n', encoding='utf-8')
     print(f'shader preparation: rc={code}, {time.monotonic() - started:.1f} s')
     return code
 

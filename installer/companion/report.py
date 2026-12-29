@@ -36,6 +36,38 @@ HEX32 = re.compile(r'(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])')
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+')
 KEYS_NAME = re.compile(r'[\w .()\[\]-]*\.keys\b', re.I)
 NEVER = re.compile(r'(\.keys|\.sav|\.dmp|config\.local\.toml|\.nsp|\.xci|\.nca)(\.|$)', re.I)
+PIPELINE_ROW = re.compile(r'^[VSCRB]\t[0-9a-fA-F:_-]{16,}\t[^\r\n]+$')
+
+
+def filter_known_pipelines(text):
+    """Keep only valid known-pipelines TSV rows (shader/pipeline hashes and bind-state metadata, no paths or keys)."""
+    kept = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if PIPELINE_ROW.match(line):
+            kept.append(line)
+    return '\n'.join(kept) + ('\n' if kept else '')
+
+
+def collect_known_pipelines(install):
+    """Collect any known-pipelines.tsv recorded in the install for community AOT precompilation."""
+    inst = Path(install)
+    rows = []
+    seen = set()
+    for rel in (Path('build-cache') / 'known-pipelines.tsv', Path('known-pipelines.tsv'),
+                Path('shader-cache') / 'known-pipelines.tsv'):
+        p = inst / rel
+        if not p.is_file():
+            continue
+        try:
+            text = _tail(p, STATUS_MAX)
+        except OSError:
+            continue
+        for line in filter_known_pipelines(text).splitlines():
+            if line not in seen:
+                seen.add(line)
+                rows.append(line)
+    return '\n'.join(rows) + ('\n' if rows else '')
 
 
 class Redactor:
@@ -152,6 +184,9 @@ def collect(install, redact):
             order = m.group(1).strip() if m else ''
         out.append(('mods.txt', redact('folders in mods/:\n' + ''.join(f'  {n}\n' for n in names) +
                                        f'mods_order: {order or "(not set)"}\n')))
+        pipelines = collect_known_pipelines(inst)
+        if pipelines:
+            out.append(('known-pipelines.tsv', pipelines))
     version = None
     try:
         version = (Path(__file__).resolve().parents[2] / 'VERSION').read_text(encoding='utf-8').strip()

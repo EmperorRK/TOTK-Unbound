@@ -16,12 +16,15 @@ ones it reads (docs/installer.md):
 The exit code is 0 when the game is there, 1 when something went wrong, 2 for a wrong command line, 3 after a stop.
 """
 import argparse
+import json
+import shutil
 import signal
 import sys
 import threading
 import time
 from pathlib import Path
 
+from .. import ini
 from ..companion import paths
 from . import buildparts, window
 from .engine import read_json
@@ -65,8 +68,8 @@ class Quiet(window.Rebuild):
 class Lines:
     """The engine's events as lines. write gets one line at a time."""
 
-    def __init__(self, text, write, clock=time.monotonic):
-        self.text, self.write, self.clock = text, write, clock
+    def __init__(self, text, write, clock=time.monotonic, as_json=False):
+        self.text, self.write, self.clock, self.as_json = text, write, clock, as_json
         self.states, self.shares, self.last, self.made = {}, {}, ('', -SAY_EVERY), False
 
     def event(self, row):
@@ -86,28 +89,55 @@ class Lines:
         done = sum(weight(p) * (1 if s in ('done', 'failed') else self.shares.get(p, 0) if s == 'working' else 0)
                    for p, s in self.states.items())
         share = min(done / (sum(map(weight, self.states)) or 1), 0.999)
-        self.write(f'progress {share:.3f} {self.text.get("part_" + name, name)}')
+        label = self.text.get('part_' + name, name)
+        if self.as_json:
+            self.write(json.dumps({'event': 'progress', 'part': name, 'progress': round(share, 3), 'message': label}))
+        else:
+            self.write(f'progress {share:.3f} {label}')
 
     def problem(self, reason, detail='', kind=None):
         title, words = self.text.get('bad_' + reason) or self.text['bad_unexpected']
         said = f'{title}. {words}' + (f' ({detail.strip().splitlines()[-1]})' if detail and detail.strip() else '')
-        self.write(said)
-        if kind:
-            self.write(f'wrong-input {kind} {said}')
+        if self.as_json:
+            payload = {'event': 'error', 'reason': reason, 'message': said}
+            if kind:
+                payload['input'] = kind
+            self.write(json.dumps(payload))
+        else:
+            self.write(said)
+            if kind:
+                self.write(f'wrong-input {kind} {said}')
 
 
 INPUTS = {'base': 'game', 'update': 'update', 'keys': 'keys'}
 
 
+def _relocate_romfs(folder, game_files_dir):
+    """Move romfs/ to an external drive/folder and point totk.ini romfs = ... at it."""
+    dest_romfs = Path(game_files_dir).resolve() / 'romfs'
+    src_romfs = Path(folder) / 'romfs'
+    if src_romfs.is_dir() and src_romfs.resolve() != dest_romfs:
+        dest_romfs.parent.mkdir(parents=True, exist_ok=True)
+        if dest_romfs.exists():
+            shutil.rmtree(dest_romfs)
+        shutil.move(str(src_romfs), str(dest_romfs))
+    ini_path = Path(folder) / 'totk.ini'
+    old = ini_path.read_text(encoding='utf-8-sig') if ini_path.is_file() else ''
+    ini_path.write_text(ini.set_key(old, 'romfs', str(dest_romfs), section='paths'), encoding='utf-8')
+
+
 def run(options, folder, write, state=None):
+    as_json = bool(getattr(options, 'json', False))
     text = read_json(window.TEXT / 'en.json')
-    lines = Lines(text, write)
+    lines = Lines(text, write, as_json=as_json)
     language = options.lang or (None if (folder / 'totk-install.json').is_file()
                                 else buildparts.setting(folder / 'totk.ini', 'lang') or window.default_language())
     setup = Quiet(state or paths.state_dir().parent / 'setup-command', folder, language,
                   [name for name in ('dlss', 'fsr') if getattr(options, name) and sys.platform == 'win32'])
     if getattr(options, 'jobs', None):
         setup.jobs = options.jobs
+    if getattr(options, 'skip_shaders', False):
+        setup.extras['skip_shaders'] = True
     setup.firmware = options.firmware
     wrong = setup.choose_files({kind: getattr(options, kind) for kind in INPUTS})
     if wrong:
@@ -131,7 +161,14 @@ def run(options, folder, write, state=None):
         return 1
     for left_out in setup.warnings:
         lines.problem(left_out['reason'], left_out['detail'])
-    write(f'progress 1 {text["done_head"] if lines.made else "Already built"}')
+    ext_dir = getattr(options, 'game_files_dir', None)
+    if ext_dir:
+        _relocate_romfs(folder, ext_dir)
+    done_msg = text['done_head'] if lines.made else 'Already built'
+    if as_json:
+        write(json.dumps({'event': 'result', 'ok': True, 'progress': 1.0, 'message': done_msg, 'dest': str(folder)}))
+    else:
+        write(f'progress 1 {done_msg}')
     return 0
 
 
@@ -139,7 +176,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='python -m installer.core.command', description=__doc__.splitlines()[0])
     where = ap.add_mutually_exclusive_group(required=True)
     where.add_argument('--dest', type=Path, help='the game folder')
+    where.add_argument('--to', type=Path, help='external game-files folder (alias for --dest, or paired with --game-files-dir)')
     where.add_argument('--launcher-prepare', action='store_true', help='for RecompLauncher: game/ beside the release')
+    ap.add_argument('--game-files-dir', type=Path, help='store romfs/ on another drive and point totk.ini romfs= at it')
     ap.add_argument('--base', help='the base game, .xci or .nsp, also compressed')
     ap.add_argument('--update', help='the update 1.1.0, 1.2.1 or 1.4.3')
     ap.add_argument('--keys', help='prod.keys')
@@ -148,12 +187,14 @@ def main(argv=None):
     ap.add_argument('--dlss', action='store_true', help='download NVIDIA DLSS')
     ap.add_argument('--fsr', action='store_true', help='download AMD FSR 4')
     ap.add_argument('--jobs', type=int, help='CPU threads to use when building (default: leaves 1-2 free on >4 threads)')
+    ap.add_argument('--skip-shaders', action='store_true', help='skip setup-time shader precompilation (precompile later on demand)')
+    ap.add_argument('--json', action='store_true', help='emit newline-delimited JSON progress and status lines')
     options = ap.parse_args(argv)
     if options.jobs is not None and options.jobs < 1:
         ap.error('--jobs: must be at least 1')
     if options.lang and options.lang not in (*window.LANGUAGES, 'pt', 'pt-BR'):
         ap.error('--lang: one of ' + ', '.join(window.LANGUAGES))
-    folder = options.dest or Path(__file__).resolve().parents[2] / 'game'
+    folder = options.dest or options.to or Path(__file__).resolve().parents[2] / 'game'
     sys.stdout.reconfigure(encoding='utf-8')
     return run(options, folder.resolve(), lambda line: print(line, flush=True))
 
