@@ -26,8 +26,8 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **2.0.0 saves kept safe & recovered:** fresh installs save into `<install>/profile` again, and Setup automatically recovers misplaced 2.0.0 saves before rebuilding.
-- **Gameplay clips & Inventory+ upgrades:** hold the screenshot button for 20-second clips (*F1 › Camera › Photos*), search Inventory+ item tabs (**Ctrl+F**), fast-scroll Materials, see fused base weapon damage, view all multi-part armor variants, apply outfit cards to upgraded armor, and decode more custom mod icons.
+- **2.0.0 saves kept safe, live startup progress & 12-language translations:** fresh installs save into `<install>/profile` again with automatic 2.0.0 recovery, startup shows live milestones with a Linux loading panel and 30 s stall reports, and every 2.0.0/2.0.1 menu setting is translated across all 12 languages.
+- **Gameplay clips & Inventory+ upgrades:** hold the screenshot button for 20-second clips (*F1 › Camera › Photos*), search Inventory+ item tabs (**Ctrl+F**), fast-scroll Materials, see fused base weapon damage, view all multi-part armor variants, apply outfit cards to upgraded armor, click top tab icons with prompt-aware hints, and decode more custom mod icons.
 - **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Windows borderless/exclusive fullscreen and Win10 SSE4.2 fixes, mod-replaced built-in patch conflict fix, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
 
 > [!WARNING]
