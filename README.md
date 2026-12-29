@@ -22,31 +22,27 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 2.0.0
+## What's in 2.0.1
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-The port has a new name, **TOTK: Unbound**. Your install, saves, settings and mods stay as they are.
-
-- **[Online co-op (beta)](docs/online.md):** play in one world with friends (*F1 › Online*). **Only on game 1.4.3, on Windows.**
-- **[New inventory screens](docs/inventory-plus.md#new-inventory-screens):** a fitting room for armor, search, whole outfits and
-  items in 3D (*F1 › Game › Inventory*, off at first).
-- **[Placed lights](docs/settings-gallery.md#placed-lights):** up to 32 lights and spotlights in any color.
-- **Ray tracing:** light in the shade comes from the surroundings, and it uses less graphics memory.
-- **Rewritten core:** the translator, the system services, the renderer and Setup are now largely our own code.
+- **2.0.0 saves kept safe & recovered:** fresh installs save into `<install>/profile` again, and Setup automatically recovers misplaced 2.0.0 saves before rebuilding.
+- **Gameplay clips & Inventory+ upgrades:** hold the screenshot button for 20-second clips (*F1 › Camera › Photos*), search Inventory+ item tabs (**Ctrl+F**), fast-scroll Materials, see fused base weapon damage, view all multi-part armor variants, apply outfit cards to upgraded armor, and decode more custom mod icons.
+- **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
 
 > [!WARNING]
-> **Online co-op is a beta. Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
-> it for good. The game can crash at very high speed, boss fights and cutscenes differ between players, and the connection is
-> not encrypted. Read [how to play](docs/online.md), [what each option does to your save](docs/online.md#what-it-does-to-your-save)
+> **Online co-op is a beta (game 1.4.3 on Windows only). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
+> it for good. The game can crash at very high speed, and boss fights and cutscenes differ between players. Traffic is now encrypted, and online room codes need a self-hosted broker address. Read [how to play](docs/online.md), [what each option does to your save](docs/online.md#what-it-does-to-your-save)
 > and the [known problems](docs/online.md#known-problems).
 
 > [!NOTE]
-> Update with Setup or from inside the game. The first update to 2.0.0 builds the game's code again, which takes about as long
+> Update with Setup or from inside the game. Updating from 1.9.x to 2.0.x builds the game's code again, which takes about as long
 > as a first install.
 
 <details>
 <summary><b>Earlier releases</b></summary>
+
+- **[2.0.0](CHANGELOG.md#200--2026-12-27)** renamed the port to **TOTK: Unbound** and introduced online co-op (beta, 1.4.3), redesigned Inventory+ screens, 32 placed lights/spotlights, ray-traced ambient light and the rewritten core.
 
 - **[1.9.3](CHANGELOG.md#193--2026-12-26)** fixed dream homes of more than 31 rooms, saves held open by backup tools and a calf shadow.
 - **[1.9.2](CHANGELOG.md#192--2026-12-25)** added outfit cards, sound and effect mods together, gloss per item type and more ZGW options.
@@ -75,7 +71,7 @@ The port has a new name, **TOTK: Unbound**. Your install, saves, settings and mo
 > **F1 → Graphics → Ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 2.0.0 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.0/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 2.0.1 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.1/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search every page.
 
@@ -197,7 +193,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 2.0.0](#whats-in-200) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 2.0.1](#whats-in-201) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [Also included](#also-included). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
