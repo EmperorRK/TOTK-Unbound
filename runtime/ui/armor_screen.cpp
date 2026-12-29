@@ -663,7 +663,7 @@ static void draw_tabs(const char *query) {
     std::string filter = *query ? query : "";
     if (v.effect >= 0) filter += (filter.empty() ? "" : ", ") + v.effects[v.effect].text;
     if (!filter.empty() && !v.find) say(48, 90, 18, GOLD, (std::string(menu_text(UI_MENU_POUCH_FIND)) + ": " + filter).c_str(), false, 0, 300);
-    tabs(0);
+    tabs(0, !v.naming);
 }
 
 // Below Link: what to look for, one effect after the other.
@@ -976,7 +976,8 @@ void draw(const MenuTarget *t, bool looking) {
             const ImVec2 c(cx * t->width, cy * t->height);
             for (const Hit &h : hits)
                 if (c.x >= h.a.x && c.x < h.b.x && c.y >= h.a.y && c.y < h.b.y) {
-                    if (h.act) act(h.act, now), make_lists(query);
+                    if (h.act >= HIT_TAB && h.act < HIT_TAB + 9) inv_armor_tab_want(h.act - HIT_TAB);
+                    else if (h.act) act(h.act, now), make_lists(query);
                     else go(h.row, h.by, now);
                     break;
                 }
@@ -993,6 +994,7 @@ void draw(const MenuTarget *t, bool looking) {
 
     dl = inv_draw_list();
     A = inv_alpha(now);
+    refresh_prompts();
     game_art::wanted(t, S, all_letters());
     pictures = menu_texture(MENU_TEX_ARMOR, t, stock.icons.empty() ? nullptr : stock.icons.data(), stock.across * stock.cell,
                             stock.icons.empty() ? 0 : (int)(stock.icons.size() / 4 / (stock.across * stock.cell)), new_icons);
