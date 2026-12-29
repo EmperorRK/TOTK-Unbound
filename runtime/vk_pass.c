@@ -228,13 +228,13 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_WATER] = {.name = "realistic water", .plan = vk_water_plan, .exec = vk_water_exec, .revive = 1},
     // A copy of the normals before the composite, for the wet surfaces among the scene effects after it
     [VK_FX_HOOK_WET] = {.name = "wet surfaces' normals", .plan = vk_wet_plan, .exec = vk_wet_keep, .revive = 1},
-    // The game's own ambient occlusion scaled only for environment draws of the composite
-    [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
-                            .draw = vk_game_ao_draw, .revive = 1},
     [VK_FX_HOOK_CONTACT] = {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1,
                             .revive = 1},
     [VK_FX_HOOK_SCENE] = {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec,
                           .flush_prep = vk_msaa_flush, .at_flush = 1, .revive = 1},
+    // After scene effects so VK_JOB_SCENE_SUN writes ray-traced sun shadows into lighting target 0 before we copy it
+    [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
+                            .draw = vk_game_ao_draw, .revive = 1},
     [VK_FX_HOOK_DLSS] = {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep,
                          .draw = dlaa_draw, .scan_draw = dlaa_scan_draw},
     [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},

@@ -186,15 +186,20 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
     const VkExecTarget *t = &j->sun;
     VkCtx *c = vk_ctx();
     int pct = pct_now();
-    __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
-    if (!c || !t->img || !t->image || pct >= 100) return;
+    if (!c || !t->img || !t->image || pct >= 100) {
+        __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
+        return;
+    }
     // TOTK_GAME_AO_AB=1 with TOTK_AB: the B blocks keep the game's occlusion, to compare in one run
     static int ab = -1;
     if (ab < 0) {
         const char *e = cfg_get("TOTK_GAME_AO_AB");
         ab = e && *e == '1';
     }
-    if (ab && rt_ab()) return;
+    if (ab && rt_ab()) {
+        __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
+        return;
+    }
     // TOTK_GAME_AO_DEBUG=1 forces full occlusion to show where the environment uses it.
     static int dbg = -1;
     if (dbg < 0) {
@@ -225,7 +230,9 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
     G.copy.attachment = 1;
     ok = ok && vk_cfx_image(&G.copy, t->width, t->height, t->format, NULL);
     vk_cfx_unlock();
-    if (ok) {
+    if (!ok) {
+        __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
+    } else {
         vk_exec_barrier(ex);   // a target in the feedback layout goes back to GENERAL
         VkCommandBuffer cb = ex->cb;
         const VkPipelineStageFlags2 CA = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
