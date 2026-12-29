@@ -98,7 +98,7 @@ Highlights:
 - **Inventory+ upgrades:** Ctrl+F item search, Materials right-stick fast scroll, fused base weapon damage, full multi-part armor variants, upgraded outfit cards, and custom mod icon decoding.
 - **Online co-op (beta, 1.4.3):** encrypted traffic, native room codes (with a self-hostable broker), and isolated Companion mod-list syncing.
 - **Companion benchmarks:** compare and export community performance runs inside TotK Companion (*F1 › Companion*), with Lookout Landing labels.
-- **Gameplay & Setup fixes:** high-FPS follow camera and ragdoll crash guard on 1.2.1 & 1.4.3, CPU thread headroom and picker in Setup, and ZGW's Zora Royal Sash waterfall climb patch (*F1 › Mods*).
+- **Gameplay, display & Setup fixes:** high-FPS follow camera and ragdoll crash guard on 1.2.1 & 1.4.3, Windows borderless/exclusive fullscreen independent of VSync, Windows 10 pre-2004 SSE4.2 detection, mod-replaced built-in patch conflicts, CPU thread picker in Setup, and ZGW's Zora Royal Sash waterfall climb patch (*F1 › Mods*).
 - **Linux fixes (awaiting hardware confirmation):** fixes for native Linux inventory poses, nested/case-sensitive mod roots, and AMD RADV overlapping render targets.
 
 - **Saves & 2.0.0 profile recovery:** fresh 2.0.0 installs could write saves into a temporary AppImage mount on Linux or inside `build-kit` on Windows. Setup now creates `<install>/profile`, passes `--profile`, and recovers any surviving 2.0.0 saves automatically before rebuilding (keeping originals under `profile-recovery-*` on Windows). The game also defaults to `<install>/profile` when both game data folders sit beside `totk.exe`.
@@ -115,14 +115,18 @@ Highlights:
   - **High-FPS follow camera:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).
   - **Ragdoll spike crash guard:** moved the null-body guard for multi-part ragdoll updates into its own standalone patch set covering both 1.2.1 and 1.4.3 (`TOTK_BODY_PARTS_GUARD`, on by default).
   - **ZGW Zora Royal Sash climbs waterfalls:** opt-in built-in patch (`zgw-zora-waterfall`, off by default) under ZGW in *F1 › Mods* that adds `ClimbWaterfall` to all five upgrade levels; startup-only built-in patches now show a restart-needed indicator.
-- **Setup CPU headroom:** Setup now leaves 1–2 logical CPU threads free while building so the PC stays responsive, and adds a CPU thread count picker (with estimated build times) remembered for future mod and update rebuilds.
+  - **Mod-replaced built-in patch sets:** built-in patch sets replaced by an ExeFS mod now stay off even when runtime code later switches them, fixing the Armor Sets mod conflict with ZGW's auto-hood patch.
+- **Windows display & Setup fixes:**
+  - **Borderless vs. exclusive fullscreen:** keeps borderless and exclusive fullscreen independent of VSync on Windows by explicitly requesting `DISALLOWED` for borderless/fallback and retrying exclusive fullscreen after present-mode changes.
+  - **Windows 10 SSE4.2 / AVX2 detection:** Setup now falls back to `CPUID` and `GetEnabledXStateFeatures()` on Windows 10 builds earlier than 2004 (build 19041) instead of falsely reporting a missing SSE4.2 CPU.
+  - **Setup CPU headroom:** Setup now leaves 1–2 logical CPU threads free while building so the PC stays responsive, and adds a CPU thread count picker (with estimated build times) remembered for future mod and update rebuilds.
 - **Linux fixes:** fixed native Linux (`-no-pie`) inventory poses getting stuck after the first pose until reopening the menu; passed discovered RomFS roots to the mod merger for nested/case-sensitive mod folders on Linux; and avoided copying suspect overlapping render targets after a replay split on AMD RADV.
 - **Known issues:** the Linux RADV inventory hang fix and the CachyOS mod-boot black-screen fix passed automated tests but still await confirmation on the reporters' hardware. No public co-op room-code broker is hosted yet.
 
 <details>
 <summary>Technical detail</summary>
 
-- Merged PRs `#511`–`#533` and `#535`–`#540` on top of `v2.0.0`, plus repository URL updates to `EmperorRK/TOTK-Unbound` (`#512`), menu screenshot cleanup (`#511`), and README community benchmark reports 10–13.
+- Merged PRs `#511`–`#533`, `#535`–`#542`, and `#544` on top of `v2.0.0`, plus repository URL updates to `EmperorRK/TOTK-Unbound` (`#512`), menu screenshot cleanup (`#511`), and README community benchmark reports 10–13.
 - Patch sets added: `bodyparts` (`TOTK_BODY_PARTS_GUARD`, 1.2.1 `main+0x191d5fc`, 1.4.3 `main+0x1f4f2f4`) and `camerafollow` (`TOTK_HIGHFPS_FIX`, 1.2.1 `main+0xae435c`, 1.4.3 `main+0x19069c`).
 
 </details>
