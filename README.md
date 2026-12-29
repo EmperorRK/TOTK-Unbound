@@ -639,6 +639,7 @@ The recorder checks whether you stayed near the centre of the plaza. It cannot v
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 55.3 | 38.5 / 30.3 |
 | NVIDIA GeForce RTX 3050 | 1920x1080 | AMD Ryzen 5 4500 6-Core Processor (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (game) | off | 2 active (includes ZGW) | 51.0 | 35.7 / 26.3 |
 | NVIDIA GeForce RTX 3060 Ti | 2560x1440 | 12th Gen Intel(R) Core(TM) i5-12600KF (16 threads) | 1.4.5-custom+68a006ef / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 60.0 | 57.1 / 54.8 |
+| NVIDIA GeForce RTX 4060 Ti | 1920x1080 | AMD Ryzen 7 5800X 8-Core Processor (16 threads) | 2.0.1+f1d77dd5f / 1.4.3 | Mid-range desktop (75) | off | 2 active (includes ZGW) | 63.4 | 49.4 / 43.0 |
 | NVIDIA GeForce RTX 4060 Ti | 1920x1080 | AMD Ryzen 7 5800X 8-Core Processor (16 threads) | 2.0.1+f1d77dd5f / 1.4.3 | Mid-range desktop (100) | off | 2 active (includes ZGW) | 54.9 | 33.1 / 30.1 |
 | NVIDIA GeForce RTX 4090 | 3840x2160 | AMD Ryzen 9 9900X 12-Core Processor (24 threads) | 1.4.5-custom+68a006ef / 1.2.1 | High-end desktop (100) | off | 3 active (includes ZGW) | 95.4 | 60.6 / 53.3 |
 | NVIDIA GeForce RTX 5060 Ti | 1920x1080 | AMD Ryzen 7 7700X 8-Core Processor (16 threads) | 2.0.0-custom+119c26a4 / 1.2.1 | Mid-range desktop (100) | off | 9 active (includes ZGW) | 100.0 | 76.9 / 70.2 |
