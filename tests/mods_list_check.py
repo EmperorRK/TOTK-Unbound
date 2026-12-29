@@ -53,7 +53,7 @@ MUTANTS = [
     ('mods_exefs.c', 'for (int place = mod_list.n - 1; place >= 0; place--)', 'for (int place = 0; place < mod_list.n; place++)'),
     ('mods_exefs.c', 'counted = !under || under == top;', 'counted = !under;'),
     ('mods_exefs.c', 'mods_conflicts_forget(MOD_PART_CODE);', ''),
-    ('mods_exefs.c', 'if (set >= 0) rt_patch_switch(set, 0);', ''),
+    ('mods_exefs.c', 'if (set >= 0) rt_patch_hold_off(set);', ''),
     ('image_write.h', 'if (prot == PLAT_PROT_READ && !plat_mem_protect(page, PAGE, PLAT_PROT_READ)) return 0;', ''),
     ('mods_merge.c', 'if (!m->start_enabled || m->problem != MOD_PARTS_LATER) continue;', 'if (m->problem != MOD_PARTS_LATER) continue;'),
 ]

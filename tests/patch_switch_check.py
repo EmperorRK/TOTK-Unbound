@@ -38,6 +38,8 @@ static void state(void) {
     while (rt_patch_name(n)) n++;
     for (int i = 0; i < n; i++) printf("%d", rt_patch_enabled(i));
     printf(" ");
+    for (int i = 0; i < n; i++) printf("%d", rt_patch_held_off(i));
+    printf(" ");
     for (int i = 0; i < rt_patch_pick_count(); i++) printf("%d,", rt_patch_pick_winner(i));
     printf(" ");
     for (int i = 0; i < 8; i++) printf("%d", rt_patch_on[i]);
@@ -56,6 +58,7 @@ int main(void) {
         if (c == 'i') rt_patches_init(), printf("page %d\n", rt_patch_page() == (void *)0x7004000000);
         if (c == 's' && scanf("%d %d", &a, &b) == 2) rt_patch_switch(a, b);
         if (c == 'd' && scanf("%d", &a) == 1) rt_patch_disable(a);
+        if (c == 'h' && scanf("%d", &a) == 1) rt_patch_hold_off(a);
         if (c == 'r' && scanf("%d %d", &a, &b) == 2) rt_patch_rank(a, b);
         if (c == 'p') rt_patch_picks();
         if (c == 'n' && scanf("%999s", name) == 1) printf("set %d\n", rt_patch_set(name));
@@ -76,32 +79,34 @@ FAULTS = {
     'the settings table is not asked': ('if (cfg_meta(set->setting)) return cfg_bool(set->setting);', ''),
     'the probe table stays': ('    in_use = generated;\n', ''),
     'the start of the list is lost': ('rt_log("patches: %s", line)', '(void)0'),
+    'a held-off set can be switched back on': ('if (on && rt_patch_held_off(set)) on = 0;', ''),
 }
 
 
 class Model:
     def __init__(self):
-        self.lines, self.on, self.rank = [], [0] * 8, [None] * 8
+        self.lines, self.on, self.held, self.rank = [], [0] * 8, [0] * 8, [None] * 8
         self.probe = None
         self.pick = [0] * 4
         self.show()
 
     def table(self):
-        return self.probe or (self.on, self.rank, [s for _, s in SITES], self.pick)
+        return self.probe or (self.on, self.held, self.rank, [s for _, s in SITES], self.pick)
 
     def picks(self):
-        on, rank, sites, pick = self.table()
+        on, _, rank, sites, pick = self.table()
         for i, sets in enumerate(sites):
             running = [(rank[s] if rank[s] is not None else 1 << 30, -place) for place, s in enumerate(sets) if on[s]]
             pick[i] = 1 - min(running)[1] if running else 0
 
     def show(self):
-        on, _, _, pick = self.table()
-        text = ''.join(map(str, on)), ''.join(f'{p - 1},' for p in pick), ''.join(map(str, self.on)), ''.join(f'{p},' for p in self.pick)
+        on, held, _, _, pick = self.table()
+        text = (''.join(map(str, on)), ''.join(map(str, held)), ''.join(f'{p - 1},' for p in pick),
+                ''.join(map(str, self.on)), ''.join(f'{p},' for p in self.pick))
         self.lines.append(' '.join(text) + ' 001-1')
 
     def do(self, c, *a):
-        on, rank, _, _ = self.table()
+        on, held, rank, _, _ = self.table()
         if c == 'i':
             for i, (name, _, default, table, env) in enumerate(SETS):
                 self.on[i] = 0 if name.startswith('cheat_') else table if table is not None else int(env != '0') if env else default
@@ -109,7 +114,11 @@ class Model:
             self.picks()
             self.lines.append('page 1')
         elif c in 'sd' and 0 <= a[0] < len(on):
-            on[a[0]] = int(c == 's' and a[1] != 0)
+            on[a[0]] = int(c == 's' and a[1] != 0 and not held[a[0]])
+            self.picks()
+        elif c == 'h' and 0 <= a[0] < len(on):
+            held[a[0]] = 1
+            on[a[0]] = 0
             self.picks()
         elif c == 'r' and 0 <= a[0] < len(on):
             rank[a[0]] = min(max(a[1], 0), 0xffff)
@@ -119,7 +128,7 @@ class Model:
             names = ['x', 'y', 'z'] if self.probe else [s[0] for s in SETS]
             self.lines.append(f'set {names.index(a[0]) if a[0] in names else -1}')
         elif c == 't':
-            self.probe = ([0] * 3, [None] * 3, [[2, 0], [1, 2]], [0, 0]) if a[0] else None
+            self.probe = ([0] * 3, [0] * 3, [None] * 3, [[2, 0], [1, 2]], [0, 0]) if a[0] else None
         self.show()
 
 
@@ -127,8 +136,9 @@ def commands(seed):
     r = random.Random(seed)
     out = [('p',), ('i',)]
     for _ in range(3000):
-        c = r.choice('sssssdrrrpnnt')
-        out.append({'s': ('s', r.randrange(-2, 10), r.choice((0, 1, 1, 2))), 'd': ('d', r.randrange(-2, 10)), 'p': ('p',),
+        c = r.choice('sssssdhrrrpnnt')
+        out.append({'s': ('s', r.randrange(-2, 10), r.choice((0, 1, 1, 2))), 'd': ('d', r.randrange(-2, 10)),
+                    'h': ('h', r.randrange(-2, 10)), 'p': ('p',),
                     'r': ('r', r.randrange(-1, 9), r.choice((0, 1, 2, 3, -4, 0xfffd, 0xffff, 0x12345))),
                     'n': ('n', r.choice([s[0] for s in SETS] + ['x', 'z', 'none'])), 't': ('t', int(r.random() < 0.5))}[c])
         if c == 't' and r.random() < 0.7:

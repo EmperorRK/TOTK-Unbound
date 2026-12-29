@@ -256,7 +256,10 @@ static void prefetch(void *arg) {
 
 static void prefetch_start(void) { plat_thread_spawn(prefetch, NULL, "armor-sets data", 0); }
 
-int armor_hood_available(void) { return game && rt_patch_set("armor_sets") >= 0; }
+int armor_hood_available(void) {
+    int set = rt_patch_set("armor_sets");
+    return game && set >= 0 && !rt_patch_held_off(set);
+}
 
 // A key or a combo is set for the hood
 static int armor_hood_bound(void) {
@@ -278,7 +281,8 @@ void armor_hood_put(int up) {
 
 // ---- the setting: the patch set follows it
 int armor_sets_live(void) {
-    if (!game) return 0;
+    int set = rt_patch_set("armor_sets");
+    if (!game || set < 0 || rt_patch_held_off(set)) return 0;
     static _Atomic unsigned seen = ~0u;
     static _Atomic int on = -1;
     unsigned v = cfg_version();

@@ -9,6 +9,8 @@ const char *rt_patch_name(int set);
 int rt_patch_enabled(int set);
 void rt_patch_switch(int set, int on);      // at any time: each place changes when it runs next
 void rt_patch_disable(int set);             // before the game starts, if something it needs is off
+void rt_patch_hold_off(int set);            // a mod replaces this set: turn it off and ignore later switches on
+int rt_patch_held_off(int set);             // 1 if a mod holds this set off
 void *rt_patch_page(void);                  // values that patched code reads, NULL without any
 
 // Mods may want different code in the same place. Then the sets are "ordered", and of those that are on the one with the lowest rank

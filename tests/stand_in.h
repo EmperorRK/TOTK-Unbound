@@ -70,7 +70,7 @@ const RtConfig *rt_config(void) {
 
 // ---- the patch sets
 static char sets[256][64];
-static int sets_n, set_on[256], set_rank[256];
+static int sets_n, set_on[256], set_rank[256], set_held[256];
 int rt_patch_set(const char *name) {
     for (int i = 0; i < sets_n; i++) if (!strcmp(sets[i], name)) return i;
     return -1;
@@ -78,7 +78,13 @@ int rt_patch_set(const char *name) {
 const char *rt_patch_name(int set) { return set >= 0 && set < sets_n ? sets[set] : NULL; }
 void rt_patch_rank(int set, int rank) { set_rank[set] = rank + 1; say("patch set %s is number %d", sets[set], rank); }
 int rt_patch_enabled(int set) { return set_on[set]; }
-void rt_patch_switch(int set, int on) { set_on[set] = on; say("patch set %s %d", sets[set], on); }
+int rt_patch_held_off(int set) { return set >= 0 && set < sets_n && set_held[set]; }
+void rt_patch_switch(int set, int on) {
+    if (on && rt_patch_held_off(set)) on = 0;
+    set_on[set] = on;
+    say("patch set %s %d", sets[set], on);
+}
+void rt_patch_hold_off(int set) { set_held[set] = 1; rt_patch_switch(set, 0); }
 
 static RtPatchPick picks[64];
 static int picks_n;
