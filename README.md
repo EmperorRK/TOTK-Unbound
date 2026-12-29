@@ -632,6 +632,7 @@ The recorder checks whether you stayed near the centre of the plaza. It cannot v
 |---|---|---|---|---|---|---|---:|---:|
 | AMD Radeon RX 7800 XT (RADV NAVI32) | 1920x1080 | AMD Ryzen 7 5800X3D 8-Core Processor (16 threads) | 2.0.1-custom+f1d77dd5 / 1.2.1 | Mid-range desktop (game) | off | none | 143.3 | 100.0 / 88.9 |
 | AMD Radeon RX 9060 XT | 1920x1080 | AMD Ryzen 7 3700X 8-Core Processor (16 threads) | 2.0.0-custom+119c26a49 / 1.2.1 | Mid-range desktop (game) | off | 8 active (includes ZGW) | 58.4 | 48.8 / 44.9 |
+| Intel(R) Graphics (LNL) | 1920x1080 | Intel(R) Core(TM) Ultra 7 258V (8 threads) | 2.0.1-custom+f1d77dd5 / 1.2.1 | Entry desktop (game) | off | none | 62.0 | 28.0 / 24.8 |
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.4.5-custom+68a006ef / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 59.8 | 44.4 / 41.2 |
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 1.7.0-custom+e13192f7 / 1.2.1 | Entry desktop (100) | off | 1 active (includes ZGW) | 60.0 | 50.0 / 47.1 |
 | NVIDIA GeForce GTX 1650 Ti | 1920x1080 | AMD Ryzen 5 4600H with Radeon Graphics (12 threads) | 2.0.1+f1d77dd5f / 1.2.1 | Entry desktop (100) | off | 5 active (includes ZGW) | 55.4 | 45.5 / 38.1 |
