@@ -112,7 +112,7 @@ static VkResult make_view(VkImage image, const VkvSpec *s, VkImageView *view) {
     return vkCreateImageView(vk_ctx()->device, &ci, NULL, view);
 }
 
-static VkImageView view_for(const VkTexImage *img, const VkvSpec *s) {
+VkImageView vkv_view(const VkTexImage *img, const VkvSpec *s) {
     if (!images.klen) nvn_hm_init(&images, sizeof(VkImage));
     VkvImage *e = nvn_hm_get(&images, &img->image);
     for (int i = 0; e && i < e->n; i++)
@@ -137,7 +137,7 @@ static VkImageView view_for(const VkTexImage *img, const VkvSpec *s) {
 
 VkImageView vkv_shader(const VkTexImage *img, const view_t *v, int hv, uint16_t type, int storage) {
     VkvSpec s;
-    return vkv_spec(img, v, hv, type, storage, &s) ? view_for(img, &s) : VK_NULL_HANDLE;
+    return vkv_spec(img, v, hv, type, storage, &s) ? vkv_view(img, &s) : VK_NULL_HANDLE;
 }
 
 VkImageView vk_exec_target_view(const VkTexImage *img, VkFormat format, VkImageViewType type, uint32_t aspect,
@@ -146,7 +146,7 @@ VkImageView vk_exec_target_view(const VkTexImage *img, VkFormat format, VkImageV
                        .usage = blocks ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0,   // the blocks' format cannot be sampled
                        .swizzle = {NVN_TEXTURE_SWIZZLE_R, NVN_TEXTURE_SWIZZLE_G, NVN_TEXTURE_SWIZZLE_B, NVN_TEXTURE_SWIZZLE_A}};
     vk_texture_lock();   // the caller may hold it already
-    VkImageView view = view_for(img, &s);
+    VkImageView view = vkv_view(img, &s);
     vk_texture_unlock();
     if (!view) rt_fatal("vk: render target view (format %d) could not be created", (int)format);
     return view;

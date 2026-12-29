@@ -9,10 +9,8 @@
 // thin and far geometry at the resolutions this port draws, and its dither and sampling move with the camera: dark
 // lines and flicker on far buildings (issue #435).
 //
-// Below 100 this hook draws one full-screen triangle into lighting target 0 where the composite's pass begins,
-// writing blue only: blue = 1 - k + blue * k with k the setting's share, so the composite sees less of the occlusion,
-// none at 0. XeGTAO or the ray-traced occlusion can take its place. The other channels (the sun's visibility in alpha
-// among them) stay as the game wrote them.
+// Environment draws alone get a different view of lighting target 0. At 0 a component swizzle returns 1 for blue.
+// In between, draw into a copy with blue = 1 - k + blue * k. The original stays intact for character lighting.
 #include "vk_game_ao.h"
 
 #include <string.h>
@@ -23,8 +21,11 @@
 #include "msaa_fs_spv.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
+#include "vk_cfx.h"
 #include "vk_exec.h"
+#include "vk_matlayer.h"
 #include "vk_pass.h"
+#include "vk_views.h"
 
 // The setting, read once per config change: the percent of the game's occlusion that stays
 static struct {
@@ -75,7 +76,7 @@ int vk_game_ao_plan(const VkExec *ex, int pass, VkExecJob *j) {
     }
     if (!S.frame || !vk_pass_is_composite(ex, &S.lit)) return 0;
     // Once per lighting pass: the composites that follow without one (a night frame has many, one per batch of
-    // lamps) read the target already changed. An image of an earlier frame may be freed.
+    // lamps) reuse the same copy. An image of an earlier frame may be freed.
     int now = S.frame == frame_now();
     S.frame = 0;
     if (!now) return 0;
@@ -95,8 +96,23 @@ static struct {
     VkFormat fmt;
     VkPipelineLayout layout;
     VkPipeline pipe;
-    uint64_t applied;
+    VkCfxImg copy;
 } G = {.lock = PLAT_MUTEX_INIT};
+
+// Published under the texture lock, which the descriptor lookup holds too.
+static struct {
+    VkImage source, image;
+    VkImageView view;
+    uint64_t frame;
+} binding;
+
+static void publish_locked(VkImage source, VkImage image, VkImageView view) {
+    if (binding.view != view || binding.image != image) vk_texture_own_changed();
+    binding.source = source;
+    binding.image = image;
+    binding.view = view;
+    __atomic_store_n(&binding.frame, view ? frame_now() : 0, __ATOMIC_RELEASE);
+}
 
 static int make_pipe(VkCtx *c, VkFormat fmt) {
     if (!G.layout) {
@@ -170,6 +186,7 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
     const VkExecTarget *t = &j->sun;
     VkCtx *c = vk_ctx();
     int pct = pct_now();
+    __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
     if (!c || !t->img || !t->image || pct >= 100) return;
     // TOTK_GAME_AO_AB=1 with TOTK_AB: the B blocks keep the game's occlusion, to compare in one run
     static int ab = -1;
@@ -178,13 +195,25 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         ab = e && *e == '1';
     }
     if (ab && rt_ab()) return;
-    // TOTK_GAME_AO_DEBUG=1: the occlusion forced to full, which shows where the composite uses it (game_ao.frag)
+    // TOTK_GAME_AO_DEBUG=1 forces full occlusion to show where the environment uses it.
     static int dbg = -1;
     if (dbg < 0) {
         const char *e = cfg_get("TOTK_GAME_AO_DEBUG");
         dbg = e && *e == '1';
     }
-    float keep = (float)pct / 100.0f;
+    // A constant blue needs neither a copy nor a draw. Keep the same sampler and all other channels.
+    if (!pct && !dbg) {
+        VkvSpec spec = {.format = t->format, .type = VK_IMAGE_VIEW_TYPE_2D, .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+                        .level = t->level, .levels = 1, .layer = t->base_layer, .layers = 1,
+                        .swizzle = {NVN_TEXTURE_SWIZZLE_R, NVN_TEXTURE_SWIZZLE_G,
+                                    NVN_TEXTURE_SWIZZLE_ONE, NVN_TEXTURE_SWIZZLE_A}};
+        vk_texture_lock();
+        VkImageView view = vkv_view(t->img, &spec);
+        publish_locked(t->image, t->image, view);
+        vk_texture_unlock();
+        return;
+    }
+    float keep = dbg ? -1.0f : (float)pct / 100.0f;
     plat_mutex_lock(&G.lock);
     int ok = !G.failed && (G.pipe && G.fmt == t->format ? 1 : make_pipe(c, t->format));
     if (!ok && !G.failed) {
@@ -192,17 +221,24 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         rt_log("vk_game_ao: the pass could not be made (format %d): the game's own ambient occlusion stays",
                (int)t->format);
     }
-    VkImageView v = ok ? vk_exec_target_view(t->img, t->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT,
-                                             t->level, t->base_layer, 1, 0)
-                       : VK_NULL_HANDLE;
-    if (v) {
+    vk_cfx_lock();
+    G.copy.attachment = 1;
+    ok = ok && vk_cfx_image(&G.copy, t->width, t->height, t->format, NULL);
+    vk_cfx_unlock();
+    if (ok) {
         vk_exec_barrier(ex);   // a target in the feedback layout goes back to GENERAL
         VkCommandBuffer cb = ex->cb;
         const VkPipelineStageFlags2 CA = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        // The lighting pass wrote the target as an attachment; the target stays in GENERAL
-        mem_barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, CA,
+        const VkPipelineStageFlags2 CP = VK_PIPELINE_STAGE_2_COPY_BIT;
+        VkImageCopy r = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, t->level, t->base_layer, 1},
+                         .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .extent = {t->width, t->height, 1}};
+        // Wait for the lighting writes and for any earlier composite to finish reading the copy.
+        mem_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, CP,
+                    VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        vkCmdCopyImage(cb, t->image, VK_IMAGE_LAYOUT_GENERAL, G.copy.img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+        mem_barrier(cb, CP, VK_ACCESS_2_TRANSFER_WRITE_BIT, CA,
                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-        VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = v,
+        VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = G.copy.view,
                                         .imageLayout = VK_IMAGE_LAYOUT_GENERAL, .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
                                         .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
         VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, {t->width, t->height}},
@@ -213,16 +249,17 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         VkRect2D sc = {{0, 0}, {t->width, t->height}};
         vkCmdSetViewportWithCount(cb, 1, &vp);
         vkCmdSetScissorWithCount(cb, 1, &sc);
-        if (dbg) keep = -1.0f;
         vkCmdPushConstants(cb, G.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof keep, &keep);
         vkCmdDraw(cb, 3, 1, 0, 0);
         vkCmdEndRendering(cb);
         mem_barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                     VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
                         VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-        ex->recorded += 8;
+        ex->recorded += 10;
         ex->dirty = VK_EXEC_DIRTY_ALL;
-        G.applied++;
+        vk_texture_lock();
+        publish_locked(t->image, G.copy.img, G.copy.view);
+        vk_texture_unlock();
         if (!G.logged) {
             G.logged = 1;
             rt_log("vk_game_ao: the game's own ambient occlusion at %d %% (lighting target 0, %ux%u%s)", pct,
@@ -232,9 +269,37 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
     plat_mutex_unlock(&G.lock);
 }
 
+// Both families read lighting target 0 at handle 0x28. Only the character shaders also bind
+// the environment mask (0x1e). Their cel shading uses the original blue for self-shadowing (#499).
+int vk_game_ao_draw(VkExec *ex, VkFxDraw *d) {
+    if (ex->pass_ncolor != 1 || ex->depth.format != VK_FORMAT_D16_UNORM || !d->has_fs || !d->fs) return 0;
+    if (__atomic_load_n(&binding.frame, __ATOMIC_ACQUIRE) != frame_now() ||
+        !vk_pass_composite_textures(d->fs, 0)) return 0;
+    enum { LIGHT_SLOT = 16 };   // fragment handle 0x28, as in vk_hwrt.c vk_hwrt_char_draw
+    uint64_t h = ex->tex[1][LIGHT_SLOT];
+    if (!h) return 0;
+    vk_texture_lock();
+    const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL);
+    int same = img && img->image == binding.source;
+    vk_texture_unlock();
+    if (same) {
+        d->texture_slot3 = LIGHT_SLOT;
+        d->texture3 = (h & ~0xfffffull) | VK_MATL_AO_ID;
+    }
+    return 0;
+}
+
+int vk_game_ao_view(VkImageView *view, VkImage *image) {
+    *view = binding.view;
+    *image = binding.image;
+    return *view != VK_NULL_HANDLE;
+}
+
 void vk_game_ao_release(void) {
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
+    memset(&binding, 0, sizeof binding);
+    if (c) vk_cfx_image_free(&G.copy);
     if (c && G.pipe) vkDestroyPipeline(c->device, G.pipe, NULL);
     if (c && G.layout) vkDestroyPipelineLayout(c->device, G.layout, NULL);
     G.pipe = VK_NULL_HANDLE, G.layout = VK_NULL_HANDLE, G.failed = 0, G.logged = 0;
