@@ -1091,6 +1091,7 @@ const CfgName cfg_names[] = {
     {"UBO_SNAPSHOT", NULL},
     {"UB_OVERLAY", NULL},
     {"UB_OVERLAY_OUT", NULL},
+    {"USNAP_WORKER", NULL},
     {"VK_NO_FLOAT64", NULL},
     {"VK_NO_HOST_IMPORT", NULL},
     {"VK_RECORDER", NULL},

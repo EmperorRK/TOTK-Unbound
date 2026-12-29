@@ -203,6 +203,64 @@ void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence) {
     } else gr_clear(&cur->set);
 }
 
+// Persistent worker so vk_usnap_begin overlaps with vk_mem_mirror_begin on the single-threaded replay path.
+static struct {
+    int mode;                           // -1: uninitialised, 0: inline, 1: worker thread
+    PlatThread *thread;
+    PlatEvent go, finished;
+    const uint64_t *handles;
+    int n;
+    uint64_t fence;
+    int busy, stop;
+    _Alignas(64) int done;
+} W = {.mode = -1};
+
+static void usnap_worker(void *prio) {
+    plat_thread_priority((int)(intptr_t)prio);
+    for (;;) {
+        plat_event_wait(&W.go);
+        if (__atomic_load_n(&W.stop, __ATOMIC_ACQUIRE)) break;
+        vk_usnap_begin(W.handles, W.n, W.fence);
+        __atomic_store_n(&W.done, 1, __ATOMIC_RELEASE);
+        plat_event_set(&W.finished);
+    }
+}
+
+void vk_usnap_begin_async(const uint64_t *handles, int n, uint64_t fence) {
+    if (W.mode < 0) {
+        W.mode = plat_cpu_usable() >= 4 ? rt_knob("USNAP_WORKER", "1") : 0;
+        if (W.mode) {
+            W.stop = 0;
+            plat_event_init(&W.go, 0, 0);
+            plat_event_init(&W.finished, 0, 0);
+            W.thread = plat_thread_new(usnap_worker, (void *)(intptr_t)plat_thread_priority_get(), "vk usnap");
+            if (!W.thread) W.mode = 0;
+        }
+    }
+    if (!RT_KNOB_ON(W.mode)) {
+        W.busy = 0;
+        vk_usnap_begin(handles, n, fence);
+        return;
+    }
+    W.handles = handles, W.n = n, W.fence = fence, W.busy = 1;
+    __atomic_store_n(&W.done, 0, __ATOMIC_RELAXED);
+    plat_event_set(&W.go);
+}
+
+void vk_usnap_begin_wait(void) {
+    if (!W.busy) return;
+    W.busy = 0;
+    for (int i = 0; i < 4000; i++) {
+        if (__atomic_load_n(&W.done, __ATOMIC_ACQUIRE)) {
+            plat_event_reset(&W.finished);
+            return;
+        }
+        plat_pause();
+    }
+    while (!__atomic_load_n(&W.done, __ATOMIC_ACQUIRE)) plat_event_wait(&W.finished);
+    plat_event_reset(&W.finished);
+}
+
 static void give_back(Snap *s, uint64_t fence) {
     if (s->arena) vk_completion_add_free(fence, arena_back, s->arena);
     s->arena = NULL;
@@ -274,6 +332,12 @@ int vk_usnap_prev(uint64_t addr, uint64_t size, uint64_t align, VkDescriptorBuff
 }
 
 void vk_usnap_shutdown(void) {          // the device is idle
+    if (W.thread) {
+        __atomic_store_n(&W.stop, 1, __ATOMIC_RELEASE);
+        plat_event_set(&W.go);
+        plat_thread_join(W.thread);
+        W.thread = NULL, W.busy = 0, W.mode = -1;
+    }
     for (int i = 0; i < 2; i++) {
         if (snap[i].arena) arena_back(snap[i].arena);
         gr_free(&snap[i].set);

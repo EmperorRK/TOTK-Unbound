@@ -1,6 +1,7 @@
 // The pass layer: recognition of TotK's render passes and the table of effect hooks (vk_pass.h).
 #include "vk_pass.h"
 #include "vk_post.h"
+#include "vk_itempick.h"
 #include "vk_itemtype.h"
 #include "vk_matlayer.h"
 #include "vk_color_grade.h"
@@ -268,9 +269,39 @@ void vk_fx_before_clear(VkExec *ex) {
     }
 }
 
+// Per-pass bitmask of draw hooks whose pass-level preconditions can match. Computed once per pass_serial so shadow
+// passes (pass_ncolor == 0) skip all hooks in one branch and G-buffer passes skip irrelevant post/sky/photo hooks.
+static uint32_t pass_draw_mask(const VkExec *ex) {
+    if (!ex->pass_ncolor) return 0;
+    uint32_t m = 1u << VK_FX_HOOK_HUD_HIDE;
+    if (ex->pass_ncolor == 1) m |= 1u << VK_FX_HOOK_DLSS;
+    if (!vk_cel_enabled()) m |= 1u << VK_FX_HOOK_CEL;
+    if (vk_matlayer_on() && (ex->pass_ncolor >= 3 || (ex->pass_ncolor == 1 && ex->depth.format == VK_FORMAT_D16_UNORM)))
+        m |= 1u << VK_FX_HOOK_MATL;
+    if (ex->pass_ncolor >= 4 && (vk_itemtype_on() || vk_itempick_armed()))
+        m |= 1u << VK_FX_HOOK_ITEMTYPE;
+    if (ex->pass_ncolor == 1 && ex->depth.format == VK_FORMAT_D16_UNORM)
+        m |= 1u << VK_FX_HOOK_CHAR_SUN;
+    if (ex->pass_w == 256) m |= 1u << VK_FX_HOOK_SKYCOLOR;
+    if (!ex->chunked && ex->pass_ncolor == 3) m |= 1u << VK_FX_HOOK_GAMELIGHTS;
+    if (ex->pass_ncolor == 1 && ex->pass_w == 1280 && ex->pass_h == 720 && !ex->depth.image)
+        m |= 1u << VK_FX_HOOK_PAD_PHOTO;
+    return m;
+}
+
 int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
-    for (int i = 0; i < vk_fx_nhooks; i++) {
-        int r = vk_fx_hooks[i].draw ? vk_fx_hooks[i].draw(ex, d) : 0;
+    static _Thread_local struct { const VkExec *ex; uint32_t pass, mask; } memo;
+    if (memo.ex != ex || memo.pass != ex->pass_serial) {
+        memo.ex = ex, memo.pass = ex->pass_serial;
+        memo.mask = pass_draw_mask(ex);
+    }
+    uint32_t m = memo.mask;
+    if (ex->pass_ncolor >= 1 && d->has_fs && d->fs && gfx_shader_is_tonemap(d->fs))
+        m |= (1u << VK_FX_HOOK_TONEMAP) | (1u << VK_FX_HOOK_COLOR_GRADE) | (1u << VK_FX_HOOK_POST) | (1u << VK_FX_HOOK_RAIN_LENS);
+    while (m) {
+        int i = __builtin_ctz(m);
+        m &= m - 1;
+        int r = vk_fx_hooks[i].draw(ex, d);
         if (r & VK_FX_DRAW_PASS_END) ex->fx_end |= 1u << i;
         if (r & VK_FX_DRAW_SKIP) return 1;
     }
