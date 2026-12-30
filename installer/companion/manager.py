@@ -342,3 +342,46 @@ def export_zip(profile, user, dest_folder, work):
         return out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _history_entry(profile, user, entry_id):
+    if not saves.checkpoint_id(entry_id):
+        raise Refused('invalid history checkpoint id')
+    p = saves.history_dir(profile, user) / entry_id
+    if not p.is_dir() or p.is_symlink() or os.path.isjunction(p) or not (p / 'progress.sav').is_file():
+        raise Refused('checkpoint not found in manual save history')
+    return p
+
+
+def restore_history(profile, user, entry_id):
+    """Restore an archived manual checkpoint into slot_00 while the game is closed, backing up first."""
+    src = _history_entry(profile, user, entry_id)
+    with _locked(profile):
+        recover(profile)
+        live = saves.save_dir(profile, user)
+        before = _snapshot_locked(profile, user, 'pre-restore') if live.is_dir() else None
+        (Path(profile) / 'save').mkdir(exist_ok=True)
+        stage = Path(profile) / 'save' / (STAGE + user)
+        if live.is_dir():
+            _copy_save(live, stage)
+        else:
+            stage.mkdir(parents=True)
+        slot0 = stage / 'slot_00'
+        if slot0.exists():
+            shutil.rmtree(slot0)
+        slot0.mkdir(parents=True)
+        for item in src.iterdir():
+            if item.name in ('history.json', *TOOL_FILES):
+                continue
+            if item.is_dir():
+                shutil.copytree(item, slot0 / item.name)
+            else:
+                shutil.copy2(item, slot0 / item.name)
+        _swap_in(profile, user, stage)
+        return before
+
+
+def delete_history(profile, user, entry_id):
+    src = _history_entry(profile, user, entry_id)
+    with _locked(profile):
+        shutil.rmtree(src)

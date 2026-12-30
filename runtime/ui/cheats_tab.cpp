@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include <vector>
 
 #include "imgui.h"
 #include "ui/option_rows.h"
@@ -17,6 +18,7 @@ extern "C" {
 #include "animals_calm.h"
 #include "cfg.h"
 #include "cheats.h"
+#include "pinyin.h"
 #include "spawner.h"
 #include "native_cheats.h"
 #include "player_cheats.h"
@@ -334,14 +336,52 @@ static void spawn_rows(void) {
         if (opt_pick_text("##spawn_cat", menu_text(UI_MENU_SPAWN_CATEGORY), cat_names, nc, &u.cat,
                           menu_text(UI_MENU_SPAWN_CATEGORY_DESC)) || u.cat != was) u.other[0] = 0;
         if (u.cat != was) u.item = 0;
-        // under the name: the actor, and the mod that adds it (or a loaded setup's actor the list does not have)
-        static char note[340];
-        const char *mod = spawner_item_mod(u.cat, u.item);
-        if (u.other[0]) snprintf(note, sizeof note, menu_text(UI_MENU_SPAWN_OTHER), u.other);
-        else snprintf(note, sizeof note, *mod ? "%s (%s)" : "%s", spawner_item_actor(u.cat, u.item), mod);
-        was = u.item;
-        if (opt_pick_text("##spawn_actor", menu_text(UI_MENU_SPAWN_ACTOR), spawner_item_names(u.cat), spawner_item_count(u.cat),
-                          &u.item, menu_text(UI_MENU_SPAWN_ACTOR_DESC), note) || u.item != was) u.other[0] = 0;
+        // Search filter supporting both direct text and Mandarin pinyin (e.g. "luyu" -> 鲈鱼)
+        static char spawn_find[64];
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##spawn_find", menu_text(UI_MENU_ACTORS_FIND), spawn_find, sizeof spawn_find,
+                                 ImGuiInputTextFlags_EscapeClearsAll);
+        if (spawn_find[0]) {
+            std::vector<const char *> fnames;
+            std::vector<int> findices;
+            const char *const *all_names = spawner_item_names(u.cat);
+            int total = spawner_item_count(u.cat);
+            int sel_filtered = 0;
+            for (int i = 0; i < total; i++) {
+                const char *nm = all_names[i], *act = spawner_item_actor(u.cat, i);
+                if (pinyin_match(nm, spawn_find) || pinyin_match(act, spawn_find)) {
+                    if (i == u.item) sel_filtered = (int)findices.size();
+                    fnames.push_back(nm);
+                    findices.push_back(i);
+                }
+            }
+            if (fnames.empty()) {
+                opt_text(UI_MENU_SPAWN_NO_LIST, true);
+            } else {
+                static char note[340];
+                int cur_real = findices[sel_filtered];
+                const char *mod = spawner_item_mod(u.cat, cur_real);
+                if (u.other[0]) snprintf(note, sizeof note, menu_text(UI_MENU_SPAWN_OTHER), u.other);
+                else snprintf(note, sizeof note, *mod ? "%s (%s)" : "%s", spawner_item_actor(u.cat, cur_real), mod);
+                int fwas = sel_filtered;
+                if (opt_pick_text("##spawn_actor", menu_text(UI_MENU_SPAWN_ACTOR), fnames.data(), (int)fnames.size(),
+                                  &sel_filtered, menu_text(UI_MENU_SPAWN_ACTOR_DESC), note) || sel_filtered != fwas) {
+                    u.item = findices[sel_filtered];
+                    u.other[0] = 0;
+                } else {
+                    u.item = findices[sel_filtered];
+                }
+            }
+        } else {
+            // under the name: the actor, and the mod that adds it (or a loaded setup's actor the list does not have)
+            static char note[340];
+            const char *mod = spawner_item_mod(u.cat, u.item);
+            if (u.other[0]) snprintf(note, sizeof note, menu_text(UI_MENU_SPAWN_OTHER), u.other);
+            else snprintf(note, sizeof note, *mod ? "%s (%s)" : "%s", spawner_item_actor(u.cat, u.item), mod);
+            was = u.item;
+            if (opt_pick_text("##spawn_actor", menu_text(UI_MENU_SPAWN_ACTOR), spawner_item_names(u.cat), spawner_item_count(u.cat),
+                              &u.item, menu_text(UI_MENU_SPAWN_ACTOR_DESC), note) || u.item != was) u.other[0] = 0;
+        }
     }
     opt_number_entry("##spawn_count", "TOTK_SPAWN_COUNT", UI_MENU_SPAWN_COUNT, UI_MENU_SPAWN_COUNT_DESC, 1, SPAWN_COUNT_MAX,
                      cfg_int("TOTK_SPAWN_COUNT"));

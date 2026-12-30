@@ -95,7 +95,9 @@ const CfgMeta cfg_rows[] = {
     {"TRAVEL_FREEZE_FIX", "1", "0|1", RESTART, "frame rate"},   // patch set travelfreeze
     {"LIGHTNING_FIX", "1", "0|1", RESTART, "frame rate"},
     {"HORSE_SPUR_CHIME_FIX", "1", "0|1", RESTART, "frame rate"},
-    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART, "language"},
+    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR|ar|he", RESTART, "language"},
+    {"PINYIN_SEARCH", "0", "0|1", LIVE, "language"},
+    {"RTL_TEXT", "0", "0|1", RESTART, "language"},   // rtl_text.c, rom_patches.c: user-supplied Arabic/Hebrew text packs and RTL shaping
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART, "language"},
     {"ASSUME_FOCUS", "1", "0|1", LIVE, "display"},   // asked whenever the focus changes
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
@@ -806,6 +808,8 @@ const CfgMeta cfg_rows[] = {
     {"COORDS_FEED", "0", "0|1", LIVE, "display"},
     {"SAVE_BACKUPS", "3", "1..50", LIVE, "files"},   // save_backup.c
     {"SAVE_BOOT_BACKUPS", "10", "0..50", LIVE, "files"},   // save_backup.c (0 turns boot snapshots off)
+    {"SAVE_MANUAL_HISTORY", "0", "0|1", LIVE, "files"},   // save_history.c: archive unique manual saves beside the save folder
+    {"SAVE_HISTORY_INJECT", "0", "0|1", RESTART, "files"},   // save_history.c: expose archived manual saves in the native Load screen
     {"LOD_BIAS", "0", "-1..1", LIVE, "display"},
     {"CHEAT_HEALTH", "0", "0|1", LIVE, "cheats"},
     {"CHEAT_DURABILITY", "0", "0|1", LIVE, "cheats"},

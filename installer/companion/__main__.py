@@ -17,7 +17,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import browser, instance, paths, placement, play, quickstart, server
+from . import browser, instance, paths, placement, play, quickstart, save_profiles, server
 
 
 def default_install():
@@ -38,6 +38,12 @@ def main(argv=None):
     ap.add_argument('--install')
     ap.add_argument('--profile')
     ap.add_argument('--play', nargs='?', const='', metavar='PROFILE')
+    ap.add_argument('--profile-list', action='store_true', help='list isolated save profiles and exit')
+    ap.add_argument('--profile-create', metavar='NAME', help='create an empty isolated save profile')
+    ap.add_argument('--profile-copy', nargs=2, metavar=('SOURCE', 'DEST'), help='copy a save profile to a new name')
+    ap.add_argument('--profile-rename', nargs=2, metavar=('OLD', 'NEW'), help='rename an inactive save profile')
+    ap.add_argument('--profile-delete', metavar='NAME', help='delete an inactive save profile')
+    ap.add_argument('--profile-switch', metavar='NAME', help='switch the active save profile')
     ap.add_argument('--new', action='store_true')
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args(argv)
@@ -49,6 +55,8 @@ def main(argv=None):
     if a.selftest:
         return selftest(state)
     install = Path(a.install).resolve() if a.install else default_install()
+    if any((a.profile_list, a.profile_create, a.profile_copy, a.profile_rename, a.profile_delete, a.profile_switch)):
+        return _profile_cli(a, install)
     if a.play is not None:
         game = quickstart.run(install, a.play, state)
         if game:
@@ -71,6 +79,40 @@ def main(argv=None):
     finally:
         instance.clear(state, app.token)
     return 0
+
+
+def _profile_cli(a, install):
+    if not install:
+        print('No game install folder found. Pass --install DIR.', file=sys.stderr)
+        return 1
+    try:
+        if a.profile_create:
+            r = save_profiles.create_profile(install, a.profile_create)
+            print(f"Created save profile '{r['name']}' at {r['path']}")
+        if a.profile_copy:
+            r = save_profiles.copy_profile(install, a.profile_copy[0], a.profile_copy[1])
+            print(f"Copied save profile '{r['source']}' to '{r['name']}' at {r['path']}")
+        if a.profile_rename:
+            r = save_profiles.rename_profile(install, a.profile_rename[0], a.profile_rename[1])
+            print(f"Renamed save profile to '{r['name']}' at {r['path']}")
+        if a.profile_delete:
+            r = save_profiles.delete_profile(install, a.profile_delete)
+            print(f"Deleted save profile '{r['deleted']}'")
+        if a.profile_switch:
+            r = save_profiles.switch_profile(install, a.profile_switch)
+            print(f"Active save profile is now '{r['active']}' ({r['path']})")
+        if a.profile_list:
+            info = save_profiles.list_profiles(install)
+            if info['overridden']:
+                print(f"Note: {info['override_reason']}")
+            for p in info['profiles']:
+                mark = '*' if p['active'] else ' '
+                busy = ' [in use]' if p['in_use'] else ''
+                print(f"{mark} {p['name']} ({p['slots']} slot(s)){busy}  {p['path']}")
+        return 0
+    except save_profiles.ProfileError as e:
+        print(f'Error: {e}', file=sys.stderr)
+        return 1
 
 
 def selftest(state):

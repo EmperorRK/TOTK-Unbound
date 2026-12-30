@@ -19,7 +19,7 @@ TESTS = {
     'script': [],
     'choices': [],
     'material_scroll': [],
-    'item_search': [],
+    'item_search': ['pinyin.c'],
     'gear_row': [],
     'pouch_prompts': ['input_map.c'],
     'perf': [],

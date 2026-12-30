@@ -4,6 +4,9 @@
 #include <cassert>
 #include <cstdio>
 
+static bool enabled;
+extern "C" int cfg_bool(const char *) { return enabled; }
+
 int main() {
     static ItemPouch all, shown;
     all.tab = ITEM_MATERIAL;
@@ -54,5 +57,23 @@ int main() {
     all.count--;   // the last matching item was used
     assert(search("spear", 9) == 0 && !shown.count && shown.equipped == -1);
     assert(search("", 7) == 2 && shown.equipped == 2);
-    std::puts("item search, original slots, filtered scrolling, clearing, empty results and fused equipment");
+
+    // Pinyin search on Chinese item names (joined, spaced, partial syllable, initials, and ü/v/u).
+    all.tab = ITEM_MATERIAL;
+    all.count = 3;
+    all.equipped = -1;
+    for (int i = 0; i < 3; i++) all.item[i] = Item{};
+    all.item[0].slot = 10; std::strcpy(all.item[0].name, "\xe9\xb2\x88\xe9\xb1\xbc");         // 鲈鱼 (luyu)
+    all.item[1].slot = 11; std::strcpy(all.item[1].name, "\xe7\x83\xa4\xe9\xb2\x88\xe9\xb1\xbc"); // 烤鲈鱼 (kaoluyu)
+    all.item[2].slot = 12; std::strcpy(all.item[2].name, "\xe7\xbb\xbf\xe5\xae\x9d\xe7\x9f\xb3"); // 绿宝石 (lvbaoshi)
+    search("luyu", -1);
+    assert(shown.count == 0);
+    enabled = true;
+    assert(search("luyu", -1) == 0 && shown.count == 2);
+    assert(search("kaoluyu", -1) == 0 && shown.count == 1 && shown.item[0].slot == 11);
+    assert(search("yu", -1) == 0 && shown.count == 2);
+    assert(search("kly", -1) == 0 && shown.count == 1 && shown.item[0].slot == 11);
+    assert(search("lvbaoshi", -1) == 0 && shown.count == 1 && shown.item[0].slot == 12);
+    assert(search("lubaoshi", -1) == 0 && shown.count == 1 && shown.item[0].slot == 12);
+    std::puts("item search, original slots, filtered scrolling, clearing, empty results, fused equipment and pinyin");
 }

@@ -56,6 +56,8 @@ const char *input_prompts_folder(int p, const char *l) {
     return p == PROMPTS_XBOX ? label ? "romfs-patches-xbox-label" : "romfs-patches-xbox"
          : p == PROMPTS_PLAYSTATION ? "romfs-patches-playstation" : p == PROMPTS_PC ? "romfs-patches-pc" : NULL;
 }
+int ov_rtl_pack_active(char lang[8]) { return 0; }
+int ov_rtl_pack_path(const char *lang, char *path, size_t room) { return 0; }
 int ov_pt_br_pack_active(void) { return value_of("ptbr") != NULL; }
 int ov_pt_br_pack_path(char *b, size_t n) { return snprintf(b, n, "%s", value_of("ptbr")), 1; }
 const char *char_model_drawn(void) { return ""; }

@@ -30,6 +30,7 @@ static RtConfig config;
 const RtConfig *rt_config(void) { return &config; }
 const int rt_game_version = 143;
 unsigned rt_trace;
+int cfg_bool(const char *k) { return 0; }
 int cfg_int(const char *k) { return (void)k, 3; }
 void account_uid(uint64_t uid[2]) { uid[0] = 1, uid[1] = 2; }
 static int started;

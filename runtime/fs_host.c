@@ -20,6 +20,7 @@
 #include "host.h"
 #include "platform/platform.h"
 #include "save_live.h"
+#include "save_history.h"
 #include "vk_pad_photo.h"
 
 #define TOTK_APPLICATION_ID 0x0100f2c0115b6000ull
@@ -279,10 +280,14 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     if (at.error) return at.error;
     int save = at.kind == FS_SAVE, error = 0;
     const char *file = file_of_slot(at.name), *open = at.path;
-    char quick[FS_PATH];
+    char quick[FS_PATH], archived[FS_PATH];
     if (save && !writes && file && plat_cas32(&quick_on, 0, 0)) {
         if (!*quick_folder || snprintf(quick, sizeof quick, "%s/%s", quick_folder, file) >= (int)sizeof quick) return FS_R_PATH_NOT_FOUND;
         open = quick;
+    } else if ((save || at.kind == FS_SAVE_RO) && file && !writes &&
+               save_history_read_path(at.name, archived, sizeof archived)) {
+        open = archived;
+        rt_log("save_history: reading %s from an archived checkpoint", at.name);
     }
     if (plat_fs_kind(open) != PLAT_FS_FILE) return FS_R_PATH_NOT_FOUND;
     if (at.kind == FS_SAVE_RO && writes) return FS_R_UNSUPPORTED_OPEN;
@@ -298,6 +303,7 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
         plat_inc32(&quick_opens);
     }
     if (f.save) {
+        save_history_written(at.name);
         SaveChange change SAVE_CHANGE = {0};
         save_live_change(&change);
         save_live_writing(1);

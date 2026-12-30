@@ -19,6 +19,7 @@ sit in the entry itself. Every key keeps its place: a reader or a writer touches
 added survive. A layout version not in LAYOUTS is read for its header only and never written.
 """
 import hashlib
+import re
 import os
 import shutil
 import struct
@@ -425,3 +426,60 @@ def temp_dir(state):
     base = Path(state) / 'tmp'
     base.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(dir=base))
+
+
+# ---- manual save history (<save_dir>-manual-history/)
+
+def checkpoint_id(name):
+    return bool(re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-fA-F]{8}', name))
+
+
+def history_dir(profile, user):
+    return Path(profile) / 'save' / f'{user}-manual-history'
+
+
+def history_entries(profile, user):
+    """Archived manual checkpoints in <profile>/save/<user>-manual-history/, newest first."""
+    root = history_dir(profile, user)
+    out = []
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return out
+    from . import paths
+    for d in entries:
+        if not checkpoint_id(d.name) or not d.is_dir() or d.is_symlink() or os.path.isjunction(d):
+            continue
+        prog_path = d / 'progress.sav'
+        if not prog_path.is_file():
+            continue
+        m = paths.read_json(d / 'history.json')
+        if not isinstance(m, dict):
+            m = {}
+        entry = {
+            'id': d.name,
+            'created': m.get('created_utc'),
+            'game_version': m.get('game_version'),
+            'hash': m.get('hash'),
+            'size': m.get('size'),
+            'picture': picture(d) is not None,
+        }
+        try:
+            st = prog_path.stat()
+            entry['modified'] = int(st.st_mtime)
+            prog = read_progress(prog_path)
+            entry['layout'] = prog.layout
+            if prog.known:
+                entry['rupees'] = prog.get('PlayerStatus.CurrentRupee')
+                entry['hearts'] = prog.get('PlayerStatus.MaxLife')
+        except (OSError, ValueError):
+            pass
+        out.append(entry)
+    out.sort(key=lambda e: e['id'], reverse=True)
+    return out
+
+
+def history_picture(profile, user, entry_id):
+    if not checkpoint_id(entry_id):
+        return None
+    return picture(history_dir(profile, user) / entry_id)
