@@ -386,6 +386,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     if (!input_off_limits()) descend_input(&m.buttons);
     give(&m, buttons, lx, ly, rx, ry);
     // A quick load goes on when a menu opens over it, or its still picture would never end
+    if (native_history_reading()) native_history_poll();
     if ((loading || !input_off_limits()) && quicksave_poll(buttons, lx, ly, rx, ry)) return;
     int by_text = kept(&text_entry, &m), by_menu = kept(&port_menu, &m);   // both, as each has its own wait
     if (by_text || by_menu || bench_flight_active()) give(&(Mix){0}, buttons, lx, ly, rx, ry);

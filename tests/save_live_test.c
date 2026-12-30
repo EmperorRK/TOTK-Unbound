@@ -218,17 +218,19 @@ int main(void) {
         char t[1000], *user = i ? "00000000000000020000000000000003" : "00000000000000020000000000000002", said[60];
         snprintf(t, sizeof t, "%s%d", top, version);
         save_live_unmount(), save_store_close(&store), save_live_open(t, user), work = save_live_mount();
-        change("slot_00/progress.sav", 1), save_live_commit(), change("slot_00/progress.sav", 2), save_live_commit(), fs_save_flush();
+        uint32_t caption[128] = {[2] = 72, [10] = 0x25f03caa, 0, 0x9811a3f7, 2026, 0xdfd840d3, 12, 0xbd46f485, 30};
+        change("slot_04/progress.sav", 1);
+        plat_file_write(in(work, "slot_04/caption.sav"), caption, sizeof caption);
+        save_live_commit(), fs_save_flush();
+        change("slot_04/progress.sav", 2), save_live_commit(), fs_save_flush();
         TreeList l;
         SaveHistoryEntry entries[3];
         change("slot_01/progress.sav", 3), save_live_commit(), fs_save_flush();
         CHECK(save_history_list(entries, 3) == 2, "two distinct manual saves, ignoring the autosave");
         char path[1100];
-        CHECK(save_history_read_path("slot_05/progress.sav", path, sizeof path) &&
-              strstr(path, entries[1].id), "only the older checkpoint is injected");
-        CHECK(!save_history_read_path("slot_04/progress.sav", path, sizeof path), "no duplicate");
-        save_history_written("slot_05/caption.sav");
-        CHECK(!save_history_read_path("slot_05/progress.sav", path, sizeof path), "new autosave is visible");
+        CHECK(save_history_verified(entries[0].id, path, sizeof path), "checkpoint verifies");
+        plat_file_write(in(path, "progress.sav"), "bad", 3);
+        CHECK(!save_history_verified(entries[0].id, path, sizeof path), "damaged checkpoint refused");
         tree_list(in(t, "save-backup"), &l);
         int found = 0;
         snprintf(said, sizeof said, "\"game_version\": \"%s\"", i ? "unknown" : "1.1.0");

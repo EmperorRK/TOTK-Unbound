@@ -26,6 +26,7 @@ import datetime
 import json
 import os
 import shutil
+import struct
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -353,12 +354,46 @@ def _history_entry(profile, user, entry_id):
     return p
 
 
+def _manual_slot(live):
+    # The game rotates slot numbers. The caption records which one is manual.
+    matches, empty = [], []
+    for i in range(6):
+        slot = live / f'slot_{i:02d}'
+        if not slot.exists():
+            empty.append(slot.name)
+            continue
+        try:
+            data = (slot / 'caption.sav').read_bytes()
+        except OSError:
+            continue
+        if len(data) < 48:
+            continue
+        end = struct.unpack_from('<I', data, 8)[0]
+        if end > len(data):
+            continue
+        for offset in range(40, end - 7, 8):
+            key, value = struct.unpack_from('<II', data, offset)
+            if key == 0x25f03caa:
+                if not value:
+                    matches.append(slot.name)
+                break
+    if len(matches) == 1:
+        return matches[0]
+    if not matches and empty:
+        return empty[0]
+    raise Refused('Cannot identify a unique manual slot. No save was replaced.')
+
+
 def restore_history(profile, user, entry_id):
-    """Restore an archived manual checkpoint into slot_00 while the game is closed, backing up first."""
+    """Restore an archived manual checkpoint into the manual slot while the game is closed, backing up first."""
     src = _history_entry(profile, user, entry_id)
     with _locked(profile):
         recover(profile)
         live = saves.save_dir(profile, user)
+        target = _manual_slot(live)
+        metadata = paths.read_json(src / 'history.json')
+        if not isinstance(metadata, dict) or not metadata.get('hash'):
+            raise Refused('The checkpoint has no valid digest.')
         before = _snapshot_locked(profile, user, 'pre-restore') if live.is_dir() else None
         (Path(profile) / 'save').mkdir(exist_ok=True)
         stage = Path(profile) / 'save' / (STAGE + user)
@@ -366,7 +401,7 @@ def restore_history(profile, user, entry_id):
             _copy_save(live, stage)
         else:
             stage.mkdir(parents=True)
-        slot0 = stage / 'slot_00'
+        slot0 = stage / target
         if slot0.exists():
             shutil.rmtree(slot0)
         slot0.mkdir(parents=True)
@@ -377,6 +412,8 @@ def restore_history(profile, user, entry_id):
                 shutil.copytree(item, slot0 / item.name)
             else:
                 shutil.copy2(item, slot0 / item.name)
+        if saves.tree_hash(slot0)[0] != metadata['hash']:
+            raise Refused('The archived checkpoint is damaged. No save was replaced.')
         _swap_in(profile, user, stage)
         return before
 

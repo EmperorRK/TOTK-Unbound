@@ -107,7 +107,7 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Save commit backups | [`save_backups`](../../totk.ini.example#L1502) | slider | 3 | Automatic save commit backups kept in <profile>/save-backup/ (1 to 50; default 3). |
 | Save boot snapshots | [`save_boot_backups`](../../totk.ini.example#L1505) | slider | 10 | Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). |
 | Retain manual saves | [`save_manual_history`](../../totk.ini.example#L1508) | on/off | 0 | Retain every unique manual save in a -manual-history archive beside the save folder, separate from rotating autosaves. |
-| Show manual history in Load screen | [`save_history_inject`](../../totk.ini.example#L1511) | on/off | 0 | Show up to two previous manual checkpoints in place of autosave rows 05 and 04 on the native Load screen. |
+| Show manual history in Load screen | [`save_history_inject`](../../totk.ini.example#L1511) | on/off | 0 | Game 1.4.3 adds archived checkpoints as extra rows on the native Load screen, keeping all six live slots. |
 
 ## Cheats
 

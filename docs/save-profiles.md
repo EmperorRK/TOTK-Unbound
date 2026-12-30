@@ -23,7 +23,7 @@ In **F1 → Game → Saves**, enable **Retain manual saves** to archive unique c
 
 - F1 lists the newest 128 entries. Loading directly from F1 uses the quick load controls available on game version 1.4.3.
 - Companion lists all entries. With the game closed, Restore backs up the current save and replaces the manual slot, preserving the autosaves.
-- **Show manual history in Load screen** takes effect after a restart. The game reads six fixed rows. The latest two distinct earlier checkpoints appear in place of autosaves 05 and 04. Each row returns to the regular autosave when the game writes it. Disable the option and restart to show both original rows again. The archive never receives writes through those rows.
+- **Show manual history in Load screen** adds archived rows to the native list in 1.4.3 after restart. All six live slots remain available. The list considers the latest 128 checkpoints and skips the current manual save. The game checks the selected archive again at confirmation. Other game versions can use Companion to restore checkpoints.
 
 ## Language options
 

@@ -164,7 +164,7 @@
     const note = h('p', { class: 'dim', role: 'status' }, '');
     const list = h('div', { class: 'list' }, entries.map(e => {
       const restoreBtn = h('button', { disabled: p.in_use !== false, onclick: async () => {
-        if (!confirm('Restore this manual checkpoint into slot_00? Your current saves will be backed up first.')) return;
+        if (!confirm('Restore this manual checkpoint into the manual slot? Your current saves will be backed up first.')) return;
         try {
           const res = await post('/api/saves/history/restore', { profile: p.path, user: p.user, id: e.id });
           note.className = 'ok';

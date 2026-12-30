@@ -147,13 +147,19 @@ class ManualSaveHistoryAndApiTest(unittest.TestCase):
         self.install.mkdir()
         self.uid = '0123456789abcdef0123456789abcdef'
         self.profile = self.install / 'profile'
-        _make_slot(self.profile / 'save' / self.uid / 'slot_00', b'live_manual')
+        for number in (0, 4):
+            slot = self.profile / 'save' / self.uid / f'slot_{number:02d}'
+            _make_slot(slot, b'live_manual' if number else b'auto')
+            caption = bytearray(512)
+            struct.pack_into('<I', caption, 8, 48)
+            struct.pack_into('<II', caption, 40, 0x25f03caa, int(number == 0))
+            (slot / 'caption.sav').write_bytes(caption)
         # Seed two manual history checkpoints beside save/<uid>
         hroot = saves.history_dir(self.profile, self.uid)
         _make_slot(hroot / '20261229-100000-000-aaaaaaaa', b'older_cp')
         (hroot / '20261229-100000-000-aaaaaaaa' / 'history.json').write_text(
             json.dumps({'format': 1, 'id': '20261229-100000-000-aaaaaaaa', 'created_utc': '2026-12-29T10:00:00.000Z',
-                        'game_version': '1.4.3', 'hash': 'a' * 64}), encoding='utf-8')
+                        'game_version': '1.4.3', 'hash': saves.tree_hash(hroot / '20261229-100000-000-aaaaaaaa')[0]}), encoding='utf-8')
         _make_slot(hroot / '20261229-110000-000-bbbbbbbb', b'newer_cp')
         (hroot / '20261229-110000-000-bbbbbbbb' / 'history.json').write_text(
             json.dumps({'format': 1, 'id': '20261229-110000-000-bbbbbbbb', 'created_utc': '2026-12-29T11:00:00.000Z',
@@ -187,13 +193,14 @@ class ManualSaveHistoryAndApiTest(unittest.TestCase):
         self.assertGreaterEqual(st, 400)
         self.assertEqual(len(saves.history_entries(self.profile, self.uid)), 2)
 
-        # Restore older checkpoint into slot_00 (must back up first)
+        # Restore older checkpoint into slot_04 (must back up first)
         st, res = _request(self.app, 'POST', '/api/saves/history/restore', {
             'profile': str(self.profile), 'user': self.uid, 'id': '20261229-100000-000-aaaaaaaa',
         })
         self.assertEqual(st, 200)
         self.assertTrue(res['backup'])
-        restored = (self.profile / 'save' / self.uid / 'slot_00' / 'progress.sav').read_bytes()
+        self.assertTrue((self.profile / 'save' / self.uid / 'slot_00' / 'progress.sav').read_bytes().endswith(b'auto'))
+        restored = (self.profile / 'save' / self.uid / 'slot_04' / 'progress.sav').read_bytes()
         self.assertTrue(restored.endswith(b'older_cp'))
 
         # Delete newer checkpoint

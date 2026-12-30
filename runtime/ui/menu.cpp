@@ -73,6 +73,8 @@ extern "C" {
 #include "fs.h"
 #include "input.h"
 #include "save_history.h"
+#include "spawner.h"
+#include "pinyin.h"
 #include "ov.h"
 #include "ptbr_import.h"
 #include "ui_text_user.h"
@@ -536,6 +538,19 @@ static void test_apply_sets(uint64_t frame) {
         const TestSet &t = g_test.take();
         rt_log("menu: test hook: frame %llu: %s=%s", (unsigned long long)frame, t.key, t.value);
         if (!strcmp(t.key, "TOTK_SAVE")) rt_log("menu: test hook: cfg_save %s", cfg_save() ? "wrote" : "failed");
+        else if (!strcmp(t.key, "TOTK_ITEM_SEARCH_TEST")) {
+            // Exercise both filters with the names loaded from the active game language and mods.
+            int spawn = 0, inventory = 0;
+            for (int c = 0; c < spawner_category_count(); c++) {
+                const char *const *names = spawner_item_names(c);
+                for (int i = 0; i < spawner_item_count(c); i++) {
+                    if (!pinyin_has_cjk(names[i])) continue;
+                    spawn += pinyin_match(names[i], t.value);
+                    inventory += wardrobe::match(wardrobe::fold(names[i]), t.value) < 10000;
+                }
+            }
+            rt_log("menu: item search test: %d spawner matches, %d inventory matches", spawn, inventory);
+        }
         else if (!strncmp(t.key, "TOTK_PICK_", 10)) {
             char key[64];
             snprintf(key, sizeof key, "TOTK_%s", t.key + 10);
@@ -4125,6 +4140,7 @@ static void tab_gameplay(float scale) {
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
     opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
     opt_toggle("TOTK_SAVE_MANUAL_HISTORY", UI_MENU_SAVE_MANUAL_HISTORY, UI_MENU_SAVE_MANUAL_HISTORY_DESC);
+    if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
     opt_toggle("TOTK_SAVE_HISTORY_INJECT", UI_MENU_SAVE_HISTORY_INJECT, UI_MENU_SAVE_HISTORY_INJECT_DESC);
     {
         static SaveHistoryEntry hist[SAVE_HISTORY_MAX_ENTRIES];
@@ -4151,8 +4167,11 @@ static void tab_gameplay(float scale) {
                           menu_text(UI_MENU_SAVE_HISTORY_PICK_DESC));
             if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
             if (opt_button("##save_history_load", UI_MENU_SAVE_HISTORY_LOAD, UI_MENU_SAVE_HISTORY_LOAD_DESC)) {
-                menu_set_open(false);
-                quicksave_request_load_dir(hist[hist_sel].path);
+                char verified[1024];
+                if (save_history_verified(hist[hist_sel].id, verified, sizeof verified)) {
+                    menu_set_open(false);
+                    quicksave_request_load_dir(verified);
+                } else menu_toast(UI_QS_LOAD_FAILED, 3500);
             }
         } else {
             opt_text(UI_MENU_SAVE_HISTORY_EMPTY);

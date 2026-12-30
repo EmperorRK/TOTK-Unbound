@@ -87,13 +87,13 @@ static int swap_wanted(int from, int to) {
 static int take(int what) { return swap_wanted(what, NOTHING); }
 
 void quicksave_request(int load) {
-    if (!quicksave_on()) return;
+    if (native_history_reading() || !quicksave_on()) return;
     true_pause_end();   // the paused game reads no pad: it could neither save nor load
     swap_wanted(NOTHING, load ? LOAD : SAVE);
 }
 
 void quicksave_request_load_dir(const char *dir) {
-    if (!dir || !*dir || !coop_quicksave_want(1)) return;
+    if (!dir || !*dir || native_history_reading() || !coop_quicksave_want(1)) return;
     if (!RT_V143) {
         rt_log("save_history: in-game checkpoint load requires game 1.4.3");
         return;

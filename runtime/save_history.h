@@ -11,7 +11,7 @@
 typedef struct {
     char id[80];           // folder name: YYYYMMDD-HHMMSS-mmm-<hash8>
     char created_utc[32];  // ISO-8601 UTC timestamp
-    char hash[65];         // SHA-256 hex of slot_00 contents
+    char hash[65];         // SHA-256 hex of manual slot contents
     char game_version[16]; // "1.2.1", "1.4.3", etc.
     char path[1024];       // absolute path to the archived checkpoint folder
     int has_caption;       // 1 if caption.sav is present
@@ -23,7 +23,7 @@ int save_history_dir(const char *committed_save_dir, char *out, size_t cap);
 // Initializes the history archive path for the active save store (called once from save_live_open).
 void save_history_init(const char *committed_save_dir, const char *game_version);
 
-// Archives slot_00 from newest_save_dir if TOTK_SAVE_MANUAL_HISTORY is enabled and its hash is unique.
+// Archives manual slots from newest_save_dir if TOTK_SAVE_MANUAL_HISTORY is enabled and its hash is unique.
 // Runs on the background save commit thread. Returns 1 if a new checkpoint was archived, 0 otherwise.
 int save_history_record(const char *newest_save_dir, const char *game_version);
 
@@ -36,7 +36,13 @@ int save_history_find(const char *id, SaveHistoryEntry *out);
 // Generation counter incremented whenever a new checkpoint is archived (for UI caching).
 uint32_t save_history_generation(void);
 
-// The native Load list reads six fixed rows. Redirect only reads of the two last
-// autosave rows until the game next writes that row. Quick load takes precedence.
-int save_history_read_path(const char *relative, char *out, size_t cap);
-void save_history_written(const char *relative);
+typedef struct {
+    int32_t year, month, day, hour, minute, second;
+    uint8_t is_auto_save, is_cleared, valid;
+    char location[64];
+} SaveCaption;
+int fs_history_caption(const char *name, SaveCaption *out, uint8_t **jpeg, size_t *len);
+int fs_save_slot_digest(int slot, char hex[65]);
+int64_t fs_save_slot_play_seconds(int slot);
+int64_t progress_play_seconds(const char *dir);
+int save_history_verified(const char *name, char *out, size_t cap);

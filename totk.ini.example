@@ -1506,8 +1506,8 @@
 # Retain every unique manual save in a -manual-history archive beside the save folder, separate from rotating
 # autosaves. Browsable and loadable from F1 > Game > Saves and the Companion. Off by default. Live.
 # save_manual_history = 0
-# Show up to two previous manual checkpoints in place of autosave rows 05 and 04 on the native Load screen.
-# The files stay intact. Writing a new autosave returns its row to normal. Off by default. Restart to apply.
+# Game 1.4.3 adds archived checkpoints as extra rows on the native Load screen, keeping all six live slots.
+# Off by default. Restart to apply.
 # save_history_inject = 0
 # Folder the Autobuild tab lists blueprints from (.cai, .txt, or a text file with a share code) and saves exports to.
 # Default: autobuild next to totk.exe. Live.

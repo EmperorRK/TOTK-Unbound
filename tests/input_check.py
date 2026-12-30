@@ -141,6 +141,8 @@ void gameplay_tweaks_apply(uint64_t f, int active, uint64_t *b, int32_t *lx, int
 void problem_report_input(uint64_t b, const int32_t l[2], const int32_t r[2]) { act("report %llx %d %d;", (unsigned long long)b, l[0], r[1]); }
 int quicksave_on(void) { return saves; }
 void quicksave_keys(uint8_t *d, int ok) { act("save keys %u %d;", sum_of(d), ok); d[KEY_F5] = 0; }
+int native_history_reading(void) { return 0; }
+void native_history_poll(void) {}
 int quicksave_busy(void) { return loads; }
 int quicksave_poll(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) { act("quicksave %llx;", (unsigned long long)*b); if (!loads) return 0; *b = 1ull << B_PLUS; *lx = *ly = *rx = *ry = 0; return 1; }
 void inv_armor_keys(uint8_t *d) { act("armor keys;"); d[KEY_ENTER] = 0; }

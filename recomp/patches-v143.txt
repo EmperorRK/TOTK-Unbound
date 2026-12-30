@@ -2057,3 +2057,15 @@ site lens_flare main 13bdf0 52a7f008 @load:w8+108   # mov w8, #0x3f800000 -> ldr
 # position query (main+0x29a8f60) reading 0x60. x8 and x9 are dead on both paths after tst w8, w9.
 set bodyparts TOTK_BODY_PARTS_GUARD 1
 site bodyparts main 1f4f2f4 6a09011f 0a090108 f9401e69 dac01129 d346fd29 d1000529 6a09011f   # tst w8, w9 -> and w8, w8, w9; ldr x9, [x19, #0x38]; clz x9, x9; lsr x9, x9, #6; sub x9, x9, #1; tst w8, w9
+
+# Native Load list and confirmation, runtime/native_save_history.c (PR 2040, MIT).
+set native_history TOTK_SAVE_HISTORY_INJECT 0
+site native_history main d4f7f4 b9400d08 @host:1b00  # UISystemLoadListScreen::postSetup: ldr w8, [x8, #0xc] -> page+0x1b00
+site native_history main d3e34c f940d015 @host:1b10  # UISystemLoadListScreen::onOpen: ldr x21, [x0, #0x1a0] -> page+0x1b10
+site native_history main cdaa5c f9400109 @host:1b20  # PaDataFileBtn::bindRow: ldr x9, [x8] -> page+0x1b20
+site native_history main cdabe8 f9400109 @host:1b30  # PaDataFileBtn::populate: ldr x9, [x8] -> page+0x1b30
+site native_history main ba3ab4 97fe95e3 @host:1b40  # UISystemSaveLoadScreen::setupDisplay: bl 0xb49240 -> page+0x1b40
+site native_history main b491a8 94000026 @host:1b50  # PaDataFileBtn::onDecide: bl 0xb49240 -> page+0x1b50
+site native_history main ee2a58 390bc01f @host:1b60  # UISystemSaveLoadScreen::onDecide: strb wzr, [x0, #0x2f0] -> page+0x1b60
+site native_history main cdadc8 97fb1a5a @host:1b70  # PaDataFileBtn::populate: bl 0xba1730 (T_Day_00) -> page+0x1b70
+site native_history main ba3ccc 97fff699 @host:1b80  # UISystemSaveLoadScreen::setupDisplay: bl 0xba1730 (T_Day_00) -> page+0x1b80
