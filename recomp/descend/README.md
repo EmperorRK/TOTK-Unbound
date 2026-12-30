@@ -8,9 +8,18 @@ and 1.4.3 (`143.pchtxt`). Both are MIT: `LICENSE.txt` and `NOTICE.txt` are Ultim
 Every build turns the file for its game version into the patch set `descend` (`tools/exefs_patches.py`
 Output.descend), switched by the `descend` setting on the QOL tab (`docs/settings.md`, `descend`).
 
-## The one change
+## Local changes
 
-Each file differs from the release in one word. The release's `PATCH_SHA256SUMS.txt` gives the originals:
+Both versions change how Descend keeps a target locked while it searches for an exit far below the player.
+On 1.4.3, the patch also moves private state to bytes `+0x200` through `+0x20f` of the patch page to avoid
+overlap with Fieldworks and Master Cycle Zero. `recomp/patches.py` rejects `@load` references to those bytes
+in `page_load`. This reservation applies to every version. A mod that takes over a Descend instruction still
+disables built-in Descend, as described in [the mod guide](../../docs/mods.md).
+
+### Prompt message ID
+
+The table shows the prompt instruction on each version. The hashes come from the original release's
+`PATCH_SHA256SUMS.txt` and identify the unmodified files.
 
 | File | Release SHA-256 | Line | Release | Here |
 |---|---|---|---|---|
