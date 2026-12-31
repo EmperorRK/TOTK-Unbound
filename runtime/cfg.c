@@ -61,7 +61,7 @@ static const struct { const char *part, *decides; } GROUPS[] = {
 // totk.ini keeps what the player chose for when it is on again. cfg_get, which the menu's rows show, still gives that.
 static const char *const INVENTORY[] = {
     "INV_CAM", "DURABILITY_NUMBERS", "FAST_QUICK_MENU", "ARMOR_BROWSER", "ARMOR_PREVIEW", "ARMOR_SETS", "FULL_SET_BONUS",
-    "MUTE_POUCH_FULL_CUE",
+    "MUTE_POUCH_FULL_CUE", "ARMOR_LOOK", "ARMOR_DELETE",
 };
 
 // The effects bypass (fx_bypass.c): every effect the port adds to the picture, with the value that leaves the game's own
