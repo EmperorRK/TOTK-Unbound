@@ -254,25 +254,31 @@ def create(install, name, copy_saves=False, with_mods=True, stored=None):
         here = current(install, entries)
         if not here:
             raise Refused('totk.ini names a save folder that is not one of these profiles (profile_dir).')
-        root = install / FOLDER
-        root.mkdir(exist_ok=True)
-        pid = secrets.token_hex(4)
-        while (root / pid).exists():
-            pid = secrets.token_hex(4)
-        stage = root / f'.new-{pid}'
-        stage.mkdir()
-        try:
-            if copy_saves:
-                _copy_saves(folder_of(install, here), stage)
-            os.rename(stage, root / pid)
-        finally:
-            if stage.exists():
-                shutil.rmtree(stage, ignore_errors=True)
-        entry = {'id': pid, 'name': name, 'dir': f'{FOLDER}/{pid}',
-                 'mods': stored or (mod_list(install) if with_mods else without_mods(install)),
-                 'start': startset.values(_read_ini(install)[0])}
+        entry = _new_entry(install, here, name, copy_saves, with_mods, stored)
         _store(install, entries + [entry])
-        return pid
+        return entry['id']
+
+
+def _new_entry(install, here, name, copy_saves, with_mods, stored):
+    """Prepare a profile under locked(). The caller stores the entry with any extra profile metadata."""
+    root = install / FOLDER
+    root.mkdir(exist_ok=True)
+    pid = secrets.token_hex(4)
+    while (root / pid).exists():
+        pid = secrets.token_hex(4)
+    stage = root / f'.new-{pid}'
+    stage.mkdir()
+    try:
+        if copy_saves:
+            _copy_saves(folder_of(install, here), stage)
+        os.rename(stage, root / pid)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+    entry = {'id': pid, 'name': name, 'dir': f'{FOLDER}/{pid}',
+             'mods': stored or (mod_list(install) if with_mods else without_mods(install)),
+             'start': startset.values(_read_ini(install)[0])}
+    return entry
 
 
 def rename(install, pid, name):
@@ -289,23 +295,33 @@ def select(install, pid):
     with locked(install):
         entries = load(install)
         entry, here = _find(entries, pid), current(install, entries)
-        if entry is here:
-            return
-        if not here:
-            raise Refused('totk.ini names a save folder that is not one of these profiles (profile_dir).')
-        if not folder_of(install, entry).is_dir():
-            raise Refused(f'The folder of {entry["name"]} is gone: {folder_of(install, entry)}')
-        text, bom = _read_ini(install)
-        here['mods'], here['start'] = mod_list(install), startset.values(text)
-        wanted = _mods_now(install, entry.get('mods') or without_mods(install))
-        _store(install, entries)
-        for key in MOD_KEYS:
-            text = _put(text, key, wanted[key], 'mods')
-        start = entry.get('start') or {}
-        for key in startset.KEYS:
-            if isinstance(start.get(key), str) and start[key] != here['start'][key]:
-                text = _put(text, key, start[key], startset.section(key))
-        _write_ini(install, _put(text, 'profile_dir', entry['dir'], 'profile'), bom)
+        _select_locked(install, entries, here, entry)
+
+
+def _select_locked(install, entries, here, entry):
+    """Store the outgoing profile and switch under the same lock as any edits to the incoming profile."""
+    if entry is here:
+        return
+    if not here:
+        raise Refused('totk.ini names a save folder that is not one of these profiles (profile_dir).')
+    if not folder_of(install, entry).is_dir():
+        raise Refused(f'The folder of {entry["name"]} is gone: {folder_of(install, entry)}')
+    text, bom = _read_ini(install)
+    here['mods'], here['start'] = mod_list(install), startset.values(text)
+    if entry.get('coop'):
+        entry['return_to'] = here.get('return_to', MAIN) if here.get('coop') else here['id']
+    elif here.get('coop'):
+        # A saved Join setting would reconnect on the next launch with the single-player saves and mods.
+        text = _put(text, 'coop_mode', '', 'online')
+    wanted = _mods_now(install, entry.get('mods') or without_mods(install))
+    _store(install, entries)
+    for key in MOD_KEYS:
+        text = _put(text, key, wanted[key], 'mods')
+    start = entry.get('start') or {}
+    for key in startset.KEYS:
+        if isinstance(start.get(key), str) and start[key] != here['start'][key]:
+            text = _put(text, key, start[key], startset.section(key))
+    _write_ini(install, _put(text, 'profile_dir', entry['dir'], 'profile'), bom)
 
 
 def remove(install, pid):

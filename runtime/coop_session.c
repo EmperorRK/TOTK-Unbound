@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "coop_crypto.h"
+#include "coop_discovery.h"
 #include "coop_fast.h"
 #include "coop_net.h"
 #include "coop_outq.h"
@@ -33,7 +35,8 @@
 #include "host.h"
 #include "mods.h"
 
-enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17 };
+enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17,
+       COOP_WIRE_CAP = COOP_OUTQ_TAKE + ((COOP_OUTQ_TAKE / COOP_CRYPT_CHUNK) + 2) * (COOP_CRYPT_HDR + COOP_CRYPT_TAG) };
 
 static int role;                               // coop_role
 static volatile int listening;                 // hosting: the room is open
@@ -88,8 +91,8 @@ uint32_t coop_patch_signature(void) {   // of what they change in the game; only
     for (int i = 0; i < mods_count(); i++) {
         const ModInfo *m = mod_in_use(i);
         if (!m) continue;
-        for (int k = 0; k < m->nplugins && k < 4; k++) h = mix(h, m->plugin_contents[k]);
-        for (int k = 0; k < m->nsets && k < 16; k++) h = mix(h, m->sets[k]);
+        for (int k = 0; k < m->nplugins && k < MOD_CODE_SETS; k++) h = mix(h, m->plugin_contents[k]);
+        for (int k = 0; k < m->nsets && k < MOD_CODE_SETS; k++) h = mix(h, m->sets[k]);
         for (int k = 0; k < m->ndata && k < 16; k++) h = mix(h, m->data[k]);
     }
     return h;
@@ -176,16 +179,26 @@ static void send_loop(void *arg) {
         if (took < SEND_MS) plat_sleep_ms((uint32_t)(SEND_MS - took));
     }
 }
+static void turn_away(const char *why, const char *more);
 static void host(int port, const char *own_mods, int players, int moons, int rests) {   // until the game ends
     const char *mods = cfg_get("TOTK_COOP_MODS_HASH"), *areas = cfg_get("TOTK_COOP_SOLO_FILE"),
                *password = cfg_get("TOTK_COOP_PASSWORD");
+    const char *broker = cfg_get("TOTK_COOP_BROKER"), *code = cfg_get("TOTK_COOP_ROOM_CODE");
+    if (broker && *broker && this_pc_only()) {
+        turn_away("Turn off local-only hosting to publish a room code.", "");
+        return;
+    }
+    if (code && *code && (!broker || !*broker || !coop_looks_like_room_code(code))) {
+        turn_away("Enter a broker address and a valid code, or clear the room code.", "");
+        return;
+    }
     if (!plat_thread_spawn(send_loop, NULL, "coop send", 0)) { rt_log("session: no thread to send from"); return; }
     if (!mods || !*mods) mods = own_mods;
     int most = coop_player_limit(), guests = (most > players ? most : players) - 1;
     rt_log("session: hosting on port %d, up to %d guests, mods %s, %s password", port, guests, mods, password && *password ? "with a" : "no");
     listening = 1;
     relay_run(&(RelayOptions){.hooks = {.log = room_log, .joined = came, .left = went, .line = guest_said}, .port = port,
-                              .local_only = this_pc_only(), .first_id = 1, .players = guests, .hosted = 1,
+                              .broker = broker, .room_code = code, .local_only = this_pc_only(), .first_id = 1, .players = guests, .hosted = 1,
                               .initial_moons = moons, .initial_rests = rests,
                               .most_damage = COOP_LIFE_MOST, .password = password, .mods = mods, .areas = areas && *areas ? areas : "coop-solo-areas.txt"});
     listening = 0;
@@ -196,7 +209,19 @@ static void host(int port, const char *own_mods, int players, int moons, int res
 
 static PlatMutex lock = PLAT_MUTEX_INIT;   // flow
 static CoopFlow flow;
-static struct { coop_sock fd; CoopOutq wait; char part[COOP_OUTQ_TAKE]; size_t at, n; } up;   // part: taken out of wait, being sent
+static struct {
+    coop_sock fd;
+    CoopOutq wait;
+    CoopStream crypt;
+    uint8_t srv_pk[32], cli_pk[32], udp_tx[32], udp_rx[32];
+    char plain[COOP_OUTQ_TAKE];
+    char part[COOP_WIRE_CAP];
+    size_t at, n;
+    char mods[16];
+    int pending, protected_room;
+    uint8_t expected[16];
+    CoopDiscJoined discovery;
+} up;   // part: sealed (or pre-KX) bytes taken out of wait, being sent
 static struct { coop_sock fd; CoopFast way; } fast = {.fd = COOP_SOCK_BAD};   // poses and voice, while datagrams come through
 static int whole_weather;   // it leads, and somebody came
 static int beaten, broken;  // how much of what lasts this room was told (told_once)
@@ -229,7 +254,18 @@ static int push(void) {   // as much as the connection takes now
     size_t sent = 0;
     int ok;
     do {
-        if (up.at == up.n) up.at = 0, up.n = coop_outq_take(&up.wait, up.part);
+        if (up.at == up.n) {
+            size_t pn = coop_outq_take(&up.wait, up.plain);
+            up.at = 0;
+            if (!pn) up.n = 0;
+            else if (up.crypt.active) {
+                up.n = coop_stream_seal(&up.crypt, up.plain, pn, up.part, sizeof up.part);
+                if (!up.n) return 0;
+            } else {
+                memcpy(up.part, up.plain, pn);
+                up.n = pn;
+            }
+        }
         size_t was = up.at;
         ok = coop_send_some(up.fd, up.part, up.n, &up.at);
         sent += up.at - was;
@@ -249,21 +285,83 @@ static void turn_away(const char *why, const char *more) {
     refused = why;
 }
 #define VERSIONS "Co-op versions differ. Update the game and server to matching builds."
+#define OLD_UNENCRYPTED "This server uses an older unencrypted co-op version. Update the game and server to matching builds."
+static size_t introduction(char *out, size_t cap, const char *mods, int id) {
+    uint8_t pw_key[32];
+    up.pending = id;
+    up.protected_room = coop_password_key(cfg_get("TOTK_COOP_PASSWORD"), pw_key);
+    if (up.protected_room) {
+        coop_password_proof(pw_key, up.srv_pk, up.cli_pk, (uint8_t)(128 + id), up.expected);
+        uint8_t proof[COOP_PW_PROOF_BYTES];
+        char hex[COOP_PW_PROOF_BYTES * 2 + 1];
+        coop_password_proof(pw_key, up.srv_pk, up.cli_pk, (uint8_t)id, proof);
+        coop_hex_encode(proof, COOP_PW_PROOF_BYTES, hex);
+        coop_wipe(pw_key, sizeof pw_key);
+        coop_wipe(proof, sizeof proof);
+        return (size_t)snprintf(out, cap, COOP_PROTO_LINE "%d m=%s p=%s\n", COOP_PROTO, mods, hex);
+    }
+    return (size_t)snprintf(out, cap, COOP_PROTO_LINE "%d m=%s p=0\n", COOP_PROTO, mods);
+}
+static int complete_client_kx(const char *line, const char *tail, size_t tail_len, char *buf, size_t cap, size_t *have) {
+    int id = -1, v = -1;
+    char more[80] = "";
+    if (*line == 'X') {
+        snprintf(more, sizeof more, " (%.70s)", line + 1);
+        if (!strncmp(line, "X version", 9)) turn_away(VERSIONS, more);
+        else rt_log("session: the room is full");
+        return 0;
+    }
+    if (*line != 'I' || sscanf(line, "I %d %*s v%d", &id, &v) != 2) return 0;
+    const char *e = strstr(line, " e=x25519:");
+    if (v != COOP_PROTO || !e || !coop_hex_decode(e + 10, up.srv_pk, 32)) {
+        snprintf(more, sizeof more, " (the room v%d, this game v%d)", v, COOP_PROTO);
+        turn_away(v > 0 && v < COOP_PROTO ? OLD_UNENCRYPTED : VERSIONS, more);
+        return 0;
+    }
+    if (id <= 0 || id >= COOP_PLAYERS) return 0;
+    uint8_t cli_sk[32], shared[32];
+    if (!coop_x25519_keypair(cli_sk, up.cli_pk) || !coop_x25519(shared, cli_sk, up.srv_pk)) {
+        coop_wipe(cli_sk, sizeof cli_sk);
+        coop_wipe(shared, sizeof shared);
+        return 0;
+    }
+    coop_wipe(cli_sk, sizeof cli_sk);
+    CoopSessionKeys keys;
+    coop_derive_session_keys(&keys, shared, up.srv_pk, up.cli_pk, (uint8_t)id);
+    coop_wipe(shared, sizeof shared);
+
+    // Send cleartext "~kx x25519:<pub>\n" first via up.part, then activate encryption for "~proto 13 ..." and all following lines.
+    char pk_hex[65];
+    coop_hex_encode(up.cli_pk, 32, pk_hex);
+    up.at = 0;
+    up.n = (size_t)snprintf(up.part, sizeof up.part, COOP_KX_LINE "x25519:%s\n", pk_hex);
+    coop_stream_init(&up.crypt, keys.c2s_tcp, keys.s2c_tcp);
+    memcpy(up.udp_tx, keys.c2s_udp, 32);
+    memcpy(up.udp_rx, keys.s2c_udp, 32);
+    coop_wipe(&keys, sizeof keys);
+
+    char intro[128];
+    size_t in = introduction(intro, sizeof intro, up.mods, id);
+    if (!queue(intro, in) || !push()) return 0;
+
+    *have = 0;
+    if (tail_len) {
+        static char raw[1 << 16];
+        memcpy(raw, tail, tail_len);
+        size_t used = 0;
+        if (!coop_stream_open(&up.crypt, raw, tail_len, &used, buf, cap - 1, have) || used != tail_len) {
+            rt_log("session: encrypted frame check failed");
+            return 0;
+        }
+    }
+    buf[*have] = 0;
+    return 1;
+}
 static void room_said(const char *line) {   // I, X, c and the world
-    int id = -1, v = -1, moons, rests, players;
+    int id = -1, moons, rests, players;
     unsigned world;
     char more[80] = "";
-    if (*line == 'I') {
-        sscanf(line, "I %d %*s v%d", &id, &v);
-        if (v != COOP_PROTO) {
-            snprintf(more, sizeof more, " (the room %d, this game %d)", v, COOP_PROTO);
-            turn_away(VERSIONS, more);
-        } else if (id > 0 && id < COOP_PLAYERS) {
-            rt_log("session: this game is player %d", id);
-            number = last.number = id, heir.id = -1;
-            coop_player_connected();
-        }
-    } else if (*line == 'X') {
+    if (*line == 'X') {
         snprintf(more, sizeof more, " (%.70s)", line + 1);
         if (!strncmp(line, "X version", 9)) turn_away(VERSIONS, more);
         else if (!strncmp(line, "X password", 10)) turn_away("Room password rejected. Check the password and restart.", "");
@@ -293,13 +391,28 @@ static void open_datagrams(const char *line) {   // "u <key>": the room takes th
     unsigned long long key;
     socklen_t n = sizeof fast.way.to;
     struct sockaddr_in room;
-    if (number < 1 || getenv("TOTK_COOP_TCP_ONLY") || sscanf(line, "u %llx", &key) != 1 || !key || getpeername(up.fd, (struct sockaddr *)&room, &n)) return;
+    if (fast.way.key || number < 1 || getenv("TOTK_COOP_TCP_ONLY") || sscanf(line, "u %llx", &key) != 1 || !key || getpeername(up.fd, (struct sockaddr *)&room, &n)) return;
+    if (up.discovery.udp_peer.sin_port) room = up.discovery.udp_peer;
+    else if (up.discovery.relayed) return;
     if (!coop_sock_ok(fast.fd) && !coop_sock_ok(fast.fd = coop_listen_udp(0, 0))) return;
-    coop_fast_open(&fast.way, key, number, coop_mono_s());
+    coop_fast_open(&fast.way, key, number, up.udp_tx, up.udp_rx, coop_mono_s());
     fast.way.to = room, fast.way.known = 1;
 }
 static void take(char *line) {
     char c = *line;
+    if (number < 0 && c != 'X') {
+        uint8_t proof[16];
+        if (strncmp(line, "~ready ", 7) ||
+            (up.protected_room ? !coop_hex_decode(line + 7, proof, 16) || !coop_ct_eq(proof, up.expected, 16)
+                               : strcmp(line + 7, "0") != 0)) {
+            turn_away("Could not verify the room password. Check the host and password.", "");
+            return;
+        }
+        number = last.number = up.pending, heir.id = -1;
+        rt_log("session: this game is player %d (encrypted)", number);
+        coop_player_connected(), coop_progress_connected();
+        return;
+    }
     if (c == 'u') { open_datagrams(line); return; }
     if (c == 'I' || c == 'X' || c == 'c' || c == '~') room_said(line);
     else if ((c == 'P' || c == 'W') && atoi(line + 1) == number) return;   // its own from before it had this number
@@ -332,14 +445,40 @@ static int say(uint64_t now) {   // 0: the connection will not do any more
     return ok;
 }
 static int hear(char *buf, size_t cap, size_t *have) {
-    coop_ssize got = coop_recv(up.fd, buf + *have, cap - 1 - *have);
-    if (got <= 0) return got < 0 && coop_would_block() ? 1 : 0;
-    plat_mutex_lock(&lock);
-    flow.received += (uint64_t)got;
-    plat_mutex_unlock(&lock);
-    buf[*have += (size_t)got] = 0;
+    if (!up.crypt.active) {
+        coop_ssize got = coop_recv(up.fd, buf + *have, cap - 1 - *have);
+        if (got <= 0) return got < 0 && coop_would_block() ? 1 : 0;
+        plat_mutex_lock(&lock);
+        flow.received += (uint64_t)got;
+        plat_mutex_unlock(&lock);
+        buf[*have += (size_t)got] = 0;
+        char *nl = memchr(buf, '\n', *have);
+        if (!nl) return *have < 256;
+        size_t len = (size_t)(nl - buf), consumed = len + 1;
+        if (len && buf[len - 1] == '\r') len--;
+        buf[len] = 0;
+        if (!complete_client_kx(buf, buf + consumed, *have - consumed, buf, cap, have)) return 0;
+        if (!*have) return !refused;
+    } else {
+        static char raw[16384];
+        size_t space = cap - 1 - *have;
+        if (space <= COOP_CRYPT_CHUNK) return 0;
+        size_t want = space - COOP_CRYPT_CHUNK;
+        if (want > sizeof raw) want = sizeof raw;
+        coop_ssize got = coop_recv(up.fd, raw, want);
+        if (got <= 0) return got < 0 && coop_would_block() ? 1 : 0;
+        plat_mutex_lock(&lock);
+        flow.received += (uint64_t)got;
+        plat_mutex_unlock(&lock);
+        size_t used = 0;
+        if (!coop_stream_open(&up.crypt, raw, (size_t)got, &used, buf, cap - 1, have) || used != (size_t)got) {
+            rt_log("session: encrypted frame check failed");
+            return 0;
+        }
+        buf[*have] = 0;
+    }
     char probe[COOP_PROBES][16];
-    int n = coop_take_probes(buf, have, probe), back = 0;   // before the lines that may wait for the game
+    int n = number > 0 ? coop_take_probes(buf, have, probe) : 0, back = 0;   // before the lines that may wait for the game
     for (int i = 0; i < n; i++) {
         if (*probe[i] == '=') { coop_link_reply(0, probe[i]); continue; }
         *probe[i] = '=', probe[i][9] = '\n', back = 1;
@@ -403,13 +542,14 @@ static void talk(void) {   // until the connection ends
         heard = plat_now_ms();
     }
 }
-static size_t introduction(char *out, size_t cap, const char *mods) {
-    return (size_t)snprintf(out, cap, COOP_PROTO_LINE "%d m=%s p=%016llx\n", COOP_PROTO, mods, (unsigned long long)coop_password_hash(cfg_get("TOTK_COOP_PASSWORD")));
-}
 static void left(void) {
     int led = leads();
     if (coop_sock_ok(fast.fd)) coop_sock_close(fast.fd), fast.fd = COOP_SOCK_BAD;
-    fast.way = (CoopFast){0};
+    coop_wipe(&fast.way, sizeof fast.way);
+    coop_stream_reset(&up.crypt);
+    coop_wipe(up.expected, sizeof up.expected);
+    coop_wipe(up.udp_tx, sizeof up.udp_tx);
+    coop_wipe(up.udp_rx, sizeof up.udp_rx);
     joined = 0, number = leader = -1, count = 0;
     coop_chat_reset();
     coop_clock_follow();
@@ -419,25 +559,86 @@ static void left(void) {
 
 // The host is gone, not only this game's connection to it, when another guest cannot reach it either. So the heir does not open
 // a room for itself: it waits at the room's port and still tries the host. When another guest of the same room knocks there, it
-// becomes the host; that guest tries again a second later and is let in. The others try the host and the heir in turn.
+// completes the v13 encrypted handshake and checks mods and password before becoming host; that guest tries again a second later
+// and is let in. The others try the host and the heir in turn.
 static coop_sock door = COOP_SOCK_BAD;
 static void door_close(void) { if (coop_sock_ok(door)) coop_sock_close(door), door = COOP_SOCK_BAD; }
 static int knocked(const char *mods, int ms) {   // waits so long at the door; 1: somebody of this room was there
-    char want[96], got[128];
-    size_t n = introduction(want, sizeof want, mods);
     CoopWait w = coop_wait_for(door, 0);
     if (coop_wait(&w, 1, ms) <= 0) return 0;
     coop_sock s = accept(door, NULL, NULL);
     if (!coop_sock_ok(s)) return 0;
     coop_nonblocking(s);
-    size_t have = 0;
-    while (have < n && coop_poll_rw(s, 0, 1000)) {
-        coop_ssize k = coop_recv(s, got + have, n - have);
-        if (k <= 0) break;
-        have += (size_t)k;
+
+    uint8_t srv_sk[32], srv_pk[32], cli_pk[32], shared[32];
+    if (!coop_x25519_keypair(srv_sk, srv_pk)) { coop_sock_close(s); return 0; }
+    char pk_hex[65], hello[112];
+    coop_hex_encode(srv_pk, 32, pk_hex);
+    size_t hlen = (size_t)snprintf(hello, sizeof hello, "I 1 - v%d e=x25519:%s\n", COOP_PROTO, pk_hex), hat = 0;
+    if (!coop_send_some(s, hello, hlen, &hat) || hat != hlen) { coop_wipe(srv_sk, 32); coop_sock_close(s); return 0; }
+
+    char raw[512], plain[512];
+    size_t rhave = 0, phave = 0;
+    int kx_done = 0, ok = 0;
+    CoopStream st;
+    coop_stream_reset(&st);
+    uint64_t deadline = plat_now_ms() + 1200;
+    while (plat_now_ms() < deadline) {
+        int left_ms = (int)(deadline - plat_now_ms());
+        if (left_ms <= 0 || !(coop_poll_rw(s, 0, left_ms) & 1)) break;
+        coop_ssize k = coop_recv(s, raw + rhave, sizeof raw - 1 - rhave);
+        if (k <= 0) { if (k < 0 && coop_would_block()) continue; break; }
+        rhave += (size_t)k;
+        if (!kx_done) {
+            char *nl = memchr(raw, '\n', rhave);
+            if (!nl) { if (rhave > 200) break; continue; }
+            size_t len = (size_t)(nl - raw), consumed = len + 1;
+            if (len && raw[len - 1] == '\r') len--;
+            raw[len] = 0;
+            static const char pfx[] = COOP_KX_LINE "x25519:";
+            if (strncmp(raw, pfx, sizeof pfx - 1) || !coop_hex_decode(raw + sizeof pfx - 1, cli_pk, 32)) break;
+            if (!coop_x25519(shared, srv_sk, cli_pk)) break;
+            CoopSessionKeys keys;
+            coop_derive_session_keys(&keys, shared, srv_pk, cli_pk, 1);
+            coop_stream_init(&st, keys.s2c_tcp, keys.c2s_tcp);
+            coop_wipe(&keys, sizeof keys);
+            coop_wipe(shared, 32);
+            kx_done = 1;
+            size_t rem = rhave - consumed;
+            memmove(raw, raw + consumed, rem);
+            rhave = rem;
+        }
+        if (kx_done && rhave) {
+            size_t used = 0;
+            if (!coop_stream_open(&st, raw, rhave, &used, plain, sizeof plain - 1, &phave)) break;
+            memmove(raw, raw + used, rhave - used);
+            rhave -= used;
+            plain[phave] = 0;
+            char *nl = memchr(plain, '\n', phave);
+            if (nl) {
+                *nl = 0;
+                char want[128];
+                uint8_t pw_key[32];
+                if (coop_password_key(cfg_get("TOTK_COOP_PASSWORD"), pw_key)) {
+                    uint8_t proof[COOP_PW_PROOF_BYTES];
+                    char hex[COOP_PW_PROOF_BYTES * 2 + 1];
+                    coop_password_proof(pw_key, srv_pk, cli_pk, 1, proof);
+                    coop_hex_encode(proof, COOP_PW_PROOF_BYTES, hex);
+                    coop_wipe(pw_key, sizeof pw_key);
+                    coop_wipe(proof, sizeof proof);
+                    snprintf(want, sizeof want, COOP_PROTO_LINE "%d m=%s p=%s", COOP_PROTO, mods, hex);
+                } else {
+                    snprintf(want, sizeof want, COOP_PROTO_LINE "%d m=%s p=0", COOP_PROTO, mods);
+                }
+                ok = !strcmp(plain, want);
+                break;
+            }
+        }
     }
+    coop_wipe(srv_sk, sizeof srv_sk);
+    coop_stream_reset(&st);
     coop_sock_close(s);
-    return have == n && !memcmp(got, want, n);
+    return ok;
 }
 static int own_door(coop_sock s) {   // the host was on this computer: the connection is to this game's own door
     char here[64], there[64];
@@ -465,7 +666,14 @@ static void join(const char *address, const char *mods) {
     int port = atoi(colon + 1), told = 0, turn = 0, hopeless;
     uint64_t lost = 0;   // since when; 0: not connected yet, or connected
     const char *v = getenv("TOTK_COOP_NO_HANDOVER");   // for tests
-    int handover = !v || *v != '1';
+    const char *broker = cfg_get("TOTK_COOP_BROKER");
+    const char *code = cfg_get("TOTK_COOP_ROOM_CODE");
+    int by_code = code && *code;
+    if (by_code && (!broker || !*broker || !coop_looks_like_room_code(code))) {
+        turn_away("Enter a room code like HYRULE-4829 and the host's broker address.", "");
+        return;
+    }
+    int handover = !by_code && (!v || *v != '1');
     while (!refused) {
         int due = handover && lost && heir.id > 0 && plat_now_ms() - lost >= HANDOVER_MS, mine = due && heir.id == last.number;
         int other = due && !mine && turn++ % 2, to = other ? heir.port : port;
@@ -473,7 +681,24 @@ static void join(const char *address, const char *mods) {
         if (due && !told++) rt_log("session: still no host; %s on port %d", mine ? "waiting for the others" : "also trying the guest who hosts next,", heir.port);
         if (mine && !coop_sock_ok(door)) door = coop_listen_tcp(heir.port, this_pc_only());
         trying = 1;
-        up.fd = coop_connect_tcp(at, to, &hopeless);
+        hopeless = 0;
+        if (by_code) {
+            if (!getenv("TOTK_COOP_TCP_ONLY")) fast.fd = coop_listen_udp(0, 0);
+            CoopDiscResult result = coop_discover_join(broker, code, fast.fd, &up.discovery);
+            up.fd = up.discovery.tcp_sock;
+            if (result != COOP_DISC_OK) {
+                if (coop_sock_ok(fast.fd)) coop_sock_close(fast.fd), fast.fd = COOP_SOCK_BAD;
+                if (!lost && (result == COOP_DISC_NOT_FOUND || result == COOP_DISC_NO_BROKER)) {
+                    trying = 0;
+                    turn_away(result == COOP_DISC_NOT_FOUND ? "Room code not found. Check the code and broker." : "Check the broker address.", "");
+                    return;
+                }
+                rt_log("session: cannot reach room through broker, retrying");
+                plat_sleep_ms(3000);
+                continue;
+            }
+            rt_log("session: connected by room code (%s)", up.discovery.relayed ? "relayed" : "direct");
+        } else up.fd = coop_connect_tcp(at, to, &hopeless);
         if (hopeless && !lost) { trying = 0, rt_log("session: no such address: %s", at); return; }
         if (coop_sock_ok(up.fd) && to == heir.port && own_door(up.fd)) coop_sock_close(up.fd), up.fd = COOP_SOCK_BAD;
         if (!coop_sock_ok(up.fd)) {
@@ -481,17 +706,16 @@ static void join(const char *address, const char *mods) {
             else if (knocked(mods, AGAIN_MS)) { take_the_room(mods); return; }
             continue;
         }
-        if (!due || told < 3) told += due, rt_log("session: connected to %s:%d, mods %s", at, to, mods);
+        if (!by_code && (!due || told < 3)) told += due, rt_log("session: connected to %s:%d, mods %s", at, to, mods);
         coop_sock_session(up.fd);
         plat_mutex_lock(&lock);
         flow = (CoopFlow){0};
         plat_mutex_unlock(&lock);
+        coop_stream_reset(&up.crypt);
         up.at = up.n = 0, second = 0, beaten = broken = 0;
-        char line[96];
-        size_t n = introduction(line, sizeof line, mods);
-        if (!coop_outq_init(&up.wait) || !queue(line, n)) { rt_log("session: no memory for the connection"); coop_sock_close(up.fd); return; }
+        snprintf(up.mods, sizeof up.mods, "%.15s", mods);
+        if (!coop_outq_init(&up.wait)) { rt_log("session: no memory for the connection"); coop_sock_close(up.fd); return; }
         coop_link_start(0);
-        coop_player_connected(), coop_progress_connected();
         joined = 1, trying = 0;
         talk();
         int was_in = number >= 0;

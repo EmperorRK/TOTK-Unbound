@@ -24,8 +24,10 @@ services:
     environment:
       TOTK_COOP_SERVER_PORT: "5578"
       TOTK_COOP_PLAYER_LIMIT: "4"       # 2 to 8
-      TOTK_COOP_PASSWORD: ""            # set a room password before exposing beyond Tailscale/LAN
+      TOTK_COOP_PASSWORD: ""            # strongly recommended when exposing beyond Tailscale/LAN
       TOTK_COOP_MODS_HASH: ""           # leave empty to match the first player, or "any"
+      TOTK_COOP_BROKER: ""              # optional room-code broker host[:port] (default 5580)
+      TOTK_COOP_ROOM_CODE: ""           # optional requested room code when TOTK_COOP_BROKER is set
     volumes:
       - totk_coop_world:/data
 

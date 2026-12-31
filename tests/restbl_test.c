@@ -126,6 +126,30 @@ static void tables(uint64_t seed) {
     restbl_free(b);
 }
 
+// Some texture packs store only hashes and set the unused name width to zero.
+static void hash_only(void) {
+    uint8_t f[30] = "RESTBL", base[22] = "RESTBL";
+    t_le(f + 14, 1, 4);
+    t_le(t_le(f + 22, slow_crc("a.byml"), 4), 512, 4);
+    t_le(base + 10, 160, 4);
+    Restbl *pack = restbl_parse(f, sizeof f), *game = restbl_parse(base, sizeof base);
+    CHECK(pack && game, "a hash-only table needs no name width");
+    if (pack && game) {
+        uint32_t v = 0;
+        size_t n = 0;
+        uint8_t *raw = restbl_write(pack, &n);
+        CHECK(raw && n == sizeof f && !memcmp(raw, f, n), "hash-only round trip");
+        free(raw);
+        CHECK(restbl_merge(game, game, pack) == 1 && restbl_get(game, "a.byml", &v) && v == 512,
+              "hash-only pack merged into a game table");
+    }
+    restbl_free(pack), restbl_free(game);
+    CHECK(!restbl_parse(f, sizeof f - 1), "truncated hash row");
+    t_le(f + 14, 0, 4);
+    t_le(f + 18, 2, 4);
+    CHECK(!restbl_parse(f, sizeof f), "named rows require a name width even when the sizes add up");
+}
+
 // A key that shares its hash with another has a named row; that row and the hashed one stay apart.
 static void named_rows(void) {
     uint8_t f[22 + 8 + 2 * 24] = "RESTBL", *p = t_le(t_le(t_le(t_le(f + 6, 1, 4), 20, 4), 1, 4), 1, 4);
@@ -326,6 +350,6 @@ static void models_and_lists(void) {
 
 int main(void) {
     for (uint64_t s = 1; s <= 12; s++) tables(s * 0x9E3779B97F4A7C15ull);
-    named_rows(), entries(), archives(), packs(), models_and_lists();
+    hash_only(), named_rows(), entries(), archives(), packs(), models_and_lists();
     return t_result("size table and archives");
 }

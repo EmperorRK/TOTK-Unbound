@@ -83,6 +83,7 @@ static void construct_modules(Cpu *c) {
     is.sdk_waits = plugins_start(c, module("sdk"));
     for (int i = 0; i < MODULES; i++) construct(c, module(module_names[i]), game->constructors[i]);
     reach(&is.constructed);
+    lw_op(LW_GAME, "Waiting for the game window");
 }
 
 static void modules_linked(Cpu *c) {
@@ -233,6 +234,7 @@ static void prepare_pipelines(void *unused) {
 }
 
 void rt_boot(void) {
+    lw_op(LW_START, "Locating game files");
     find_game();
     check_main_thread();
     if (!rt_config()->shot) vk_pipeline_async_enable();   // a --shot picture may not depend on how fast pipelines are built
@@ -242,14 +244,17 @@ void rt_boot(void) {
     lw_prewarm_overlap(!wait);
     PlatThread *preparing = plat_thread_new(prepare_pipelines, NULL, "prewarm");
 
+    lw_op(LW_START, "Loading modules and plugins");
     plugins_setup();   // before the loader binds what plugins import
     ldr_load(rt_config()->exefs);
     rt_patches_init();
     // Everything from here on may switch patch sets on or off
+    lw_op(LW_START, "Applying code patches");
     mods_exefs_switch();
     frame_step_init();
     gameplay_tweaks_init();
     res_init();
+    lw_op(LW_START, "Checking updates and cheats");
     update_boot();     // an update that is ready is installed now, and the game ends for it
     cheats_init();
     coop_patches_start();
@@ -267,6 +272,7 @@ void rt_boot(void) {
     else vk_pipeline_prewarm_guest();   // from now on the game comes first
     uint64_t waited = plat_now_ms() - from;
     lw_begin(LW_GAME);
+    lw_op(LW_GAME, "Initializing game modules");
     rt_log("boot: guest starts %llu ms after process start (%llu ms of it waiting for the prewarm)",
            (unsigned long long)(plat_process_uptime_ns() / 1000000), (unsigned long long)waited);
     run_game();

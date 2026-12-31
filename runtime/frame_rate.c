@@ -49,7 +49,24 @@ static void log_limit(int now) {
     else rt_log("frame rate: limit at the monitor's refresh rate (%d until the window measures it)", USUAL);
 }
 
-void frame_limit_look(void) {
+// The bundled Ultimate Ascend patch announces a confirmed drop through OutputDebugString.
+// At high frame rates the cancel stage can carry Link through the landing surface. Use the
+// game's 30 fps step for the drop and landing. Expire on the game clock even if the event
+// ends without a completion message. No guest pointers survive this call.
+static uint64_t drop_until;
+static int requested = NOT_KNOWN;
+
+void frame_descend_message(const char *text, size_t n) {
+    static const char prefix[] = "[descend] event ", drop[] = " confirmed: dropping below";
+    size_t i = sizeof prefix - 1;
+    if (n < i + 1 + sizeof drop - 1 || n > i + 10 + sizeof drop - 1 || memcmp(text, prefix, i)) return;
+    while (i < n && text[i] >= '0' && text[i] <= '9') i++;
+    if (n - i != sizeof drop - 1 || memcmp(text + i, drop, sizeof drop - 1)) return;
+    if (!rt_patch_enabled(rt_patch_set("descend")) || !cfg_bool("TOTK_HIGHFPS_FIX")) return;
+    __atomic_store_n(&drop_until, frame_step_ticks() + 150, __ATOMIC_RELAXED);   // 2.5 seconds at 60 ticks/s
+}
+
+static void read_limit(void) {
     static struct { int looked; unsigned version; } settings;
     unsigned version = cfg_version();
     if (settings.looked && settings.version == version) return;
@@ -59,7 +76,17 @@ void frame_limit_look(void) {
     garment_loose_set((float)atof(cfg_value("TOTK_CLOTH_LOOSE")));
     inv_cam_live();
 
-    int now = limit_setting();
+    requested = limit_setting();
+}
+
+int frame_descend_active(void) {
+    uint64_t until = __atomic_load_n(&drop_until, __ATOMIC_RELAXED);
+    return until && frame_step_ticks() < until;
+}
+
+void frame_limit_look(void) {
+    read_limit();
+    int now = frame_descend_active() ? FRAME_LIMIT_LOW : requested;
     if (now == limit) return;
     __atomic_store_n(&limit, now, __ATOMIC_RELAXED);
     int fps60 = rt_patch_set("fps60");

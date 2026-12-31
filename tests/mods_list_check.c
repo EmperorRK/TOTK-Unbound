@@ -68,6 +68,9 @@ unsigned long long ZSTD_getFrameContentSize(const void *src, size_t n) { return 
 int texpacks_staging(const char *name) { return !strncmp(name, ".texpack-import-", 16); }
 uint64_t texpacks_inspect(const char *romfs, int *hdpack_4k) { *hdpack_4k = strstr(romfs, "HD") != NULL; return strlen(romfs) - strlen(root); }
 int texpacks_only(const char *romfs) { return strstr(romfs, "HD") != NULL; }
+void lw_begin(int s) { (void)s; }
+void lw_end(int s) { (void)s; }
+void lw_op(int s, const char *detail) { (void)s, (void)detail; }
 
 static void peeked(const char *name, const char *romfs, void *ctx) { say("%s %s: %s", (const char *)ctx, name, romfs); }
 

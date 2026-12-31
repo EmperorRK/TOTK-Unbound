@@ -25,8 +25,9 @@ FAULTS = {   # name: file, its line, the wrong one
     'the list does not grow': ('mem_map.c', 'm->room *= 2;', ''),
     'a wrong block at its first address': ('mem_map.c', 'm->list[middle].at <= a', 'm->list[middle].at < a'),
     'mapping counts what is there': ('memory.c', 'if (b.kind.state == FREE) missing', 'missing'),
-    'the pool is not a limit': ('memory.c', '<= layout.pool;', '<= layout.pool + 64 * GIB;'),
-    'the heap is not counted': ('memory.c', 'missing + mapped_bytes + pages_heap_size()', 'missing + mapped_bytes'),
+    'the pool is not a limit': ('memory.c', 'int fits = phys_reserve_fit(used, missing, heap);', 'int fits = 1;'),
+    'heap growth ignores mappings': ('memory.c', 'pool_remaining(layout.pool, image + mapped_bytes)', 'pool_remaining(layout.pool, image)'),
+    'the heap is not counted': ('memory.c', 'used = mapped_bytes + heap + image_bytes()', 'used = mapped_bytes + image_bytes()'),
     'mapping over a moved stack': ('memory.c', 'if (b.kind.state != FREE) continue;', 'if (b.kind.perm) continue;'),
     'unmapping under a moved stack': ('memory.c', 'moved |= b.kind.attr == MOVED;', ';'),
     'moving a stack twice': ('memory.c', '&& !b.kind.attr;', ';'),
@@ -41,7 +42,7 @@ FAULTS = {   # name: file, its line, the wrong one
     'plugins cannot write': ('memory.c', 'perm == READ && mem_plugin_writes', '0 && mem_plugin_writes'),
     'the pool always held down': ('memory.c', 'rt_game_version != 121 || ', ''),
     'TOTK_APP_POOL held down': ('memory.c', ' || cfg_get("TOTK_APP_POOL")) return;', ') return;'),
-    "co-op's share told to the game": ('memory.c', 'layout.pool - res_coop_pool_extra_bytes()', 'layout.pool'),
+    "co-op's share told to the game": ('memory.c', 'layout.pool - coop_pool_extra', 'layout.pool'),
     'the constants executable': ('memory.c', '(MemKind){CODE, READ, 0, owner}', '(MemKind){CODE, READ_EXECUTE, 0, owner}'),
     'frozen pages stay writable': ('mem_pages.c', 'turn_pages(a, PLAT_PROT_RW, PLAT_PROT_READ)', '1'),
     'other pages freeze': ('mem_pages.c', 'if (state != from || n == MOST_RUNS) return 0;', 'if (state != from) continue;\n        if (n == MOST_RUNS) return 0;'),
@@ -105,6 +106,10 @@ def main():
             def exes(name, objects):
                 return [link(f'{name}-{i}', *layer, t, *objects.values()) for i, t in enumerate(tests)]
 
+            fixture = cc(ROOT / 'tests/memory_check.c', work / 'fixture.o', a.runtime, '-Dmain=page_model_main')
+            reserve = cc(ROOT / 'tests/memory_reserve_test.c', work / 'reserve.o', a.runtime)
+            service = [o for name, o in parts.items() if name != 'memory.c']
+            subprocess.run([link('reserve', *layer, fixture, reserve, *service)], check=True)
             ours = exes('ours', parts)
             runs = [pool.submit(run, ours[is_121], seed, **settings) for seed in range(1, a.seeds + 1) for settings, is_121 in cases]
             wrong = [w for w in (r.result() for r in runs) if w]

@@ -23,7 +23,8 @@ void rt_log(const char *fmt, ...) {
     va_end(ap);
     printf("%s\n", s), fflush(stdout);
 }
-const char *cfg_get(const char *k) { return !strcmp(k, "TOTK_COOP") ? g_what : !strcmp(k, "TOTK_COOP_LOCAL_ONLY") ? "1" : !strcmp(k, "TOTK_COOP_PASSWORD") ? "test" : NULL; }
+const char *cfg_get(const char *k) { return !strcmp(k, "TOTK_COOP") ? g_what : getenv(k) ? getenv(k) :
+    !strcmp(k, "TOTK_COOP_LOCAL_ONLY") ? "1" : !strcmp(k, "TOTK_COOP_PASSWORD") ? "test" : NULL; }
 double coop_now(void) { return 100; }
 int coop_player_limit(void) { return 4; }
 int mods_count(void) { return 0; }

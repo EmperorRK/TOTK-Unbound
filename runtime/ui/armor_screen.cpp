@@ -22,6 +22,7 @@ extern "C" {
 #include "cfg.h"
 #include "inv_cam.h"
 #include "inv_pose.h"
+#include "item_pouch.h"
 #include "platform/platform.h"
 #include "ui_text.h"
 void menu_toast(int text, int ms);
@@ -507,6 +508,13 @@ static void act_name(int what) {
     }
 }
 
+static bool can_remove_row(void) {
+    if (v.outfits || v.find || v.naming || v.row < 0 || v.row >= ARMOR_PARTS) return false;
+    const Row &r = v.rows[v.row];
+    return r.at >= 0 && r.at < (int)r.list.size() &&
+           armor_rows::can_remove(worn(), v.pick, v.row, stock.pouch.actor[r.list[r.at]], v.outfits);
+}
+
 static void act(int what, uint64_t now) {
     if (v.naming) return act_name(what);
     if (v.find) {
@@ -525,6 +533,7 @@ static void act(int what, uint64_t now) {
     case ARMOR_ACT_RIGHT: go(v.row, 1, now); break;
     case ARMOR_ACT_WEAR:
         if (!armor_rows::same(v.pick, Names{})) armor_pouch_wear(v.pick.actor);
+        else if (can_remove_row()) armor_pouch_remove(v.row, worn().actor[v.row]);
         break;
     case ARMOR_ACT_OUTFITS:
         v.outfits = !v.outfits;
@@ -663,7 +672,7 @@ static void draw_tabs(const char *query) {
     std::string filter = *query ? query : "";
     if (v.effect >= 0) filter += (filter.empty() ? "" : ", ") + v.effects[v.effect].text;
     if (!filter.empty() && !v.find) say(48, 90, 18, GOLD, (std::string(menu_text(UI_MENU_POUCH_FIND)) + ": " + filter).c_str(), false, 0, 300);
-    tabs(0);
+    tabs(0, !v.naming);
 }
 
 // Below Link: what to look for, one effect after the other.
@@ -865,7 +874,14 @@ static void draw_keys(void) {
     const int n = v.find ? 2 : v.outfits ? 5 : 4;
     const bool named = v.outfits ? v.outfit >= 0 && v.all[v.circle[v.outfit]].set >= 0 : saved_now() >= 0;
     float x = 48;
-    for (int i = 0; i < n; i++) x = key(x, KEYS, left[i].name, menu_text(named && left[i].does == UI_MENU_POUCH_SAVE ? UI_MENU_POUCH_RENAME : left[i].does), left[i].act);
+    for (int i = 0; i < n; i++) {
+        const bool remove = left[i].act == ARMOR_ACT_WEAR && can_remove_row();
+        const char *label = remove ? item_text("1002") : nullptr;
+        if (!label || !*label)
+            label = remove ? "Remove"
+                           : menu_text(named && left[i].does == UI_MENU_POUCH_SAVE ? UI_MENU_POUCH_RENAME : left[i].does);
+        x = key(x, KEYS, left[i].name, label, left[i].act);
+    }
     if (v.find) return;
     auto each = [&](float r, int from, bool draw) {   // the keys from that one on; returns where they end
         for (int i = from; i < 5; i++) {
@@ -933,6 +949,8 @@ static const std::set<unsigned> &all_letters(void) {
     for (const auto &g : stock.groups) game_art::letters(all, g.title.c_str());
     for (int id = UI_MENU_POUCH_ARMOR; id <= UI_MENU_SPLIT_FISHNET; id++) game_art::letters(all, menu_text((UiTextId)id));
     for (UiTextId id : {UI_MENU_SLOT_NONE, UI_MENU_WARDROBE_READ, UI_MENU_ARMOR_BONUS}) game_art::letters(all, menu_text(id));
+    const char *remove = item_text("1002");
+    game_art::letters(all, remove && *remove ? remove : "Remove");
     return all;
 }
 
@@ -976,7 +994,8 @@ void draw(const MenuTarget *t, bool looking) {
             const ImVec2 c(cx * t->width, cy * t->height);
             for (const Hit &h : hits)
                 if (c.x >= h.a.x && c.x < h.b.x && c.y >= h.a.y && c.y < h.b.y) {
-                    if (h.act) act(h.act, now), make_lists(query);
+                    if (h.act >= HIT_TAB && h.act < HIT_TAB + 9) inv_armor_tab_want(h.act - HIT_TAB);
+                    else if (h.act) act(h.act, now), make_lists(query);
                     else go(h.row, h.by, now);
                     break;
                 }
@@ -993,6 +1012,7 @@ void draw(const MenuTarget *t, bool looking) {
 
     dl = inv_draw_list();
     A = inv_alpha(now);
+    refresh_prompts();
     game_art::wanted(t, S, all_letters());
     pictures = menu_texture(MENU_TEX_ARMOR, t, stock.icons.empty() ? nullptr : stock.icons.data(), stock.across * stock.cell,
                             stock.icons.empty() ? 0 : (int)(stock.icons.size() / 4 / (stock.across * stock.cell)), new_icons);

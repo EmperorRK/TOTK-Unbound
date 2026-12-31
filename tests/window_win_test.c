@@ -317,7 +317,13 @@ static void check(void) {
     char buf[256];
     int next = 0;
     VkExtent2D e = {(uint32_t)width(m->r), (uint32_t)height(m->r)};
-    void *p = wsys_swapchain_pnext(buf, sizeof buf, e, &next);
+    VkSurfaceFullScreenExclusiveInfoEXT *policy = wsys_swapchain_pnext(0, buf, sizeof buf, e, &next);
+    CHECK(policy == (void *)buf && policy->sType == VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT &&
+          policy->fullScreenExclusive == VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT && policy->pNext == &next, "borderless policy");
+    vkc.has_fs_exclusive = 0;
+    CHECK(wsys_swapchain_pnext(0, buf, sizeof buf, e, &next) == &next, "no fullscreen extension");
+    vkc.has_fs_exclusive = 1;
+    void *p = wsys_swapchain_pnext(1, buf, sizeof buf, e, &next);
     CHECK((p != &next) == (want.full && !background), "exclusive swapchain %d", p != &next);
     if (p != &next) {
         VkSurfaceFullScreenExclusiveInfoEXT *a = p;
@@ -325,7 +331,7 @@ static void check(void) {
         CHECK(a->sType == VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT && a->fullScreenExclusive == VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT &&
               b->sType == VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT && b->pNext == &next && b->hmonitor == f_MonitorFromWindow(HW, 0), "the chain");
         e.width--;
-        CHECK(wsys_swapchain_pnext(buf, sizeof buf, e, &next) == &next && wsys_swapchain_pnext(buf, 8, e, &next) == &next, "a chain that does not fit");
+        CHECK(wsys_swapchain_pnext(1, buf, sizeof buf, e, &next) == &next && wsys_swapchain_pnext(1, buf, 8, e, &next) == &next, "a chain that does not fit");
     }
     if (trace) printf("%d full %d rect %ld %ld %ld %ld zoomed %d set %s %s rate %.3f dpi %u dirty %d focus %d\n", step, !framed(), w.r.left, w.r.top, w.r.right, w.r.bottom,
                       w.zoomed, size_set, full_set, rate, gfx_window_dpi(), dirty > 0, focus);

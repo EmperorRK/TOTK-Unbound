@@ -42,8 +42,9 @@ using namespace pouch_draw;
 // ---- what the game's files say about the items seen so far, with their pictures in one texture
 
 static const int CELL = 192, ACROSS = 21;
-struct Known { ItemData data; int cell; };   // cell: its picture's place, -1 without one
+struct Known { ItemData data; int cell; bool metadata_ready, elixir; };   // cell: its picture's place, -1 without one
 static std::unordered_map<std::string, Known> known;
+static std::unordered_map<std::string, int> icon_cells;           // shared physical icon files, not per-alias textures
 static std::vector<unsigned char> icons;
 static int cells;
 static bool new_icons, warm_done;
@@ -64,7 +65,7 @@ static int anim_cell[AT_COUNT] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
 static bool anim_loaded, anim_want;
 static std::vector<unsigned char> anim_reading;
 
-struct Read { std::string actor; ItemData data; std::vector<unsigned char> icon; };
+struct Read { std::string actor; ItemData data; std::vector<unsigned char> icon; bool icon_only = false; std::string icon_name; bool elixir = false; };
 struct CachedPic { std::string key; std::vector<unsigned char> rgba; };
 static std::vector<Read> reading;            // the worker's while job is 1
 static std::vector<CachedPic> cache_reading; // fused weapon/shield & dynamic key-item captures loaded from disk cache
@@ -94,10 +95,19 @@ static void save_cached(const std::string &key, const unsigned char *rgba) {
 static void read(void *) {
     const uint64_t t0 = plat_now_ns();
     int pictures = 0, cached = 0;
+    std::unordered_set<std::string> decoded;
     for (Read &r : reading) {
-        item_data(r.actor.c_str(), &r.data);
+        if (!r.icon_only) item_data(r.actor.c_str(), &r.data);
+        char name[ARMOR_ACTOR];
+        if (!armor_icon_name(r.actor.c_str(), name)) {
+            if (!r.icon_only) r.elixir = armor_icon_elixir(r.actor.c_str()) != 0;
+            continue;
+        }
+        r.icon_name = name;
+        // The same base map/schema/food icon is decoded once per physical filename.
+        if (icon_cells.count(r.icon_name) || !decoded.insert(r.icon_name).second) continue;
         r.icon.assign((size_t)CELL * CELL * 4, 0);
-        if (armor_icon(r.actor.c_str(), r.icon.data(), CELL * 4, CELL)) pictures++;
+        if (armor_icon(name, r.icon.data(), CELL * 4, CELL)) pictures++;
         else r.icon.clear();
     }
     const size_t bytes = (size_t)INV_PICTURE * INV_PICTURE * 4;
@@ -169,14 +179,21 @@ static void take_pictures(void) {
 static void take_in(void) {
     const int pitch = CELL * ACROSS * 4;
     for (Read &r : reading) {
-        Known k = {r.data, -1};
-        if (!r.icon.empty()) {
-            unsigned char *at = new_cell(&k.cell);
-            for (int y = 0; y < CELL; y++) memcpy(at + (size_t)y * pitch, r.icon.data() + (size_t)y * CELL * 4, CELL * 4);
-            new_icons = true;
-        } else {
-            inv_items_need_picture(r.actor.c_str());
+        Known k = {r.data, -1, !r.icon_only, r.elixir};
+        if (!r.icon_name.empty()) {
+            auto existing = icon_cells.find(r.icon_name);
+            if (existing != icon_cells.end()) {
+                k.cell = existing->second;
+            } else {
+                if (!r.icon.empty()) {
+                    unsigned char *at = new_cell(&k.cell);
+                    for (int y = 0; y < CELL; y++) memcpy(at + (size_t)y * pitch, r.icon.data() + (size_t)y * CELL * 4, CELL * 4);
+                    new_icons = true;
+                }
+                icon_cells.emplace(r.icon_name, k.cell);
+            }
         }
+        if (k.cell < 0 && !r.icon_only) inv_items_need_picture(r.actor.c_str());
         known[r.actor] = k;
     }
     reading.clear();
@@ -219,6 +236,40 @@ static struct {
 static const Known *about(const char *actor) {
     auto it = known.find(actor);
     return it == known.end() ? nullptr : &it->second;
+}
+
+// Elixirs share a single actor, while the vanilla icon is chosen by the effect suffix.
+static std::string icon_actor(const Item &it, int tab) {
+    if (tab != ITEM_FOOD || !it.bonus) return it.actor;
+    const char *effect = item_word(it.bonus);
+    if (!*effect) return it.actor;
+    const Known *base = about(it.actor);
+    if (!base || !base->elixir) return it.actor;
+    std::string variant = std::string("Item_Cook_C_17_") + effect;
+    // Once a variant has failed, use the base actor's live capture.
+    const Known *icon = about(variant.c_str());
+    return icon && icon->cell < 0 ? it.actor : variant;
+}
+
+static bool metadata_ready(const char *actor) {
+    const Known *k = about(actor);
+    return k && k->metadata_ready;
+}
+
+static void queue_missing(const Item &it, int tab, std::vector<Read> &missing, std::unordered_set<std::string> &seen) {
+    for (const char *actor : {it.actor, it.part}) {
+        if (!*actor || metadata_ready(actor)) continue;
+        if (seen.insert(actor).second) missing.push_back({actor, {}, {}, false, {}});
+        else for (Read &r : missing)
+            if (r.actor == actor) { r.icon_only = false; break; }
+    }
+    std::string icon = icon_actor(it, tab);
+    if (icon != it.actor && !about(icon.c_str()) && seen.insert(icon).second)
+        missing.push_back({std::move(icon), {}, {}, true, {}});
+}
+
+static bool item_ready(const Item &it, int tab) {
+    return metadata_ready(it.actor) && (!*it.part || metadata_ready(it.part)) && about(icon_actor(it, tab).c_str());
 }
 static const Known &about_or(const char *actor) {
     static const Known empty = [] {
@@ -277,8 +328,10 @@ enum { HIT_CHOICE = 9000, HIT_ITEM = 10000 };   // plus its index
 static const float ROW = 44;
 static void draw_choices(float x, float y, float dt, bool middle) {   // x: its left side, or its middle; y: its middle
     const InvChoices &c = window.is;
+    const auto confirm_prompt = resolve_prompt("A");
+    const float badge_w = badge_width(confirm_prompt, 24.f);
     float w = 232;
-    for (int i = 0; i < c.count; i++) w = fmaxf(w, wide(c.choice[i].text, 21, true) + 84);
+    for (int i = 0; i < c.count; i++) w = fmaxf(w, wide(c.choice[i].text, 21, true) + 60 + badge_w);
     std::vector<std::string> lines;
     for (const char *p = c.ask; *p;) {
         const char *end = strchr(p, '\n');
@@ -303,11 +356,8 @@ static void draw_choices(float x, float y, float dt, bool middle) {   // x: its 
     for (int i = 0; i < c.count; i++) {
         const float r = y + top + i * ROW, mid = r + ROW / 2;
         const bool on = fabsf(window.mark - i) < .5f && c.at >= 0;
-        say(x + 26, mid + 7.5f, 21, on ? NIGHT : c.choice[i].enabled ? INK : LOW, c.choice[i].text, on, 0, w - 84);
-        if (on) {
-            dl->AddCircleFilled(at(x + w - 32, mid), 12 * S, color(NIGHT));
-            say(x + w - 32, mid + 5.4f, 15, INK, "A", true, .5f);
-        }
+        say(x + 26, mid + 7.5f, 21, on ? NIGHT : c.choice[i].enabled ? INK : LOW, c.choice[i].text, on, 0, w - 58 - badge_w);
+        if (on) draw_badge(x + w - 20 - badge_w, mid + 6.f, confirm_prompt, NIGHT, INK, 24.f);
         hits.push_back({at(x + 10, r), at(x + w - 10, r + ROW), 0, 0, HIT_CHOICE + i});
     }
     A = was;
@@ -401,14 +451,12 @@ static bool follow(int tab, const char *query) {
     for (int i = 0; tab == ITEM_ZONAI && i < latest.count; i++) take_out(latest.item[i]);
     const bool need_anim = tab == ITEM_KEY && !anim_loaded;
     if (!job.load()) {
-        std::vector<std::string> missing;
+        std::vector<Read> missing;
         std::unordered_set<std::string> seen;
         for (int i = 0; i < latest.count && missing.size() < 40; i++)
-            for (const char *actor : {latest.item[i].actor, latest.item[i].part})
-                if (*actor && !about(actor) && seen.insert(actor).second) missing.emplace_back(actor);
+            queue_missing(latest.item[i], tab, missing, seen);
         if (!missing.empty() || need_anim) {
-            reading.clear();
-            for (const std::string &actor : missing) reading.push_back({actor, {}, {}});
+            reading = std::move(missing);
             anim_want = need_anim;
             job.store(1);
             if (!plat_thread_spawn(read, nullptr, "item screen", 0)) read(nullptr);
@@ -417,7 +465,7 @@ static bool follow(int tab, const char *query) {
     const int wait_n = std::min(latest.count, 40);
     if (need_anim) return v.have && v.tab == tab;
     for (int i = 0; i < wait_n; i++)   // show once the first screenful is ready; off-screen batches finish in the background
-        if (!about(latest.item[i].actor) || (latest.item[i].part[0] && !about(latest.item[i].part))) return v.have && v.tab == tab;
+        if (!item_ready(latest.item[i], tab)) return v.have && v.tab == tab;
     const bool first = !v.have || v.tab != tab;
     const int cursor = inv_items_cursor();
     const bool changed = v.query != query, filtering = *query || changed;
@@ -727,7 +775,7 @@ static void draw_grid(float step) {
             A *= a * f;
             if (f > .05f) brackets(x, y, 44, 44, 11);
             A = was * a;
-            picture(it.actor, x, y, mix(74, 98, f), 1);
+            picture(icon_actor(it, v.tab).c_str(), x, y, mix(74, 98, f), 1);
             if (it.count > 1 || v.tab == ITEM_MATERIAL || v.tab == ITEM_ZONAI || (v.tab == ITEM_KEY && !it.ability && it.count >= 1)) {
                 const std::string count = std::to_string(it.count - held_of(it.actor));
                 for (int k = 0; k < 4; k++) say(x + 42 + (k & 1 ? 1.4f : -1.4f), y + 38 + (k & 2 ? 1.4f : -1.4f), 17, NIGHT, count.c_str(), f > .5f, 1);
@@ -770,7 +818,7 @@ static void draw_large(void) {
     const char *actor = v.tab == ITEM_ZONAI ? it.part : it.actor;
     const bool has3d = inv_item3d_supported() && about_or(actor).data.has_model && !inv_item3d_failed(actor);
     inv_item3d_want(has3d ? actor : "");
-    if (!has3d) picture(actor, 1030, 322 - 92 * k, mix(290, 210, k), 1);
+    if (!has3d) picture(v.tab == ITEM_ZONAI ? actor : icon_actor(it, v.tab).c_str(), 1030, 322 - 92 * k, mix(290, 210, k), 1);
     if (v.tab >= ITEM_ZONAI) {   // what the game says about it
         const char *known_name = about_or(it.actor).data.name;
         bool said = inv_items_about(it.slot, panel.name, panel.words);
@@ -797,15 +845,17 @@ static const char *use_of(const Item *it) {   // the first choice of the game's 
 // The space to the right of the tabs is outside both the grid and the game's sort window.
 static void draw_search(bool typing) {
     const bool active = typing || !v.query.empty();
-    const float end = active ? 1190 : 1232;
+    const float clear_w = badge_width(resolve_prompt("B"));
+    const float end = active ? fminf(1190.f, 1232.f - clear_w - 10.f) : 1232.f;
     dl->AddRectFilled(at(966, 29), at(end, 69), color(NIGHT, .85f), 8 * S);
     dl->AddRect(at(966, 29), at(end, 69), color(typing ? GOLD : DIM, typing ? 1 : .55f), 8 * S);
     hits.push_back({at(966, 29), at(end, 69), 0, 0, ARMOR_ACT_FIND});
     if (active) {
         std::string text = v.query + (typing ? "_" : "");
-        while (text.size() > 1 && wide(text.c_str(), 19) > 200) text.erase(0, 1);
+        const float text_room = fmaxf(60.f, end - 988.f);
+        while (text.size() > 1 && wide(text.c_str(), 19) > text_room) text.erase(0, 1);
         say(978, 57, 19, typing ? GOLD : INK, text.c_str());
-        key(1204, 56, "B", "", ARMOR_ACT_BACK);
+        key(end + 10.f, 56, "B", "", ARMOR_ACT_BACK);
     } else {
         say(978, 57, 19, DIM, menu_text(UI_MENU_POUCH_FIND), false, 0, 156);
         key(1152, 56, "Ctrl+F", "", ARMOR_ACT_FIND);
@@ -874,17 +924,21 @@ static void draw_system(float dt) {
         const auto &l = pad.line[i];
         const float x = l.right ? 920 : 560;
         float &at_y = y[l.right];
+        float badge_end = x + 40;
         if (*l.key) {
             if (at_y > 206) at_y += 10;
-            if (l.key[1] > 'Z') cross(x + 20, at_y - 6, l.key);   // "up", "down", "sides"
-            else if (!l.key[1] && (*l.key == 'L' || *l.key == 'R')) bumper(x, at_y, *l.key == 'R');
+            if (l.key[1] > 'Z' && active_prompts != PROMPTS_PC) cross(x + 20, at_y - 6, l.key);   // "up", "down", "sides"
+            else if (!l.key[1] && (*l.key == 'L' || *l.key == 'R')) badge_end = bumper(x, at_y, *l.key == 'R');
             else {
-                const float w = l.key[1] ? 40 : 26;
-                dl->AddRectFilled(at(x + 20 - w / 2, at_y - 19), at(x + 20 + w / 2, at_y + 7), color(INK), (l.key[1] ? 8 : 13) * S);
-                say(x + 20, at_y - .6f, 15, NIGHT, l.key, true, .5f);
+                const auto p = resolve_prompt(l.key);
+                const float w = badge_width(p);
+                const float bx = w <= 40.f ? x + 20.f - w * .5f : x;
+                draw_badge(bx, at_y, p);
+                badge_end = bx + w;
             }
         }
-        say(x + 54, at_y, 19, *l.key ? INK : DIM, l.text, false, 0, 290);
+        const float text_x = fmaxf(x + 54.f, badge_end + 12.f);
+        say(text_x, at_y, 19, *l.key ? INK : DIM, l.text, false, 0, fmaxf(120.f, 290.f - (text_x - (x + 54.f))));
         at_y += 29;
     }
     const float x = key(48, 700, "A", item_text("guide 1001"), 0);
@@ -932,7 +986,7 @@ void warm(uint32_t width, uint32_t height) {
     const uint64_t now = plat_now_ns();
     if (now < next_check) return;
     static ItemPouch snap;
-    std::vector<std::string> missing;
+    std::vector<Read> missing;
     std::vector<std::string> want_cache;
     std::unordered_set<std::string> seen;
     int tabs_ready = 0;
@@ -941,8 +995,7 @@ void warm(uint32_t width, uint32_t height) {
         tabs_ready++;
         for (int i = 0; tab == ITEM_ZONAI && i < snap.count; i++) take_out(snap.item[i]);
         for (int i = 0; i < snap.count && missing.size() < 64; i++)
-            for (const char *actor : {snap.item[i].actor, snap.item[i].part})
-                if (*actor && !about(actor) && seen.insert(actor).second) missing.emplace_back(actor);
+            queue_missing(snap.item[i], tab, missing, seen);
         for (int i = 0; i < snap.count; i++) {
             const Item &it = snap.item[i];
             const bool dyn = it.part[0] || (tab == ITEM_KEY && (!strcmp(it.actor, "Obj_Battery_Get") || !strcmp(it.actor, "Parasail")));
@@ -953,8 +1006,7 @@ void warm(uint32_t width, uint32_t height) {
     }
     const bool need_anim = tabs_ready > 0 && !anim_loaded;
     if (!missing.empty() || !want_cache.empty() || need_anim) {
-        reading.clear();
-        for (const std::string &actor : missing) reading.push_back({actor, {}, {}});
+        reading = std::move(missing);
         cache_reading.clear();
         for (const std::string &key : want_cache) cache_reading.push_back({key, {}});
         anim_want = need_anim;
@@ -1013,7 +1065,9 @@ void draw(const MenuTarget *t, bool looking) {
         for (size_t i = hits.size(); i-- > 0;) {   // the one drawn last is on top
             const Hit &h = hits[i];
             if (c.x < h.a.x || c.x >= h.b.x || c.y < h.a.y || c.y >= h.b.y) continue;
-            if (up) {
+            if (h.act >= HIT_TAB && h.act < HIT_TAB + 9) {
+                if (!inv_items_popup() && !holding.on) inv_item_search_end(), inv_armor_tab_want(h.act - HIT_TAB);
+            } else if (up) {
                 if (h.act < HIT_CHOICE || h.act >= HIT_ITEM) continue;
                 inv_items_choose(h.act - HIT_CHOICE);
             } else if (h.act == ARMOR_ACT_FIND) inv_item_search_begin();
@@ -1038,6 +1092,7 @@ void draw(const MenuTarget *t, bool looking) {
     take_pictures();
     dl = inv_draw_list();
     A = inv_alpha(now);
+    refresh_prompts();
     game_art::wanted(t, S, all_letters());
     const size_t line = (size_t)CELL * ACROSS;
     pictures = menu_texture(MENU_TEX_ITEMS, t, icons.empty() ? nullptr : icons.data(), (int)line, (int)(icons.size() / 4 / line), new_icons);
@@ -1047,7 +1102,7 @@ void draw(const MenuTarget *t, bool looking) {
     char label[48];
     snprintf(label, sizeof label, "Pa_SlideList_00-Pa_Category_0%d-T_Text_00", tab + 1);
     say(48, 62, 34, INK, item_text(label), true, 0, 270);
-    tabs(tab + 1);
+    tabs(tab + 1, !window.open && !holding.on);
     if (!up) draw_search(typing);
     const Item *it = have && v.pouch.count ? &v.pouch.item[v.at] : nullptr;
     if (system) draw_system(dt);

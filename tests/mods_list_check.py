@@ -53,7 +53,7 @@ MUTANTS = [
     ('mods_exefs.c', 'for (int place = mod_list.n - 1; place >= 0; place--)', 'for (int place = 0; place < mod_list.n; place++)'),
     ('mods_exefs.c', 'counted = !under || under == top;', 'counted = !under;'),
     ('mods_exefs.c', 'mods_conflicts_forget(MOD_PART_CODE);', ''),
-    ('mods_exefs.c', 'if (set >= 0) rt_patch_switch(set, 0);', ''),
+    ('mods_exefs.c', 'if (set >= 0) rt_patch_hold_off(set);', ''),
     ('image_write.h', 'if (prot == PLAT_PROT_READ && !plat_mem_protect(page, PAGE, PLAT_PROT_READ)) return 0;', ''),
     ('mods_merge.c', 'if (!m->start_enabled || m->problem != MOD_PARTS_LATER) continue;', 'if (m->problem != MOD_PARTS_LATER) continue;'),
 ]
@@ -210,6 +210,13 @@ def code():
     return f
 
 
+def grouped_plugins():
+    f = Folder()
+    sets = [f.patch('Grouped', f'exefs/subsdk{i}', 'plugin', '-', f'plugin{i}, 2 hooks')[0] for i in range(6)]
+    f.picks = [f'100 {sets[0]} {sets[-1]}']
+    return f
+
+
 def modules():
     f = Folder()
     f.put('ZGW', 'romfs/PoseWheel/zgw-pose-wheel.json')
@@ -311,7 +318,7 @@ def fixed():
     merging = folders_to_merge()
     merging.settings['TOTK_MODS_MERGE'] = 'off'
     return {'plain mods': plain(), 'a safe start': safe, 'code': code(), 'code, without code': every, 'code, main unknown': unknown,
-            'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
+            'grouped plugins': grouped_plugins(), 'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
             'patches': patches(), 'archives': archives(), 'archives, other list': archives('key'),
             'archives, one not prepared': archives('2'), 'loose mods to merge': folders_to_merge(), 'no merging': merging,
             'no mods folder': nothing}

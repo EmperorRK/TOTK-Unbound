@@ -76,6 +76,34 @@ class BuildTest(unittest.TestCase):
         reasons = {*gamefiles.REASONS, *re.findall(r"Failed\('(\w+)'", code), *re.findall(r"'reason': '(\w+)'", code)}
         self.assertEqual([r for r in reasons if 'bad_' + r not in TEXT], [])
 
+    def test_kit_copy_failure_cleans_stage_and_keeps_installed_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            source.mkdir()
+            (game / 'build-kit').mkdir(parents=True)
+            (source / 'VERSION').write_text('2')
+            installed = game / 'build-kit/VERSION'
+            installed.write_text('1')
+            with mock.patch.object(finishparts.shutil, 'copy2', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    finishparts.KitCopy(source).make(mock.Mock(folder=game))
+            self.assertFalse((game / 'build-kit.new').exists())
+            self.assertEqual(installed.read_text(), '1')
+
+    def test_zgw_key_tracks_content_across_merges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            model = folder / 'Model/test.bfres.mc'
+            model.parent.mkdir()
+            model.write_bytes(b'old')
+            part = modparts.Zgw(buildparts.Kit(ROOT), '1.2.1', 'en-US', folder)
+            with mock.patch.object(part, 'mod', return_value=('ZGW', folder)):
+                original = part.key()
+                os.utime(model, ns=(10 ** 18, 10 ** 18))
+                self.assertEqual(original, part.key())
+                model.write_bytes(b'new')
+                self.assertNotEqual(original, part.key())
+
     def test_kit_keeps_the_time_of_unchanged_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, game = Path(tmp, 'release'), Path(tmp, 'game')
@@ -429,6 +457,42 @@ class BuildTest(unittest.TestCase):
 
     def test_this_pc_has_a_level(self):
         self.assertIn(buildparts.cpu_level(), ('v2', 'v3'))
+
+    def test_cpuid_classification(self):
+        v2_ecx1 = (1 << 0) | (1 << 9) | (1 << 13) | (1 << 19) | (1 << 20) | (1 << 23)
+        v3_ecx1 = v2_ecx1 | (1 << 12) | (1 << 22) | (1 << 27) | (1 << 28) | (1 << 29)
+        v3_ebx7 = (1 << 3) | (1 << 5) | (1 << 8)
+
+        def fake(leaves):
+            return lambda leaf, subleaf=0: leaves.get((leaf, subleaf), (0, 0, 0, 0))
+
+        # No leaf 1 or missing SSE4.2 -> None
+        self.assertIsNone(buildparts._cpu_level_from_cpuid(fake({(0, 0): (0, 0, 0, 0)}), True))
+        self.assertIsNone(buildparts._cpu_level_from_cpuid(fake({(0, 0): (1, 0, 0, 0), (1, 0): (0, 0, v2_ecx1 ^ (1 << 20), 0)}), True))
+
+        # x86-64-v2 without AVX2
+        v2_leaves = {(0, 0): (7, 0, 0, 0), (1, 0): (0, 0, v2_ecx1, 0), (7, 0): (0, 0, 0, 0),
+                     (0x80000000, 0): (0x80000001, 0, 0, 0), (0x80000001, 0): (0, 0, 0, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v2_leaves), True), 'v2')
+
+        # Full x86-64-v3 with OS AVX enabled -> v3; with OS AVX disabled -> v2
+        v3_leaves = {(0, 0): (7, 0, 0, 0), (1, 0): (0, 0, v3_ecx1, 0), (7, 0): (0, v3_ebx7, 0, 0),
+                     (0x80000000, 0): (0x80000001, 0, 0, 0), (0x80000001, 0): (0, 0, 1 << 5, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v3_leaves), True), 'v3')
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(v3_leaves), False), 'v2')
+
+        # Missing LZCNT/ABM -> stays v2
+        no_lzcnt = {**v3_leaves, (0x80000001, 0): (0, 0, 0, 0)}
+        self.assertEqual(buildparts._cpu_level_from_cpuid(fake(no_lzcnt), True), 'v2')
+
+    @unittest.skipUnless(buildparts.WINDOWS, 'Windows CPUID fallback')
+    def test_windows_cpuid_fallback_matches_api(self):
+        import ctypes
+        expected = buildparts.cpu_level()
+        self.assertEqual(buildparts._windows_cpuid_level(), expected)
+        # Simulate Windows 10 1909 (build 18363), where IsProcessorFeaturePresent(38/40) returns 0
+        with mock.patch.object(ctypes.windll.kernel32, 'IsProcessorFeaturePresent', return_value=0):
+            self.assertEqual(buildparts.cpu_level(), expected)
 
     def test_fresh_install_creates_profile_and_passes_profile_flag(self):
         with tempfile.TemporaryDirectory() as tmp:

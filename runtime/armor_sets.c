@@ -39,6 +39,7 @@
 #include "armor_effects.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
+#include "fs.h"
 #include "inv_item3d.h"
 #include "inv_cam.h"
 #include "inv_pose.h"
@@ -58,6 +59,7 @@
 #endif
 
 #ifdef RT_PATCH_PAGE
+#include "armor_ranks.h"
 
 #define LIST_MAX 2048       // the longest armour list read (the game's has 150 entries, ZGW's 600)
 #define SETTLE_FRAMES 10    // from reading a worn costume again until other pieces go on over it
@@ -110,6 +112,7 @@ static const struct ArmorGame *game;
 
 // ---- shared state: the sets and what the main thread last saw, under lock
 static PlatMutex lock = PLAT_MUTEX_INIT;
+static ArmorRanks ranks;   // published under lock by list_read, then immutable
 static ArmorState state = {.current = -1, .last = -1};
 static int loaded;
 static char sets_path[1024];
@@ -118,10 +121,23 @@ static char sets_path[1024];
 static ArmorPouch pouch;
 static char selected[ARMOR_PARTS][ARMOR_ACTOR];
 static _Atomic int pending_row;
+static unsigned selected_remove;
 
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) {
     plat_mutex_lock(&lock);
     memcpy(selected, names, sizeof selected);
+    selected_remove = 0;
+    atomic_store(&pending_row, 1);
+    plat_mutex_unlock(&lock);
+}
+
+// Queue a single explicit removal, guarded by the actual actor when applied.
+void armor_pouch_remove(int part, const char *expected) {
+    if (part < 0 || part >= ARMOR_PARTS || !expected || !*expected) return;
+    plat_mutex_lock(&lock);
+    memset(selected, 0, sizeof selected);
+    strncpy(selected[part], expected, ARMOR_ACTOR - 1);
+    selected_remove = 1u << part;
     atomic_store(&pending_row, 1);
     plat_mutex_unlock(&lock);
 }
@@ -171,7 +187,9 @@ static int hood_raised(const char *actor) {
 static int same_piece(const char *a, const char *b) {
     if (!strcmp(a, b)) return 1;
     const char *p = hood_partner(a);
-    return p && !strcmp(p, b);
+    if (p && !strcmp(p, b)) return 1;
+    const ArmorRank *base = rank_base(rank_of(&ranks, b));
+    return base && (base == rank_base(rank_of(&ranks, a)) || base == rank_base(rank_of(&ranks, p)));
 }
 
 static void sets_load_locked(void) {
@@ -251,7 +269,10 @@ static void prefetch(void *arg) {
 
 static void prefetch_start(void) { plat_thread_spawn(prefetch, NULL, "armor-sets data", 0); }
 
-int armor_hood_available(void) { return game && rt_patch_set("armor_sets") >= 0; }
+int armor_hood_available(void) {
+    int set = rt_patch_set("armor_sets");
+    return game && set >= 0 && !rt_patch_held_off(set);
+}
 
 // A key or a combo is set for the hood
 static int armor_hood_bound(void) {
@@ -273,7 +294,8 @@ void armor_hood_put(int up) {
 
 // ---- the setting: the patch set follows it
 int armor_sets_live(void) {
-    if (!game) return 0;
+    int set = rt_patch_set("armor_sets");
+    if (!game || set < 0 || rt_patch_held_off(set)) return 0;
     static _Atomic unsigned seen = ~0u;
     static _Atomic int on = -1;
     unsigned v = cfg_version();
@@ -490,6 +512,18 @@ static char list[LIST_MAX][ARMOR_ACTOR];   // the armour list as last read
 static int list_len;                        // its entries: up to the first index the game refuses
 
 static void list_read(Cpu *c, const Ctx *x) {
+    static int ranks_read;
+    if (!ranks_read) {
+        const char *path = romfs_find("RSDB/PouchActorInfo.Product.", ".rstbl.byml.zs");
+        size_t size = 0;
+        uint8_t *file = path ? romfs_read_plain(path, &size) : NULL;
+        ArmorRanks loaded_ranks = armor_ranks_read(file, size);
+        free(file);
+        plat_mutex_lock(&lock);
+        ranks = loaded_ranks;
+        plat_mutex_unlock(&lock);
+        ranks_read = 1;
+    }
     uint64_t t0 = plat_now_ns();
     int n = 0;
     while (n < LIST_MAX && list_name(c, x, n, list[n])) n++;
@@ -499,12 +533,7 @@ static void list_read(Cpu *c, const Ctx *x) {
 }
 
 static int list_find(const char *actor) {
-    for (int i = 0; actor[0] && i < list_len; i++)
-        if (!strcmp(list[i], actor)) return i;
-    const char *partner = hood_partner(actor);   // the same piece with its hood the other way
-    for (int i = 0; partner && i < list_len; i++)
-        if (!strcmp(list[i], partner)) return i;
-    return -1;
+    return armor_rank_find(&ranks, list, list_len, actor, hood_partner(actor));
 }
 
 // What Link wears into state.worn, and which set pieces the inventory still has.
@@ -567,8 +596,8 @@ static int reread(Cpu *c, const Ctx *x, int part) {
 // Puts the named pieces on; the outfit before becomes the one "back" returns to. A part named "" stays as it is, or is
 // taken off when the names are a whole outfit to return to (whole). 1 when anything changed.
 static int wear_missing;   // pieces the last wear() did not find in the inventory
-static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
-                const char *what) {
+static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
+                       const char *what, unsigned remove_mask) {
     char before[ARMOR_PARTS][ARMOR_ACTOR];
     look(c, x, 1);
     plat_mutex_lock(&lock);
@@ -583,7 +612,9 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
         if (!worn_index(c, x, p, &cur)) continue;
         at[p] = cur;
         int want = -1;
-        if (!names[p][0]) {
+        if (remove_mask & (1u << p)) {
+            if (cur < 0 || !names[p][0] || strcmp(before[p], names[p])) continue;
+        } else if (!names[p][0]) {
             if (!whole) continue;
         } else {
             want = entry && entry[p] >= 0 && entry[p] < list_len && !strcmp(list[entry[p]], names[p]) ? entry[p] : list_find(names[p]);
@@ -592,6 +623,8 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
                 wear_missing++;
                 continue;
             }
+            // The dye request must name the actual copy, even if it is already worn.
+            memcpy(names[p], list[want], ARMOR_ACTOR);
         }
         if (want != cur) job.need[p] = 1, job.want[p] = want, needs++;
     }
@@ -601,7 +634,7 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
     // written is no longer told from another piece. Every worn part is asked: a save made with 1.7.3 can hold a costume
     // next to other pieces.
     for (int p = 0; p < ARMOR_PARTS && change && needs < ARMOR_PARTS && costume < 0; p++)
-        if (at[p] >= 0 && reread(c, x, p)) costume = p;
+        if (at[p] >= 0 && (!remove_mask || (remove_mask & (1u << p))) && reread(c, x, p)) costume = p;
     if (costume >= 0) {
         rt_log("armor sets: %s is a costume and comes off", before[costume]);
         if (!job.need[costume]) at[costume] = -1;
@@ -617,9 +650,15 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
         have_back = 1;
         input_rumble(0, 0x5000, 90);
     }
-    rt_log("armor sets: %s %s", what, change ? "put on" : "already worn (or not in the inventory)");
+    rt_log("armor sets: %s %s", what,
+           change ? (remove_mask ? "removed" : "put on") : (remove_mask ? "no longer wearing selected piece" : "already worn (or not in the inventory)"));
     atomic_store(&shown_ns, plat_now_ns());
     return change;
+}
+
+static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
+                const char *what) {
+    return wear_masked(c, x, names, entry, whole, what, 0);
 }
 
 // What Link wears now is what the situation's set left on (place_step compares with it when the situation ends).
@@ -718,8 +757,14 @@ static void wear_pins(Cpu *c, const Ctx *x) {
     job.pins = wear(c, x, names, entry, 0, "pinned pieces");
     if (!job.pins) armor_preview_unpin();
     int dye[ARMOR_PARTS], fixed = 0;   // a shared outfit tried on goes on as it was shown
-    for (int p = 0; p < ARMOR_PARTS; p++) dye[p] = pin[p].fixed ? pin[p].dye + 1 : -1, fixed |= pin[p].fixed;
-    if (fixed) armor_dye_outfit(names, dye, NULL);
+    const int *look = NULL;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        dye[p] = pin[p].fixed ? pin[p].dye + 1 : -1;
+        fixed |= pin[p].fixed;
+        if (pin[p].colors) look = pin[p].look;
+        else if (!pin[p].fixed) names[p][0] = 0;   // a manual pin keeps its own colors
+    }
+    if (fixed || look) armor_dye_outfit(names, dye, look);
     if (wear_missing) menu_toast_value(UI_MENU_OUTFIT_LEFT_OUT, wear_missing, 3500);
 }
 
@@ -996,8 +1041,10 @@ static void preview_step(Cpu *c) {
             if (!want[p].actor[0]) continue;
             // the copy A would put on (wear) for the rows, and for a pin whose place changed when the pouch was sorted
             char name[ARMOR_ACTOR];
-            if (want[p].entry < 0 || !list_name(c, &x, want[p].entry, name) || strcmp(name, want[p].actor))
+            if (want[p].entry < 0 || !list_name(c, &x, want[p].entry, name) || strcmp(name, want[p].actor)) {
                 want[p].entry = list_find(want[p].actor);
+                if (want[p].entry >= 0) memcpy(want[p].actor, list[want[p].entry], ARMOR_ACTOR);
+            }
             int own_dye = entry_dye(c, &x, want[p].entry);
             if (have && want[p].entry >= 0 && g.worn[p] == want[p].entry && (!want[p].fixed || want[p].dye == own_dye))
                 memset(&want[p], 0, sizeof want[p]);
@@ -1126,10 +1173,12 @@ static void host_frame(Cpu *c) {
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0, shared = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];
     int apply_row = 0;
+    unsigned remove_row = 0;
     if (!job.active) {
         if (atomic_load(&pending_row)) {
             plat_mutex_lock(&lock);
             memcpy(row, selected, sizeof row);
+            remove_row = selected_remove;
             atomic_store(&pending_row, 0);
             plat_mutex_unlock(&lock);
             apply_row = inv_armor_rows();
@@ -1155,7 +1204,8 @@ static void host_frame(Cpu *c) {
             // GameData answers on the title screen too, with no outfit: the inventory is read once a save is loaded
             if (refresh && frame_step_world_us() < 0) atomic_store(&want_refresh, 1);
             else if (refresh) look(c, &x, 1);
-            if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, NULL, 0, "inventory row");
+            if (apply_row && frame_step_world_us() >= 0)
+                wear_masked(c, &x, row, NULL, 0, remove_row ? "inventory removal" : "inventory row", remove_row);
             else if (shared && frame_step_world_us() >= 0) wear_outfit(c, &x);
             else if (pins_save && frame_step_world_us() >= 0) save_pins(c, &x);
             else if (pins && frame_step_world_us() >= 0) wear_pins(c, &x);
@@ -1252,6 +1302,7 @@ __attribute__((constructor)) static void armor_sets_register(void) {
 #else
 
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) { (void)names; }
+void armor_pouch_remove(int part, const char *expected) { (void)part; (void)expected; }
 const char *armor_profile(void) { return ""; }
 int armor_pouch_snapshot(ArmorPouch *out) { (void)out; return 0; }
 int armor_sets_live(void) { return 0; }

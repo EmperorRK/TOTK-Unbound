@@ -304,6 +304,8 @@ static void probe_plugins(const char *root) {
         mods_exefs_apply(0, 0, 0, NULL);
         expect(root, "P", "rs ok, sets 1, hooks 7");
         check(rt_patch_enabled(P) && !rt_patch_enabled(FPS60), "a plugin replaces the port's own set it names");
+        rt_patch_switch(FPS60, 1);
+        check(!rt_patch_enabled(FPS60) && rt_patch_held_off(FPS60), "a replaced set stays off after a later switch on");
         check(rt_patch_pick_winner(0) == below, "its hooks and patch files go by the order of the mods");
         expect(root, "New", "s later, waiting 1");
         expect(root, "Half", "s plugin, sets 1, hooks 2, code subsdk8");

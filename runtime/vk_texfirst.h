@@ -12,8 +12,8 @@ int vkf_alike(const VktTex *a, const VktTex *b);
 // 0: it records none, or there is no room; x then has had no first moment yet.
 int vkf_take(const VktTex *x, const VktTex *from);
 
-// The new image x is laid out, and cleared where nothing else will fill it. before[n]: images on the same pool memory that parts
-// of this submission wrote which the GPU has already (vk_exec_part_mark); they keep their texels. Returns how many had to be
-// saved for that.
+// Lay out x and clear it where nothing else will fill it. Earlier parts of this submission wrote before[n] in the
+// same pool. On RADV, initialize x at its first use if it overlaps those writes. Other drivers save and restore
+// the overlapping targets around the transition in the upload batch. Returns the number saved.
 int vkf_start(const VktTex *x, const VktTex *before, int n);
 #endif

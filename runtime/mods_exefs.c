@@ -143,11 +143,13 @@ static void take_plugin(const Walk *w, const char *leaf) {
         return;
     }
     if (!built(&plugin_list, id, &b) || line_of(&stale_list, id, &len)) {
+        rt_log("mods: %s/%s waits for a rebuild (mod_%08x)", m->name, leaf, id.path);
         wait_for_build(m, id);
         return;
     }
     if (!strcmp(b.kind, "plugin") && m->nsets < LEN(m->sets) && m->nplugins < LEN(m->plugin_keys)) {
         m->sets[m->nsets++] = id.path;
+        rt_log("mods: %s/%s built as mod_%08x (%s)", m->name, leaf, id.path, b.note);
         m->plugin_keys[m->nplugins] = id.path;
         m->plugin_contents[m->nplugins++] = id.content;
         const char *hooks = strstr(b.note, ", ");   // "plugin0, 103 hooks"
@@ -155,7 +157,9 @@ static void take_plugin(const Walk *w, const char *leaf) {
         join(m->overrides, sizeof m->overrides, ",", b.replaces);
     } else {
         cannot_run(m, leaf);
-        if (!m->plugin_note[0]) snprintf(m->plugin_note, sizeof m->plugin_note, "%s", b.note);
+        const char *why = !strcmp(b.kind, "plugin") ? "folder code set limit reached" : b.note;
+        rt_log("mods: %s/%s stays off: %s", m->name, leaf, why);
+        if (!m->plugin_note[0]) snprintf(m->plugin_note, sizeof m->plugin_note, "%s", why);
     }
     if (!m->plugin_file[0]) snprintf(m->plugin_file, sizeof m->plugin_file, "%s", leaf);
 }
@@ -197,11 +201,16 @@ static int patch_file(const char *leaf, int kind, uint64_t size, void *ctx) {
     } else {
         int code = !strcmp(b.kind, "code");
         if (!code && strcmp(b.kind, "data")) return 1;
-        if (code && m->nsets < LEN(m->sets)) {
+        if ((code && m->nsets >= LEN(m->sets)) || (!code && m->ndata >= LEN(m->data))) {
+            if (!m->unsupported++) snprintf(m->note, sizeof m->note, "%s: folder patch limit reached", leaf);
+            rt_log("mods: %s/%s stays off: folder patch limit reached", m->name, leaf);
+            return 1;
+        }
+        if (code) {
             m->sets[m->nsets++] = id.path;
             join(m->overrides, sizeof m->overrides, ",", b.replaces);
         }
-        if (!code && m->ndata < LEN(m->data)) m->data[m->ndata++] = id.path;
+        if (!code) m->data[m->ndata++] = id.path;
         if (sscanf(b.note, "data %lu", &data) == 1) m->data_bytes += (uint32_t)data;
     }
     return 1;
@@ -439,11 +448,20 @@ static const ModInfo *mod_of(int set) {
 // and the conflict table. Two files of one mod are no conflict: the later one has it, as it does on the console.
 static void code_conflicts(void) {
     enum { SHOWN = 32 };
-    int found = 0;
+    int found = 0, choices = 0;
     for (int i = 0; i < rt_patch_pick_count(); i++) {
         const RtPatchPick *pick = rt_patch_pick_at(i);
         int winner = rt_patch_pick_winner(i);
         const ModInfo *top = winner < 0 ? NULL : mod_of(pick->sets[winner]);
+        // Two plugins in one export have the same ModInfo. Show the actual
+        // patch choices separately from conflicts between mod folders.
+        char other_sets[512] = "";
+        for (int k = 0; winner >= 0 && k < pick->nsets; k++)
+            if (k != winner && rt_patch_enabled(pick->sets[k]))
+                join(other_sets, sizeof other_sets, ", ", rt_patch_name(pick->sets[k]));
+        if (*other_sets && choices++ < SHOWN)
+            rt_log("mods: %s+%#x runs %s, supersedes %s at this site", pick->module, pick->offset,
+                   rt_patch_name(pick->sets[winner]), other_sets);
         char lost[512] = "";
         for (int k = 0; top && k < pick->nsets; k++) {
             const ModInfo *under = rt_patch_enabled(pick->sets[k]) ? mod_of(pick->sets[k]) : NULL;
@@ -550,7 +568,7 @@ void mods_exefs_apply(uint64_t base, uint64_t size, uint64_t code_end,
         snprintf(replaces, sizeof replaces, "%s", m->overrides);
         for (char *own = strtok_r(replaces, ",", &rest); own; own = strtok_r(NULL, ",", &rest)) {
             int set = rt_patch_set(own);
-            if (set >= 0) rt_patch_switch(set, 0);
+            if (set >= 0) rt_patch_hold_off(set);
             if (!strcmp(own, "descend") && descend_state == 1) {   // so that the menu's switch leaves it off too
                 descend_state = 3;
                 snprintf(descend_by, sizeof descend_by, "%s", m->name);
@@ -602,7 +620,8 @@ void mods_plugin_off(int set, const char *why) {
         snprintf(line, sizeof line, "%08X\t%08X\t%s\n", path, m->plugin_contents[k], why);
         stale_add(line);
     }
-    rt_log("mods: %s: its plugin stays off this run (%s); it waits for the rebuild at the next start", m->name, why);
+    rt_log("mods: %s: plugin %s stays off this run (%s); it waits for the rebuild at the next start",
+           m->name, rt_patch_name(set), why);
     mods_conflicts_forget(MOD_PART_CODE);   // others may have its places in the code now
     code_conflicts();
 }

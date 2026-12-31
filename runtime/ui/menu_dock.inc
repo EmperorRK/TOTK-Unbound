@@ -119,7 +119,7 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_ACTORS, {}, 1000, TAB_ACTORS},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_ROOM, {
-        {kNoText, "##coop_beta ##coop_status COOP_MODE COOP_HOST COOP_PORT COOP_PLAYER_LIMIT COOP_FAR_AREAS COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
+        {kNoText, "##coop_beta ##coop_status COOP_MODE COOP_BROKER COOP_ROOM_CODE ##coop_active_code ##coop_clear_code ##coop_clear_broker COOP_HOST COOP_PORT COOP_PLAYER_LIMIT COOP_FAR_AREAS COOP_PASSWORD ##coop_pw_clear COOP_LOCAL_ONLY", false},
         {UI_MENU_COOP_GRP_IN_ROOM, "##coop_who* ##coop_mods", false}}},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, {
         {kNoText, "##ping ##waypoint ##clear_pin", false},
@@ -179,9 +179,10 @@ static std::vector<DockPage> kDock = {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_CLIPS SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN PAD_PHOTO_FULL FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_POSES, {
-        {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite", false},
+        {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite ##anim_clear_favorite", false},
         {kNoText, "##anim_face", false},
-        {kNoText, "ANIM_NO_IDLE", false}}},
+        {kNoText, "ANIM_NO_IDLE", false},
+        {UI_MENU_GRP_ZGW_POSES, "##zgw_pose_manage", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},

@@ -29,11 +29,11 @@ WEB = Path(__file__).resolve().parent / 'web'
 IDLE_EXIT = 20
 FIRST_WINDOW = 90
 TITLE = 'TotK Companion'
-PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers')
+PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers', 'benchmarks')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers', 'api_benchmarks', 'api_coop_sync')   # each registers its calls with @route when imported
 
 
 def version():
@@ -185,6 +185,9 @@ def _handler(app):
             self._dispatch('POST')
 
         def _dispatch(self, method):
+            # A rejected POST may leave unread bytes on the connection.
+            if method == 'POST':
+                self.close_connection = True
             if not self._host_ok():
                 return self._json(403, {'error': 'host'})
             parts = urlsplit(self.path)
@@ -197,9 +200,13 @@ def _handler(app):
                 return self._events()
             body = None
             if method == 'POST':
-                if not self.headers.get('Content-Type', '').startswith('application/json'):
+                if self.headers.get_content_type() != 'application/json':
                     return self._json(415, {'error': 'json only'})
-                n = int(self.headers.get('Content-Length') or 0)
+                lengths = self.headers.get_all('Content-Length', [])
+                if ('Transfer-Encoding' in self.headers or len(lengths) != 1 or
+                        not lengths[0].isascii() or not lengths[0].isdecimal() or len(lengths[0]) > 20):
+                    return self._json(400, {'error': 'bad length'})
+                n = int(lengths[0])
                 if n > MAX_BODY:
                     return self._json(413, {'error': 'too large'})
                 try:

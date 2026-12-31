@@ -13,14 +13,16 @@ PORT = 28791 + os.getpid() % 1000
 PAD = b'x' * 3400                       # a real pose line with skeleton, horse and glider is 2.5 to 4.5 KB
 
 
+from coop_wire import Wire
+
+
 def join(name):
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32768)
     s.connect(('127.0.0.1', PORT))
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    s.sendall(b'~proto 12 m=73bcb694 p=0000000000000000\n')
-    hello = s.recv(64)
-    return s, int(hello.split()[1])
+    s = Wire(s)
+    return s, s.id
 
 
 def main():

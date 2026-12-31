@@ -1,7 +1,7 @@
 """python -m installer.companion [--page NAME] [--install DIR] [--profile DIR] [--play [PROFILE]] [--new]
                                  [--selftest]
 
---page      the page to show: home, start, saves, report, mods, map, editor (default home)
+--page      the page to show: home, start, saves, report, mods, map, editor, wiki, builds, servers, benchmarks (default home)
 --install   the game install folder; default: the install this kit sits in (<install>/build-kit), else the last
             install the setup made (installer/recent.py)
 --profile   the save profile folder; default: found from the install (installer/companion/profiles.py)

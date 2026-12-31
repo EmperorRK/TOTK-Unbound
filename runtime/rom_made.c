@@ -19,6 +19,7 @@
 #include "rom_start.h"
 #include "sarc.h"
 #include "scenery.h"
+#include "ui_light_rig.h"
 #include "zgw_armor.h"
 #include "zgw_wheel.h"
 
@@ -259,6 +260,33 @@ static uint8_t *member(uint8_t *raw, const Sarc *a, const char *name, size_t *si
     return raw + (f.data - raw);
 }
 
+// The inventory's native camera orbits a stationary model. Its UI rig's main light
+// is world-relative, so the unlit side stays unlit as the camera turns. Nintendo's
+// auto-capture rig already uses the view-relative light mode. Only change dir_main
+// in envobj/ui.baglenv, preserving the served mod archive and all other parameters.
+static void inventory_light(void) {
+    static const char name[] = "Env/GameScene.Nin_NX_NVN.genvb.zs";
+    static const char keeps[] = "the inventory keeps the original light";
+    if (rt_game_version != 121 && rt_game_version != 143) return;
+    size_t zn = 0, n = 0, size = 0;
+    void *z = rom_served(name, &zn, keeps);
+    if (!z) return;
+    uint8_t *raw = rom_unpack(z, zn, &n);
+    free(z);
+    Sarc a;
+    uint8_t *at = raw && sarc_open(&a, raw, n) ? member(raw, &a, "envobj/ui.baglenv", &size) : NULL;
+    int result = at ? ui_light_make_view_relative(at, size) : -1;
+    if (result == 1) {
+        // Asset size is unchanged; keep the ordinary general dictionary used by genvb.
+        void *out = rom_pack(raw, n, "zs.zsdic", &zn);
+        if (out) rom_make(name, out, zn, "inventory", "UI main light follows view", keeps);
+        else rt_log("RomFS: cannot compress the UI environment; %s", keeps);
+    } else if (result < 0) {
+        rt_log("RomFS: unrecognised UI main light; %s", keeps);
+    }
+    free(raw);
+}
+
 static void hidden_elements(void) {
     static const char keeps[] = "the speech bubbles and the HUD keep every element";
     int hint = cfg_bool("TOTK_HIDE_DIALOGUE_HINT"), any = hint;
@@ -395,6 +423,7 @@ void rom_made_rest(void) {
                  "ELink2/elink2.Product.100.belnk.zs"), item_sparkle_build, "effect", "item sparkle hidden",
            "the items keep their sparkle");
     hidden_elements();
+    inventory_light();
     change(NAMES("Pack/Actor/Npc_AncientAssistant003.pack.zs"), house_shop_build, "house", "Dream Home room stock",
            "the shop keeps its stock");
     change(NAMES("Event/EventFlow/Npc_AncientAssistant003.110.bfevfl.zs", "Event/EventFlow/Npc_AncientAssistant003.bfevfl.zs"),

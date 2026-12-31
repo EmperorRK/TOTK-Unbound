@@ -481,6 +481,10 @@ static void try_on(void) {
         offer[p].entry = -1, offer[p].dye = ARMOR_DYE_NONE;
         if (!pick.actor[p][0] || repeated(pick, p) || !piece(pick.actor[p], &pc)) continue;
         memcpy(offer[p].actor, pick.actor[p], ARMOR_ACTOR);
+        if (use_looks && pick.looks) {
+            offer[p].colors = 1;
+            memcpy(offer[p].look, pick.look, sizeof offer[p].look);
+        }
         if (dyes_go() && pc.dyeable) offer[p].dye = pick.dye[p] - 1, offer[p].fixed = 1;
     }
     armor_preview_offer(offer);
@@ -543,7 +547,7 @@ static void rows_picked(void) {
     if (missing_files) opt_text(pick.zgw ? UI_MENU_OUTFIT_NEEDS_ZGW : UI_MENU_OUTFIT_NEEDS_MOD, true);
 
     static ArmorDyeState s;
-    const bool loaded = armor_dye_state(&s) != 0, live = armor_sets_live() != 0;
+    const bool loaded = armor_dye_state(&s) != 0;
     if (pick.dyes && opt_toggle_text("##outfit_use_dyes", menu_text(UI_MENU_OUTFIT_USE_DYES), menu_text(UI_MENU_OUTFIT_USE_DYES_DESC), use_dyes))
         use_dyes = !use_dyes;
     if (pick.looks && s.zgw &&
@@ -551,7 +555,9 @@ static void rows_picked(void) {
         use_looks = !use_looks;
     if (!cfg_bool("TOTK_INVENTORY_PLUS") || !cfg_bool("TOTK_ARMOR_PREVIEW")) opt_disable_next(UI_MENU_OUTFIT_NEEDS_TRY);
     if (opt_button("##outfit_try", UI_MENU_OUTFIT_TRY, UI_MENU_OUTFIT_TRY_DESC)) try_on();
-    if (!loaded || !live) opt_disable_next(UI_MENU_OUTFIT_NEEDS_SAVE);
+    // The dye rows keep the pouch hook live even when saved armor sets are off.
+    if (!cfg_bool("TOTK_INVENTORY_PLUS")) opt_disable_next(UI_MENU_OUTFIT_NEEDS_PLUS);
+    else if (!loaded || rt_patch_set("armor_sets") < 0) opt_disable_next(UI_MENU_OUTFIT_NEEDS_SAVE);
     if (opt_button("##outfit_wear", UI_MENU_OUTFIT_WEAR, UI_MENU_OUTFIT_WEAR_DESC)) wear();
     if (!cfg_bool("TOTK_INVENTORY_PLUS") || !cfg_bool("TOTK_ARMOR_SETS")) opt_disable_next(UI_MENU_OUTFIT_NEEDS_SETS);
     if (opt_button("##outfit_set", UI_MENU_OUTFIT_SET, UI_MENU_OUTFIT_SET_DESC)) keep_as_set();

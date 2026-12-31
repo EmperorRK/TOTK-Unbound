@@ -20,11 +20,11 @@
 typedef struct { const char *name; Span stage[LW_STAGES]; } Start;   // LW_GAME ends when the game window opens
 static const uint64_t TOTAL[LW_STAGES] = {[LW_SHADERS] = 5812, [LW_PIPELINES] = 8009};
 static const Start STARTS[] = {
-    {"warm", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0.90, 1.60}, {1.60, 2.50}, {2.70, 6.50}}},
-    {"cold", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 66.6}, {0.90, 1.60}, {1.60, 2.50}, {66.9, 70.7}}},      // files not cached
-    {"pipes", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0.90, 1.60}, {1.60, 7.10}, {7.30, 11.1}}},     // pipelines anew
-    {"slowgame", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0.90, 1.60}, {1.60, 2.50}, {2.70, 22.0}}},
-    {"slow4", {{0.10, 1.80}, {1.80, 3.60}, {1.80, 5.60}, {3.60, 6.40}, {6.40, 10.0}, {10.8, 26.0}}},     // a slow PC
+    {"warm", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0}, {0}, {0.90, 1.60}, {1.60, 2.50}, {2.70, 6.50}}},
+    {"cold", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 66.6}, {0}, {0}, {0.90, 1.60}, {1.60, 2.50}, {66.9, 70.7}}},      // files not cached
+    {"pipes", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0}, {0}, {0.90, 1.60}, {1.60, 7.10}, {7.30, 11.1}}},     // pipelines anew
+    {"slowgame", {{0.05, 0.45}, {0.45, 0.90}, {0.45, 1.40}, {0}, {0}, {0.90, 1.60}, {1.60, 2.50}, {2.70, 22.0}}},
+    {"slow4", {{0.10, 1.80}, {1.80, 3.60}, {1.80, 5.60}, {0}, {0}, {3.60, 6.40}, {6.40, 10.0}, {10.8, 26.0}}},     // a slow PC
 };
 
 static double t;
@@ -60,7 +60,7 @@ static void run(const Start *s, char *kept, size_t room, int checked, const Star
     t = 0;
     for (int i = 0; row.leaving < 0 || hearts_opacity(&row) > 0; i++, t += TICK) {
         for (int k = 0; k < LW_STAGES; k++) {
-            if (!state[k] && t >= s->stage[k].from) {
+            if (!state[k] && s->stage[k].to > 0 && t >= s->stage[k].from) {
                 state[k] = 1, start_clock_begin(&clock, k, t);
                 if (TOTAL[k]) start_clock_count(&clock, k, TOTAL[k], t);
             }
@@ -109,7 +109,47 @@ static const Start *find(const char *name) {
     return NULL;
 }
 
+static void stalls(void) {
+    StartClock c;
+    start_clock_init(&c, NULL);
+    start_clock_begin(&c, LW_START, 0);
+    start_clock_begin(&c, LW_FILES, 1);
+    start_clock_begin(&c, LW_MODS, 2);
+    start_clock_op(&c, LW_MODS, "Reading folders", 3);
+    start_clock_op(&c, LW_MODS, "Reading folders", 31);
+    check(!start_clock_view(&c, 32.9).stalled, "parent reported a stall");
+    StartView v = start_clock_view(&c, 33);
+    check(v.stalled && v.stall_stage == LW_MODS && !strcmp(v.stall_op, "Reading folders"), "missing mod stall");
+    start_clock_op(&c, LW_MODS, "Checking conflicts", 34);
+    check(!start_clock_view(&c, 35).stalled, "operation did not reset timer");
+    start_clock_end(&c, LW_MODS, 36);
+    check(!start_clock_view(&c, 37).stalled, "stale file timer");
+    start_clock_begin(&c, LW_MOD_MERGE, 38);
+    start_clock_count(&c, LW_MOD_MERGE, 12, 38);
+    start_clock_begin(&c, LW_SHADERS, 39);
+    start_clock_count(&c, LW_SHADERS, 50, 39);
+    start_clock_done(&c, LW_MOD_MERGE, 4, 60);
+    check(!start_clock_view(&c, 68).stalled, "count advance ignored");
+    start_clock_done(&c, LW_MOD_MERGE, 4, 89);
+    start_clock_done(&c, LW_SHADERS, 25, 89);
+    v = start_clock_view(&c, 90);
+    check(v.stall_stage == LW_MOD_MERGE && v.done == 4 && v.total == 12 && v.other == LW_SHADERS,
+          "parallel progress hid merge stall");
+    start_clock_done(&c, LW_MOD_MERGE, 12, 91);
+    start_clock_end(&c, LW_MOD_MERGE, 91);
+    start_clock_end(&c, LW_FILES, 92);
+    start_clock_end(&c, LW_START, 93);
+    check(start_clock_view(&c, 119).stall_stage == LW_SHADERS, "shader stall");
+    c.overlap = 1;
+    start_clock_begin(&c, LW_GAME, 120);
+    check(!start_clock_view(&c, 121).stalled, "background shaders blocked game");
+    check(start_clock_view(&c, 150).stall_stage == LW_GAME, "first frame stall");
+    start_clock_window(&c, 151);
+    check(!start_clock_view(&c, 200).stalled, "stall after first frame");
+}
+
 int main(int argc, char **argv) {
+    stalls();
     const Start *first = argc > 1 ? find(argv[1]) : NULL, *second = argc > 2 ? find(argv[2]) : NULL;
     if (!second || (!first && strcmp(argv[1], "none"))) {
         fprintf(stderr, "usage: loadwin_pace <none|warm|cold|pipes|slowgame|slow4> <warm|cold|pipes|slowgame|slow4> [csv]\n");
@@ -125,7 +165,8 @@ int main(int argc, char **argv) {
     static const struct { const char *text; double window, game; } odd[] = {
         {"", 0, 0}, {"start_ms 0\n", 0, 0}, {"start_ms 9000\n", 9, 0}, {"nonsense", 0, 0}, {"start_ms 99999999\n", 0, 0},
         {"start_ms 9000\nstages_ms 0 1 2", 9, 0}, {"start_ms 9000\nstages_ms 0 1 1 2 2 3 3 4 4 5 6 9001\n", 9, 0},
-        {"start_ms 9000\nstages_ms 0 1 1 2 2 3 3 4 4 5 6 9000\n", 9, 9}};
+        {"start_ms 9000\nstages_ms 0 1 1 2 2 3 3 4 4 5 6 9000\n", 9, 0},
+        {"start_ms 9000\nstages_ms 0 1 1 2 2 3 0 0 0 0 3 4 4 5 6 9000\n", 9, 9}};
     for (size_t i = 0; i < sizeof odd / sizeof *odd; i++) {
         StartClock c;
         start_clock_init(&c, odd[i].text);

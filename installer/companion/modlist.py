@@ -92,7 +92,7 @@ def remember_source(install, name, source):
 
 # ---- a profile to a file
 
-def share(install, pid):
+def share(install, pid, *, allow_empty=False):
     """The file's content for one profile."""
     entries = play.load(install)
     entry = play._find(entries, pid)
@@ -112,7 +112,7 @@ def share(install, pid):
         if source and source.get('fingerprint') == mod['fingerprint']:
             mod['source'] = {'mod': source['mod'], 'file': source['file']}
         out.append(mod)
-    if not out:
+    if not out and not allow_empty:
         raise Refused(f'{entry["name"]} has no mods switched on to share.')
     return {'format': FORMAT, 'version': VERSION, 'name': entry['name'], 'game': _game(install), 'mods': out}
 
@@ -130,14 +130,14 @@ def _text(v, what, limit=MAX_TEXT):
     return v
 
 
-def read(data):
+def read(data, *, coop=False):
     """data as share() writes it, with everything unknown left out; Refused when it is something else."""
     if not isinstance(data, dict) or data.get('format') != FORMAT:
         raise Refused('This file is not a mod list of TOTK: Unbound.')
     if type(data.get('version')) is not int or data['version'] > VERSION:
         raise Refused('This mod list was made by a newer version. Update the game first.')
     listed = data.get('mods')
-    if not isinstance(listed, list) or not 0 < len(listed) <= MAX_MODS:
+    if not isinstance(listed, list) or len(listed) > MAX_MODS or (not listed and not coop):
         raise Refused('This mod list is damaged (mods).')
     out, seen = [], set()
     for m in listed:
@@ -147,7 +147,8 @@ def read(data):
         if name in seen or '|' in name:
             raise Refused('This mod list is damaged (a mod name).')
         seen.add(name)
-        mod = {'name': name, 'fingerprint': _text(m.get('fingerprint'), 'a fingerprint', 64),
+        fp = m.get('fingerprint')
+        mod = {'name': name, 'fingerprint': '' if coop and fp in (None, '') else _text(fp, 'a fingerprint', 64),
                'no_code': m.get('no_code') is True}
         if 'options' in m:
             ids = m['options']

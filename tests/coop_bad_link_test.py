@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools' / 'coop'))
 from bad_link import BadLink, PROFILES
 
 SECONDS = 25
-HELLO = b'~proto 12 m=73bcb694 p=0000000000000000\n'
+from coop_wire import Wire
 POSE, ENEMIES, EVENTS = 2000, 5, 10      # bytes, how many, a second
 # ms: a pose's age when it comes, typically and one in twenty; the longest time without one (not counting what the profile
 # itself takes away); s until poses come again after `cut`
@@ -43,7 +43,8 @@ class Player:
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 32768)     # coop_net.h coop_sock_session
                 s.settimeout(None)
                 self.waits = b''
-                s.sendall(HELLO)
+                s = Wire(s)
+                self.key = b''
                 buf = b''
                 while not self.stop:
                     data = s.recv(65536)
@@ -51,7 +52,7 @@ class Player:
                     now = self.clock()
                     *full, buf = (buf + data).split(b'\n')
                     for l in full:
-                        if l.startswith(b'I '): self.id = int(l.split()[1]); self.sock = s; self.joined.append(now)
+                        if l.startswith(b'~ready '): self.id = s.id; self.sock = s; self.joined.append(now)
                         elif l.startswith(b'u ') and self.fast: self.open(int(l[2:], 16))
                         elif l.startswith(b'P\t'): self.poses.append((now, now - int(l.split(b'\t')[2])))
                         elif l.startswith(b'F n'): self.events.append(int(l.split()[1][1:]))
@@ -64,13 +65,15 @@ class Player:
 
     def open(self, key):
         self.key, self.up, self.number, self.came, self.newest, self.theirs = struct.pack('<Q', key), 0, 0, 0, 0, (0, 0)
+        self.utx = self.sock.utx
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.bind(('127.0.0.1', 0))
-        threading.Thread(target=self.hear_datagrams, args=(self.udp,), daemon=True).start()
+        threading.Thread(target=self.hear_datagrams, args=(self.udp, self.sock.urx), daemon=True).start()
 
     def datagram(self, kind, part, body):
         self.number += 1
-        try: self.udp.sendto(b'tkf1' + bytes((kind, self.id, part, 0)) + struct.pack('<I', self.number) + self.key + body, ('127.0.0.1', self.port))
+        hdr = b'tkf2' + bytes((kind, self.id, part, 0)) + struct.pack('<I', self.number) + self.key
+        try: self.udp.sendto(hdr + self.utx.encrypt(self.key + hdr[8:12], body, hdr), ('127.0.0.1', self.port))
         except OSError: pass
 
     def beat(self):
@@ -78,12 +81,13 @@ class Player:
         hears = at and now - at < 2000
         self.datagram(0, 1, struct.pack('<6I', now, ms, now - at if hears else 0, self.newest, self.came, bool(hears)))
 
-    def hear_datagrams(self, udp):
+    def hear_datagrams(self, udp, rx):
         parts, last = {}, 0
         while not self.stop and udp is self.udp:
             try: d = udp.recv(2048)
             except ConnectionResetError: continue
             except OSError: return
+            d = d[:20] + rx.decrypt(d[12:20] + d[8:12], d[20:], d[:20])
             now, number = self.clock(), struct.unpack('<I', d[8:12])[0]
             self.came += 1; self.newest = max(self.newest, number)
             if d[4] == 0:
@@ -119,7 +123,7 @@ class Player:
                 if self.up and ms - self.up < 2000 and self.budget < len(out): out = b''
                 elif self.up and ms - self.up < 2000:
                     self.budget -= len(out) + 96
-                    for k in range(0, len(out), 1180): self.datagram(1, k // 1180 << 4 | -(-len(out) // 1180), out[k:k + 1180])
+                    for k in range(0, len(out), 1164): self.datagram(1, k // 1164 << 4 | -(-len(out) // 1164), out[k:k + 1164])
                     out = b''
             for e in range(ENEMIES if i % 2 else 0): out += b'E %x Enemy_Test %d ' % (0xe000 + 256 * self.id + e, ms) + b'z' * 150 + b'\n'
             event = b''
