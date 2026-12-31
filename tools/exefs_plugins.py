@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from exefs_patches import builtin_sites  # noqa: E402
+from exefs_patches import builtin_sites, under_sets  # noqa: E402
 from modcode import fnv, mod_folders, mod_part, site_line, write_lines  # noqa: E402
 from nso import Nso  # noqa: E402
 import patches  # noqa: E402
@@ -192,6 +192,19 @@ def hook_lines(name, record, hook):
             yield f'orig {name} {" ".join(place(hook.trampoline))} main {hook.at:x}'
 
 
+def goes_on(hook):
+    """Whether the lift lets the hook go on to what it covers: then a set of ours that is `under` can stay on there."""
+    return hook.kind == 'inline' or hook.kind == 'replace' and hook.trampoline is not None
+
+
+def replaced_sets(hooks, ports, under):
+    """(the sets of ours that these hooks replace, those that run beneath them), sorted. ports: builtin_sites; under:
+    under_sets. One hook that does not go on is enough for the first."""
+    met = [(port, port in under and goes_on(h)) for h in hooks for port in ports.get(h.at, ())]
+    over = {port for port, beneath in met if not beneath}
+    return sorted(over), sorted({port for port, _ in met} - over)
+
+
 def set_lines(name, record, hooks, folder, plugin):
     """The lines of recomp/patches.py for a plugin and its hooks, but for the `set` line. folder: its record's."""
     lifted = [h for h in hooks if not h.on_header]
@@ -289,7 +302,7 @@ class Result:
 
 def write_out(results, args):
     text = args.patches.read_text(encoding='utf-8') if args.patches else ''
-    ports, files = builtin_sites(text), {f.resolve(): (f'{mod}/{path}', f) for mod, path, f in plugin_files(args.mods)}
+    ports, under, files = builtin_sites(text), under_sets(text), {f.resolve(): (f'{mod}/{path}', f) for mod, path, f in plugin_files(args.mods)}
     status, lines = [], []
     for result in results:
         module, file = result.module, result.module.file
@@ -306,12 +319,13 @@ def write_out(results, args):
         plugin = result.record.by_name[module.name]
         # A record can hold several plugins. Data that points at none of them is this one's, whose init ran.
         hooks = [h for h in result.hooks if (h.stub or h.target or plugin.base) in range(plugin.base, plugin.end)]
-        over = ', '.join(sorted({port for h in hooks for port in ports.get(h.at, ())}))
+        over, above = map(', '.join, replaced_sets(hooks, ports, under))
         key, label = ids[:8], name.encode('ascii', 'replace').decode()
         lines += [f'set mod_{key.lower()} TOTK_MODPATCH_{key} 0 ordered   # {label}',
                   *set_lines(f'mod_{key.lower()}', result.record, hooks, result.folder, plugin)]
         status.append(f'{ids}\tplugin\t{over.replace(" ", "") or "-"}\t{module.name}, {len(hooks)} hooks')
-        print(f'plugins: plugin {name} as {module.name}, {len(hooks)} hooks' + (f', over {over}' if over else ''))
+        print(f'plugins: plugin {name} as {module.name}, {len(hooks)} hooks' + (f', over {over}' if over else '')
+              + (f', above {above}' if above else ''))
     if lines:
         text += '\n'.join(['', '# Mod plugins (tools/exefs_plugins.py)', *lines, ''])
     args.patches_out.write_text(text, encoding='utf-8')

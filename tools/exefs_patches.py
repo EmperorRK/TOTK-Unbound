@@ -371,6 +371,12 @@ def builtin_sites(patches):
     return out
 
 
+def under_sets(patches):
+    """The names of the sets in it that can run beneath a plugin's hook (`under`, recomp/patches.py)."""
+    lines = (line.partition('#')[0].split() for line in patches.splitlines())
+    return {words[1] for words in lines if len(words) == 5 and words[0] == 'set' and words[4] == 'under'}
+
+
 # ---- the two commands
 class Output:
     """What the files of one build add up to."""
@@ -381,7 +387,9 @@ class Output:
 
     def descend(self, folder):
         """The lines of the patch file for the port's own Descend: Ultimate Ascend's file for this main, on by default. A
-        mod's copy of it patches the same places, which switches this one off (builtin_sites)."""
+        mod's copy of it patches the same places, which switches this one off (builtin_sites). A plugin's hook that goes
+        on to the original runs above it (`under`): each of its patched words is a branch to code that does what the
+        original did, or the original with another operand."""
         for file in sorted(folder.glob('*.pchtxt')):
             raw = file.read_bytes()
             verdict = classify(self.main, self.md, self.main.nso.build_id, file, raw)
@@ -394,7 +402,7 @@ class Output:
             self.status.append(f'{DESCEND_KEY}\t{fnv(raw)}\tcode\t-\tdata {size}')
             print(f'exefs: built-in Descend {file.name} ({len(verdict.sites)} sites, {len(lines)} data runs)')
             return ['', '# The built-in Descend (recomp/descend, tools/exefs_patches.py)',
-                    f'set descend TOTK_DESCEND 1   # built-in Descend: Ultimate Ascend {file.name} (recomp/descend)',
+                    f'set descend TOTK_DESCEND 1 under   # built-in Descend: Ultimate Ascend {file.name} (recomp/descend)',
                     *set_lines('descend', self.main, verdict), '']
         return []
 

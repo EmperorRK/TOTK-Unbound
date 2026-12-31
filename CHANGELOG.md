@@ -105,6 +105,8 @@ The latest setup includes the features below. Each dated entry records what chan
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
+  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
 
 ## 2.0.2 — 2026-12-31
 
