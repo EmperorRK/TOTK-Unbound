@@ -19,7 +19,7 @@ Use `totk.exe --save-profile Training` to select a profile for one launch.
 
 ## Manual checkpoints
 
-In **F1 → Game → Saves**, enable **Retain manual saves** to archive unique copies of the manual slot in `save/<user>-manual-history` inside the profile. No automatic cleanup runs. Check disk space and delete individual entries in Companion as needed.
+In **F1 → Game → Saves**, enable **Retain manual saves** to archive unique copies of the manual slot in `save/<user>-manual-history` inside the profile. The archive has no upper limit: no copy is deleted on its own, and each takes about 3 MB. Delete the ones you no longer need in Companion.
 
 - F1 lists the newest 128 entries. Loading directly from F1 uses the quick load controls available on game version 1.4.3.
 - Companion lists all entries. With the game closed, Restore backs up the current save and replaces the manual slot, preserving the autosaves.

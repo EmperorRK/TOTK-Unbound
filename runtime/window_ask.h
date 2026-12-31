@@ -1,4 +1,4 @@
-// What TOTK_WINDOW_SIZE and TOTK_FULLSCREEN ask of the window, for both window back ends (gfx_window_win.c,
+// What TOTK_WINDOW_SIZE, TOTK_FULLSCREEN and TOTK_BORDERLESS_* ask of the window, for both window back ends (gfx_window_win.c,
 // gfx_window_sdl.c). A setting moves the window only when it changes: the player may have resized the window by hand or
 // pressed F11 since. Window thread only.
 #pragma once
@@ -6,6 +6,7 @@
 typedef struct {
     int size, w, h;      // 1: the size setting changed, to w x h pixels
     int mode, full;      // 1: the fullscreen setting changed, to full (GFX_FS_*)
+    int span;            // 1: other monitors are to be covered (window_span.h)
 } WindowAsk;
 
 WindowAsk window_ask_changes(void);   // since the last call of any of these three

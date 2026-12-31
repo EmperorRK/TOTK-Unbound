@@ -163,6 +163,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_OUTPUT_RES", "resolution screen resolution 4k 1440p 1080p 2160p"},
         {"TOTK_WINDOW_SIZE", "window size resolution windowed"},
         {"TOTK_FULLSCREEN", "fullscreen windowed borderless exclusive full screen"},
+        {"TOTK_BORDERLESS_MONITORS", "multi monitor multiple monitors screens span surround eyefinity triple"},
         {"TOTK_HDR", "hdr hdr10 high dynamic range brightness nits"},
         {"TOTK_COLOR_PRESET", "color profile grading colour preset saved punchy lulu nostalgic daydream"},
         {"TOTK_PERF_OVERLAY", "fps counter overlay stats performance f10 frametime"},

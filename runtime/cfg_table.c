@@ -24,6 +24,8 @@ const CfgMeta cfg_rows[] = {
     // ---- the picture
     {"FULLSCREEN", "0", "0|1|exclusive", LIVE, "display"},
     {"WINDOW_SIZE", "1920x1080", NULL, LIVE, "display"},
+    {"BORDERLESS_MONITORS", "one", NULL, LIVE, "display"},   // window_span.c: one, all, or numbers from left to right
+    {"BORDERLESS_AREA", "shared", "shared|full", LIVE, "display"},
     {"VK_PRESENT", "mailbox", "mailbox|fifo|immediate|adaptive", LIVE, "display"},
     {"GPU_INDEX", "", NULL, RESTART, "display"},
     {"PERF_OVERLAY", "off", "off|fps|full|pipeline", LIVE, "display"},

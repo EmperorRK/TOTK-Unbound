@@ -774,6 +774,7 @@ static void tab_display(float scale) {
     opt_group(UI_MENU_GRP_WINDOW);
     static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
     opt_choice("TOTK_FULLSCREEN", UI_MENU_WINDOW_MODE, window_mode, 3, UI_MENU_WINDOW_MODE_DESC, window_mode_note());
+    row_borderless_monitors();
     row_window_size();
     // in cfg_table.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
     static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,
