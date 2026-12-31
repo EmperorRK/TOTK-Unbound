@@ -332,10 +332,14 @@ Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** pag
 - **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
   Drops on the lens are drawn after the upscaler, since they stand still on the screen.
 - **Placed particles** (`emitters = 1`, off by default): up to 32 spots that give off fireflies, butterflies, leaves,
-  embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
+  embers, snow, sparkles or fireworks (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
   (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
   (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
   The list is in `world-emitters.txt` beside `totk.exe`. They show at any time, in any weather, indoors too.
+- **Fireworks** (`emitter_kind = fireworks`): the spot sends up a shell every 2.4 s at 100 %, at most one every 0.8 s: balls,
+  rings, gold willows, crackling ones and now and then a Triforce. Their radius is about four times the reach. A burst
+  lights the ground while *Placed lights* is on, and bangs at the *Effects* volume, later the further away it is
+  (`runtime/fireworks.c`). They show up to 1500 m away.
 - **Cost:** at 100 % with every kind on, 0.04 ms a frame for the particles and drips and 0.17 ms for the drops on the
   lens, measured on the development PC at 1920x1080 with DLSS Quality (the pipeline profiler's *Particles* and *Rain on
   the lens* rows). Nothing runs while every amount is 0 and no spot is placed.

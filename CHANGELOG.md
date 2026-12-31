@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
+  gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
 - **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
   settings and connection details. Older report ZIPs may still contain them.
 - **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more
