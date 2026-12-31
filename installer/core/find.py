@@ -9,6 +9,7 @@ from .gamefiles import Keys, Package, Trouble, code_files, title_info
 ROOT = Path(__file__).resolve().parents[2]
 GAME = 0x0100F2C0115B6000
 UPDATES = ('1.4.3', '1.2.1', '1.1.0')       # the ones the game can be built from, best first
+KINDS = ('base', 'update', 'keys')
 PACKAGES = ('.xci', '.nsp', '.xcz', '.nsz')
 
 

@@ -1,4 +1,5 @@
 #version 460
+#include "character.glsl"
 
 // Ray-traced bounce light: the colour cache (hwrt_probe.glsl). One pixel in sixteen of the G-buffer, a different one of
 // each 4x4 block every frame, puts its surface colour into the voxel its surface lies in, in every cascade that holds
@@ -43,8 +44,8 @@ void main() {
     float d = texelFetch(u_depth, fp, 0).x;
     if (d <= 0.0 || d >= 0.999) return;
     if (pf.alb.w > 0.5) {
-        int cls = int(texelFetch(u_class, fp, 0).g * 255.0 + 0.5);
-        if (cls == 125 || cls == 253) return;
+        ivec3 cls = ivec3(texelFetch(u_class, fp, 0).rgb * 255.0 + 0.5);
+        if (is_character(cls)) return;
     }
     // The pixel's place in the camera-relative world (hwrt_trace.comp view_pos and view_to_world_rel)
     float z = d * (pf.proj.z - pf.proj.w) + pf.proj.w;

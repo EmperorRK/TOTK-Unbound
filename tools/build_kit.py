@@ -126,7 +126,8 @@ class Kit:
                 self.link.append('-Wl,--call-graph-profile-sort=none')
         flags += ['-mllvm', '-static-func-full-module-prefix=false']        # names in a profile without the path of the file
         self.gen += flags
-        self.rt += flags
+        # Keep runtime/ from being downgraded to -Os by PGSO when a profile predates runtime changes
+        self.rt += [*flags, *(['-mllvm', '-pgso=false'] if self.profile else [])]
 
     def _own_folders(self):
         """clang finds its headers from its whole path. Said relative to ROOT, no whole path is left in Ninja's records."""

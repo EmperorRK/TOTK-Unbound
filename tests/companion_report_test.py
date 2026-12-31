@@ -98,6 +98,18 @@ class ReportTest(unittest.TestCase):
         self.assertIn('README.txt', files)
         self.assertIn('logs/totk.1.log', files)
 
+    def test_coop_privacy(self):
+        kit = self.inst / 'build-kit'
+        kit.mkdir()
+        (kit / 'totk.ini.example').write_text('coop_password =\ncoop_room_code =\ncoop_host =\ncoop_mode = off\n')
+        (self.inst / 'totk.ini').write_text('Coop_Password = a b=c!\ncoop_room_code = RIVER-1234\ncoop_host = castle.lan\ncoop_mode = join\n')
+        (self.inst / 'logs' / 'totk.1.log').write_text('session: connected to old.lan:5029, mods none\n'
+                                                      'coop: player 1 connected from 192.0.2.25\n')
+        files = self.zip_text()
+        self.assertIn('coop_mode = join', files['settings.txt'])
+        for secret in ('a b=c!', 'RIVER-1234', 'castle.lan', 'old.lan', '5029', '192.0.2.25'):
+            self.assertNotIn(secret, '\n'.join(files.values()))
+
     def test_log_tail(self):
         big = self.inst / 'logs' / 'totk.log'
         big.write_text('x' * 100 + '\n' + 'y' * (report.LOG_TAIL + 10) + '\nlast line\n')
@@ -105,6 +117,11 @@ class ReportTest(unittest.TestCase):
         self.assertTrue(text.startswith('[... the first'))
         self.assertTrue(text.rstrip().endswith('last line'))
         self.assertLessEqual(len(text), report.LOG_TAIL + 100)
+
+    def test_tail_inside_password(self):
+        log = self.inst / 'logs' / 'totk.log'
+        log.write_text('TOTK_COOP_PASSWORD=tailsecret')
+        self.assertNotIn('tailsecret', report._tail(log, 10))
 
     def test_without_install(self):
         files = dict(report.collect(None, self.redact))

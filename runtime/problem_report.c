@@ -12,8 +12,8 @@
 // reports/totk-report-<local time>.zip beside totk.exe from memory in one go.
 //
 // Privacy: the log, the mod names, the system text and the settings go through redact(), which replaces the install and
-// home folders, the user and computer names, key files, key-length hex values and e-mail addresses (redact.h). No saves,
-// keys or game files are read.
+// home folders, user and computer names, key files, key-length hex values, e-mail addresses and private co-op details
+// (redact.h). No saves, keys or game files are read.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -323,6 +323,10 @@ typedef struct { uint64_t t_ns, buttons; int32_t sl[2], sr[2]; } InRec;
 
 static PlatMutex g_ft_lock = PLAT_MUTEX_INIT, g_in_lock = PLAT_MUTEX_INIT;
 static FtRec g_ft[FT_MAX];
+// The meter belongs to the render thread. Copy its latest sample under the frame lock so the report writer
+// can see pressure after the two startup measurements in the log, even with video recording off.
+typedef struct { uint64_t used, peak, size; } TextureSample;
+static TextureSample g_textures;
 static uint64_t g_ft_n;   // written so far
 static InRec g_in[IN_MAX];
 static uint64_t g_in_n;
@@ -344,6 +348,7 @@ void problem_report_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns,
     r->frame = frame, r->t_ns = now_ns, r->interval_us = (uint32_t)(interval_ns / 1000);
     r->pipe_us = wait_ns ? (uint32_t)(wait_ns[PERF_PIPE] / 1000) : 0;
     r->xlate_us = wait_ns ? (uint32_t)(wait_ns[PERF_XLATE] / 1000) : 0;
+    heap_meter_tex(&g_textures.used, &g_textures.peak, &g_textures.size);
     g_ft_n++;
     plat_mutex_unlock(&g_ft_lock);
 }
@@ -630,6 +635,7 @@ static const char g_readme[] =
     "update-fail.log   why in-game updates failed, when one ever did (logs/update-fail.log)\n\n"
     "Privacy: in the text files the game folder, your home folder, your user name, the computer name, key files, 32-digit\n"
     "hex values and e-mail addresses are replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32> and <email>.\n"
+    "Co-op passwords, names in settings and connection details are marked <private>.\n"
     "The report holds no keys, saves or game files. The video and the screenshot show the game as you saw it.\n";
 
 static void report_main(void *arg) {
@@ -646,13 +652,14 @@ static void report_main(void *arg) {
     FtRec *ft = malloc(sizeof *ft * FT_MAX);
     InRec *in = malloc(sizeof *in * IN_MAX);
     int nft = 0, nin = 0;
+    plat_mutex_lock(&g_ft_lock);
+    TextureSample textures = g_textures;
     if (ft) {
-        plat_mutex_lock(&g_ft_lock);
         uint64_t first = g_ft_n > FT_MAX ? g_ft_n - FT_MAX : 0;
         for (uint64_t i = first; i < g_ft_n; i++)
             if (t0 - g_ft[i % FT_MAX].t_ns <= KEEP_NS) ft[nft++] = g_ft[i % FT_MAX];
-        plat_mutex_unlock(&g_ft_lock);
     }
+    plat_mutex_unlock(&g_ft_lock);
     if (in) {
         plat_mutex_lock(&g_in_lock);
         uint64_t first = g_in_n > IN_MAX ? g_in_n - IN_MAX : 0;
@@ -695,6 +702,9 @@ static void report_main(void *arg) {
     s_printf(&rep, "build: %s\ngame_version: %d.%d.%d\ntrigger: %s\n", rt_port_version, rt_game_version / 100,
              rt_game_version / 10 % 10, rt_game_version % 10, from_menu ? "settings menu" : "Ctrl+F8");
     s_printf(&rep, "problem_recorder: %s\n", rec_on ? "on" : "off (no video: turn it on in F1 > Advanced)");
+    if (textures.size)
+        s_printf(&rep, "texture_heap: %llu of %llu MiB used, peak %llu MiB\n", (unsigned long long)(textures.used >> 20),
+                 (unsigned long long)(textures.size >> 20), (unsigned long long)(textures.peak >> 20));
     if (has_pos) s_printf(&rep, "player_position: %.2f %.2f %.2f\n", pos[0], pos[1], pos[2]);
     else s_printf(&rep, "player_position: unavailable\n");
     if (world_us >= 0) s_printf(&rep, "world_clock_s: %.1f\n", world_us / 1e6);

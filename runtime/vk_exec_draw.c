@@ -206,6 +206,7 @@ static int bind_make(VkExec *ex, const VkbItem *it, VkDescSlot *out) {
         uint64_t h = it->when == VKB_FIXED || it->slot < 0 || it->slot >= (image ? 32 : 128) ? 0 : image ? ex->img[st][it->slot] : ex->tex[st][it->slot];
         VkDescriptorImageInfo info = {0};
         vktd_make(D->textures, ex, &(VktdAsk){it->res, h, image, st, D->dispatch}, &info);
+        if (h && (h & 0xfffff) < VK_MATL_OWN_ID) lasting = !vks_moves(ex, h);   // the next op of a chunk may find another texture there
         out->image.sampler = info.sampler, out->image.imageView = info.imageView, out->image.imageLayout = info.imageLayout;
         break;
     }
@@ -228,7 +229,8 @@ static void read_stamps(VkExec *ex, VkbStamps *out) {
         D->stamps.epoch = epoch, D->stamps.ok = 1;
     }
     s->tex[1] = (s->tex[1] & ~0xffffffffull) | ex->fbl_serial;
-    s->buf[2] = vkub_gen(), s->buf[3] = ex->fence;
+    // Which copies of uniform blocks still hold: in a chunk that depends on the op (VkExec.drop_n), whatever others record
+    s->buf[2] = ex->chunked ? ex->drop_n : vkub_gen(), s->buf[3] = ex->fence;
     // The two stand-ins vk_texdesc.c puts in for whole images: the graded scene and DLSS's output
     const VkTexImage *graded = NULL;
     VkImageView graded_view = VK_NULL_HANDLE;
