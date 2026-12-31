@@ -111,6 +111,8 @@ The latest setup includes the features below. Each dated entry records what chan
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
+  **A** takes off the piece Link wears. Both suggested by xthik806.
 
 ## 2.0.1 — 2026-12-29
 
