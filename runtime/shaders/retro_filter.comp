@@ -18,10 +18,11 @@ layout(push_constant) uniform Params {
 float lin_z(float d) { return d * (pc.depth.y - pc.depth.x) + pc.depth.x; }
 
 vec3 apply_crt(vec2 uv, float str) {
-    // Gentle barrel curvature scaled by strength
+    // Gentle barrel curvature scaled by strength. The middle of each side stays at the picture's edge, so only the corners go dark
     vec2 cc = uv * 2.0 - 1.0;
     float r2 = dot(cc, cc);
-    vec2 warped = cc * (1.0 + 0.08 * str * r2) * 0.5 + 0.5;
+    float bend = 0.06 * str;
+    vec2 warped = cc * (1.0 + bend * r2) / (1.0 + bend) * 0.5 + 0.5;
     if (warped.x < 0.0 || warped.x > 1.0 || warped.y < 0.0 || warped.y > 1.0)
         return vec3(0.0);
 
@@ -44,7 +45,7 @@ vec3 apply_crt(vec2 uv, float str) {
     col *= mix(vec3(1.0), mask, str * 0.55) * scan_mul;
 
     // Corner bezel vignette
-    vec2 edge = smoothstep(vec2(0.0), vec2(0.04), warped) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - warped);
+    vec2 edge = smoothstep(vec2(0.0), vec2(0.012), warped) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - warped);
     col *= mix(1.0, edge.x * edge.y, str);
     return max(col, vec3(0.0));
 }

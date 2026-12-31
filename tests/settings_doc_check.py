@@ -222,10 +222,33 @@ def gfx_cost_problems():
     return problems
 
 
+def preset_problems(table, presets):
+    """What a graphics preset (runtime/gfx_presets.c) writes has to be a value its setting takes."""
+    rows = {m[1]: m[2] for m in re.finditer(r'\{"(\w+)",\s*(?:"[^"]*"|NULL),\s*(?:"([^"]*)"|NULL)', table)}
+    problems, blocks = [], re.findall(r'PresetPair (k\w+)\[\] = \{(.*?)\n\};', presets, re.S)
+    if not blocks:
+        problems.append('runtime/gfx_presets.c: no presets found')
+    names = {name: [k for k, _ in re.findall(r'\{"(\w+)", "([^"]*)"\}', body)] for name, body in blocks}
+    for name, body in blocks:
+        if names[name] != names[blocks[0][0]]:
+            problems.append(f'runtime/gfx_presets.c: {name} does not set the same settings as {blocks[0][0]}')
+        for key, value in re.findall(r'\{"(\w+)", "([^"]*)"\}', body):
+            if key not in rows:
+                problems.append(f'runtime/gfx_presets.c: {name} sets {key}, which has no row in cfg_rows[]')
+                continue
+            takes = rows[key]
+            span = re.fullmatch(r'(-?[\d.]+)\.\.(-?[\d.]+)', takes or '')
+            number = re.fullmatch(r'-?[\d.]+', value)
+            if takes and not (float(span[1]) <= float(value) <= float(span[2]) if span and number else value in takes.split('|')):
+                problems.append(f'runtime/gfx_presets.c: {name} sets {key} to {value}, which takes {takes}')
+    return problems
+
+
 def main():
     found, problems = read_table((ROOT / TABLE).read_text(encoding='utf-8'))
     known, defaults = set(found), {name: default for name, default in found.items() if default is not None}
     problems += gfx_cost_problems()
+    problems += preset_problems((ROOT / TABLE).read_text(encoding='utf-8'), (RUNTIME / 'gfx_presets.c').read_text(encoding='utf-8'))
 
     of_code = dict(defaults)
     for path in sorted(p for p in RUNTIME.rglob('*') if p.suffix in ('.c', '.cpp', '.h')):
