@@ -111,6 +111,9 @@ The latest setup includes the features below. Each dated entry records what chan
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Rain and thunderstorm frequency:** choose how often each comes (less, more, never, always) and whether rain is light
+  or heavy. The weather still changes as usual, and dry regions stay dry. All three start on Normal. *F1 › Cheats › World*
+  (`weather_rain_freq`, `weather_thunder_freq`, `weather_rain_intensity`)
 
 ## 2.0.1 — 2026-12-29
 

@@ -294,7 +294,7 @@ void world_env_guest(Cpu *c) {
         st.player = st.seen;
         Cpu keep = *c;
         apply(c, g, world, fresh, shared);
-        weather_freq_guest(world, st.weather != WEATHER_GAME, shared >= 0);
+        weather_freq_guest(c, world, shared >= 0);
         *c = keep;
     }
     plat_mutex_unlock(&env_lock);
