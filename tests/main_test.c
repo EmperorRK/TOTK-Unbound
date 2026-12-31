@@ -42,6 +42,7 @@ int plat_perf_core_setup(char *why, size_t n) { snprintf(why, n, "8+16"); return
 int plat_exe_path(char *out, size_t n) { return snprintf(out, n, "C:/g/totk.exe"); }
 static int probe(void) { SAY("probe"); return 5; }
 void cmdline_folders(const char *exe, RtConfig *c) { SAY("folders"), c->profile = "beside"; }
+void cmdline_apply_save_profile(const char *exe, RtConfig *c, int chosen) { (void)exe, (void)c, (void)chosen; }
 const Mode *cmdline_read(int argc, char **argv, RtConfig *c) {
     static const Mode play = {NULL, NULL, MODE_PLAY, ""}, start = {"s", NULL, MODE_START, ""}, test = {"p", probe, MODE_PROBE, ""};
     SAY("line");
