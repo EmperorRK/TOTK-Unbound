@@ -239,7 +239,7 @@ class BuildTest(unittest.TestCase):
         found = {'version': '1.4.3', 'keys': None}
 
         def names(version):
-            setup = mock.Mock(kit=kit, dest=folder, language='en-US', firmware=None, extras={}, found={**found, 'version': version})
+            setup = mock.Mock(kit=kit, dest=folder, language='en-US', firmware=None, extras={}, leave_out=(), found={**found, 'version': version})
             with mock.patch.object(window.gameparts, 'Code', lambda _: Given('code-files')), \
                     mock.patch.object(window.gameparts, 'Data', lambda _: Given('data')):
                 return [p.name for p in window.parts_for(setup)]

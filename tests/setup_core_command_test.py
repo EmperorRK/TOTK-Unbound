@@ -99,6 +99,47 @@ class CommandTest(unittest.TestCase):
         self.parts = [Endless('data')]
         self.assertEqual(self.run_it(**self.FILES), 3)
 
+    def test_json(self):
+        self.parts = [Made('looks', 'looks', True), Made('data')]
+        self.assertEqual(self.run_it(**self.FILES, json=True), 0)
+        said = [json.loads(line) for line in self.said]
+        self.assertEqual({s['event'] for s in said[:-1]}, {'progress', 'problem'})
+        self.assertEqual((said[-1]['event'], said[-1]['ok'], said[-1]['folder']), ('result', True, str(self.game)))
+        self.answer['problems'] = [{'file': 'x/update.nsp', 'reason': 'damaged', 'detail': 'a'}]
+        self.assertEqual(self.run_it(**self.FILES, json=True), 1)
+        self.assertEqual(json.loads(self.said[-1])['input'], 'update')
+
+    def test_skip_shaders_only_this_time(self):
+        self.assertEqual(self.run_it(**self.FILES, skip_shaders=True), 0)
+        self.assertEqual(self.seen.leave_out, ('shaders',))
+        self.assertEqual(self.run_it(**self.FILES), 0)
+        self.assertEqual(self.seen.leave_out, ())
+
+    def test_data_on_another_drive(self):
+        class Data(Made):
+            def make(part, job):
+                (job.folder / 'romfs').mkdir(exist_ok=True)
+                (job.folder / 'romfs/romfs.bin').write_text('new')
+                super().make(job)
+        self.parts, away = [Data('data')], self.tmp / 'away'
+        (away / 'romfs').mkdir(parents=True)
+        (away / 'romfs/other').write_text('stays')
+        self.assertEqual(self.run_it(**self.FILES, data_dir=away), 0)
+        self.assertTrue(command.checks.linked(self.game / 'romfs'))
+        self.assertEqual((away / 'romfs/romfs.bin').read_text(), 'new')
+        self.assertEqual((away / 'romfs/other').read_text(), 'stays')
+        self.assertEqual(self.run_it(**self.FILES, data_dir=away), 0)       # once more is no change
+        self.assertEqual(self.run_it(**self.FILES, data_dir=self.tmp / 'third'), 1)
+        self.assertIn('already a link', self.said[-1])
+
+    def test_data_that_is_there_stays(self):
+        (self.game / 'romfs').mkdir(parents=True)
+        (self.game / 'romfs/romfs.bin').write_text('mine')
+        self.assertEqual(self.run_it(**self.FILES, data_dir=self.tmp / 'away'), 1)
+        self.assertIn('already holds game data', self.said[-1])
+        self.assertEqual((self.game / 'romfs/romfs.bin').read_text(), 'mine')
+        self.assertFalse(command.checks.linked(self.game / 'romfs'))
+
     def test_command_line(self):
         for arguments in ([], ['--dest', 'x', '--lang', 'klingon'], ['--dest', 'x', '--launcher-prepare']):
             with self.assertRaises(SystemExit) as caught, mock.patch('sys.stderr'):

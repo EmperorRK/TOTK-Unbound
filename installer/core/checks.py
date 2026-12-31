@@ -55,6 +55,11 @@ def nearest(folder):
     return folder
 
 
+def linked(path):
+    """Whether path is a link to a folder elsewhere: a junction on Windows, a symbolic link on Linux."""
+    return Path(path).is_symlink() or os.path.isjunction(path)
+
+
 def problem(folder, data_there=False):
     if not cpu_level():
         return {'reason': 'cpu', 'detail': ''}

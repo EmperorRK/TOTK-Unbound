@@ -11,6 +11,7 @@ python=$here/python/bin/python3
 case "$1" in
     --make-romfs-patches) shift; exec "$python" "$here/tools/make_romfs_patches.py" "$@" ;;
     --companion) shift; exec "$python" -m installer.companion "$@" ;;
+    --cli) shift; exec "$python" -m installer.cli "$@" ;;
     --launcher-prepare) exec "$python" -m installer.core.command "$@" ;;
     --play) shift; cd "$here/game" 2>/dev/null && [ -x totk ] || exit 2; exec ./totk "$@" ;;
 esac
