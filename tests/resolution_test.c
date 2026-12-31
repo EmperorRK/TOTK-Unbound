@@ -27,6 +27,7 @@ int version __asm__("rt_game_version") = 121;
 volatile int g_fnprof;
 static const char *settings[][2] = {{"OUTPUT_RES", "1920x1080"}, {"RENDER_SCALE", "game"}, {"SHADOW_RES", "game"}, {"DLSS", "dlaa"},
     {"GRASS_RANGE", "100"}, {"SHADOW_RANGE", "100"}, {"TEX_HEAP_EXTRA_MB", "0"}, {"FOV", "100"}, {"VERT_PLUS", "0"}, {"DYNAMIC_RES", "1"},
+    {"DRAW_DISTANCE", "off"}, {"APP_POOL", NULL},
     {"ROMFS_PATCHES", NULL}, {"POOL64_PATCH", NULL}, {"TEXPLACE_PATCH", NULL}, {"TEXCLASS_PATCH", NULL}};
 static const char **setting(const char *name) {
     for (size_t i = 0; i < sizeof settings / sizeof *settings; i++)
@@ -51,7 +52,8 @@ int romfs_shaped_ready(unsigned w, unsigned h) { return (void)w, (void)h, shaped
 void menu_toast(int text, int ms) { (void)text, (void)ms; }
 static uint64_t patches_kib;
 uint64_t mods_patch_tex_kib(void) { return patches_kib; }
-uint64_t coop_tex_heap_kib(uint64_t own, uint64_t shipped) { return (void)own, (void)shipped, 0; }
+static uint64_t coop_kib;
+uint64_t coop_tex_heap_kib(uint64_t own, uint64_t shipped) { return (void)own, (void)shipped, coop_kib; }
 uint64_t coop_actor_heap_kib(uint64_t shipped) { return (void)shipped, 0; }
 static int distance_mib;
 uint64_t draw_distance_actor_heap_extra_kib(void) { return (uint64_t)distance_mib << 10; }
@@ -59,7 +61,12 @@ static ModHeapRoom rooms[1] = {{"RSDB", 8192}};
 static int nrooms;
 const ModHeapRoom *mod_heaps_rooms(int *n) { return *n = nrooms, rooms; }
 uint64_t mod_heaps_extra_kib(void) { return nrooms ? 8192 : 0; }
-uint64_t heap_guard_tex_kib(uint64_t want, uint64_t need, unsigned share, int *low) { return (void)need, (void)share, *low = 0, want; }
+static int no_spare;
+uint64_t heap_guard_tex_kib(uint64_t want, uint64_t need, unsigned share, int *low) {
+    (void)share;
+    *low = 0;
+    return no_spare ? need : want;
+}
 int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "C:/game/totk.exe"), 1; }
 int plat_file_exists(const char *path) { return !strcmp(path, "C:/game/nvngx_dlss.dll"); }
 void plat_commit_info(double *a, double *b, double *c) { *a = *b = *c = 0; }
@@ -196,6 +203,68 @@ static void pool_32(void) {
     set("TEX_HEAP_EXTRA_MB", "4096"), set("POOL64_PATCH", "0");
     CHECK(res_tex_heap_status(NULL, &given) == RES_TEX_POOL32 && given == 3072 << 10);
 }
+// The reported 1.4.3 setup. The content mods supply a heap table but leave the texture size unchanged.
+static void extended_mods(void) {
+    version = 143, distance_mib = 64, nrooms = 1, pack = table(HEAP_TEXTURE_KIB, &pack_n);
+    set("DRAW_DISTANCE", "extended"), set("OUTPUT_RES", "2560x1440"), set("RENDER_SCALE", "100");
+}
+static void extended_textures(void) {
+    extended_mods();
+    uint64_t asked, given;
+    CHECK(res_tex_heap_status(&asked, &given) == RES_TEX_FULL && asked == 128 * 1024 && given == asked);
+    CHECK(res_tex_heap_pool_bytes() == 146ull << 20);   // ZGW adds 13 percent, rounded up to 2 MiB
+    fs_init();
+    CHECK(built && served[2] == asked && served[3] == asked);
+    CHECK(actor_grown && served[5] == 65536 && served[6] == 65536);
+}
+static void extended_guard(void) {
+    extended_mods(), no_spare = 1;
+    uint64_t asked, given;
+    CHECK(res_tex_heap_status(&asked, &given) == RES_TEX_MEMORY && asked == 128 * 1024 && !given);
+    fs_init();
+    CHECK(!res_tex_heap_pool_bytes() && !served[2] && !served[3] && actor_grown);
+}
+static void extended_fixed_pool(void) {
+    extended_mods(), set("APP_POOL", "0xc0000000");
+    CHECK(!res_tex_heap_pool_bytes());
+}
+static void extended_manual(void) {
+    extended_mods(), set("TEX_HEAP_EXTRA_MB", "64");
+    CHECK(res_tex_heap_extra_bytes() == 64ull << 20);
+}
+static void extended_pack(void) {
+    extended_mods(), free(pack), pack = table(HEAP_TEXTURE_KIB + 32768, &pack_n);
+    CHECK(res_tex_heap_extra_bytes() == 32ull << 20);
+}
+static void extended_no_table(void) {
+    extended_mods(), free(pack), pack = NULL;
+    CHECK(!res_tex_heap_pool_bytes());
+}
+static void extended_no_room(void) {
+    extended_mods(), nrooms = 0;
+    CHECK(!res_tex_heap_pool_bytes());
+}
+static void extended_budget(void) {
+    extended_mods(), plugins_known = 0, set("OUTPUT_RES", "3840x2160");
+    CHECK(res_heap_extra_kib() + res_actor_heap_extra_kib() + mod_heaps_extra_kib() + 2 * 128 * 1024 > 916480);
+    CHECK(!res_tex_heap_pool_bytes());
+}
+static void extended_patch(void) {
+    extended_mods(), patches_kib = 16 * 1024;
+    CHECK(res_tex_heap_extra_bytes() == 16ull << 20);
+}
+static void extended_coop(void) {
+    extended_mods(), coop_kib = 512 * 1024;
+    CHECK(res_tex_heap_extra_bytes() == 512ull << 20);
+}
+static void extended_121(void) {
+    extended_mods(), version = 121;
+    CHECK(!res_tex_heap_pool_bytes());
+}
+static void balanced_mods(void) {
+    extended_mods(), distance_mib = 32, set("DRAW_DISTANCE", "balanced");
+    CHECK(!res_tex_heap_pool_bytes());
+}
 static void other_heaps(void) {
     distance_mib = 64, nrooms = 1, set("GRASS_RANGE", "200"), set("SHADOW_RANGE", "150"), res_init(), fs_init();
     CHECK(built && actor_grown && served[5] == 65536 && served[6] == 65536 && served[7] == 8192 && served[4] == 9318 * 3);
@@ -247,6 +316,9 @@ static void damaged(void) {   // no reading outside a table (run with -fsanitize
 static const struct { const char *name; void (*run)(void); } cases[] = {
 #define CASE(f) {#f, f}
     CASE(shipped), CASE(uhd), CASE(uhd_143), CASE(handheld_143), CASE(wide), CASE(wide_without_hud), CASE(tall), CASE(bad_values), CASE(budget),
+    CASE(extended_textures), CASE(extended_guard), CASE(extended_fixed_pool), CASE(extended_manual), CASE(extended_pack),
+    CASE(extended_no_table), CASE(extended_no_room), CASE(extended_budget), CASE(extended_patch), CASE(extended_coop),
+    CASE(extended_121), CASE(balanced_mods),
     CASE(textures), CASE(far_textures), CASE(near_textures), CASE(pool_32), CASE(other_heaps), CASE(near_grass), CASE(grass_143), CASE(grass_110), CASE(mode_change), CASE(damaged)};
 int main(int argc, char **argv) {
     int bad = 0, count = sizeof cases / sizeof *cases;

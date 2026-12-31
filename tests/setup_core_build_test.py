@@ -76,6 +76,34 @@ class BuildTest(unittest.TestCase):
         reasons = {*gamefiles.REASONS, *re.findall(r"Failed\('(\w+)'", code), *re.findall(r"'reason': '(\w+)'", code)}
         self.assertEqual([r for r in reasons if 'bad_' + r not in TEXT], [])
 
+    def test_kit_copy_failure_cleans_stage_and_keeps_installed_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            source.mkdir()
+            (game / 'build-kit').mkdir(parents=True)
+            (source / 'VERSION').write_text('2')
+            installed = game / 'build-kit/VERSION'
+            installed.write_text('1')
+            with mock.patch.object(finishparts.shutil, 'copy2', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    finishparts.KitCopy(source).make(mock.Mock(folder=game))
+            self.assertFalse((game / 'build-kit.new').exists())
+            self.assertEqual(installed.read_text(), '1')
+
+    def test_zgw_key_tracks_content_across_merges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            model = folder / 'Model/test.bfres.mc'
+            model.parent.mkdir()
+            model.write_bytes(b'old')
+            part = modparts.Zgw(buildparts.Kit(ROOT), '1.2.1', 'en-US', folder)
+            with mock.patch.object(part, 'mod', return_value=('ZGW', folder)):
+                original = part.key()
+                os.utime(model, ns=(10 ** 18, 10 ** 18))
+                self.assertEqual(original, part.key())
+                model.write_bytes(b'new')
+                self.assertNotEqual(original, part.key())
+
     def test_kit_keeps_the_time_of_unchanged_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, game = Path(tmp, 'release'), Path(tmp, 'game')

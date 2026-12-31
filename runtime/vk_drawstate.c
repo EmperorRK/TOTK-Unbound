@@ -7,10 +7,12 @@
 #include "vk_dlaa.h"
 #include "vk_rec.h"
 
-enum { ENTRIES = 1024 };
+enum { SETS = 256, WAYS = 4, ENTRIES = SETS * WAYS };
 
 typedef struct {
     const VkPipeInfo *info;     // NULL: free
+    uint64_t hash;
+    uint32_t used;
     VkPipeState s;
     VkVtxIn *input;             // the vertex input made from s, once it was recorded
 } Entry;
@@ -21,6 +23,8 @@ struct VkDrawState {
     VkdDraw draw;
     uint64_t gen;               // VkExec.pipe_gen then
     int fresh;                  // gen says something
+    uint64_t next_hash;
+    uint32_t clock;
     Entry *at;                  // the entry that has its state, NULL while none does
     Entry *place;               // where vkd_found puts it
     VkPipeState next;           // the state itself, while no entry has it
@@ -31,7 +35,7 @@ struct VkDrawState {
     uint32_t streams;
     int bias;                   // what vk_pipeline_volume_bias said for the depth bias recorded
     uint64_t wrong;
-    Entry entry[ENTRIES];
+    Entry entry[SETS][WAYS];
 };
 
 VkDrawState *vkd_new(int keep) {
@@ -49,7 +53,9 @@ void vkd_forget(VkDrawState *d) {
 
 void vkd_forget_pipelines(VkDrawState *d) {
     vkd_forget(d);
-    for (int i = 0; i < ENTRIES; i++) free(d->entry[i].input), d->entry[i].input = NULL, d->entry[i].info = NULL;
+    for (int s = 0; s < SETS; s++)
+        for (int w = 0; w < WAYS; w++)
+            free(d->entry[s][w].input), d->entry[s][w].input = NULL, d->entry[s][w].info = NULL, d->entry[s][w].used = 0;
     d->at = d->place = NULL;
 }
 
@@ -70,10 +76,25 @@ const VkPipeState *vkd_state(VkDrawState *d, const VkExec *ex, const VkdDraw *dr
     if (same && memcmp(&d->next, &d->at->s, sizeof d->next) && d->wrong++ < 8)
         rt_log("vk: draw state check: program %llu: the kept state is another", (unsigned long long)ex->prog_serial);
     d->draw = *draw, d->gen = ex->pipe_gen, d->fresh = 1;
-    if (d->at && MX_EQ(&d->at->s, &d->next, sizeof d->next)) return &d->at->s;   // changed back and forth
-    d->place = &d->entry[nvn_hm_hash(&d->next, sizeof d->next) % ENTRIES];
-    d->at = d->place->info && MX_EQ(&d->place->s, &d->next, sizeof d->next) ? d->place : NULL;
-    return d->at ? &d->at->s : &d->next;
+    if (d->at && MX_EQ(&d->at->s, &d->next, sizeof d->next)) {
+        d->at->used = ++d->clock;
+        return &d->at->s;   // changed back and forth
+    }
+    uint64_t h = nvn_hm_hash(&d->next, sizeof d->next);
+    Entry *set = d->entry[h & (SETS - 1)], *victim = set;
+    d->next_hash = h;
+    d->at = NULL;
+    for (int w = 0; w < WAYS; w++) {
+        if (set[w].info && set[w].hash == h && MX_EQ(&set[w].s, &d->next, sizeof d->next)) {
+            set[w].used = ++d->clock;
+            d->at = d->place = &set[w];
+            return &set[w].s;
+        }
+        if (!set[w].info) victim = &set[w];
+        else if (victim->info && set[w].used < victim->used) victim = &set[w];
+    }
+    d->place = victim;
+    return &d->next;
 }
 
 const VkPipeInfo *vkd_known(const VkDrawState *d) { return d->at ? d->at->info : NULL; }
@@ -83,7 +104,7 @@ void vkd_found(VkDrawState *d, const VkPipeInfo *info) {
     Entry *e = d->place;
     if (d->recorded == e) d->recorded = NULL;   // the command buffer still holds it, but nothing says any more what that is
     free(e->input);
-    e->input = NULL, e->info = info;
+    e->input = NULL, e->info = info, e->hash = d->next_hash, e->used = ++d->clock;
     MX_CPY(&e->s, &d->next, sizeof e->s);
     d->at = e;
 }

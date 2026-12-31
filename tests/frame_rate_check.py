@@ -19,7 +19,13 @@ import platform_layer
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ('frame_rate.c', 'frame_step.c', 'player_actor.c', 'png.c', 'shots.c')
 FAULTS = {   # name: file, its line, the wrong one
+    'Descend limit never expires': ('frame_rate.c', 'until && frame_step_ticks() < until', 'until'),
+    'Descend limit ends too early': ('frame_rate.c', 'frame_step_ticks() + 150', 'frame_step_ticks() + 30'),
+    'Descend ignores the high fps setting': ('frame_rate.c', '|| !cfg_bool("TOTK_HIGHFPS_FIX")', ''),
     'a high limit passes': ('frame_rate.c', 'if (n <= FRAME_LIMIT_HIGH) return (int)n;', 'return (int)n;'),
+    'uncapped without the version\'s limit': ('frame_rate.c', 'loading_limit(fmin(hz, most))', 'loading_limit(is == UNCAPPED ? 1000 : fmin(hz, most))'),
+    '1.4.3 above 240': ('frame_step.c', 'RT_V143 ? 240 : FRAME_LIMIT_HIGH', 'FRAME_LIMIT_HIGH'),
+    'the hotkey ignored': ('frame_rate.c', ' || frame_rate_panic_active() ?', ' ?'),
     'text after the number': ('frame_rate.c', 'if (*end || n < FRAME_LIMIT_LOW) {', 'if (n < FRAME_LIMIT_LOW) {'),
     'fps60 stays on': ('frame_rate.c', 'now != FRAME_LIMIT_LOW)', '1)'),
     'read at every frame': ('frame_rate.c', 'if (settings.looked && settings.version == version) return;', ''),
@@ -33,6 +39,7 @@ FAULTS = {   # name: file, its line, the wrong one
     'generated frames below 30': ('frame_rate.c', 'hz / 2 < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / 2', 'hz / 2'),
     '60 steps with the clock': ('frame_rate.c', 'frame_step_realtime() ? hz : fmin(hz, USUAL)', 'hz'),
     'in front too': ('frame_rate.c', 'hz && !gfx_window_focused()', 'hz'),
+    'long drop steps': ('frame_step.c', 'if (frame_descend_active()) {', 'if (0) {'),
     'four on average': ('frame_step.c', 'enum { AVERAGED = 5 }', 'enum { AVERAGED = 4 }'),
     'a pause counts': ('frame_step.c', 'took > pause || took < twice_at_once', 'took < twice_at_once'),
     'two at once count': ('frame_step.c', 'took > pause || took < twice_at_once', 'took > pause'),

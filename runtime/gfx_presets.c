@@ -38,7 +38,7 @@ static const PresetPair kPotato[] = {
     {"CONTACT_SHADOWS", "0"},
     {"PCSS", "0"},
     {"FXAA", "0"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "1"},
 };
 
@@ -63,7 +63,7 @@ static const PresetPair kLow[] = {
     {"CONTACT_SHADOWS", "0"},
     {"PCSS", "0"},
     {"FXAA", "1"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "0"},
 };
 
@@ -88,7 +88,7 @@ static const PresetPair kOriginal[] = {
     {"CONTACT_SHADOWS", "0"},
     {"PCSS", "0"},
     {"FXAA", "1"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "0"},
 };
 
@@ -113,7 +113,7 @@ static const PresetPair kHigh[] = {
     {"CONTACT_SHADOWS", "50"},
     {"PCSS", "100"},
     {"FXAA", "1"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "0"},
 };
 
@@ -138,7 +138,7 @@ static const PresetPair kSavage[] = {
     {"CONTACT_SHADOWS", "80"},
     {"PCSS", "150"},
     {"FXAA", "1"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "0"},
 };
 
@@ -163,7 +163,7 @@ static const PresetPair kHandheld[] = {
     {"CONTACT_SHADOWS", "0"},
     {"PCSS", "0"},
     {"FXAA", "1"},
-    {"SMAA", "0"},
+    {"SMAA", "off"},
     {"HIDE_LENS_FLARE", "0"},
 };
 

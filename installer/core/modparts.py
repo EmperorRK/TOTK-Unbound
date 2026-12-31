@@ -270,15 +270,27 @@ class Zgw(_ModPatch):
         mod = self.mod()
         if not mod:
             return None
-        files = []
+        # Merges can recreate identical files with new timestamps. Keep metadata
+        # only for avoiding repeated reads during this run of Setup.
+        previous = getattr(self, '_source_hashes', {})
+        current, files = {}, []
         for part in ('TexToGo', 'Model'):
-            try:
-                with os.scandir(mod[1] / part) as entries:
-                    files += sorted([part, e.name, e.stat().st_size, e.stat().st_mtime_ns] for e in entries)
-            except OSError:
-                pass
+            folder = mod[1] / part
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.iterdir()):
+                if not path.is_file():
+                    continue
+                stat = path.stat()
+                identity = (path, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                current[identity] = previous.get(identity) or digest_file(path)
+                files.append([part, path.name, current[identity]])
+        self._source_hashes = current
         tools = self.kit.source / 'tools'
-        return [mod[0], self.size(), files, digest(*(tools / name for name in self.TOOLS if (tools / name).is_file()))]
+        inputs = [tools / name for name in (*self.TOOLS, 'astcenc')]
+        if os.environ.get('ASTCENC'):
+            inputs.append(Path(os.environ['ASTCENC']))
+        return [mod[0], self.size(), files, digest(*(path for path in inputs if path.exists()))]
 
     def make(self, job):
         target, mod = job.folder / self.target, self.mod()
@@ -363,8 +375,8 @@ class Ground(_ModPatch):
 class Coop(_Build):
     """The mod with the other players for online co-op, made from the player's own game files and ZGW's, and the server program.
 
-    Only for the game version online co-op is written for, and only in a Setup that has the server program: the Linux one
-    has neither it nor tools/coop."""
+    Only for the game version online co-op is written for, and only in a Setup that has tools/coop, as every release does
+    (tools/release_common.py, Package.check_coop)."""
     name, needs, after, optional, heavy = 'coop', ('data',), ('kit', 'mods', 'settings'), True, True
     TOOL, VERSION = 'tools/coop/build_mod.py', '1.4.3'
     MOD, MARK = 'CoopPeer', '.coop-peer.stamp'      # MARK: in the mod Setup made; a folder without it is the player's own

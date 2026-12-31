@@ -18,6 +18,9 @@ typedef struct {
 // ---- setting up (memory.c)
 void mem_init(void);                     // takes all address ranges, reads the settings on the way
 const RtGuestLayout *mem_layout(void);   // pool is 0 before mem_init
+// Total, used, mapped, granted and heap bytes, sampled under one lock. Returns whether the reserve has opened.
+int mem_reserve_snapshot(uint64_t values[5]);
+
 // Takes a fixed range before other threads run. If something of the host lies there, the program starts itself again, since
 // the next start puts it elsewhere.
 void mem_reserve_fixed(uint64_t base, uint64_t size, const char *what);

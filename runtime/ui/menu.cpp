@@ -678,7 +678,7 @@ static void row_pt_br_import(void) {
 }
 
 // The frame limit (frame_rate.c limit_parse): a selector of the usual rates and the monitor's rate (stored as
-// "display"), and under it the exact rate typed in, 30 to 240. A typed rate that is not in the list shows in the
+// "display"), and under it the exact rate typed in, 30 to 360. A typed rate that is not in the list shows in the
 // selector as "Custom (75 FPS)". Unset, the older fps60 = 0 still means 30.
 static void row_fps_limit() {
     // 72 divides 144 Hz evenly and 80 divides 240 Hz
@@ -3320,6 +3320,7 @@ static void tab_controls(float scale) {
     static const UiTextId layout[] = {UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO, UI_MENU_PAD_LAYOUT_XBOX,
                                       UI_MENU_PAD_LAYOUT_WESTERN};
     opt_toggle("TOTK_GAMEPAD_ONLY", UI_MENU_GAMEPAD_ONLY, UI_MENU_GAMEPAD_ONLY_DESC);
+    opt_toggle("TOTK_TAP_SPRINT", UI_MENU_TAP_SPRINT, UI_MENU_TAP_SPRINT_DESC);
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     static const UiTextId prompts[] = {UI_MENU_PROMPTS_NINTENDO, UI_MENU_PROMPTS_XBOX, UI_MENU_PROMPTS_PLAYSTATION,
                                        UI_MENU_PROMPTS_PC};
@@ -4270,6 +4271,7 @@ static void tab_qol(float scale) {
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
+    opt_toggle("TOTK_SKIP_BLOOD_MOON", UI_MENU_SKIP_BLOOD_MOON, UI_MENU_SKIP_BLOOD_MOON_DESC);
     // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
     // chest list the row stays greyed and says how to get it.
     if (mods_zgw_on()) {

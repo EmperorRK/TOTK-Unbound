@@ -1,6 +1,6 @@
 # Online co-op (beta)
 
-Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online, and neither is there in the Linux version yet; everything else works there as before.
+Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online; everything else works there as before. Windows and Linux players can play together.
 
 **This is a beta.** It can crash, things can look different for each player, and it can change your save in ways you cannot undo. Copy your save before you start, and read [what it does to your save](#what-it-does-to-your-save) and the [known problems](#known-problems) first.
 
@@ -11,7 +11,7 @@ On this page: [Before you start](#before-you-start) · [Host a room](#host-a-roo
 - **Everyone needs** the same version of the port, their own copy of the game at 1.4.3, ZGW in the same version, and the same mods in the same order. Mods that only hold textures may differ.
 - **Copy your save.** In the Companion, open **Saves** and export the slot you play, or make a snapshot. Better still: play online with a copy of the game folder and leave your normal one alone.
 - **Connect safely.** All co-op traffic (chat, voice, positions, world state, and room password verification) is encrypted with X25519 key exchange and ChaCha20-Poly1305 on both TCP and UDP. Always set a **room password** when hosting over the open internet or through a room-code broker so both sides mutually verify the room before sharing game state. Tailscale or a home network still works as before.
-- Windows may ask whether the game may use the network. Allow it, or nobody can join you.
+- Windows may ask whether the game may use the network. Allow it, or nobody can join you. On Linux, a firewall such as `ufw` or `firewalld` has to let TCP and UDP port 5578 in on the host's PC.
 
 ## Host a room
 
@@ -95,7 +95,7 @@ This is what we know of. The list is updated with every version.
 
 ## If something goes wrong
 
-- **Nobody can join:** check that all have the same version and mods (the message says which one differs), that the host is already in the world, and that Windows Firewall lets the game through.
+- **Nobody can join:** check that all have the same version and mods (the message says which one differs), that the host is already in the world, and that the host's firewall lets the game through.
 - **A crash, a freeze or something that looks wrong:** press **Ctrl+F8** right away, on every PC. It makes a report with a short video. Send the reports, the time it happened and what each of you saw.
 - **Your save is not as you want it:** see [Going back to an older save](#going-back-to-an-older-save).
 

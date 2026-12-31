@@ -108,7 +108,7 @@ static const char kGfxCostGtaoQuality[] =
 static const char kGfxCostGtaoParam[] =
     "GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled.";
 static const char kGfxCostGameAo[] =
-    "GPU cost: none (one half-size pass below 100 %) — lower it if far buildings show dark edges or flicker; XeGTAO can take its place.";
+    "GPU cost: none at 0 % or 100 % (one half-size copy and draw at 1-99 %) — characters keep their self-shadows; lower it if far buildings show dark edges or flicker; XeGTAO can take its place.";
 static const char kGfxCostSsrQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSGI on RTX 4090) — keep Off on handhelds/mid GPUs; lower first if FPS drops.";
 static const char kGfxCostSsrParam[] =

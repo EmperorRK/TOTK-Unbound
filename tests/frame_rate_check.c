@@ -48,7 +48,7 @@ void rt_fatal(const char *f, ...) {
     exit(2);
 }
 static struct { const char *name, *value; } settings[] = {
-    {"TOTK_FPS_LIMIT", 0}, {"TOTK_FPS60", 0}, {"TOTK_REFRESH_CAP", 0}, {"TOTK_LOADING_FPS", 0}, {"TOTK_BG_FPS", "0"}, {"TOTK_FREECAM_TIME_SCALE", "100"},
+    {"TOTK_HIGHFPS_FIX", "1"}, {"TOTK_FPS_LIMIT", 0}, {"TOTK_FPS60", 0}, {"TOTK_REFRESH_CAP", 0}, {"TOTK_LOADING_FPS", 0}, {"TOTK_BG_FPS", "0"}, {"TOTK_FREECAM_TIME_SCALE", "100"},
     {"TOTK_FREECAM_TIME_SCOPE", "freecam"}, {"TOTK_SPEED_PROBE", "1"}, {"TOTK_CLOTH_LOOSE", "12.5"}, {"TOTK_GARMENT_MOTION", "1"}, {"TOTK_SHOTS", 0},
 };
 static unsigned version;
@@ -65,8 +65,8 @@ int cfg_int(const char *n) { return atoi(cfg_value(n)); }
 double cfg_double(const char *n) { return atof(cfg_value(n)); }
 int cfg_bool(const char *n) { return atoi(cfg_value(n)) != 0; }
 
-enum { REALTIME, CLOTH, CLIMB, FPS60, SETS };
-static const char *const set_names[SETS] = {"realtime", "cloth", "climb", "fps60"};
+enum { REALTIME, CLOTH, CLIMB, FPS60, DESCEND, SETS };
+static const char *const set_names[SETS] = {"realtime", "cloth", "climb", "fps60", "descend"};
 static int sets[SETS] = {1, 0, 1, 1}, no_sets;   // -1: this version has none
 static _Alignas(16) uint8_t page[64];
 int rt_patch_set(const char *n) {
@@ -138,15 +138,18 @@ static void find_link(void) {
 // ---------------------------------------------------------------- limits
 static double hz_now(void) { return 1e9 / (double)frame_step_cap_ns(); }
 static int near(double a, double b) { return fabs(a - b) < 0.001 * b; }
+// The steps per second a version survives: 1.4.3's physics crashes above 240
+static double most(void) { return rt_game_version >= 143 ? 240 : 360; }
 static void limits(void) {
-    static const struct { const char *limit, *old; double refresh; const char *cap; double paced, told; } cases[] = {
+    const double top = most();
+    const struct { const char *limit, *old; double refresh; const char *cap; double paced, told; } cases[] = {
         {0, 0, 0, 0, 60, 60}, {"", 0, 144, 0, 60, 60}, {0, "0", 60, 0, 30, 30}, {0, "1", 60, 0, 60, 60}, {"45", "0", 0, 0, 45, 45}, {"30", 0, 59.94, 0, 29.97, 30},
         {"60", 0, 59.94, 0, 59.94, 60}, {"45", 0, 89.887, 0, 44.9435, 45}, {"40", 0, 119.88, 0, 39.96, 40}, {"239", 0, 240, 0, 239, 239}, {"144", 0, 60, 0, 144, 144},
         {"59", 0, 60, 0, 59, 59}, {"29", 0, 60, 0, 60, 60}, {"abc", 0, 60, 0, 60, 60}, {"60x", 0, 60, 0, 60, 60}, {"300x", 0, 60, 0, 60, 60}, {"240", 0, 0, 0, 240, 240},
-        {"241", 0, 0, 0, 240, 240}, {"5000", 0, 0, 0, 240, 240}, {"-90", 0, 0, 0, 60, 60}, {"display", 0, 0, 0, 60, 60}, {"display", 0, 144, 0, 144, 144}, {"display", 0, 360, 0, 240, 240},
+        {"241", 0, 0, 0, fmin(241, top), fmin(241, top)}, {"5000", 0, 0, 0, top, top}, {"uncapped", 0, 60, 0, top, top}, {"uncapped", 0, 0, "50", top, top}, {"-90", 0, 0, 0, 60, 60}, {"display", 0, 0, 0, 60, 60}, {"display", 0, 144, 0, 144, 144}, {"display", 0, 360, 0, top, top}, {"display", 0, 500, 0, top, top},
         {"display", 0, 59.94, 0, 59.94, 59.94}, {"display", 0, 144, "off", 144, 144}, {"display", 0, 144, "auto", 141, 141}, {"display", 0, 144, "138", 138, 138},
         {"display", 0, 144, "138.5", 138.5, 138.5}, {"display", 0, 144, "144", 141, 141}, {"display", 0, 144, "200", 141, 141}, {"display", 0, 144, "10", 30, 30}, {"display", 0, 144, "x", 141, 141},
-        {"display", 0, 32, "auto", 30, 30}, {"60", 0, 60, "50", 60, 60}, {"display", 0, 360, "auto", 240, 240}, {"display", 0, 0, "50", 60, 60},
+        {"display", 0, 32, "auto", 30, 30}, {"60", 0, 60, "50", 60, 60}, {"display", 0, 360, "auto", fmin(357, top), fmin(357, top)}, {"display", 0, 0, "50", 60, 60},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         set("TOTK_FPS_LIMIT", cases[i].limit), set("TOTK_FPS60", cases[i].old), set("TOTK_REFRESH_CAP", cases[i].cap), refresh = cases[i].refresh;
@@ -155,8 +158,17 @@ static void limits(void) {
                cases[i].cap ? cases[i].cap : "none", paced, told);
         expect(sets[FPS60] == (fabs(told - 30) > 0.01 || cases[i].cap), "limit %s: the set fps60 is %d", cases[i].limit ? cases[i].limit : "none", sets[FPS60]);
     }
-    set("TOTK_REFRESH_CAP", 0), *said = 0, set("TOTK_FPS_LIMIT", "241"), hz_now();
-    expect(strstr(said, "=241 is above 240") && strstr(said, "limit 240 fps"), "a limit that is too high goes unsaid");
+    set("TOTK_REFRESH_CAP", 0), *said = 0, set("TOTK_FPS_LIMIT", "361"), hz_now();
+    expect(strstr(said, "=361 is above 360") && strstr(said, "limit 360 fps"), "a limit that is too high goes unsaid");
+    expect(!strstr(said, "more than this version") == (top >= 360), "the version's own limit goes unsaid");
+    generated = 1, expect(near(hz_now(), 180) && near(frame_step_limit_hz(), 360), "360 with frame generation"), generated = 0;
+    set("TOTK_FPS_LIMIT", "uncapped"), scene_limit = 50, expect(near(hz_now(), 50), "a menu's limit when uncapped"), scene_limit = 1e9;
+    generated = 1, expect(near(hz_now(), top) && near(frame_step_limit_hz(), 2 * top), "uncapped with frame generation"), generated = 0;
+    set("TOTK_FPS_LIMIT", "120"), hz_now(), frame_rate_panic_toggle();
+    expect(near(hz_now(), 30) && near(frame_step_limit_hz(), 30) && !sets[FPS60] && frame_rate_panic_active(), "the 30 fps hotkey");
+    set("TOTK_FPS_LIMIT", "uncapped"), expect(near(hz_now(), 30), "a new setting ended the hotkey's 30 fps");
+    set("TOTK_FPS_LIMIT", "120"), frame_rate_panic_toggle();
+    expect(near(hz_now(), 120) && sets[FPS60] && !frame_rate_panic_active(), "the setting is not back after the hotkey");
     set("TOTK_FPS_LIMIT", "90"), refresh = 0;
     scene_limit = 50, expect(near(hz_now(), 50) && near(frame_step_limit_hz(), 50), "a menu's limit"), scene_limit = 1e9;
     static const struct { const char *cap; double hz; } loads[] = {{"60", 60}, {"30", 30}, {"29", 90}, {"100", 90}, {"60x", 90}, {0, 90}};
@@ -165,10 +177,10 @@ static void limits(void) {
     generated = 1, expect(near(hz_now(), 45) && near(frame_step_limit_hz(), 90), "frame generation");
     set("TOTK_FPS_LIMIT", "50"), expect(near(hz_now(), 30), "frame generation below 30");
     refresh = 59.94, set("TOTK_FPS_LIMIT", "60"), expect(near(hz_now(), 29.97), "frame generation at 59.94"), generated = 0, refresh = 0;
-    // slow motion: a step is at least 1/240 s
-    static const struct { const char *percent, *scope, *limit; int freecam; double hz, speed; } slow[] = {
-        {"50", "freecam", "240", 0, 240, 1}, {"50", "freecam", "240", 1, 120, .5}, {"50", "always", "240", 0, 120, .5}, {"15", "always", "60", 0, 36, .15}, {"3", "always", "60", 0, 36, .15},
-        {"200", "always", "144", 0, 144, 2}, {"500", "always", "144", 0, 144, 2}, {"100", "always", "240", 0, 240, 1}, {"25.4", "freecam", "240", 2, 60, .25}, {"50", "always", "90", 0, 90, .5}};
+    // slow motion: a step is at least the shortest the version survives
+    const struct { const char *percent, *scope, *limit; int freecam; double hz, speed; } slow[] = {
+        {"50", "freecam", "240", 0, 240, 1}, {"50", "freecam", "240", 1, fmin(240, top / 2), .5}, {"50", "always", "240", 0, fmin(240, top / 2), .5}, {"15", "always", "60", 0, top * .15, .15}, {"3", "always", "60", 0, top * .15, .15},
+        {"200", "always", "144", 0, 144, 2}, {"500", "always", "144", 0, 144, 2}, {"100", "always", "240", 0, 240, 1}, {"50", "always", "uncapped", 0, top / 2, .5}, {"25", "always", "display", 0, 60, .25}, {"25.4", "freecam", "240", 2, top / 4, .25}, {"50", "always", "90", 0, 90, .5}};
     for (size_t i = 0; i < sizeof slow / sizeof *slow; i++) {
         set("TOTK_FREECAM_TIME_SCALE", slow[i].percent), set("TOTK_FREECAM_TIME_SCOPE", slow[i].scope), set("TOTK_FPS_LIMIT", slow[i].limit), freecam = slow[i].freecam;
         expect(near(hz_now(), slow[i].hz), "slow motion %d: %.2f", (int)i, hz_now());
@@ -220,7 +232,7 @@ static void model(int realtime) {
                 double sum = 0;
                 for (int i = have; i--;) sum += window[i];
                 double s = sum / have * speed;
-                now = (float)(s < 1. / 240 ? 1. / 240 : s > 1. / 15 ? 1. / 15 : s);
+                now = (float)(s < 1. / most() ? 1. / most() : s > 1. / 15 ? 1. / 15 : s);
             }
         }
         float is = realtime ? (float)now : (float)stepped;
@@ -260,8 +272,45 @@ static void trace(int realtime) {   // tools read these lines
     rt_trace = 0;
 }
 
-// ---------------------------------------------------------------- pictures
+// ---------------------------------------------------------------- the built-in Descend drop
 #ifndef OLD
+static void descend_limits(void) {
+    static const char drop[] = "[descend] event 123 confirmed: dropping below";
+    static const char preview[] = "[descend] event 123 preview reached";
+    set("TOTK_FPS_LIMIT", "60");
+    set("TOTK_FREECAM_TIME_SCALE", "100");
+    refresh = generated = loading = 0;
+    sets[DESCEND] = 0;
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 60), "the built-in Descend is disabled");
+    sets[DESCEND] = 1;
+    set("TOTK_HIGHFPS_FIX", "0");
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 60), "high frame rate fixes are disabled");
+    set("TOTK_HIGHFPS_FIX", "1");
+    static const char other[] = "[descend] event abc confirmed: dropping below";
+    frame_descend_message(other, sizeof other - 1);
+    frame_descend_message(preview, sizeof preview - 1);
+    frame_descend_message(drop, sizeof drop - 2);
+    frame_descend_message(drop, sizeof drop);
+    expect(near(hz_now(), 60), "a preview or an incomplete message changed the limit");
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 30) && !sets[FPS60], "Descend did not use the game's 30 fps step");
+    set("TOTK_FPS_LIMIT", "90");
+    for (int i = 0; i < 50; i++) {
+        shown += i == 0 ? 600000000 : i < 5 ? 150000000 : 33333333;
+        frame_step_present(shown, 2);
+        expect(near(frame_step_now_s(), 1. / 30), "a long frame changed the drop step");
+    }
+    expect(near(hz_now(), 30), "a new setting ended the drop early");
+    frame_rate_panic_toggle();
+    for (int i = 0; i < 40; i++) frame_step_present(shown += 33333333, 2);
+    expect(near(hz_now(), 30) && !sets[FPS60], "the end of a drop ended the hotkey's 30 fps");
+    frame_rate_panic_toggle();
+    expect(near(hz_now(), 90) && sets[FPS60], "the latest limit was not restored without a completion message");
+}
+
+// ---------------------------------------------------------------- pictures
 static void series(void) {
     static const struct { const char *text; int by_clock; double first, last, step; } good[] = {{"5-20:5", 0, 5, 20, 5}, {"0-0:1", 0, 0, 0, 1}, {"w1.5-3:0.5", 1, 1.5e6, 3e6, .5e6}, {"w0-1:0.000001", 1, 0, 1e6, 1}};
     static const char *const bad[] = {"5-20", "5-20:0", "w3-1:1", "w0-1:0.0000001", "w-1-3:1", "w0-1:1x", "wnan-1:1", "w0-1:-1", "w0-1e30:1", "x"};
@@ -317,6 +366,7 @@ int main(int argc, char **argv) {
         if (realtime) limits(), pictures(argv[2]);
 #ifndef OLD
         series();
+        if (realtime && rt_game_version != 110) descend_limits();
 #endif
     }
     if (failed && getenv("SHOW")) puts(said);

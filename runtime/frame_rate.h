@@ -1,17 +1,21 @@
 // How fast frames come (frame_rate.c), how far the game goes with each (frame_step.c), and where Link is (player_actor.c).
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 
 // ---- the limit. All of these follow the settings while the game runs
 uint64_t frame_step_cap_ns(void);          // the shortest time from one of the game's frames to the next, with the real-time step
 uint64_t frame_bg_period_ns(void);         // the same while the window is not in front (TOTK_BG_FPS), 0 for no such limit; any thread
-double frame_step_limit_hz(void);          // pictures per second at most, for the player and the driver; 0 before the start or uncapped; any thread
+double frame_step_limit_hz(void);          // pictures per second at most, for the player and the driver; 0 before the start; any thread
+void frame_descend_message(const char *text, size_t n);   // guest OutputDebugString, before the next present
+int frame_descend_active(void);           // the short interval after confirming a drop
 void frame_limit_look(void);               // applies changed settings; the presenting thread
 double frame_speed(void);                  // how fast the game's time goes: 1, or less or more in slow motion (TOTK_FREECAM_TIME_SCALE)
-void frame_rate_panic_toggle(void);        // temporarily caps to 30 fps for finicky physics, restores previous cap on second press
+void frame_rate_panic_toggle(void);        // 30 fps until the next call, for physics that need it (hotkey); any thread
 int frame_rate_panic_active(void);         // 1 while the temporary 30 fps panic cap is active
 
-enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 360 };   // above 240 is experimental on 1.4.3 physics (frame_step.c)
+enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 360 };   // what the setting takes
+double frame_step_most_hz(void);           // the most steps per second this version of the game survives; frame_step.c has the reason
 
 // ---- the step and the clocks
 void frame_step_init(void);                // after rt_patches_init and before the game starts

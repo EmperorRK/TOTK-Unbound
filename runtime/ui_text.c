@@ -18,6 +18,9 @@
 static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GAMEPAD_ONLY] = "Gamepad only",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignore keyboard and mouse input in the game while a controller is connected. F1 and F10 still work.",
+    [UI_MENU_TAP_SPRINT] = "Tap to sprint",
+    [UI_MENU_TAP_SPRINT_DESC] = "Tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again. "
+                                "Holding the button still works.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).
@@ -908,8 +911,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
     [UI_MENU_FPS_LIMIT] = "Frame rate limit",
     [UI_MENU_FPS_LIMIT_DESC] = "The most frames per second the game draws: one of the usual rates or the monitor's "
-                               "rate. Exact frame rate below takes any rate from 30 to 240. Above 60 is experimental "
-                               "and needs Game speed follows the clock (Mods, Built-in fixes; on by default).",
+                               "rate. Exact frame rate below takes any rate from 30 to 360. Above 60 is experimental "
+                               "and needs Game speed follows the clock (Mods, Built-in fixes; on by default). Game version 1.4.3 "
+                               "goes to 240 at most without frame generation.",
     [UI_MENU_FPS_30] = "30 FPS", [UI_MENU_FPS_40] = "40 FPS", [UI_MENU_FPS_45] = "45 FPS",
     [UI_MENU_FPS_60] = "60 FPS",
     [UI_MENU_FPS_72] = "72 FPS",
@@ -920,7 +924,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     // a typed limit that is not in the list; printf format with the rate
     [UI_MENU_FPS_CUSTOM] = "Custom (%d FPS)",
     [UI_MENU_FPS_EXACT] = "Exact frame rate",
-    [UI_MENU_FPS_EXACT_DESC] = "Type the frame rate limit you want, from 30 to 240: press A or Enter (or click), type the "
+    [UI_MENU_FPS_EXACT_DESC] = "Type the frame rate limit you want, from 30 to 360: press A or Enter (or click), type the "
                                "number with the number keys and press Enter; Esc cancels. Left and right change it by "
                                "one. It sets the same limit as Frame rate limit above, which then shows it as Custom.",
     // under a number being typed in (option_rows.cpp opt_number_entry)
@@ -1455,6 +1459,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
+    [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
+                                     "screen still goes black while the game reloads the world, as it does after the cutscene.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
@@ -4153,9 +4160,75 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "Flares when looking at the sun and at bright lights.",
     [UI_MENU_SHD_BLOOM] = "Bloom",
     [UI_MENU_SHD_BLOOM_DESC] = "The glow around bright areas.",
+    [UI_MENU_ANIM_FAVORITE_CLEAR] = "Clear favorite",
+    [UI_MENU_ANIM_FAVORITE_CLEAR_DESC] = "Removes the saved animation favorite without changing the pose currently playing.",
+    [UI_MENU_ZGW_FAVORITES_MANAGE] = "Manage ZGW favorites",
+    [UI_MENU_ZGW_FAVORITES_MANAGE_DESC] = "Choose body poses for exploration and inventory independently, and arrange their cycling order. Browsing does not play a pose.",
+    [UI_MENU_ZGW_FAVORITES_BROWSE] = "Browse",
+    [UI_MENU_ZGW_FAVORITES_EXPLORATION] = "Exploration",
+    [UI_MENU_ZGW_FAVORITES_INVENTORY] = "Inventory",
+    [UI_MENU_ZGW_EXPLORATION_ORDER] = "Exploration order",
+    [UI_MENU_ZGW_INVENTORY_ORDER] = "Inventory order",
+    [UI_MENU_ZGW_INVENTORY_NO_VANILLA] = "Ignore vanilla poses (inventory)",
+    [UI_MENU_ZGW_INVENTORY_NO_NEUTRAL] = "Ignore neutral pose (inventory)",
+    [UI_MENU_ZGW_FAVORITES_RESET_ORDER] = "Reset order",
+    [UI_MENU_ZGW_FAVORITES_CLEAR] = "Clear",
+    [UI_MENU_ZGW_FAVORITES_CLOSE] = "Close",
+    [UI_MENU_ZGW_FAVORITES_MOVE_UP] = "Move up",
+    [UI_MENU_ZGW_FAVORITES_MOVE_DOWN] = "Move down",
+    [UI_MENU_ZGW_FAVORITES_REORDER] = "Drag the numbered handle or use Move up / Move down.",
+    [UI_MENU_ZGW_FAVORITES_EMPTY] = "No favorites selected. Cycling uses all available ZGW poses in Pose Wheel order.",
+    [UI_MENU_ZGW_FAVORITES_MISSING] = "Icon unavailable",
+    [UI_MENU_ZGW_FAVORITES_TOTAL] = "%d poses",
+    [UI_MENU_ZGW_FAVORITES_WHEEL_ORDER] = "Pose Wheel order",
+    [UI_MENU_ZGW_FAVORITES_LOADING] = "Loading the installed Pose Wheel icons...",
+    [UI_MENU_ZGW_FAVORITES_NO_POSES] = "No readable ZGW body poses.",
+    [UI_MENU_ZGW_FAVORITES_NO_VANILLA_DESC] = "Exclude the vanilla selfie poses from inventory cycling. Requires at least one Inventory favorite.",
+    [UI_MENU_ZGW_FAVORITES_NO_NEUTRAL_DESC] = "Use the first available Inventory favorite as the default and reset pose. Requires at least one Inventory favorite.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT] = "Export Favorites",
+    [UI_MENU_ZGW_FAVORITES_IMPORT] = "Import Favorites",
+    [UI_MENU_ZGW_FAVORITES_EXPORTED] = "Exported pose_favorites.ini next to totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT_FAILED] = "Could not write pose_favorites.ini. Existing favorites are unchanged.",
+    [UI_MENU_ZGW_FAVORITES_IMPORTED] = "Imported favorites, order, and inventory flags.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_MISSING] = "No pose_favorites.ini next to totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_INVALID] = "Invalid or unreadable pose_favorites.ini. No settings changed.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_UNKNOWN] = "The file contains a pose not in the installed catalog. No settings changed.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_LOCKED] = "An environment variable fixes a favorites setting. No settings changed.",
 };
 
 static const char *const text_pt[UI_TEXT_COUNT] = {
+    [UI_MENU_ZGW_FAVORITES_MANAGE] = "Gerir favoritos de ZGW",
+    [UI_MENU_ZGW_FAVORITES_MANAGE_DESC] = "Escolhe e ordena as poses separadamente para a exploração e o inventário. Percorrer a lista não ativa as poses.",
+    [UI_MENU_ZGW_FAVORITES_BROWSE] = "Procurar",
+    [UI_MENU_ZGW_FAVORITES_EXPLORATION] = "Exploração",
+    [UI_MENU_ZGW_FAVORITES_INVENTORY] = "Inventário",
+    [UI_MENU_ZGW_EXPLORATION_ORDER] = "Ordem na exploração",
+    [UI_MENU_ZGW_INVENTORY_ORDER] = "Ordem no inventário",
+    [UI_MENU_ZGW_INVENTORY_NO_VANILLA] = "Ignorar poses originais (inventário)",
+    [UI_MENU_ZGW_INVENTORY_NO_NEUTRAL] = "Ignorar pose neutra (inventário)",
+    [UI_MENU_ZGW_FAVORITES_RESET_ORDER] = "Repor ordem",
+    [UI_MENU_ZGW_FAVORITES_CLEAR] = "Limpar",
+    [UI_MENU_ZGW_FAVORITES_CLOSE] = "Fechar",
+    [UI_MENU_ZGW_FAVORITES_MOVE_UP] = "Subir",
+    [UI_MENU_ZGW_FAVORITES_MOVE_DOWN] = "Descer",
+    [UI_MENU_ZGW_FAVORITES_REORDER] = "Arrasta o número ou usa Subir e Descer.",
+    [UI_MENU_ZGW_FAVORITES_EMPTY] = "Sem favoritos. As poses disponíveis de ZGW seguem a ordem da roda de poses.",
+    [UI_MENU_ZGW_FAVORITES_MISSING] = "Ícone indisponível",
+    [UI_MENU_ZGW_FAVORITES_TOTAL] = "%d poses",
+    [UI_MENU_ZGW_FAVORITES_WHEEL_ORDER] = "Ordem da roda de poses",
+    [UI_MENU_ZGW_FAVORITES_LOADING] = "A carregar os ícones da roda de poses…",
+    [UI_MENU_ZGW_FAVORITES_NO_POSES] = "Não foi possível ler as poses corporais de ZGW.",
+    [UI_MENU_ZGW_FAVORITES_NO_VANILLA_DESC] = "Ignora as poses de autorretrato originais no inventário. Requer um favorito de inventário.",
+    [UI_MENU_ZGW_FAVORITES_NO_NEUTRAL_DESC] = "Usa o primeiro favorito disponível como pose inicial e ao repor. Requer um favorito de inventário.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT] = "Exportar favoritos",
+    [UI_MENU_ZGW_FAVORITES_IMPORT] = "Importar favoritos",
+    [UI_MENU_ZGW_FAVORITES_EXPORTED] = "Ficheiro pose_favorites.ini guardado junto a totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT_FAILED] = "Não foi possível gravar pose_favorites.ini. Favoritos inalterados.",
+    [UI_MENU_ZGW_FAVORITES_IMPORTED] = "Favoritos, ordem e opções de inventário importados.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_MISSING] = "Não há pose_favorites.ini junto a totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_INVALID] = "pose_favorites.ini inválido ou ilegível. Definições inalteradas.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_UNKNOWN] = "O catálogo instalado não contém uma das poses do ficheiro. Definições inalteradas.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_LOCKED] = "Uma variável de ambiente fixa uma opção dos favoritos. Definições inalteradas.",
     SWKBD("Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar"),
     [UI_GAME_EXIT] = "Sair para o ambiente de trabalho",
     [UI_GAME_EXIT_CONFIRM] = "Sair para o ambiente de trabalho?\nO progresso desde a última gravação será perdido.",

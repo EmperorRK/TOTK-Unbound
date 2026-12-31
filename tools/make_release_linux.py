@@ -25,8 +25,8 @@ import build_kit  # noqa: E402
 import license_texts  # noqa: E402
 import make_custom_setup  # noqa: E402
 import make_release as windows  # noqa: E402
-from release_common import (MAIN_ROOT, PROBES, ROOT, Downloads, Package, copy_files, dir_size, glibc_needed, mib, programs,  # noqa: E402
-                            run)
+from release_common import (MAIN_ROOT, PROBES, ROOT, Downloads, Package, build_coop_server, copy_files, dir_size, glibc_needed,  # noqa: E402
+                            mib, programs, run)
 
 WORK = windows.WORK
 CHECK = MAIN_ROOT / 'build/release-linux-check'
@@ -115,6 +115,7 @@ PYTHON_EXCLUDE = (
 )
 
 GLIBC_FLOOR = (2, 34)
+COOP_SERVER = 'bin/totk-coop-server'
 APPRUN = (ROOT / 'installer' / 'core' / 'AppRun').read_text(encoding='utf-8')
 
 DESKTOP_ENTRY = (
@@ -192,6 +193,7 @@ def build_bin(out, llvm, sysroot):
         files += [(built / f'totk_{name}{end}', f'totk_{name}{end}') for end in ('', '.id')]
     copy_files(files, out / 'bin')
     (out / 'bin/ninja').chmod(0o755)   # a zip file does not say that it is a program
+    build_coop_server([llvm / 'bin/clang', *for_sysroot(sysroot), '-fuse-ld=lld', '-s'], out / COOP_SERVER, '-lpthread')
 
 
 def build_astcenc(out: Path, llvm: Path, sysroot: Path) -> None:
@@ -472,6 +474,7 @@ def main(argv=None):
     check_programs(out)
     check_no_legacy(out)
     release.check_setup()
+    release.check_coop(COOP_SERVER)
     release.print_sizes()
     if a.appimage:
         write_appimage(out, a.appimage.resolve())

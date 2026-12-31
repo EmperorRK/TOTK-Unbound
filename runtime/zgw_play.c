@@ -104,30 +104,48 @@ static void picked(uint64_t at, const char *prefix, char name[ANIM_NAME]) {
 
 // ---- the poses ZGW has, and the favorites among them
 
-#define POSES_MAX 256
+#define POSES_MAX ZGW_POSES_MAX
 typedef struct { char id[12]; } PoseId;    // what follows POSE_PREFIX: "001"
 static PoseId poses[POSES_MAX];
 static int nposes;                         // set once, before `listed`
-static _Atomic int listed;                 // 0 not read yet, 1 there, -1 none
+static _Atomic int listed;                 // 0 not read yet, 1 there
 static _Atomic int current = -1;           // the pose held or waiting for the character to stand still, -1 none
 
 static int list_poses(void) {
-    int is = atomic_load(&listed);
-    if (is) return is > 0;
+    if (atomic_load(&listed)) return 1;
     static _Atomic int reading;
+    static uint64_t retry_at;    // only the reader touches this
+    static int reported;
     if (atomic_exchange(&reading, 1)) return 0;
+    if (atomic_load(&listed)) { atomic_store(&reading, 0); return 1; }
     const char *path = mods_zgw_poses();
+    const uint64_t now = plat_now_ms();
+    if (!path || now < retry_at) { atomic_store(&reading, 0); return 0; }
     uint64_t n = 0;
-    char *txt = path ? (char *)plat_file_read(path, &n) : NULL;   // NUL-terminated
+    char *txt = (char *)plat_file_read(path, &n);
     for (const char *p = txt; p && nposes < POSES_MAX && (p = strstr(p, "\"" POSE_PREFIX));) {
         p += sizeof POSE_PREFIX;
         size_t len = strcspn(p, "\"");
-        if (!len || len >= sizeof poses[0].id || strcspn(p, "|\"\n") != len) continue;
+        if (!len || len >= sizeof poses[0].id) continue;
+        // Only simple animation identifiers and one occurrence of each.
+        if (strspn(p, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-") != len) continue;
+        int duplicate = 0;
+        for (int i = 0; i < nposes; i++)
+            if (strlen(poses[i].id) == len && !strncmp(p, poses[i].id, len)) duplicate = 1;
+        if (duplicate) continue;
         memcpy(poses[nposes].id, p, len);
+        poses[nposes].id[len] = 0;
         nposes++;
     }
     free(txt);
-    atomic_store(&listed, nposes ? 1 : -1);
+    if (nposes) {
+        rt_log("zgw poses: %d body poses found in the pose wheel", nposes);
+        atomic_store(&listed, 1);
+    } else {
+        retry_at = now + 2000;
+        if (!reported) { rt_log("zgw poses: could not read the pose wheel yet"); reported = 1; }
+    }
+    atomic_store(&reading, 0);
     return nposes > 0;
 }
 
@@ -146,40 +164,110 @@ static int in_list(const char *list, const char *id) {
     return 0;
 }
 
-// The favorites' indices in ZGW's order; every pose while there is none
-static int choices(uint8_t out[POSES_MAX]) {
-    const char *list = cfg_value("TOTK_ZGW_POSES");
-    int n = 0;
-    for (int i = 0; i < nposes; i++)
-        if (in_list(list, poses[i].id)) out[n++] = (uint8_t)i;
-    for (int i = 0; !n && i < nposes; i++) out[i] = (uint8_t)i;
-    return n ? n : nposes;
+static const char *favorite_key(int inventory) { return inventory ? "TOTK_ZGW_INVENTORY_POSES" : "TOTK_ZGW_POSES"; }
+static const char *order_key(int inventory) { return inventory ? "TOTK_ZGW_INVENTORY_POSE_ORDER" : "TOTK_ZGW_POSE_ORDER"; }
+
+int zgw_pose_catalog_count(void) { return mods_zgw_poses() && list_poses() ? nposes : 0; }
+const char *zgw_pose_catalog_id(int i) { return i >= 0 && i < zgw_pose_catalog_count() ? poses[i].id : ""; }
+int zgw_pose_is_selected(int inventory, const char *id) { return in_list(cfg_value(favorite_key(inventory)), id); }
+
+// Order is independent of membership. With no favorites, normal cycling uses all available poses, in wheel order.
+int zgw_pose_ordered(int inventory, int favorites_only, uint8_t out[POSES_MAX]) {
+    const int total = zgw_pose_catalog_count();
+    const char *list = cfg_value(favorite_key(inventory));
+    const char *order = cfg_value(order_key(inventory));
+    uint8_t want[POSES_MAX] = {0}, used[POSES_MAX] = {0};
+    int eligible = 0, n = 0;
+    for (int i = 0; i < total; i++) eligible += want[i] = (uint8_t)in_list(list, poses[i].id);
+    if (!eligible) {
+        if (favorites_only) return 0;
+        for (int i = 0; i < total; i++) out[n++] = (uint8_t)i;
+        return n;
+    }
+    for (const char *p = order; *p; p += strcspn(p, "|"), p += *p == '|') {
+        size_t len = strcspn(p, "|");
+        for (int i = 0; i < total; i++)
+            if (want[i] && !used[i] && strlen(poses[i].id) == len && !strncmp(p, poses[i].id, len)) {
+                out[n++] = (uint8_t)i;
+                used[i] = 1;
+                break;
+            }
+    }
+    for (int i = 0; i < total; i++) if (want[i] && !used[i]) out[n++] = (uint8_t)i;
+    return n;
 }
 
-int zgw_poses_available(void) { return anim_available() && mods_zgw_poses() && list_poses(); }
-
+int zgw_poses_available(void) { return anim_available() && zgw_pose_catalog_count(); }
 const char *zgw_pose_shown(void) {
     int i = atomic_load(&current);
     return i >= 0 ? poses[i].id : "";
 }
-
 int zgw_pose_favorites(void) {
-    int n = 0;
-    for (int i = 0; list_poses() && i < nposes; i++) n += in_list(cfg_value("TOTK_ZGW_POSES"), poses[i].id);
-    return n;
+    uint8_t pick[POSES_MAX];
+    return zgw_pose_ordered(0, 1, pick);
 }
+int zgw_pose_is_favorite(const char *id) { return zgw_pose_is_selected(0, id); }
 
-int zgw_pose_is_favorite(const char *id) { return in_list(cfg_value("TOTK_ZGW_POSES"), id); }
-
-void zgw_pose_favorite(const char *id, int on) {
-    char out[POSES_MAX * 5] = "";
+static void write_ids(const char *key, const uint8_t *indices, int count) {
+    char out[POSES_MAX * sizeof poses[0].id] = "";
     size_t n = 0;
-    for (int i = 0; list_poses() && i < nposes; i++) {
-        int keep = !strcmp(poses[i].id, id) ? on : in_list(cfg_value("TOTK_ZGW_POSES"), poses[i].id);
-        if (keep && n + strlen(poses[i].id) + 2 < sizeof out) n += (size_t)snprintf(out + n, sizeof out - n, "%s%s", n ? "|" : "", poses[i].id);
+    for (int j = 0; j < count && n + 1 < sizeof out; j++) {
+        int wrote = snprintf(out + n, sizeof out - n, "%s%s", n ? "|" : "", poses[indices[j]].id);
+        if (wrote < 0 || (size_t)wrote >= sizeof out - n) { out[n] = 0; break; }
+        n += (size_t)wrote;
     }
-    cfg_set("TOTK_ZGW_POSES", out);
+    cfg_set(key, out);
 }
+int zgw_inventory_favorites_active(void) {
+    uint8_t pick[POSES_MAX];
+    return zgw_pose_ordered(1, 1, pick) > 0;
+}
+static void inventory_disable_ignores(void) {
+    if (!cfg_from_env("TOTK_INV_POSE_IGNORE_VANILLA")) cfg_set("TOTK_INV_POSE_IGNORE_VANILLA", "0");
+    if (!cfg_from_env("TOTK_INV_POSE_IGNORE_NEUTRAL")) cfg_set("TOTK_INV_POSE_IGNORE_NEUTRAL", "0");
+}
+void zgw_pose_select(int inventory, const char *id, int on) {
+    if (cfg_from_env(favorite_key(inventory))) return;
+    const int total = zgw_pose_catalog_count();
+    uint8_t pick[POSES_MAX];
+    int n = 0, found = 0;
+    const char *list = cfg_value(favorite_key(inventory));
+    for (int i = 0; i < total; i++) {
+        const int match = !strcmp(poses[i].id, id);
+        found |= match;
+        if (match ? on : in_list(list, poses[i].id)) pick[n++] = (uint8_t)i;
+    }
+    if (!found) return;
+    write_ids(favorite_key(inventory), pick, n);
+    if (inventory && !n) inventory_disable_ignores();
+    // Remove deselected IDs from custom order while retaining other explicit ordering decisions.
+    if (!on && *cfg_value(order_key(inventory)) && !cfg_from_env(order_key(inventory))) {
+        n = zgw_pose_ordered(inventory, 1, pick);
+        write_ids(order_key(inventory), pick, n);
+    }
+}
+void zgw_pose_favorite(const char *id, int on) { zgw_pose_select(0, id, on); }
+void zgw_pose_move(int inventory, int from, int to) {
+    if (cfg_from_env(order_key(inventory))) return;
+    uint8_t pick[POSES_MAX];
+    int n = zgw_pose_ordered(inventory, 1, pick);
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to) return;
+    const uint8_t moving = pick[from];
+    if (from < to) memmove(pick + from, pick + from + 1, (size_t)(to - from));
+    else memmove(pick + to + 1, pick + to, (size_t)(from - to));
+    pick[to] = moving;
+    write_ids(order_key(inventory), pick, n);
+}
+void zgw_pose_reset_order(int inventory) {
+    if (!cfg_from_env(order_key(inventory))) cfg_set(order_key(inventory), "");
+}
+void zgw_pose_clear(int inventory) {
+    if (cfg_from_env(favorite_key(inventory))) return;
+    cfg_set(favorite_key(inventory), "");
+    zgw_pose_reset_order(inventory);
+    if (inventory) inventory_disable_ignores();
+}
+static int choices(uint8_t out[POSES_MAX]) { return zgw_pose_ordered(0, 0, out); }
 
 // ---- the pose held in play
 
@@ -190,7 +278,8 @@ void zgw_pose_next(void) {
     uint8_t pick[POSES_MAX];
     int n = choices(pick), to = 0;
     if (stepped >= 0) {     // on to the next one, and after the last back to the game's own standing
-        while (to < n && pick[to] <= stepped) to++;
+        while (to < n && pick[to] != stepped) to++;
+        to = to < n ? to + 1 : 0;
     }
     stepped = to < n ? pick[to] : -1;
     rt_log("zgw poses: the key: %s", stepped >= 0 ? poses[stepped].id : "none");
