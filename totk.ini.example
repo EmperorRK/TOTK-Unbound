@@ -1951,6 +1951,10 @@
 # and arrives in about a second each instead of about five. The load itself is the same. Game versions 1.2.1 and 1.4.3. Off by
 # default. Read at start.
 # quick_travel = 0
+# Skip the Blood Moon cutscene: its movie ends right after it starts. The Blood Moon itself still comes and brings back
+# enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
+# Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
+# skip_blood_moon = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.
