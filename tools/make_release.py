@@ -131,7 +131,6 @@ TOOLS_FILES = [
     'pack_shader_cache.py', 'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py',
     'shader_census.py', 'shader_list.py', 'txtg.py', 'ultrawide_layout.py',
     'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'zgw_skin.py', 'zgw_arm.py', 'ainb_graph.py',
-    'coop/gamefiles.py',    # zgw_arm.py reads ZGW's actor packs with it; the rest of coop/ is online play's
 ]
 TOOLS_DIRS = ['data', 'coop']
 
@@ -319,7 +318,6 @@ def build_sources(out: Path, pgo_map: dict[str, Path]) -> None:
               lambda r: not r.endswith(('.py', '.txt', '.pchtxt')) or '__pycache__' in r)
     (out / 'tools').mkdir(exist_ok=True)
     for name in TOOLS_FILES:
-        (out / 'tools' / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / 'tools' / name, out / 'tools' / name)
     for sub in TOOLS_DIRS:
         copy_tree(ROOT / 'tools' / sub, out / 'tools' / sub,
