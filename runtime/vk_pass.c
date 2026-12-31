@@ -1,7 +1,6 @@
 // The pass layer: recognition of TotK's render passes and the table of effect hooks (vk_pass.h).
 #include "vk_pass.h"
 #include "vk_post.h"
-#include "vk_itempick.h"
 #include "vk_itemtype.h"
 #include "vk_matlayer.h"
 #include "vk_color_grade.h"
@@ -235,28 +234,28 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
                           .flush_prep = vk_msaa_flush, .at_flush = 1, .revive = 1},
     // After scene effects so VK_JOB_SCENE_SUN writes ray-traced sun shadows into lighting target 0 before we copy it
     [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
-                            .draw = vk_game_ao_draw, .revive = 1},
+                            .draw = vk_game_ao_draw, .at = VK_FX_AT_COMPOSITE, .revive = 1},
     [VK_FX_HOOK_DLSS] = {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep,
-                         .draw = dlaa_draw, .scan_draw = dlaa_scan_draw},
-    [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},
-    [VK_FX_HOOK_MATL] = {.name = "material layer", .draw = vk_matlayer_draw, .scan_draw = vk_matlayer_scan_draw},
+                         .draw = dlaa_draw, .at = VK_FX_AT_SINGLE, .scan_draw = dlaa_scan_draw},
+    [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw, .at = VK_FX_AT_COLOR},
+    [VK_FX_HOOK_MATL] = {.name = "material layer", .draw = vk_matlayer_draw, .at = VK_FX_AT_MATERIAL, .scan_draw = vk_matlayer_scan_draw},
     // After the material layer: it changes the shader that row gave a marked draw, and marks only what has no mark
-    [VK_FX_HOOK_ITEMTYPE] = {.name = "gloss per type of item", .draw = vk_itemtype_draw},
-    [VK_FX_HOOK_CHAR_SUN] = {.name = "character sun shadows and ambient light", .draw = vk_hwrt_char_draw},
-    [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
+    [VK_FX_HOOK_ITEMTYPE] = {.name = "gloss per type of item", .draw = vk_itemtype_draw, .at = VK_FX_AT_GBUFFER},
+    [VK_FX_HOOK_CHAR_SUN] = {.name = "character sun shadows and ambient light", .draw = vk_hwrt_char_draw, .at = VK_FX_AT_COMPOSITE},
+    [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw, .at = VK_FX_AT_TONEMAP},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
-    [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .scan_draw = vk_color_grade_scan_draw, .pass_end = vk_color_grade_exec},
+    [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .at = VK_FX_AT_TONEMAP, .scan_draw = vk_color_grade_scan_draw, .pass_end = vk_color_grade_exec},
     // After the grade's row, so that its pass_end sees the graded picture
-    [VK_FX_HOOK_POST] = {.name = "finished picture", .draw = vk_post_draw, .pass_end = vk_post_tonemap_end},
+    [VK_FX_HOOK_POST] = {.name = "finished picture", .draw = vk_post_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_post_tonemap_end},
     // The sky lookup, recoloured once its pass ends, before anything reads it. The environment is changed as the
     // lighting starts and put back after the late effects of the scene stage's row, which are lit by it too.
-    [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .pass_end = vk_skycolor_pass_end},
+    [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .at = VK_FX_AT_COLOR, .pass_end = vk_skycolor_pass_end},
     [VK_FX_HOOK_ENVCOLOR] = {.name = "environment colour", .plan = vk_envcolor_plan, .exec = vk_envcolor_exec},
-    [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .scan_draw = vk_gamelights_scan_draw},
+    [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_gamelights_scan_draw},
     // Drops on the lens over the graded picture, before the HUD.
-    [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .pass_end = vk_rain_lens_pass_end},
-    [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw, .pass_end = vk_pad_photo_pass_end},
-    [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
+    [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_rain_lens_pass_end},
+    [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_pad_photo_pass_end},
+    [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;
 
@@ -299,39 +298,38 @@ void vk_fx_before_clear(VkExec *ex) {
     }
 }
 
-// Per-pass bitmask of draw hooks whose pass-level preconditions can match. Computed once per pass_serial so shadow
-// passes (pass_ncolor == 0) skip all hooks in one branch and G-buffer passes skip irrelevant post/sky/photo hooks.
-static uint32_t pass_draw_mask(const VkExec *ex) {
-    if (!ex->pass_ncolor) return 0;
-    uint32_t m = 1u << VK_FX_HOOK_HUD_HIDE;
-    if (ex->pass_ncolor == 1) m |= 1u << VK_FX_HOOK_DLSS;
-    if (!vk_cel_enabled()) m |= 1u << VK_FX_HOOK_CEL;
-    if (vk_matlayer_on() && (ex->pass_ncolor >= 3 || (ex->pass_ncolor == 1 && ex->depth.format == VK_FORMAT_D16_UNORM)))
-        m |= 1u << VK_FX_HOOK_MATL;
-    if (ex->pass_ncolor >= 4 && (vk_itemtype_on() || vk_itempick_armed()))
-        m |= 1u << VK_FX_HOOK_ITEMTYPE;
-    if (ex->pass_ncolor == 1 && ex->depth.format == VK_FORMAT_D16_UNORM)
-        m |= 1u << VK_FX_HOOK_CHAR_SUN;
-    if (ex->pass_w == 256) m |= 1u << VK_FX_HOOK_SKYCOLOR;
-    if (!ex->chunked && ex->pass_ncolor == 3) m |= 1u << VK_FX_HOOK_GAMELIGHTS;
-    if (ex->pass_ncolor == 1 && ex->pass_w == 1280 && ex->pass_h == 720 && !ex->depth.image)
-        m |= 1u << VK_FX_HOOK_PAD_PHOTO;
-    return m;
+// The rows with a draw hook, bit i for row i: those this pass's draws are asked, and those only the tonemap draw is.
+typedef struct { uint32_t draws, tonemap; } DrawRows;
+
+static DrawRows rows_of_pass(const VkExec *ex) {
+    const uint32_t n = ex->pass_ncolor;
+    const int composite = n == 1 && ex->depth.format == VK_FORMAT_D16_UNORM;
+    const int asked[] = {
+        [VK_FX_AT_ANY] = 1, [VK_FX_AT_COLOR] = n > 0, [VK_FX_AT_SINGLE] = n == 1, [VK_FX_AT_COMPOSITE] = composite,
+        [VK_FX_AT_GBUFFER] = n >= 4, [VK_FX_AT_MATERIAL] = n >= 4 || composite, [VK_FX_AT_TONEMAP] = 0,
+    };
+    _Static_assert(VK_FX_HOOKS <= 32, "a bit for each row");
+    DrawRows rows = {0};
+    for (int i = 0; i < VK_FX_HOOKS; i++) {
+        const VkFxHook *hook = &vk_fx_hooks[i];
+        if (!hook->draw) continue;
+        if (asked[hook->at]) rows.draws |= 1u << i;
+        if (hook->at == VK_FX_AT_TONEMAP && n) rows.tonemap |= 1u << i;
+    }
+    return rows;
 }
 
 int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
-    static _Thread_local struct { const VkExec *ex; uint32_t pass, mask; } memo;
-    if (memo.ex != ex || memo.pass != ex->pass_serial) {
-        memo.ex = ex, memo.pass = ex->pass_serial;
-        memo.mask = pass_draw_mask(ex);
+    // By the pass's shape, not its number: contexts take turns on a thread, and a chunk starts with a copied number
+    static _Thread_local struct { DrawRows rows; uint32_t ncolor, known; VkFormat depth; } last;
+    if (!last.known || last.ncolor != ex->pass_ncolor || last.depth != ex->depth.format) {
+        last.rows = rows_of_pass(ex);
+        last.ncolor = ex->pass_ncolor, last.depth = ex->depth.format, last.known = 1;
     }
-    uint32_t m = memo.mask;
-    if (ex->pass_ncolor >= 1 && d->has_fs && d->fs && gfx_shader_is_tonemap(d->fs))
-        m |= (1u << VK_FX_HOOK_TONEMAP) | (1u << VK_FX_HOOK_COLOR_GRADE) | (1u << VK_FX_HOOK_POST) | (1u << VK_FX_HOOK_RAIN_LENS);
-    while (m) {
-        int i = __builtin_ctz(m);
-        m &= m - 1;
-        int r = vk_fx_hooks[i].draw(ex, d);
+    uint32_t left = last.rows.draws;
+    if (last.rows.tonemap && d->has_fs && gfx_shader_is_tonemap(d->fs)) left |= last.rows.tonemap;
+    for (; left; left &= left - 1) {
+        int i = __builtin_ctz(left), r = vk_fx_hooks[i].draw(ex, d);
         if (r & VK_FX_DRAW_PASS_END) ex->fx_end |= 1u << i;
         if (r & VK_FX_DRAW_SKIP) return 1;
     }
