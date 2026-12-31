@@ -764,6 +764,8 @@ const CfgMeta cfg_rows[] = {
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
+    {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
+    {"GLUE_IN_ULTRAHAND", "1", "0|1", LIVE, "cheats"},   // drawn after all while Ultrahand is in use
     // Inventory+ (cfg.c INVENTORY): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},

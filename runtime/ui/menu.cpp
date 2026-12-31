@@ -67,6 +67,7 @@ extern "C" {
 #include "teleport.h"
 #include "true_pause.h"
 #include "anim_player.h"
+#include "glue_hide.h"
 #include "zgw_play.h"
 #include "inv_cam.h"
 #include "inv_look.h"
@@ -4225,6 +4226,10 @@ static void tab_qol(float scale) {
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)
         opt_toggle("TOTK_AUTOBUILD_NORMAL_LOOK", UI_MENU_QOL_AUTOBUILD_LOOK, UI_MENU_QOL_AUTOBUILD_LOOK_DESC);
+    if (glue_hide_supported()) {
+        opt_toggle("TOTK_GLUE_HIDE", UI_MENU_QOL_GLUE_HIDE, UI_MENU_QOL_GLUE_HIDE_DESC);
+        if (cfg_bool("TOTK_GLUE_HIDE")) opt_toggle("TOTK_GLUE_IN_ULTRAHAND", UI_MENU_QOL_GLUE_SHOW, UI_MENU_QOL_GLUE_SHOW_DESC);
+    }
     // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
     if (dream_home_refused()) {
         opt_disable_next_text("");

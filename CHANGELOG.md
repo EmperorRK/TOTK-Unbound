@@ -111,6 +111,10 @@ The latest setup includes the features below. Each dated entry records what chan
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
+  build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
+  you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
+  grayson_07962.
 
 ## 2.0.1 — 2026-12-29
 

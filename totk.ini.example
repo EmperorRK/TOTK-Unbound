@@ -1869,6 +1869,11 @@
 # between them stays green. They still behave as Zonaite copies (they vanish when taken off the build). Game versions
 # 1.2.1 and 1.4.3. Changes while the game runs apply to the next build.
 # autobuild_normal_look = 0
+# Hide Ultrahand glue: the green glue between the parts of a build is not drawn; the parts hold and come apart as before.
+# With glue_in_ultrahand the glue is drawn while Ultrahand is in use (0: hidden then too). Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once.
+# glue_hide = 0
+# glue_in_ultrahand = 1
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the

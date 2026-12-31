@@ -2835,6 +2835,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "between them stays green. You can no longer tell them from real parts, and they "
                                         "still vanish like Zonaite copies. "
                                         "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_HIDE] = "Hide Ultrahand glue",
+    [UI_MENU_QOL_GLUE_HIDE_DESC] = "The green glue between the parts of a build is not drawn, so it looks like one piece. "
+                                   "The parts hold and come apart as before. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_SHOW] = "Show glue while using Ultrahand",
+    [UI_MENU_QOL_GLUE_SHOW_DESC] = "The glue comes back while Ultrahand is active, so you can see how parts are joined, and "
+                                   "goes again when you put it away. Off hides it all the time.",
     [UI_MENU_CHEATS_NONE] = "There are no cheats for your game version. Cheats come with mods, as an Atmosphere cheat "
                             "file named after the game's build: mods\\<mod>\\cheats\\%s. They are read when the game "
                             "starts. If a cheat changes the game's code, the game is built again at that start, "
