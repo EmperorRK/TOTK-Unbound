@@ -724,7 +724,7 @@ const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "Status: %s",
     [UI_MENU_MENU_LANG] = "Menüsprache",
     [UI_MENU_MENU_LANG_DESC] = "Sprache dieses Menüs und der Leistungsanzeige.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatisch (aus Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatisch",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Zeigt \"Spielt TOTK: Unbound\" mit der Spielzeit in Ihrem Discord-Status, solange das Spiel läuft. discord_app_id und discord_image in totk.ini wählen die Anwendung.",
     [UI_MENU_ADV_WARNING] = "Diese Einstellungen dienen Tests und der Fehlersuche. Ändern Sie sie nur, wenn Sie wissen, warum.",
@@ -4595,7 +4595,7 @@ const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "État : %s",
     [UI_MENU_MENU_LANG] = "Langue du menu",
     [UI_MENU_MENU_LANG_DESC] = "Langue de ce menu et de l'affichage des performances.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatique (selon Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatique",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Affiche \"Joue à TOTK: Unbound\" avec le temps de jeu dans votre statut Discord "
                                  "pendant que le jeu tourne. discord_app_id et discord_image dans totk.ini "

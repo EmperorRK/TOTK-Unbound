@@ -648,7 +648,7 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "状態: %s",
     [UI_MENU_MENU_LANG] = "メニューの言語",
     [UI_MENU_MENU_LANG_DESC] = "このメニューとパフォーマンス表示の言語です。",
-    [UI_MENU_MENU_LANG_AUTO] = "自動 (Windows に合わせる)",
+    [UI_MENU_MENU_LANG_AUTO] = "自動",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "ゲームの実行中、Discord のステータスにプレイ時間付きで \"TOTK: Unbound をプレイ中\" と表示します。totk.ini の "
                                  "discord_app_id と discord_image でアプリケーションを選びます。",
@@ -4311,7 +4311,7 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "상태: %s",
     [UI_MENU_MENU_LANG] = "메뉴 언어",
     [UI_MENU_MENU_LANG_DESC] = "이 메뉴와 성능 표시의 언어입니다.",
-    [UI_MENU_MENU_LANG_AUTO] = "자동 (Windows에 맞춤)",
+    [UI_MENU_MENU_LANG_AUTO] = "자동",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "게임이 실행되는 동안 Discord 상태에 플레이 시간과 함께 \"TOTK: Unbound 플레이 중\"을 표시합니다. totk.ini의 "
                                  "discord_app_id와 discord_image로 애플리케이션을 고릅니다.",

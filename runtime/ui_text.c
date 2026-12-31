@@ -2628,7 +2628,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_NEEDS_SAVE] = "History is full: save the game once, then try again",
     [UI_MENU_AB_ST_WRITE] = "Nothing was changed",
     [UI_MENU_MENU_LANG] = "Menu language", [UI_MENU_MENU_LANG_DESC] = "Language of this menu and the overlay.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatic (from Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatic",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Your friends on Discord see \"Playing TOTK: Unbound\" and for how long, while the "
                                  "game is open. To use another Discord application, set discord_app_id and "

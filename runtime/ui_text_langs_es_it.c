@@ -737,7 +737,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "Estado: %s",
     [UI_MENU_MENU_LANG] = "Idioma del menú",
     [UI_MENU_MENU_LANG_DESC] = "Idioma de este menú y del indicador de rendimiento.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automático (según Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automático",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Muestra \"Jugando a TOTK: Unbound\" con el tiempo de juego en tu estado de Discord "
                                  "mientras el juego está abierto. discord_app_id y discord_image en totk.ini eligen "
@@ -4609,7 +4609,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "Stato: %s",
     [UI_MENU_MENU_LANG] = "Lingua del menu",
     [UI_MENU_MENU_LANG_DESC] = "Lingua di questo menu e dell'indicatore prestazioni.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatica (da Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatica",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Mostra \"Sta giocando a TOTK: Unbound\" con il tempo di gioco nel tuo stato Discord "
                                  "mentre il gioco è in esecuzione. discord_app_id e discord_image in totk.ini "
