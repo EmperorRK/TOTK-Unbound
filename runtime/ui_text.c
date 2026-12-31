@@ -641,6 +641,24 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
+    [UI_MENU_BORDERLESS_MONITORS] = "Monitors to fill",
+    [UI_MENU_BORDERLESS_MONITORS_DESC] = "Stretches the borderless window over several monitors. They are numbered from "
+                                         "left to right. To fill them, also pick a game resolution of the window's "
+                                         "shape; until then the picture has black bars. With three monitors, HUD width "
+                                         "16:9 keeps the HUD on the middle one.",
+    [UI_MENU_BORDERLESS_ONE] = "The game's own monitor",
+    [UI_MENU_BORDERLESS_ALL] = "All monitors",
+    [UI_MENU_BORDERLESS_SOME] = "Monitors",
+    [UI_MENU_BORDERLESS_NEEDS_TWO] = "This needs two or more monitors.",
+    [UI_MENU_BORDERLESS_NEEDS_MODE] = "Set Window mode to Borderless fullscreen to use this.",
+    [UI_MENU_BORDERLESS_WINDOWS_ONLY] = "Only available on Windows.",
+    [UI_MENU_BORDERLESS_AREA] = "Monitors of different sizes",
+    [UI_MENU_BORDERLESS_AREA_DESC] = "What the window covers when the monitors differ in size or height. The shared part "
+                                     "is visible on every monitor and leaves the rest of the larger ones to the "
+                                     "desktop. Everything fills them all, but the parts of the picture beyond a "
+                                     "smaller monitor's edge cannot be seen.",
+    [UI_MENU_BORDERLESS_AREA_SHARED] = "The shared part",
+    [UI_MENU_BORDERLESS_AREA_FULL] = "Everything",
     [UI_MENU_PRESENT] = "Presentation",
     [UI_MENU_PRESENT_DESC] = "How finished frames reach the screen. Mailbox: no tearing and little delay; a newer "
                              "frame replaces one still waiting. VSync: no tearing, each frame waits for the screen's "
@@ -3118,6 +3136,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_TIME_MIN_DESC] = "The minutes past the hour picked in Time of day.",
     [UI_MENU_WORLD_CLOUDS] = "Cloud pattern",
     [UI_MENU_WORLD_CLOUDS_DESC] = "Swaps the clouds for another of the patterns they are made from. 0 leaves them to the game.",
+    [UI_MENU_WEATHER_RAIN_FREQ] = "Rain frequency",
+    [UI_MENU_WEATHER_RAIN_FREQ_DESC] = "How often it rains. Weather still changes as usual, and dry regions stay dry. Where it is cold enough, rain falls as snow, so this changes snow too. Thunderstorms have their own setting.",
+    [UI_MENU_WEATHER_THUNDER_FREQ] = "Thunderstorm frequency",
+    [UI_MENU_WEATHER_THUNDER_FREQ_DESC] = "How often thunderstorms come. Regions that never have them stay without.",
+    [UI_MENU_WEATHER_RAIN_INTENSITY] = "Rain intensity",
+    [UI_MENU_WEATHER_RAIN_INTENSITY_DESC] = "Makes all rain light or heavy. Thunderstorms keep their own rain.",
+    [UI_MENU_WEATHER_FREQ_NORMAL] = "Normal", [UI_MENU_WEATHER_FREQ_LESS] = "Less",
+    [UI_MENU_WEATHER_FREQ_MORE] = "More", [UI_MENU_WEATHER_FREQ_NEVER] = "Never",
+    [UI_MENU_WEATHER_FREQ_ALWAYS] = "Always", [UI_MENU_WEATHER_RAIN_LIGHT] = "Light",
+    [UI_MENU_WEATHER_RAIN_HEAVY] = "Heavy",
     [UI_MENU_WORLD_CLIMATE] = "Climate",
     [UI_MENU_WORLD_CLIMATE_DESC] = "Gives the whole world one region's climate: its temperature, wind, sky and the weather it tends to have. "
                                    "Cold and heat hurt as they do in that region. A weather picked above still wins. Dark woods turns the "
@@ -3559,7 +3587,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OUTPUT_RES_TYPED] = "Custom game resolution",
     [UI_MENU_OUTPUT_RES_TYPED_DESC] = "Type any game resolution as width x height, such as 3440x1440, and press "
                                       "Enter: from 1280x720 to 7680x4320 (odd numbers are rounded down to even ones). "
-                                      "Any shape from 4:3 to 32:9 gets a HUD layout of its own. Applies after a "
+                                      "Any shape from 4:3 to 48:9 gets a HUD layout of its own. Applies after a "
                                       "restart.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Exact 3D render scale",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Any 3D render scale from 25 to 400 %: type it with the keyboard, or step it "

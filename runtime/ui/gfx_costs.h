@@ -213,6 +213,8 @@ static const char kGfxCostColorRanges[] =
     "GPU cost: tiny (one step in the existing color pass, skipped while every range is neutral) — safe on any GPU.";
 static const char kGfxCostColorOutput[] =
     "GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding.";
+static const char kGfxCostBorderlessMonitors[] =
+    "GPU cost: none by itself (the picture is scaled to the window); a game resolution of the wide shape costs what its pixels cost.";
 static const char kGfxCostHdr[] =
     "GPU cost: near-zero (uses a 10-bit PQ swapchain) — enable only on an HDR display; tune peak/paper-white nits to match your screen.";
 
@@ -224,6 +226,8 @@ typedef struct {
 static const GfxCostEntry kGfxCosts[] = {
     // Screen tab
     {"TOTK_FULLSCREEN", kGfxCostFullscreen},
+    {"TOTK_BORDERLESS_MONITORS", kGfxCostBorderlessMonitors},
+    {"TOTK_BORDERLESS_AREA", kGfxCostBorderlessMonitors},
     {"TOTK_WINDOW_SIZE", kGfxCostWindowSize},
     {"##window_size_typed", kGfxCostWindowSize},
     {"TOTK_VK_PRESENT", kGfxCostPresent},

@@ -78,10 +78,29 @@ static void waiting(void) {
     CHECK(!w.listening() && w.shown());
 }
 
+// Monitors that one window can cover together, for the menu's list
+static void groups(void) {
+    const auto all = [](std::initializer_list<SpanRect> at) {
+        std::vector<SpanMonitor> m;
+        for (const SpanRect &r : at) m.push_back({r, m.size() + 1});
+        std::string out;
+        for (const std::string &g : monitor_groups(m.data(), (int)m.size())) out += g + " ";
+        return out;
+    };
+    const SpanRect a{-1920, 0, 0, 1080}, b{0, 0, 1920, 1080}, c{1920, 0, 3840, 1080}, d{3840, 0, 5760, 1080}, e{5760, 0, 7680, 1080};
+    SAME(all({}), "");
+    SAME(all({a, b}), "");   // "all monitors" says it
+    SAME(all({a, b, c}), "1,2 2,3 ");
+    SAME(all({a, b, c, d}), "1,2 2,3 1,2,3 3,4 2,3,4 ");
+    SAME(all({a, b, c, d, e}), "");
+    SAME(all({{0, 0, 1920, 1080}, {0, 1080, 1920, 2160}, {1920, 0, 3840, 1080}, {1920, 1080, 3840, 2160}}), "1,2 1,3 2,4 3,4 ");
+}
+
 int main(void) {
     lists();
     pixel_sizes();
     SAME(caps(1920, 1080), "");
+    groups();
     SAME(caps(1280, 800), "");
     SAME(caps(2100, 900), "16:9 ");     // 21:9 itself
     SAME(caps(1795, 1000), "");         // within 1 % of 16:9

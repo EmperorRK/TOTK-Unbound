@@ -24,6 +24,8 @@ const CfgMeta cfg_rows[] = {
     // ---- the picture
     {"FULLSCREEN", "0", "0|1|exclusive", LIVE, "display"},
     {"WINDOW_SIZE", "1920x1080", NULL, LIVE, "display"},
+    {"BORDERLESS_MONITORS", "one", NULL, LIVE, "display"},   // window_span.c: one, all, or numbers from left to right
+    {"BORDERLESS_AREA", "shared", "shared|full", LIVE, "display"},
     {"VK_PRESENT", "mailbox", "mailbox|fifo|immediate|adaptive", LIVE, "display"},
     {"GPU_INDEX", "", NULL, RESTART, "display"},
     {"PERF_OVERLAY", "off", "off|fps|full|pipeline", LIVE, "display"},
@@ -119,6 +121,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},
+    {"COOP_FIREWORKS", "1", "0|1", LIVE, NULL},   // coop_fireworks.c
     {"COOP_ARROWS", "1", "0|1", LIVE, NULL},
     {"COOP_PROGRESS", "0", "0|1", RESTART, NULL},
     {"COOP_PING_HUD", "always", "off|problems|always", LIVE, NULL},
@@ -906,6 +909,9 @@ const CfgMeta cfg_rows[] = {
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE, "cheats"},
     {"WORLD_TIME_MIN", "0", "0..59", LIVE, "cheats"},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LOOK_WX, "cheats"},
+    {"WEATHER_RAIN_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_THUNDER_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_RAIN_INTENSITY", "normal", "normal|light|heavy", LIVE, "cheats"},
     {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|dark_woods|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LOOK_WX, "cheats"},
     {"WORLD_CLOUDS", "0", "0..20", LOOK_WX, "cheats"},
     {"WORLD_BLOOD_SKY", "0", "0..100", LOOK_WX, "cheats"},
