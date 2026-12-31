@@ -82,7 +82,7 @@ void main() {
                 ivec2 q = clamp(hpx + ivec2(dx, dy), ivec2(0), ao_sz - 1);
                 vec2 s = texelFetch(u_ao_raw, q, 0).rg;
                 if (s.y <= 0.0 || s.y >= 0.999) continue;
-                vec2 diff = (vec2(q) * 2.0 + 1.0) - fpos;
+                vec2 diff = (vec2(q) * 2.0 + 0.5) - fpos;   // gtao_main.comp full_px
                 float sw = exp(-dot(diff, diff) * 0.14);
                 float dz = abs(lin_z(s.y) - z0) * inv_dz;
                 float w = sw * exp(-dz * dz * 2.5);
