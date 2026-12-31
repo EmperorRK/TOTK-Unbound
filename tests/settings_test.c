@@ -463,6 +463,7 @@ static const Machine machines[] = {
     {"small", {"", "", "", ""}, "", 1280, 800, 1, "desktop", "1280x800", NULL, 1280, "Entry desktop"},
     {"tall", {"", "", "", ""}, "", 2560, 1600, 1, "desktop", "1920x1200", NULL, 1920, "Entry desktop"},
     {"usual", {"", "", "", ""}, "", 2560, 1440, 1, "desktop", NULL, NULL, 0, "Entry desktop"},
+    {"three", {"", "", "", ""}, "", 5760, 1080, 1, "desktop", NULL, NULL, 0, "Entry desktop"},   // monitors joined by the driver
     {"odd", {"", "", "", ""}, "", 2000, 1080, 1, "desktop", NULL, NULL, 0, "Entry desktop"},
 };
 
