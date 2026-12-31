@@ -17,6 +17,7 @@ from house_schema_check import ROOT, Romfs, byml, swapped   # noqa: E402
 
 PLACES = 100
 POUCHES = {0x11fbdcca: 20, 0x6270aaa3: 14, 0x0e96c599: 20}
+VALID = {0xd7a3f6ba: (8, 80), 0xc61785c2: (5, 86), 0x05271e7d: (4, 80)}   # open places at first, and those added
 VALUE = {'IntArray': 4, 'EnumArray': 4, 'String64Array': 64}
 size_of = lambda kind, n: (n + 31) // 32 * 4 if kind == 'BoolArray' else n * VALUE[kind]
 
@@ -68,9 +69,9 @@ def main():
 
 
 def check(dll, folder):
-    def run(name, raw):
+    def run(name, raw, open_=0):
         out, n, why = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_char_p()
-        ok = getattr(dll, name)(raw, ctypes.c_size_t(len(raw)), ctypes.byref(out), ctypes.byref(n), ctypes.byref(why))
+        ok = getattr(dll, name)(raw, ctypes.c_size_t(len(raw)), *([open_] if 'pouch' in name else []), ctypes.byref(out), ctypes.byref(n), ctypes.byref(why))
         return (ctypes.string_at(out, n.value) if ok else None), why.value.decode()
 
     with Romfs(folder) as rom:
@@ -82,6 +83,15 @@ def check(dll, folder):
     assert byml(got) == want, 'the list differs elsewhere'
     other, why = run('pouch_schema_expand', swapped(raw))
     assert other and byml(other) == want, why
+    opened, why = run('pouch_schema_expand', raw, 1)
+    assert opened, why
+    more = expected(raw)
+    for row in more['Data']['IntArray']:
+        if row['Hash'] in VALID:
+            first, extra = VALID[row['Hash']]
+            assert row['DefaultValue'] == [first, first]
+            row['DefaultValue'] = [first + extra, first]
+    assert byml(opened) == more, 'open places'
     again, why = run('pouch_schema_expand', got)
     assert not again and 'length' in why, why
     # with the larger Dream Home, in either order

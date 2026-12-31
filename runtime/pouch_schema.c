@@ -9,8 +9,8 @@
 #include "list_grow.h"
 
 enum { WEAPON, BOW, SHIELD };
-const Pouch pouches[3] = {{0x11fbdccau, 0xd7a3f6bau, 20}, {0x6270aaa3u, 0xc61785c2u, 14},
-                          {0x0e96c599u, 0x05271e7du, 20}};
+const Pouch pouches[3] = {{0x11fbdccau, 0xd7a3f6bau, 20, 8}, {0x6270aaa3u, 0xc61785c2u, 14, 5},
+                          {0x0e96c599u, 0x05271e7du, 20, 4}};
 const PouchColumn pouch_columns[] = {
     {0x65efd0beu, POUCH_NAME, 0, WEAPON}, {0xdd846288u, POUCH_ENUM, 0, WEAPON}, {0xfda1d214u, POUCH_INT, 0, WEAPON},   // name, bonus, its value
     {0x8b12d062u, POUCH_INT, 0, WEAPON},  {0x12ffda6bu, POUCH_INT, 0, WEAPON},  {0xbf321621u, POUCH_INT, 0, WEAPON},   // life, extra life
@@ -35,6 +35,16 @@ static uint32_t bytes(int kind, uint32_t n) { return kind == POUCH_BOOL ? LIST_B
 static int empty(const Doc *d, uint8_t type, uint32_t x) {   // what a place without an item holds
     const char *s = type == LIST_STRING ? list_string(d, x) : NULL;
     return type == LIST_STRING ? s && !*s : x == (type == LIST_INT ? 0xffffffffu : 0);
+}
+
+// The open places a new game starts with: one number an inventory, both the same. Only the first is ours to raise, so the
+// entry gets an array of its own.
+static int open_more(Doc *d, size_t data, const Pouch *p) {
+    size_t e = list_record(d, data, "IntArray", p->valid), v = e ? list_first(d, e, LIST_INT, 2) : 0;
+    if (!v || list_rd(d, v) != (uint32_t)p->open) return list_bad(d, "a pouch starts with other open places than the game's");
+    if (!list_grow(d, e, LIST_INT, 2, 2)) return 0;
+    list_wr(d, d->n - 8, (uint32_t)(p->open + POUCH_PLACES - p->places));
+    return 1;
 }
 
 static int expand(Doc *d) {
@@ -65,6 +75,14 @@ static int expand(Doc *d) {
     return list_save_larger(d, meta, 0, extra[0]) && list_save_larger(d, meta, 6, extra[6]);
 }
 
-int pouch_schema_expand(const uint8_t *raw, size_t n, uint8_t **out, size_t *out_n, const char **why) {
-    return list_expand(raw, n, NCOLUMNS * (16 + 5 * 2 * POUCH_PLACES), expand, out, out_n, why);
+static int expand_open(Doc *d) {
+    size_t data, meta;
+    if (!expand(d) || !list_open(d, &data, &meta)) return 0;
+    for (int i = 0; i < 3; i++)
+        if (!open_more(d, data, &pouches[i])) return 0;
+    return 1;
+}
+
+int pouch_schema_expand(const uint8_t *raw, size_t n, int open, uint8_t **out, size_t *out_n, const char **why) {
+    return list_expand(raw, n, NCOLUMNS * (16 + 5 * 2 * POUCH_PLACES) + 3 * 32, open ? expand_open : expand, out, out_n, why);
 }

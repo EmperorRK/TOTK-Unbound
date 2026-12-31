@@ -139,10 +139,10 @@ def one(args):
             b = ctypes.create_string_buffer(data, len(data))
             add, most = (80, 86, 80), LONG
             before = [struct.unpack_from('<2i', data, Save(data).at[v] + 4) for v in VALID]
-            assert dll.pouch_save_open(b, ctypes.c_size_t(len(data)), (ctypes.c_int * 3)(*add), (ctypes.c_int * 3)(*most))
+            assert dll.pouch_save_open(b, ctypes.c_size_t(len(data)), (ctypes.c_int * 3)(*add), (ctypes.c_int * 3)(), (ctypes.c_int * 3)(*most))
             now = Save(b.raw)
             assert [struct.unpack_from('<2i', b.raw, now.at[v] + 4) for v in VALID] == [(x + d, y) for (x, y), d in zip(before, add)]
-            assert dll.pouch_save_open(b, ctypes.c_size_t(len(data)), (ctypes.c_int * 3)(*(-x for x in add)), (ctypes.c_int * 3)(*most)) and b.raw == data
+            assert dll.pouch_save_open(b, ctypes.c_size_t(len(data)), (ctypes.c_int * 3)(*(-x for x in add)), (ctypes.c_int * 3)(8, 5, 4), (ctypes.c_int * 3)(*most)) and b.raw == data
         for _ in range(30):   # damaged: any answer, no crash
             b = bytearray(data[:rnd.choice((len(data), rnd.randrange(len(data))))])
             for _ in range(rnd.randrange(1, 9)):

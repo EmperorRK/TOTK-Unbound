@@ -160,7 +160,16 @@ int pouch_save_used(const uint8_t *in, size_t n, int used[3]) {
     return 1;
 }
 
-int pouch_save_open(uint8_t *save, size_t n, const int add[3], const int most[3]) {
+int pouch_save_is(const uint8_t *in, size_t n, int file, int places) {
+    size_t values = values_of(in, n);
+    for (int i = 0; values && i < pouch_ncolumns; i++) {
+        uint32_t has;
+        if (pouch_columns[i].file == file && (!column(in, n, values, &pouch_columns[i], &has) || has != (uint32_t)places)) return 0;
+    }
+    return values != 0;
+}
+
+int pouch_save_open(uint8_t *save, size_t n, const int add[3], const int least[3], const int most[3]) {
     size_t values = values_of(save, n), at[3];
     if (!values) return 0;
     for (int i = 0; i < 3; i++) {
@@ -170,7 +179,7 @@ int pouch_save_open(uint8_t *save, size_t n, const int add[3], const int most[3]
     }
     for (int i = 0; i < 3; i++) {
         int v = (int)get(save, at[i] + 4) + add[i];
-        put(save, at[i] + 4, (uint32_t)(v < 0 ? 0 : v > most[i] ? most[i] : v));
+        put(save, at[i] + 4, (uint32_t)(v < least[i] ? least[i] : v > most[i] ? most[i] : v));
     }
     return 1;
 }

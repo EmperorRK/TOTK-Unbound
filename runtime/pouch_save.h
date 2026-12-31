@@ -20,8 +20,11 @@ int pouch_save_fit(const uint8_t *in, size_t n, int file, const int places[3], u
 // 0 when it cannot be read.
 int pouch_save_used(const uint8_t *in, size_t n, int used[3]);
 
-// Adds to the open places of the inventory in use, within 0..most[]. 0 when progress.sav cannot be read.
-int pouch_save_open(uint8_t *save, size_t n, const int add[3], const int most[3]);
+// Has every pouch this many places? 0 also when it cannot be read.
+int pouch_save_is(const uint8_t *in, size_t n, int file, int places);
+
+// Adds to the open places of the inventory in use, within least[]..most[]. 0 when progress.sav cannot be read.
+int pouch_save_open(uint8_t *save, size_t n, const int add[3], const int least[3], const int most[3]);
 
 #ifdef __cplusplus
 }
