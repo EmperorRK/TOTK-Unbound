@@ -19,6 +19,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "mods_list.h"
+#include "loadwin.h"
 #include "platform/platform.h"
 #include "texpacks.h"
 
@@ -156,8 +157,20 @@ static void read_mod(ModInfo *m, const char *path) {
     mods_read_parts(m, path);
 }
 
+// A mod may be a link to a folder or an archive somewhere else, on another drive for example: it counts as what it leads to.
+static int followed(const char *in, const char *name, int kind, uint64_t *size) {
+    char path[4300];
+    if (kind != PLAT_FS_LINK || snprintf(path, sizeof path, "%s/%s", in, name) >= (int)sizeof path) return kind;
+    if (plat_dir_exists(path)) return PLAT_FS_DIR;
+    int64_t bytes = plat_file_size(path);
+    if (bytes < 0) return kind;   // it leads nowhere
+    *size = (uint64_t)bytes;
+    return PLAT_FS_FILE;
+}
+
 static int read_entry(const char *name, int kind, uint64_t size, void *ctx) {
     (void)ctx;
+    kind = followed(folder, name, kind, &size);
     int archive = kind == PLAT_FS_FILE && mods_ends(name, ".tkcl");
     int packed = kind == PLAT_FS_FILE && (mods_ends(name, ".zip") || mods_ends(name, ".7z") || mods_ends(name, ".rar"));
     char path[2100];
@@ -232,9 +245,8 @@ static int by_place(const void *a, const void *b) {
     return x->start_place != y->start_place ? (x->start_place < y->start_place ? -1 : 1) : strcmp(x->name, y->name);
 }
 
-void mods_scan(void) {
-    if (read_already) return;
-    read_already = 1;
+static void scan_folder(void) {
+    lw_op(LW_MODS, "Reading mod folders");
     if (!find_folder(folder, sizeof folder)) return;
     if (!plat_dir_exists(folder)) {
         rt_log("mods: no folder %s", folder);
@@ -251,7 +263,9 @@ void mods_scan(void) {
         ModInfo *m = &mod_list.at[i];
         m->start_place = i, m->start_enabled = m->enabled, m->start_no_code = m->no_code;
     }
+    lw_op(LW_MODS, "Checking archive and folder conflicts");
     mods_merge_resolve();
+    lw_op(LW_MODS, "Inspecting patches and texture packs");
     mods_patches_find();
     int zgw = ZGW_NO_ROW;
     for (ModInfo *m = mod_list.at; m < mod_list.at + mod_list.n; m++) {
@@ -264,6 +278,14 @@ void mods_scan(void) {
     }
     rt_log("mods: %d folders in %s", mod_list.n, folder);
     zgw_at_start = zgw;
+}
+
+void mods_scan(void) {
+    if (read_already) return;
+    read_already = 1;
+    lw_begin(LW_MODS);
+    scan_folder();
+    lw_end(LW_MODS);
 }
 
 void mods_rescan(void) {
@@ -290,7 +312,7 @@ typedef struct { const char *in; void (*cb)(const char *name, const char *romfs,
 static int peek_entry(const char *name, int kind, uint64_t size, void *ctx) {
     const Peek *peek = ctx;
     char path[2100], romfs[2048];
-    (void)size;
+    kind = followed(peek->in, name, kind, &size);
     if (kind == PLAT_FS_DIR && !texpacks_staging(name) && !mods_listed(cfg_get("TOTK_MODS_DISABLED"), name) &&
         snprintf(path, sizeof path, "%s/%s", peek->in, name) < (int)sizeof path && mods_find_romfs(path, romfs, sizeof romfs))
         peek->cb(name, romfs, peek->ctx);

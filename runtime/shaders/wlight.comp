@@ -1,4 +1,5 @@
 #version 450
+#include "character.glsl"
 // Placed lights (vk_wlight.c): the lamps and spotlights the player sets down in the world. Each pixel of the lit scene
 // colour gets their light added, shaded with the surface the G-buffer describes, and a light may show as a small
 // glowing orb where nothing stands in front of it.
@@ -8,7 +9,7 @@
 // - albedo.a & 248 is a five-bit amount, albedo.a & 2 says which: with it the amount is subsurface, without it
 //   metallic. The game sets the subsurface flag sparingly: on the ZGW player model the lashes carry it and the skin
 //   does not, so skin shades as a painted surface below;
-// - normal.a & 252 is the smoothness. On a character (object class green 125 or 253) with neither amount the channel
+// - normal.a & 252 is the smoothness. On a character (character.glsl) with neither amount the channel
 //   carries painted strokes, not a material: such a surface is taken as rough 0.78 (skin, cloth, hair). Full
 //   smoothness (252) is kept as it is: eyes and nails sit there and no stroke reaches it;
 // - skin is found by colour among those plain character pixels (cel_off.frag main, "Skin"): the light wraps past the
@@ -148,8 +149,8 @@ void main() {
         int nz = int(gn.z * 255.0 + 0.5), nw = int(gn.w * 255.0 + 0.5), aw = int(ga.a * 255.0 + 0.5);
         vec3 N = gbuf_normal(gn, nz), V = normalize(-P);
         vec3 albedo = clamp(ga.rgb, vec3(0.0), vec3(1.0));
-        int cls = u.cfg.z > 0.5 ? int(texelFetch(u_class, px, 0).g * 255.0 + 0.5) : 0;
-        bool chr = cls == 125 || cls == 253;
+        ivec3 cls = u.cfg.z > 0.5 ? ivec3(texelFetch(u_class, px, 0).rgb * 255.0 + 0.5) : ivec3(0);
+        bool chr = is_character(cls);
         float amount = float(aw & 248) * (1.0 / 248.0);
         bool is_sss = (aw & 2) != 0;
         float sss = is_sss ? amount : 0.0, metallic = is_sss ? 0.0 : amount;

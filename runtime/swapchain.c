@@ -38,9 +38,10 @@ static Settings settings_now(void) {
 
 void screen_settings_changed(void) {
     const Settings now = settings_now();
-    if (now.fullscreen != built.fullscreen && monitor == REFUSED) monitor = FREE;
+    const int mode_changed = strcmp(now.mode, built.mode);
+    if ((now.fullscreen != built.fullscreen || mode_changed) && monitor == REFUSED) monitor = FREE;
     const int depth = !screen.hdr && strcmp(now.depth, built.depth);   // the depth setting is about SDR
-    if (depth || strcmp(now.mode, built.mode) || now.fullscreen != built.fullscreen || now.pair != built.pair) screen_stale();
+    if (depth || mode_changed || now.fullscreen != built.fullscreen || now.pair != built.pair) screen_stale();
 }
 
 // ---- present mode
@@ -170,11 +171,11 @@ static int build(void) {
     focus_seen = gfx_window_focus_messages();
 
     const VkSwapchainLatencyCreateInfoNV latency = {.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV, .latencyModeEnable = VK_TRUE};
-    const void *const plain = c->has_nv_reflex ? &latency : NULL;
+    void *const plain = c->has_nv_reflex ? (void *)&latency : NULL;
     uint64_t room[16];                     // of the window system's structures
-    const void *exclusive = plain;         // the same as plain: not wanted, or not possible
+    void *policy = plain;
     if (s.fullscreen == GFX_FS_EXCLUSIVE && gfx_window_focused() && monitor != REFUSED)
-        exclusive = wsys_swapchain_pnext(room, sizeof room, size, (void *)plain);
+        policy = wsys_swapchain_pnext(1, room, sizeof room, size, plain);
 
     VkSwapchainCreateInfoKHR want = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = surface, .minImageCount = images,
@@ -185,15 +186,20 @@ static int build(void) {
     vk_queue_lock();
     vkDeviceWaitIdle(c->device);
     if (monitor == HELD) wsys_fs_exclusive(c->device, screen.sc, 0), monitor = FREE;
-    VkResult r = make(&want, exclusive);
-    if (exclusive != plain) {
+    VkResult r = VK_SUCCESS;
+    if (policy != plain) {
+        r = make(&want, policy);
         if (r == VK_SUCCESS && wsys_fs_exclusive(c->device, screen.sc, 1)) monitor = HELD;
         else {
             if (r != VK_SUCCESS) rt_log("gfx: no swapchain for exclusive fullscreen (%d), the window stays borderless", (int)r);
             drop();                        // before the next create: one surface has one swapchain in use
             monitor = REFUSED;
-            r = make(&want, plain);
         }
+    }
+    if (monitor != HELD) {
+        // The driver may otherwise promote a monitor-sized window to exclusive on its own.
+        policy = s.fullscreen == GFX_FS_WINDOWED ? plain : wsys_swapchain_pnext(0, room, sizeof room, size, plain);
+        r = make(&want, policy);
     }
     if (r != VK_SUCCESS) rt_log("gfx: vkCreateSwapchainKHR failed (%d)", (int)r);
     screen.format = format.format, screen.size = size, screen.hdr = kind == HDR;

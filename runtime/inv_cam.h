@@ -29,6 +29,7 @@ int inv_armor_action(void);         // the next press for the screen, ARMOR_ACT_
 void inv_armor_back(int wanted);    // the screen has something open that B closes; else B closes the inventory
 int inv_armor_query(char out[64]);  // the words typed to search; 1 while the keyboard types
 void inv_armor_query_clear(void);
+void inv_armor_tab_want(int tab);   // 0..8 (Armor..System): step L/R to that inventory tab
 void inv_item_search_begin(void);   // click the item tab's search field
 void inv_item_search_end(void);     // keep the search text but return the keyboard to item controls
 int inv_armor_click(float *x, float *y);   // a left click since the last call, in parts of the window

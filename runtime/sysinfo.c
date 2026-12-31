@@ -10,6 +10,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "platform/platform.h"
+#include "redact.h"
 #include "sysinfo.h"
 #include "vk.h"
 
@@ -67,6 +68,7 @@ static void gpu_lines(Text *t) {
 }
 
 static void setting_line(const char *key, const char *value, int from_env, void *text) {
+    if (redact_private_setting(key)) value = "<private>";
     if (from_env) line(text, "  TOTK_%s=%s (environment)\n", key, value);
     else line(text, "  %s = %s\n", key, value);
 }

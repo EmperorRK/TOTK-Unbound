@@ -71,6 +71,8 @@ void screen_settings_changed(void) { screens_told++; }
 void low_latency_follow(void) { followed++; }
 void coop_view_shown(int w, int h, int cx, int cy, int cw, int ch, const int to[4], int sw, int sh) { (void)w, (void)h, (void)cx, (void)cy, (void)cw, (void)ch, (void)to, (void)sw, (void)sh; }
 void gfx_vsync_start(void) {}
+void lw_op(int s, const char *detail) { (void)s, (void)detail; }
+void lw_first_frame(void) {}
 VkProfSpan vk_prof_present_begin(VkCommandBuffer cb, int s, VkProfScope p) { (void)cb, (void)s, (void)p; VkProfSpan v; memset(&v, 0, sizeof v); return v; }
 void vk_prof_present_end(VkCommandBuffer cb, const VkProfSpan *s) { (void)cb, (void)s; }
 void vk_prof_present_slot_begin(VkCommandBuffer cb, int s) { (void)cb, (void)s; }
@@ -292,6 +294,8 @@ static int menu_on, inventory_on, layouts, wish_shot, wish_report, clean, full_s
 static const char *hook;
 int menu_overlay_frame(uint64_t f, const MenuTarget *t, const char **shot) { (void)f; layouts++, seen_scaler = t->scaler, *shot = hook; return menu_on; }
 void menu_overlay_draw(VkCommandBuffer cb) { (void)cb; drew(MENU | (inventory_on ? INVENTORY : 0)); }
+int menu_overlay_has_inventory(void) { return inventory_on; }
+void menu_overlay_inventory_draw(VkCommandBuffer cb) { (void)cb; drew(INVENTORY); }
 int menu_overlay_photo(void) { return inventory_on; }
 void menu_overlay_photo_draw(VkCommandBuffer cb) { (void)cb; drew(INVENTORY); }
 int screenshot_pending(char *p, size_t n) { if (!wish_shot) return 0; wish_shot = 0; snprintf(p, n, "shot.png"); return 1; }

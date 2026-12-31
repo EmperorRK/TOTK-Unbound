@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from installer.companion import instance  # noqa: E402
 from installer.core import pickers, window  # noqa: E402
-from installer.core import fontparts  # noqa: E402
+from installer.core import fontparts, gameparts  # noqa: E402
 from installer.core.engine import Failed, Part  # noqa: E402
 
 
@@ -93,6 +93,89 @@ class WindowTest(unittest.TestCase):
         window.recent.save(game, {'base': str(base), 'keys': str(self.tmp / 'gone.keys')})
         setup = window.Setup(self.tmp / 'other')
         self.assertEqual((setup.dest, setup.places, setup.language), (str(game), [str(base)], 'nl'))
+
+    def game(self, name='game', data=True, code=True):
+        """A folder with a game in it. Whether its data is there is told by a small file, not by gigabytes."""
+        game = self.tmp / name
+        (game / 'exefs').mkdir(parents=True)
+        (game / 'totk-install.json').write_text(json.dumps({'version': '1.2.1', 'lang': 'nl', 'inputs': {'base': {'name': 'b'}}}))
+        for file in gameparts.Code.outputs if code else ():
+            (game / file).write_text('')
+        if data:
+            (game / 'data-is-there').write_text('')
+        there = mock.patch.object(gameparts, 'data_there',
+                                  lambda folder, version: version == '1.2.1' and (Path(folder) / 'data-is-there').is_file())
+        there.start()
+        self.addCleanup(there.stop)
+        return game
+
+    def only(self, **files):
+        """Only these files are among the chosen ones."""
+        self.answer.update({'base': None, 'update': None, 'keys': 'k', 'version': '1.2.1', 'updates': {}, **files})
+        self.answer['problems'] = [{'file': None, 'reason': k + '_missing', 'detail': ''}
+                                   for k in ('base', 'update') if not self.answer[k]]
+
+    def test_a_game_that_is_there_is_updated_without_files(self):
+        self.app.setup = window.Setup(self.tmp / 'new')
+        self.app.setup.dest = str(self.tmp / 'none')
+        self.app.setup.settle()
+        self.assertEqual((self.call()['page'], self.call()['home']), ('start', None))
+        self.assertTrue(self.call('/path', {'what': 'game', 'path': str(self.tmp)})['no_game'])
+        self.assertEqual(self.call()['page'], 'start')
+        self.call('/path', {'what': 'game', 'path': str(self.game())})
+        view = self.until('files')
+        self.assertEqual((view['updating'], view['version'], view['language']), (True, '1.2.1', 'nl'))
+        # The next start finds it by itself, and a folder without a game needs the files again
+        again = window.Setup(self.tmp / 'new')
+        self.assertEqual((again.page, again.found['version']), ('files', '1.2.1'))
+        again.choose(dest=self.tmp / 'nothing')
+        self.assertEqual((again.page, again.found, again.view()['needs']), ('start', None, ('base', 'update', 'keys')))
+        self.call('/do', {'what': 'start'})
+        self.assertEqual(self.call('/do', {'what': 'files'})['page'], 'files')
+        self.call('/do', {'what': 'install'})
+        self.until('done')
+
+    def test_only_what_the_game_folder_lacks_is_asked_for(self):
+        self.app.setup.choose(dest=self.game(code=False))
+        self.assertEqual((self.call()['page'], self.call()['needs']), ('start', ['update', 'keys']))
+        self.only(update='u')
+        self.look()
+        self.assertEqual(self.until('files')['updating'], False)
+        self.assertEqual(self.app.setup.found['inputs'], {'base': {'name': 'b'}})
+        self.app.setup.choose(dest=self.tmp / 'elsewhere')          # there the base game is missing after all
+        self.assertEqual(self.call()['page'], 'start')
+        self.look()
+        self.assertEqual(self.until('bad')['problem']['reason'], 'base_missing')
+        self.app.setup.choose(dest=self.game('second', data=False))
+        self.assertEqual(self.call()['needs'], ['base', 'update', 'keys'])
+        self.look()
+        self.assertEqual(self.until('bad')['problem']['reason'], 'base_missing')
+        self.app.setup.choose(dest=self.game('third'))              # after a failed look a whole game is still enough
+        self.assertEqual((self.call()['page'], self.call()['updating']), ('files', True))
+
+    def test_damage_shows_at_work_and_asks_for_that(self):
+        for part, needs, page in (('code-files', ['update', 'keys'], 'files'), ('data', ['base', 'update', 'keys'], 'bad')):
+            self.app.setup.found = None
+            self.app.setup.choose(dest=self.game(part))
+            with mock.patch.object(Pretend, 'make', side_effect=Failed('files_needed', part)):
+                self.call('/do', {'what': 'install'})
+                self.assertEqual(self.until('bad')['needs'], needs)
+            self.only(update='u')
+            self.app.setup.look([str(self.tmp)])
+            self.assertEqual(self.call()['page'], page)
+
+    def test_fonts_of_a_game_that_is_there_need_the_keys(self):
+        self.app.setup.choose(dest=self.game())
+        firmware = self.tmp / 'Firmware'
+        firmware.mkdir()
+        (firmware / '0b.nca').write_bytes(b'x')
+        self.call('/do', {'what': 'choose', 'language': 'ko'})
+        self.call('/path', {'what': 'firmware', 'path': str(firmware)})
+        self.assertEqual(self.call()['fonts'], 'keys')
+        self.only()
+        self.app.setup.look([str(self.tmp)])
+        self.assertEqual((self.call()['fonts'], self.call()['updating']), ('firmware', True))
+        self.assertEqual(self.app.setup.found['keys'], 'k')
 
     def test_the_companion_finds_the_last_game(self):
         self.answer['keys'] = str(self.tmp / 'prod.keys')
@@ -186,6 +269,31 @@ class WindowTest(unittest.TestCase):
         self.rebuild(start=False)
         self.until('left')
         self.assertEqual(self.played, [])
+
+    def test_rebuild_stall(self):
+        setup = window.Rebuild(self.tmp / 'state', self.tmp)
+        setup.page, setup.engine = 'work', mock.Mock()
+        event = dict(name='mods', state='working', now=3, all=10, unit='files')
+        with mock.patch.object(window.time, 'monotonic', return_value=100) as clock:
+            setup.started = 100
+            setup._event(event)
+            clock.return_value = 129
+            setup.tick()
+            self.assertFalse(setup.view()['stalled'])
+            setup._event(event)
+            setup._event(dict(event, name='shaders'))
+            clock.return_value = 130
+            setup.tick()
+            setup.tick()
+            self.assertEqual(setup.view()['elapsed'], 30)
+            self.assertEqual(setup.view()['stalled'], ['mods'])
+            setup.engine.log.assert_called_once_with('startup stall in mods (3/10 files), no progress for 30 s')
+            setup._event(dict(event, now=4))
+            self.assertFalse(setup.view()['stalled'])
+            setup._event(dict(event, state='done'))
+            clock.return_value = 165
+            setup.tick()
+            self.assertEqual(setup.view()['stalled'], ['shaders'])
 
     def test_rebuild_with_trouble(self):
         self.part.problem = 'compile'
@@ -285,6 +393,41 @@ class WindowTest(unittest.TestCase):
         for asked, got in {'de-AT': 'de', 'pt-PT': 'pt-BR', 'zh-TW': 'zh-Hans', 'zh-Hans': 'zh-Hans', 'xx': 'en', '../en': 'en', '': 'en'}.items():
             self.assertEqual(window.words(asked)['lang'], got, asked)
         self.assertEqual(window.words('xx', 'nl-NL')['lang'], 'nl')
+
+    def test_the_window_speaks_the_systems_language_or_the_chosen_one(self):
+        lang = lambda: self.call('/text?lang=zh-CN')['lang']        # a Chinese browser
+        with mock.patch.object(window, 'system_locale', lambda: 'en-US'):
+            self.assertEqual(lang(), 'en')
+            game = self.app.setup.language
+            self.part.gate = threading.Event()
+            self.look()
+            self.until('files')
+            self.call('/do', {'what': 'install'})
+            self.until('work')
+            self.call('/do', {'what': 'read', 'language': 'nl'})        # also while it works
+            self.assertEqual(lang(), 'nl')
+            self.call('/do', {'what': 'read', 'language': '../en'})
+            self.assertEqual((lang(), self.app.setup.language), ('nl', game))
+            self.part.gate.set()
+            self.until('done')
+            self.assertEqual(window.Setup(self.tmp / 'state').reading, 'nl')
+            window.Setup(self.tmp / 'setup-window').read_in('fr')
+            self.assertEqual(window.Rebuild(self.tmp / 'rebuild-window', self.tmp / 'game').reading, 'fr')
+        with mock.patch.object(window, 'system_locale', lambda: ''):
+            self.app.setup.reading = None
+            self.assertEqual(lang(), 'zh-Hans')
+        self.assertEqual(self.call('/text')['readable']['de'], 'Deutsch')
+
+    def test_the_display_language_counts_and_not_the_region(self):
+        for (shown, region), locale, game in ((('en-US', 'zh-CN'), 'en-US', 'en-US'), (('en-US', 'en-GB'), 'en-GB', 'en-GB'),
+                                              (('zh-CN', 'zh-TW'), 'zh-CN', 'zh-Hans'), (('nl-NL', 'en-US'), 'nl-NL', 'nl'),
+                                              (('', 'de-DE'), 'de-DE', 'de')):
+            with mock.patch.object(window, '_windows_languages', lambda: (shown, region)), mock.patch.object(sys, 'platform', 'win32'):
+                self.assertEqual((window.system_locale(), window.default_language()), (locale, game))
+        with mock.patch.object(sys, 'platform', 'linux'), mock.patch.dict(os.environ, {'LC_ALL': 'C.UTF-8'}):
+            self.assertEqual(window.system_locale(), '')
+        if sys.platform == 'win32':
+            self.assertRegex(window.system_locale(), r'^[a-z]{2,3}(-\w+)*$')
 
 
 if __name__ == '__main__':

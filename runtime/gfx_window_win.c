@@ -291,7 +291,7 @@ static int open_window(void) {
         come_forward();
         FlashWindowEx(&(FLASHWINFO){.cbSize = sizeof(FLASHWINFO), .hwnd = made, .dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG});
     }
-    lw_game_window();   // the loading window may go
+    lw_game_window();   // keep the panel above the empty window
     tell_rate(1);
     keep_awake(1);
     return 1;
@@ -347,14 +347,20 @@ VkSurfaceKHR wsys_surface(VkInstance inst) {
     return VK_NULL_HANDLE;
 }
 
-void *wsys_swapchain_pnext(void *buf, size_t cap, VkExtent2D ext, void *next) {
+void *wsys_swapchain_pnext(int exclusive, void *buf, size_t cap, VkExtent2D ext, void *next) {
     typedef struct { VkSurfaceFullScreenExclusiveInfoEXT mode; VkSurfaceFullScreenExclusiveWin32InfoEXT where; } Chain;
     const VkCtx *c = vk_ctx();
+    if (!c || !c->has_fs_exclusive || cap < sizeof(Chain)) return next;
+    Chain *chain = buf;
+    if (!exclusive) {
+        chain->mode = (VkSurfaceFullScreenExclusiveInfoEXT){
+            VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, next, VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT};
+        return chain;
+    }
     HMONITOR m = own_monitor();
     RECT r;
-    if (!c || !c->has_fs_exclusive || cap < sizeof(Chain) || !is_full() || win.behind || !monitor_rect(m, &r)) return next;
+    if (!is_full() || win.behind || !monitor_rect(m, &r)) return next;
     if (ext.width != (uint32_t)(r.right - r.left) || ext.height != (uint32_t)(r.bottom - r.top)) return next;
-    Chain *chain = buf;
     *chain = (Chain){
         {VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, &chain->where, VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT},
         {VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT, next, m}};

@@ -10,6 +10,22 @@ const int rt_game_version = 121;
 static uint64_t clock_ns = 1000000000ull;
 static uint64_t cur_doll;
 static int cur_armor_rows = 1;
+static int locked, favorites;
+static unsigned version;
+void plat_mutex_lock(PlatMutex *m) { (void)m; if (locked++) abort(); }
+void plat_mutex_unlock(PlatMutex *m) { (void)m; if (--locked) abort(); }
+unsigned cfg_set_version(void) { return version; }
+int cfg_bool(const char *key) { (void)key; return favorites; }
+const char *cfg_value(const char *key) { (void)key; return favorites ? "001" : ""; }
+int zgw_inventory_favorites_active(void) { return favorites; }
+int zgw_pose_catalog_count(void) { return 1; }
+const char *zgw_pose_catalog_id(int i) { return i == 0 ? "001" : ""; }
+int zgw_pose_ordered(int inventory, int favorites_only, uint8_t out[ZGW_POSES_MAX]) {
+    (void)inventory;
+    (void)favorites_only;
+    out[0] = 0;
+    return 1;
+}
 
 // Fake low address (< 4 GiB) that simulates where host statics (`named`, `names`) sit in a non-PIE Linux build.
 enum { LOW_NAMED = 0x401000ull };
@@ -171,6 +187,20 @@ int main(void) {
     cur_armor_rows = 0;
     inv_pose_frame(&cpu);
     CHECK(play_calls == 5 && !strcmp(last_played, STANCE) && on.pose == 0);
+
+    // With both exclusions active, reset selects the first available favorite.
+    cur_armor_rows = favorites = 1;
+    version++;
+    inv_pose_frame(&cpu);
+    inv_pose_choose(0);
+    inv_pose_frame(&cpu);
+    CHECK(inv_pose_count() == 1 && inv_pose_now() == 1);
+    CHECK(!strcmp(last_played, "ZGW_Selfie_SP_001"));
+    favorites = 0;
+    version++;
+    inv_pose_frame(&cpu);
+    CHECK(inv_pose_count() == 2 && inv_pose_now() == 0);
+    CHECK(!locked);
 
     printf("inv_pose_test: %d/%d passed\n", checks - failures, checks);
     return failures != 0;

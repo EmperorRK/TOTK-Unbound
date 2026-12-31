@@ -89,8 +89,97 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **High-FPS camera follow on 1.2.1 and 1.4.3:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).
-- **Ragdoll spike crash guard on 1.2.1 and 1.4.3:** moved the null-body guard for multi-part ragdoll updates out of the 1.4.3 co-op set into its own patch set covering both game versions (`TOTK_BODY_PARTS_GUARD`, on by default).
+- **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
+  (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
+- **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
+  settings and connection details. Older report ZIPs may still contain them.
+- **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more
+  room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
+- Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
+  asks only for what the game folder really lacks. A first install checks everything as before.
+- **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
+  (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
+- Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
+- **Armor look:** Link can show other armor than he wears, piece by piece and with its own dye, and keeps the defense, effects and set bonus of what he wears (*F1 › Game › Gear › Armor look*, `armor_look`, off by default).
+- **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
+- Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
+  attachment as it was, without a second copy.
+- **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
+  from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
+- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+  players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
+  one, for as long as it shakes (#551).
+- The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
+- Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
+  another one (#556). A list at the top of the window changes it at any time, separately from the game language.
+- **People notice the Princess' New Clothes:** with ZGW, villagers, travellers and other people can react to this set as if
+  Link wore nothing, in the world and in conversations. The set keeps its defense and its bonus. Off by default
+  (*F1 › Mods*, under ZGW), on 1.2.1 and 1.4.3. Suggested by shadowstar765.
+- **Linked mods:** a mod in the `mods` folder that is a link to a folder or file elsewhere, on another drive for example, now loads
+  whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
+- **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
+  *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
+  build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
+  you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
+  grayson_07962.
+- The new inventory shows the Flamebreaker armor without stars with its set again, in Whole outfits and in Find, with its
+  defense and flame guard. A piece whose data stands under another name is now read from there (#549).
+- In online co-op, changing your outfit or its dye no longer changes what the other players wear on your screen, and
+  ZGW's colors no longer mix between you (#553).
+- Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
+  controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
+- **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
+  **A** takes off the piece Link wears. Both suggested by xthik806.
+
+## 2.0.1 — 2026-12-29
+
+In short: Recovers 2.0.0 saves, adds gameplay clips, startup progress, item search, encrypted co-op room codes, full 12-language menu translations, and fixes.
+
+Highlights:
+
+- **2.0.0 saves kept beside the game & recovered:** fresh installs use `<install>/profile` again, and Setup automatically recovers misplaced 2.0.0 saves before rebuilding.
+- **20-second gameplay clips:** turn on *Gameplay clips* (*F1 › Camera › Photos*) to hold the screenshot button for a 20-second clip with audio.
+- **Live startup progress & stall reports:** clear startup milestones (*Loading game files*, *Merging mods*, *Preparing shaders*), a Linux SDL3 loading panel, and 30 s stall detection with *Open log* and *Save stall report*.
+- **Inventory+ upgrades:** Ctrl+F item search, Materials right-stick fast scroll, fused base weapon damage, full multi-part armor variants, upgraded outfit cards, prompt/layout-aware button hints with clickable tabs, and custom mod icon decoding.
+- **Online co-op (beta, 1.4.3):** encrypted traffic, native room codes (with a self-hostable broker), and isolated Companion mod-list syncing.
+- **Full 12-language menu translations:** every 2.0.0 and 2.0.1 menu setting is now translated across all 12 built-in languages.
+- **Gameplay, display & Setup fixes:** high-FPS follow camera and ragdoll crash guard on 1.2.1 & 1.4.3, Windows borderless/exclusive fullscreen independent of VSync, Windows 10 pre-2004 SSE4.2 detection, mod-replaced built-in patch conflicts, Companion benchmarks, Setup CPU thread picker, ZGW's Zora Royal Sash waterfall climb patch (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
+
+- **Saves & 2.0.0 profile recovery:** fresh 2.0.0 installs could write saves into a temporary AppImage mount on Linux or inside `build-kit` on Windows. Setup now creates `<install>/profile`, passes `--profile`, and recovers any surviving 2.0.0 saves automatically before rebuilding (keeping originals under `profile-recovery-*` on Windows). The game also defaults to `<install>/profile` when both game data folders sit beside `totk.exe`.
+- **20-second gameplay clips:** opt-in *Gameplay clips* toggle under *F1 › Camera › Photos* (`screenshot_clips`, off by default). Tapping the screenshot key/button takes a normal screenshot on release; holding it for half a second saves the last 20 seconds with audio to `clips/clip-YYYYMMDD-HHMMSS.avi`, independent of Ctrl+F8 problem reports.
+- **Online co-op (beta, 1.4.3):** co-op sessions now use encrypted transport and support native room codes with direct connections and an optional self-hostable broker/relay (no public broker is deployed yet; configure a broker address to use online room codes). TotK Companion can also compare mod lists and sync approved mods into an isolated co-op profile without touching your single-player profile.
+- **Inventory+ additions & fixes:**
+  - **Item search:** press **Ctrl+F** or click **Find** on the seven item tabs to filter by name while keeping actions locked to the real game slot.
+  - **Materials fast scroll:** tilt the right stick up or down in the new Materials tab to scroll quickly while keeping horizontal rotation and ZL/ZR category jumps.
+  - **Weapon & equipment rows:** fused weapons now display the base weapon's name and base damage below the attached material, and large attack/defense/durability values no longer overlap.
+  - **Whole Outfits & outfit cards:** multi-part armor sets with alternate pieces for the same slot (such as Gerudo Royal and Lobster) show every variant side by side; two-piece mixes sit beside their matching set; saved outfits sharing a series' name keep their own slot; and outfit cards now match upgraded armor ranks and restore dyes and body colors.
+  - **Custom mod icons, 3D previews & recordings:** expanded the BNTX icon decoder to cover BC1, BC2, BC4, RGBA8/BGRA8, all BC7 modes, all 14 ASTC block sizes, non-square icons, and icons up to 2048 px, with a live game-grid capture fallback; fixed Autobuild showing a red dummy 3D model and oversized Zonai device previews (Portable Pot, Spring); drew L/R prompts as shoulder bumpers; hid the inventory effect list on tabs without Link and over recipe cards (with a generic star fallback for unmapped effects); and included the Inventory+ overlay in Ctrl+F8 problem recordings.
+  - **Button prompts & clickable tabs:** Inventory+ button hints now follow *Button prompts*, *Gamepad layout*, and live keybind remaps across Switch, Xbox, PlayStation, and PC; top tab icons and L/R shoulder prompts are now clickable on both 1.2.1 and 1.4.3.
+- **Startup progress, Linux loading panel & stall diagnostics:** startup now shows live milestones (*Loading game files*, *Checking installed mods*, *Merging mods (X/Y)*, *Preparing shaders*, *Starting game*) through first-frame handoff, adds a native SDL3 loading panel on Linux, detects 30 s stalls with *Open log* and privacy-safe *Save stall report*, and shows elapsed/stall status during Setup rebuilds.
+- **Full 12-language menu translations:** translated all 3,740 missing 2.0.0 and 2.0.1 menu strings across Russian, Brazilian Portuguese, German, French, Spanish, Italian, Dutch, Japanese, Korean, Simplified Chinese, Traditional Chinese, and Vietnamese.
+- **Companion benchmarks & Compendium:** TotK Companion can now discover, compare, privacy-preview, and export community benchmark runs, and labels Lookout Landing plaza runs. Retrying **Open vanilla map** in Compendium after moving or renaming RomFS now keeps the selected RomFS folder instead of asking again.
+- **Gameplay & mod fixes (1.2.1 & 1.4.3):**
+  - **High-FPS follow camera:** fixed the follow camera swinging behind Link at reduced strength when running sideways above 30 fps (`TOTK_HIGHFPS_FIX`).
+  - **Ragdoll spike crash guard:** moved the null-body guard for multi-part ragdoll updates into its own standalone patch set covering both 1.2.1 and 1.4.3 (`TOTK_BODY_PARTS_GUARD`, on by default).
+  - **ZGW Zora Royal Sash climbs waterfalls:** opt-in built-in patch (`zgw-zora-waterfall`, off by default) under ZGW in *F1 › Mods* that adds `ClimbWaterfall` to all five upgrade levels; startup-only built-in patches now show a restart-needed indicator.
+  - **Mod-replaced built-in patch sets:** built-in patch sets replaced by an ExeFS mod now stay off even when runtime code later switches them, fixing the Armor Sets mod conflict with ZGW's auto-hood patch.
+- **Windows display & Setup fixes:**
+  - **Borderless vs. exclusive fullscreen:** keeps borderless and exclusive fullscreen independent of VSync on Windows by explicitly requesting `DISALLOWED` for borderless/fallback and retrying exclusive fullscreen after present-mode changes.
+  - **Windows 10 SSE4.2 / AVX2 detection:** Setup now falls back to `CPUID` and `GetEnabledXStateFeatures()` on Windows 10 builds earlier than 2004 (build 19041) instead of falsely reporting a missing SSE4.2 CPU.
+  - **Setup CPU headroom:** Setup now leaves 1–2 logical CPU threads free while building so the PC stays responsive, and adds a CPU thread count picker (with estimated build times) remembered for future mod and update rebuilds.
+- **Linux fixes:** fixed native Linux (`-no-pie`) inventory poses getting stuck after the first pose until reopening the menu; passed discovered RomFS roots to the mod merger for nested/case-sensitive mod folders on Linux; and avoided copying suspect overlapping render targets after a replay split on AMD RADV.
+- **Known issues:** the Linux RADV inventory hang fix and the CachyOS mod-boot black-screen fix passed automated tests but still await confirmation on the reporters' hardware. No public co-op room-code broker is hosted yet.
+
+<details>
+<summary>Technical detail</summary>
+
+- Merged PRs `#511`–`#533`, `#535`–`#542`, `#544`, `#546`, and `#547` on top of `v2.0.0`, plus 12-language menu translations, repository URL updates to `EmperorRK/TOTK-Unbound` (`#512`), menu screenshot cleanup (`#511`), and README community benchmark reports 10–13.
+- Patch sets added: `bodyparts` (`TOTK_BODY_PARTS_GUARD`, 1.2.1 `main+0x191d5fc`, 1.4.3 `main+0x1f4f2f4`) and `camerafollow` (`TOTK_HIGHFPS_FIX`, 1.2.1 `main+0xae435c`, 1.4.3 `main+0x19069c`).
+
+</details>
 
 ## 2.0.0 — 2026-12-27
 

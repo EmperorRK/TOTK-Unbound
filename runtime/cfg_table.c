@@ -101,6 +101,8 @@ const CfgMeta cfg_rows[] = {
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
     {"ONLINE_TAB", "0", "0|1", RESTART, NULL},   // cfg_online; Setup turns it on once it has made the mod with the other players
     {"COOP_MODE", "off", "off|host|join", RESTART, NULL},   // Online tab: off, host:<port>, or join:<host>:<port>
+    {"COOP_BROKER", "", NULL, RESTART, NULL},   // Optional room-code service, host[:port]
+    {"COOP_ROOM_CODE", "", NULL, RESTART, NULL},   // Requested code for a host, lookup for a guest
     {"COOP_HOST", "127.0.0.1", NULL, RESTART, NULL},   // Online tab: server/host IPv4 or hostname
     {"COOP_PLAYER_LIMIT", "4", "2..8", RESTART, NULL},   // Online tab: a hosting game's room, its own player included
     {"COOP_FAR_AREAS", "3", "0..3", RESTART, NULL},   // Online tab: far friends' areas kept loaded on this PC (0 saves RAM and stutters)
@@ -170,6 +172,7 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
+    {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
@@ -291,6 +294,11 @@ const CfgMeta cfg_rows[] = {
     {"ZGW_POSE_KEY", "none", NULL, LIVE, "input"},
     {"ZGW_POSE_PAD", "none", NULL, LIVE, "input"},
     {"ZGW_POSES", "", NULL, LIVE, "input"},
+    {"ZGW_INVENTORY_POSES", "", NULL, LIVE, "input"},
+    {"ZGW_POSE_ORDER", "", NULL, LIVE, "input"},
+    {"ZGW_INVENTORY_POSE_ORDER", "", NULL, LIVE, "input"},
+    {"INV_POSE_IGNORE_VANILLA", "0", "0|1", LIVE, "input"},
+    {"INV_POSE_IGNORE_NEUTRAL", "0", "0|1", LIVE, "input"},
     {"ZGW_MIMICS", "normal", "normal|fewer|more|off", RESTART, "mods"},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE, "input"},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE, "input"},
@@ -760,8 +768,11 @@ const CfgMeta cfg_rows[] = {
     {"RANDOM_SIZES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_SEED", "1", NULL, RESTART, "cheats"},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
+    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // what Link drops stays up to 63 of a kind, not 21
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
+    {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
+    {"GLUE_IN_ULTRAHAND", "1", "0|1", LIVE, "cheats"},   // drawn after all while Ultrahand is in use
     // Inventory+ (cfg.c INVENTORY): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},
@@ -778,6 +789,8 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_SETS", "0", "0|1", LIVE, "cheats"},
+    {"ARMOR_LOOK", "0", "0|1", LIVE, "cheats"},   // armor_look.c: Link shows another piece than he wears
+    {"ARMOR_DELETE", "0", "0|1", LIVE, "cheats"},   // ui/menu.cpp: the armor list can take a piece out of the inventory
     // ui/outfits_page.cpp: what an outfit's code or card carries beside the pieces, and the name under it
     {"OUTFIT_DYES", "1", "0|1", LIVE, "cheats"},
     {"OUTFIT_COLORS", "1", "0|1", LIVE, "cheats"},
@@ -800,6 +813,7 @@ const CfgMeta cfg_rows[] = {
     {"HUD_HIDE_GEAR", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_ABILITY", "0", "0|1", RESTART, "display"},
     {"QUICK_TRAVEL", "0", "0|1", RESTART, "cheats"},   // quick_travel.c: the fast travel events rom_made.c serves at start
+    {"SKIP_BLOOD_MOON", "0", "0|1", LIVE, "cheats"},   // movie.c: a Blood Moon's movie ends after its first frame
     {"HUD_HIDE_COUNTER", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_PICKUP", "0", "0|1", RESTART, "display"},
     {"HIDE_RUPEE_POPUP", "0", "0|1", LIVE, "display"},   // gfx_present.c patches_follow: the patch sets of these names
@@ -1034,6 +1048,7 @@ const CfgName cfg_names[] = {
     {"PCORE", NULL},
     {"PCSS_K", NULL},
     {"PERF_SLOW_MS", NULL},
+    {"PHYS_RESERVE_MIB", "mods"},   // bounded physical mapping reserve, read only at start
     {"PIPELINE_CACHE", NULL},
     {"PIPE_CACHE_LOCK", NULL},
     {"PIPE_SAVE_QUIET", NULL},
@@ -1095,6 +1110,7 @@ const CfgName cfg_names[] = {
     {"UBO_SNAPSHOT", NULL},
     {"UB_OVERLAY", NULL},
     {"UB_OVERLAY_OUT", NULL},
+    {"USNAP_WORKER", NULL},
     {"VK_NO_FLOAT64", NULL},
     {"VK_NO_HOST_IMPORT", NULL},
     {"VK_RECORDER", NULL},

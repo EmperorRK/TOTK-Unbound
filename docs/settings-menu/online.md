@@ -9,6 +9,8 @@
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | Co-op mode | [`coop_mode`](../settings.md#online-co-op) | choice | off | See the linked settings reference. |
+| Room broker | [`coop_broker`](../settings.md#online-co-op) | row |  | See the linked settings reference. |
+| Room code | [`coop_room_code`](../settings.md#online-co-op) | row |  | See the linked settings reference. |
 | Server address | [`coop_host`](../settings.md#online-co-op) | row | 127.0.0.1 | See the linked settings reference. |
 | Port | [`coop_port`](../settings.md#online-co-op) | row | 5578 | See the linked settings reference. |
 | Player limit | [`coop_player_limit`](../settings.md#online-co-op) | slider | 4 | See the linked settings reference. |

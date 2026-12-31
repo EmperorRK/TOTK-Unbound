@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "armor_sets.h"
+#include "armor_dye.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,11 +40,13 @@ typedef struct {
     int entry;                 // its place in the armour list, -1 not known (the browser's rows)
     int dye;                   // the game's dye number, ARMOR_DYE_NONE undyed
     int fixed;                 // dye is a shared outfit's, shown in place of the copy's own
+    int colors, look[ARMOR_LOOKS];   // shared colors follow the pin until it is equipped or replaced
 } ArmorPick;
 #define ARMOR_DYE_NONE (-1)
 // An EquipmentUser's flags, and the one a costume (a piece that dresses all three slots) sets as it goes on
 #define EU_FLAGS 0x4600
 #define EU_COSTUME (1ull << 21)
+void armor_preview_learn_costume(const char *actor);
 int armor_preview_is_costume(const char *actor);        // it went on as one that dresses all three slots
 int armor_preview_pinned(ArmorPick out[ARMOR_PARTS]);   // the pins, "" none; how many
 // A shared outfit to try on: its pieces become the pins when the inventory's armour tab is next up, whether Link has them

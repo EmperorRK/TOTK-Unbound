@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boot.h"
 #include "cfg.h"
 #include "host.h"
 #include "layout.h"
@@ -47,6 +48,7 @@ void rt_fatal(const char *f, ...) {
 }
 const char *cfg_get(const char *name) { return getenv(name); }
 void cfg_init(void) {}
+const RtConfig *rt_config(void) { static const RtConfig config; return &config; }
 uint64_t res_heap_extra_bytes(void) { return 64 * MB; }
 uint64_t res_grass_heap_extra_bytes(void) { return 2 * MB; }
 uint64_t res_tex_heap_pool_bytes(void) { return 1500 * MB; }
@@ -200,7 +202,7 @@ static void one_call(void) {
         uint64_t size = below(HEAP_PAGES * PG / BLOCK_2M + 1) * BLOCK_2M, address = 0;
         if (!below(8)) size += PG;
         for (int i = 0; i < move_count; i++) if (moves[i].from - g->heap.base < heap_size && moves[i].from + moves[i].n > g->heap.base + size) return;
-        int fine = size % BLOCK_2M == 0 && size + image <= g->pool;
+        int fine = size % BLOCK_2M == 0 && size + image + mapped <= g->pool;
         result("SetHeapSize", mem_set_heap_size(size, &address), fine ? 0 : 0xd401);
         if (!fine) break;
         expect(address == g->heap.base, "address of the heap");
@@ -449,8 +451,10 @@ int main(int argc, char **argv) {
 
     // the pool, held down on 1.2.1 only
     uint64_t whole = g->pool - 8 * MB, most = (image + 0xfff & ~0xfffull) + 3008 * MB + 0x4355c000;
-    int held = rt_game_version == 121 && !heap_known && !getenv("TOTK_APP_POOL") && whole + 8 * MB > most;
-    expect(mem_info(6, &v) && v == (held ? most - 8 * MB : whole) && mem_info(21, &v) && v == (held ? most - 8 * MB : whole), "the pool: %llx", (unsigned long long)v);
+    int held = rt_game_version == 121 && !heap_known && !getenv("TOTK_APP_POOL") && whole > most;
+    uint64_t initial = held ? most : whole;
+    expect(mem_info(6, &v) && v == initial && mem_info(21, &v) && v == initial, "the pool: %llx", (unsigned long long)v);
+    expect(g->pool == initial + 8 * MB, "co-op allowance survives the heap cap");
     const uint64_t info[][2] = {{2, g->alias.base}, {3, g->alias.size}, {4, g->heap.base}, {5, g->heap.size}, {7, image}, {12, low}, {13, g->aslr.size}, {14, g->stack.base}, {15, g->stack.size}, {16, 32 * MB}, {17, 4096 * 24 + 16 * MB}, {22, image}, {28, 0}};
     for (size_t i = 0; i < sizeof info / sizeof *info; i++) expect(mem_info((uint32_t)info[i][0], &v) && v == info[i][1], "GetInfo %d", (int)info[i][0]);
     for (uint32_t i = 0; i < 40; i++) if (!mem_info(i, &v)) expect(i < 2 || i == 8 || i == 9 || i == 10 || i == 11 || (i > 17 && i != 21 && i != 22 && i != 28), "GetInfo %u is missing", i);
@@ -466,6 +470,8 @@ int main(int argc, char **argv) {
         else expect(host_state(p) == (k->attr == 4 ? PLAT_PROT_NONE : PLAT_MEM_RESERVED), "the host's state of a page without access");
         mem_info(7, &v);
         expect(v == image + heap_size + mapped, "the memory in use");
+        uint64_t total;
+        expect(mem_info(6, &total) && total >= v && total <= g->pool, "reported pool covers all memory in use");
     }
     while (move_count--) result("the last UnmapMemory", mem_unmap(moves[move_count].to, moves[move_count].from, moves[move_count].n), 0);
     result("the last UnmapPhysicalMemory", mem_unmap_physical(g->alias.base, ALIAS_PAGES * PG), 0);

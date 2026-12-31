@@ -2,13 +2,16 @@
 #include "coop_relay.h"
 
 #include "coop_areas.h"
+#include "coop_crypto.h"
+#include "coop_discovery.h"
 #include "coop_fast.h"
 #include "coop_net.h"
 #include "coop_outq.h"
 #include "coop_world.h"
 #include <sys/stat.h>
 
-enum { SEATS = 8, IN_ROOM = 65536, LINE_MOST = 8190, SHORT_MOST = 2048, NEWS = 20, PARTINGS = 16, ASKING = 4 };
+enum { SEATS = 8, IN_ROOM = 65536, LINE_MOST = 8190, SHORT_MOST = 2048, NEWS = 20, PARTINGS = 16, ASKING = 4,
+       COOP_WIRE_CAP = COOP_OUTQ_TAKE + ((COOP_OUTQ_TAKE / COOP_CRYPT_CHUNK) + 2) * (COOP_CRYPT_HDR + COOP_CRYPT_TAG) };
 enum { HELLO_S = 5, PARTING_S = 2, SAVE_S = 30, AREAS_S = 2, MAP_KNOWN_S = 10 };
 enum { LINES_A_S = 3000, LINES_AT_ONCE = 30000 };   // what piled up while a connection hung comes at once
 enum { PINGS_A_S = 8, TEXTS_A_S = 4, VOICES_A_S = 65, TEXT_MOST = 130, VOICE_MOST = 203 };
@@ -36,16 +39,20 @@ static const uint8_t kRule[128] = {
     ['!'] = TALK, ['@'] = TALK, ['%'] = TALK,
 };
 
-typedef enum { EMPTY, HELLO, HERE } Stage;
+typedef enum { EMPTY, KX, HELLO, HERE } Stage;
 typedef struct {
-    Stage stage;                  // EMPTY; HELLO: connected, has not said who it is; HERE: let in
+    Stage stage;                  // EMPTY; KX: awaiting ~kx; HELLO: encrypted, awaiting ~proto; HERE: let in
     int id;
     coop_sock sock;
     CoopOutq *out;                // what waits for it
-    CoopFast fast;                // poses and voice go to it by datagrams, while they come through
-    char *wire;                   // taken from out, wire[at..n) not sent yet
+    CoopFast fast;                // poses and voice go to it by encrypted datagrams, while they come through
+    CoopStream crypt;             // ChaCha20-Poly1305 record stream, active after KX
+    uint8_t srv_sk[32], srv_pk[32], cli_pk[32];
+    uint8_t udp_tx[32], udp_rx[32];
+    char *plain;                  // plaintext batch taken from out before sealing into wire
+    char *wire;                   // sealed (or pre-KX cleartext) bytes, wire[at..n) not sent yet
     size_t at, n;
-    char *in;                     // received, not used yet
+    char *in;                     // received plaintext (or pre-KX cleartext), not used yet
     size_t nin;
     int drowned;                  // more waits than a working connection leaves behind
     uint64_t sent, received;
@@ -63,8 +70,10 @@ typedef struct {
 
 static struct {
     RelayOptions o;
-    uint64_t password;
+    int has_password;
+    uint8_t pw_key[32];
     char mods[16];                // what a player must have; "": the next one decides
+    char room_code[24];           // active room code when registered with a broker
     Seat seat[SEATS];
     coop_sock datagrams;          // on the same port; COOP_SOCK_BAD: none
     int ref, moons, rests, backup; // whose clock and weather count (-1: nobody's), Blood Moons/rests, backup host id (-1: none)
@@ -81,18 +90,13 @@ static struct {
 } room = {.ref = -1, .backup = -1, .asked = -1, .datagrams = COOP_SOCK_BAD};
 static coop_mutex room_lock = COOP_MUTEX_INIT;
 static volatile int stopping;
+static CoopHostBroker broker = {.lock = COOP_MUTEX_INIT};
+static int publishing;
 
 #define LOCKED(...) do { coop_mutex_lock(&room_lock); __VA_ARGS__; coop_mutex_unlock(&room_lock); } while (0)
 #define EACH_SEAT(s) for (Seat *s = room.seat; s < room.seat + SEATS; s++)
 #define SAY(...) room.o.hooks.log(__VA_ARGS__)
 
-uint64_t coop_password_hash(const char *password) {
-    if (!password || !*password) return 0;
-    uint64_t h = 0xcbf29ce484222325ull;   // FNV-1a over a fixed salt and the password
-    for (const char *part[] = {"totk-coop-pw:", password}, **p = part; p < part + 2; p++)
-        for (const char *c = *p; *c; c++) h ^= (unsigned char)*c, h *= 0x100000001b3ull;
-    return h ? h : 1;
-}
 void relay_stop(void) { stopping = 1; }
 
 static void news(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -173,6 +177,11 @@ void relay_say(char *b, size_t n) {
 int relay_live(int id) { int is; LOCKED(is = here(id) != NULL); return is; }
 int relay_count(void) { int n; LOCKED(n = here_count()); return n; }
 int relay_players(void) { int n; LOCKED(n = here_count() + room.o.hosted); return n; }
+int relay_room_code(char *out, size_t cap) {
+    int ok = 0;
+    LOCKED(if (room.room_code[0]) { snprintf(out, cap, "%s", room.room_code); ok = 1; });
+    return ok;
+}
 int relay_flow(int id, CoopFlow *out) {
     Seat *s;
     LOCKED(if ((s = here(id))) {
@@ -227,7 +236,7 @@ static void announce_reference(void) {
            put_all(line, (size_t)n, -1, 0));
 }
 static void announce_backup(void) {   // in a player-hosted room, tell guests who opens the next room if this host disappears
-    if (!room.o.hosted) return;
+    if (!room.o.hosted || (room.o.broker && *room.o.broker)) return;
     char line[96];
     int n = 0;
     LOCKED(
@@ -296,11 +305,23 @@ static void leave(Seat *s, const char *why) {   // why: a last line for the play
     int was_here = s->stage == HERE, id = s->id, remaining, ref_was = room.ref;
     unsigned replaced = s->out->replaced;
     size_t waited = coop_outq_waiting(s->out) + s->n - s->at;
+    char enc_why[256];
+    const char *send_why = why;
+    size_t send_len = why ? strlen(why) : 0;
+    if (why && s->crypt.active) {
+        send_len = coop_stream_seal(&s->crypt, why, send_len, enc_why, sizeof enc_why);
+        send_why = send_len ? enc_why : NULL;
+    }
     LOCKED(s->stage = EMPTY, s->caught_up = 0;
+           coop_stream_reset(&s->crypt);
+           coop_wipe(&s->fast, sizeof s->fast);
+           coop_wipe(s->srv_sk, sizeof s->srv_sk);
+           coop_wipe(s->udp_tx, sizeof s->udp_tx);
+           coop_wipe(s->udp_rx, sizeof s->udp_rx);
            remaining = here_count();
            if (was_here && !room.o.hosted && room.ref == id) room.ref = -1, choose_reference();
            if (!remaining && !(room.o.mods && *room.o.mods)) room.mods[0] = 0);
-    if (why) part_with(s->sock, why, strlen(why));
+    if (send_why && send_len) part_with(s->sock, send_why, send_len);
     else coop_sock_close(s->sock);
     if (!was_here) return;
     news("coop: player %d gone (%d left; %llu KB sent, %llu KB received, %zu KB still waited, %u old updates left out)", id, remaining,
@@ -322,15 +343,25 @@ static void arrive(coop_sock sock) {
         part_with(sock, "X full\n", 7);
         return;
     }
-    char hello[32];
-    int n = snprintf(hello, sizeof hello, "I %d - v%d\n", s->id, COOP_PROTO);
+    uint8_t srv_sk[32], srv_pk[32];
+    if (!coop_x25519_keypair(srv_sk, srv_pk)) {
+        SAY("coop: system random generator unavailable; rejecting connection");
+        coop_sock_close(sock);
+        return;
+    }
+    char pk_hex[65], hello[112];
+    coop_hex_encode(srv_pk, 32, pk_hex);
+    int n = snprintf(hello, sizeof hello, "I %d - v%d e=x25519:%s\n", s->id, COOP_PROTO, pk_hex);
     coop_sock_session(sock);
     double now = coop_mono_s();
-    LOCKED(*s = (Seat){.stage = HELLO, .id = s->id, .sock = sock, .out = s->out, .wire = s->wire, .in = s->in, .connected = now,
-                       .since = (long long)time(NULL), .allowance = LINES_AT_ONCE, .allowed_at = now, .map_at = -1e9};
+    LOCKED(*s = (Seat){.stage = KX, .id = s->id, .sock = sock, .out = s->out, .plain = s->plain, .wire = s->wire, .in = s->in,
+                       .connected = now, .since = (long long)time(NULL), .allowance = LINES_AT_ONCE, .allowed_at = now, .map_at = -1e9};
+           memcpy(s->srv_sk, srv_sk, 32);
+           memcpy(s->srv_pk, srv_pk, 32);
            coop_peer_name(sock, s->address, sizeof s->address);
            coop_outq_reset(s->out);
            put(s, hello, (size_t)n));
+    coop_wipe(srv_sk, sizeof srv_sk);
     seat_send(s);   // now, so that it also comes before a refusal
     news("coop: player %d connected from %s", s->id, s->address);
 }
@@ -338,27 +369,77 @@ static void arrive(coop_sock sock) {
 static void offer_datagrams(Seat *s) {   // a game that does not know the line leaves it be, and all goes by TCP
     if (!coop_sock_ok(room.datagrams)) return;
     char line[32];
-    uint64_t key = (uint64_t)coop_random_id() << 32 | coop_random_id();
+    uint64_t key = 0;
+    if (!coop_random_bytes(&key, sizeof key) || !key) return;
     int n = snprintf(line, sizeof line, "u %016llx\n", (unsigned long long)key);
-    LOCKED(coop_fast_open(&s->fast, key, s->id, coop_mono_s()); put(s, line, (size_t)n));
+    LOCKED(coop_fast_open(&s->fast, key, s->id, s->udp_tx, s->udp_rx, coop_mono_s()); put(s, line, (size_t)n));
 }
 
-// The first line: is this the same co-op, with the room's password and mods? 0: turned away.
+// Complete the cleartext X25519 key exchange ("~kx x25519:<64-hex>") and switch this seat to ChaCha20-Poly1305.
+static int complete_kx(Seat *s, const char *line, const char *tail, size_t tail_len) {
+    static const char prefix[] = COOP_KX_LINE "x25519:";
+    const size_t plen = sizeof prefix - 1;
+    if (strncmp(line, prefix, plen) || !coop_hex_decode(line + plen, s->cli_pk, 32)) {
+        if (!strncmp(line, COOP_PROTO_LINE, strlen(COOP_PROTO_LINE)))
+            news("coop: player %d turned away: unencrypted/older co-op client; this room requires encrypted v%d", s->id, COOP_PROTO);
+        else
+            news("coop: player %d turned away: expected encrypted handshake (co-op v%d)", s->id, COOP_PROTO);
+        leave(s, "X version 13 encrypted\n");
+        return 0;
+    }
+    uint8_t shared[32];
+    int ok = coop_x25519(shared, s->srv_sk, s->cli_pk);
+    coop_wipe(s->srv_sk, sizeof s->srv_sk);
+    if (!ok) {
+        news("coop: player %d turned away: invalid X25519 key", s->id);
+        leave(s, "X version 13 encrypted\n");
+        return 0;
+    }
+    CoopSessionKeys keys;
+    coop_derive_session_keys(&keys, shared, s->srv_pk, s->cli_pk, (uint8_t)s->id);
+    coop_wipe(shared, sizeof shared);
+    LOCKED(coop_stream_init(&s->crypt, keys.s2c_tcp, keys.c2s_tcp);
+           memcpy(s->udp_tx, keys.s2c_udp, 32);
+           memcpy(s->udp_rx, keys.c2s_udp, 32);
+           s->stage = HELLO);
+    coop_wipe(&keys, sizeof keys);
+    s->nin = 0;
+    if (tail_len) {
+        static char raw[IN_ROOM];
+        memcpy(raw, tail, tail_len);
+        size_t used = 0;
+        if (!coop_stream_open(&s->crypt, raw, tail_len, &used, s->in, IN_ROOM - 1, &s->nin) || used != tail_len) {
+            news("coop: player %d dropped: encrypted frame check failed", s->id);
+            leave(s, NULL);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// The first encrypted line: is this the same co-op, with the room's password and mods? 0: turned away.
 static int introduce(Seat *s, char *line) {
-    char mods[16] = "00000000", answer[48];
-    uint64_t password = 0;
+    char mods[16] = "00000000", pw_hex[65] = "", answer[48];
     int version = -1;
     if (!strncmp(line, COOP_PROTO_LINE, strlen(COOP_PROTO_LINE))) {
         char *word = strtok(line + strlen(COOP_PROTO_LINE), " \t");
         version = word ? atoi(word) : -1;
         while ((word = strtok(NULL, " \t")))
             if (!strncmp(word, "m=", 2)) snprintf(mods, sizeof mods, "%.15s", word + 2);
-            else if (!strncmp(word, "p=", 2)) password = strtoull(word + 2, NULL, 16);
+            else if (!strncmp(word, "p=", 2)) snprintf(pw_hex, sizeof pw_hex, "%.64s", word + 2);
+    }
+    int pw_ok = !*pw_hex || !strcmp(pw_hex, "0");
+    if (room.has_password) {
+        uint8_t expect[COOP_PW_PROOF_BYTES], got[COOP_PW_PROOF_BYTES];
+        coop_password_proof(room.pw_key, s->srv_pk, s->cli_pk, (uint8_t)s->id, expect);
+        pw_ok = coop_hex_decode(pw_hex, got, COOP_PW_PROOF_BYTES) && coop_ct_eq(got, expect, COOP_PW_PROOF_BYTES);
+        coop_wipe(expect, sizeof expect);
+        coop_wipe(got, sizeof got);
     }
     if (version != COOP_PROTO) {
         news("coop: player %d turned away: co-op version %d, this room has %d; everyone needs the same release", s->id, version, COOP_PROTO);
         snprintf(answer, sizeof answer, "X version %d\n", COOP_PROTO);
-    } else if (room.password && password != room.password) {
+    } else if (!pw_ok) {
         news("coop: player %d turned away: wrong password", s->id);
         snprintf(answer, sizeof answer, "X password\n");
     } else if (strcmp(room.mods, "any") && *room.mods && strcmp(room.mods, mods)) {
@@ -366,7 +447,17 @@ static int introduce(Seat *s, char *line) {
         snprintf(answer, sizeof answer, "X mods %s\n", room.mods);
     } else {
         int ref_was = room.ref;
-        LOCKED(if (!*room.mods) memcpy(room.mods, mods, sizeof mods);
+        // A distinct proof in the reverse direction prevents reflection. Queue it before any world data.
+        char hex[33] = "0", ready[48];
+        if (room.has_password) {
+            uint8_t proof[16];
+            coop_password_proof(room.pw_key, s->srv_pk, s->cli_pk, (uint8_t)(128 + s->id), proof);
+            coop_hex_encode(proof, sizeof proof, hex);
+            coop_wipe(proof, sizeof proof);
+        }
+        int n = snprintf(ready, sizeof ready, "~ready %s\n", hex);
+        LOCKED(put(s, ready, (size_t)n);
+               if (!*room.mods) memcpy(room.mods, mods, sizeof mods);
                s->stage = HERE, s->turn = ++room.turns;
                choose_reference());
         if (room.ref != ref_was) news("coop: player %d is the first: its clock and weather count for everyone", room.ref);
@@ -485,7 +576,19 @@ static int take_line(Seat *s, char *line, size_t len, double now) {
 
 static int seat_send(Seat *s) {   // 0: the connection is gone
     for (int round = 0; round < 4; round++) {   // then the others have their turn
-        if (s->at == s->n) LOCKED(s->at = 0, s->n = coop_outq_take(s->out, s->wire));
+        if (s->at == s->n) {
+            size_t pn = 0;
+            LOCKED(pn = coop_outq_take(s->out, s->plain));
+            s->at = 0;
+            if (!pn) { s->n = 0; return 1; }
+            if (s->crypt.active) {
+                s->n = coop_stream_seal(&s->crypt, s->plain, pn, s->wire, COOP_WIRE_CAP);
+                if (!s->n) return 0;
+            } else {
+                memcpy(s->wire, s->plain, pn);
+                s->n = pn;
+            }
+        }
         if (!s->n) return 1;
         size_t was = s->at;
         if (!coop_send_some(s->sock, s->wire, s->n, &s->at)) return 0;
@@ -506,11 +609,47 @@ static void answer_pings(Seat *s) {   // before the lines around them, which may
     if (answered) seat_send(s);   // a broken connection shows at the next send
 }
 static void seat_receive(Seat *s, double now) {
-    coop_ssize k = coop_recv(s->sock, s->in + s->nin, IN_ROOM - 1 - s->nin);
-    if (k < 0 && coop_would_block()) return;
-    if (k <= 0) { leave(s, NULL); return; }
-    s->nin += (size_t)k;
-    LOCKED(s->received += (uint64_t)k);
+    if (s->stage == KX) {
+        coop_ssize k = coop_recv(s->sock, s->in + s->nin, IN_ROOM - 1 - s->nin);
+        if (k < 0 && coop_would_block()) return;
+        if (k <= 0) { leave(s, NULL); return; }
+        s->nin += (size_t)k;
+        LOCKED(s->received += (uint64_t)k);
+        char *nl = memchr(s->in, '\n', s->nin);
+        if (!nl) {
+            if (s->nin > 256) {
+                news("coop: player %d turned away: expected encrypted handshake (co-op v%d)", s->id, COOP_PROTO);
+                leave(s, "X version 13 encrypted\n");
+            }
+            return;
+        }
+        size_t len = (size_t)(nl - s->in);
+        size_t consumed = len + 1;
+        if (len && s->in[len - 1] == '\r') len--;
+        s->in[len] = 0;
+        if (!complete_kx(s, s->in, s->in + consumed, s->nin - consumed)) return;
+        if (!s->nin) return;
+    } else {
+        static char raw[16384];
+        size_t space = IN_ROOM - 1 - s->nin;
+        if (space <= COOP_CRYPT_CHUNK) {
+            news("coop: player %d dropped: receive buffer full", s->id);
+            leave(s, NULL);
+            return;
+        }
+        size_t want = space - COOP_CRYPT_CHUNK;
+        if (want > sizeof raw) want = sizeof raw;
+        coop_ssize k = coop_recv(s->sock, raw, want);
+        if (k < 0 && coop_would_block()) return;
+        if (k <= 0) { leave(s, NULL); return; }
+        LOCKED(s->received += (uint64_t)k);
+        size_t used = 0;
+        if (!coop_stream_open(&s->crypt, raw, (size_t)k, &used, s->in, IN_ROOM - 1, &s->nin) || used != (size_t)k) {
+            news("coop: player %d dropped: encrypted frame check failed", s->id);
+            leave(s, NULL);
+            return;
+        }
+    }
     if (s->second != (long long)time(NULL)) s->second = (long long)time(NULL), s->pings = s->texts = s->voices = 0;
     if (s->stage == HERE) answer_pings(s);
     s->allowance += (now - s->allowed_at) * LINES_A_S, s->allowed_at = now;
@@ -542,6 +681,10 @@ static void hear_datagrams(double now) {
         coop_ssize n = recvfrom(room.datagrams, d, sizeof d, 0, (struct sockaddr *)&from, &k);
         if (n < 0 && coop_would_block()) return;
         if (n <= 0) continue;   // one that was too long, or empty
+        if (publishing && n == COOP_STUN_RESP_SIZE) {
+            coop_broker_mapped(&broker, d, (size_t)n, &from);
+            continue;
+        }
         Seat *s;
         size_t len = 0;
         int ours = 0;
@@ -556,7 +699,7 @@ static void hear_datagrams(double now) {
 static void seat_step(Seat *s, const CoopWait *w, double now) {
     if (coop_can_read(w)) seat_receive(s, now);
     if (s->stage != EMPTY && !seat_send(s)) leave(s, NULL);
-    if (s->stage == HELLO && now - s->connected > HELLO_S) {
+    if ((s->stage == KX || s->stage == HELLO) && now - s->connected > HELLO_S) {
         news("coop: player %d dropped: it did not say who it is", s->id);
         leave(s, NULL);
     }
@@ -636,14 +779,15 @@ static int set_up(const RelayOptions *o) {
     stopping = 0;
     room.o = *o, room.ref = o->hosted ? 0 : -1, room.moons = o->initial_moons, room.rests = o->initial_rests, room.backup = -1;
     room.started = (long long)time(NULL);
+    room.room_code[0] = 0;
     if (room.o.players > SEATS) room.o.players = SEATS;
-    room.password = coop_password_hash(o->password);
+    room.has_password = coop_password_key(o->password, room.pw_key);
     snprintf(room.mods, sizeof room.mods, "%.15s", o->mods ? o->mods : "");
     for (int i = 0; i < room.o.players; i++) {
         Seat *s = &room.seat[i];
         s->id = o->first_id + i;
-        s->in = malloc(IN_ROOM), s->wire = malloc(COOP_OUTQ_TAKE), s->out = calloc(1, sizeof *s->out);
-        if (!s->in || !s->wire || !s->out || !coop_outq_init(s->out)) return 0;
+        s->in = malloc(IN_ROOM), s->plain = malloc(COOP_OUTQ_TAKE), s->wire = malloc(COOP_WIRE_CAP), s->out = calloc(1, sizeof *s->out);
+        if (!s->in || !s->plain || !s->wire || !s->out || !coop_outq_init(s->out)) return 0;
     }
     if (!o->hosted && !(room.world = world_open(o->state_dir, (CoopWorldSay){o->hooks.log, news}))) return 0;
     look_at_areas(1);
@@ -663,6 +807,10 @@ int relay_run(const RelayOptions *o) {
     if (!getenv("TOTK_COOP_TCP_ONLY") && !coop_sock_ok(room.datagrams = coop_listen_udp(o->port, o->local_only)))   // the variable: for tests
         SAY("coop: no datagrams on port %d: poses and voice go with everything else", o->port);
 
+    if (!o->local_only && o->broker && *o->broker) {
+        publishing = coop_broker_start(&broker, o->broker, o->room_code, o->port, o->hooks.log);
+        if (!publishing) SAY("coop: cannot publish room code, check broker settings");
+    }
     double next_save = coop_mono_s() + SAVE_S, next_areas = coop_mono_s() + AREAS_S;
     while (!stopping) {
         CoopWait w[DOORS + SEATS + PARTINGS + ASKING + 1];
@@ -682,6 +830,12 @@ int relay_run(const RelayOptions *o) {
         coop_wait(w, n, more ? 0 : players ? 4 : 100);
 
         double now = coop_mono_s();
+        if (publishing) {
+            char code[COOP_ROOM_CODE_CAP];
+            coop_sock tunnel = coop_broker_step(&broker, room.datagrams, now, code);
+            LOCKED(memcpy(room.room_code, code, sizeof code));
+            if (coop_sock_ok(tunnel)) arrive(tunnel);
+        }
         if (at_datagrams >= 0 && coop_can_read(&w[at_datagrams])) hear_datagrams(now);
         if (at_datagrams >= 0) EACH_SEAT(s) if (s->stage == HERE) LOCKED(coop_fast_beat(&s->fast, room.datagrams, now));
         for (int i = 0; i < SEATS; i++)
@@ -706,6 +860,8 @@ int relay_run(const RelayOptions *o) {
         if (now > next_save && room.world) world_save(room.world, "changed"), next_save = now + SAVE_S;
     }
     EACH_SEAT(s) if (s->stage != EMPTY) leave(s, NULL);
+    if (publishing) coop_broker_close(&broker);
+    coop_wipe(room.pw_key, sizeof room.pw_key);
     if (room.world) world_save(room.world, "stopping");
     for (int d = 0; d < DOORS; d++)
         if (coop_sock_ok(door[d])) coop_sock_close(door[d]);

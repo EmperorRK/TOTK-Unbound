@@ -3,8 +3,10 @@
   --play: #ebc757; --focus: #f0cc5c; --warn: #f0a35c; --good: #62dcae; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-main { max-width: 900px; margin: auto; padding: 32px; outline: none; }
+main { max-width: 900px; margin: auto; padding: 16px 32px 32px; outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#window-language { display: block; margin: 12px 32px 0 auto; }
+#window-language[hidden] { display: none; }
 .top { display: flex; gap: 28px; min-height: 200px; }
 .top img { width: 200px; height: 200px; border-radius: 8px; flex: none; }
 .top > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -43,6 +45,7 @@ pre { margin: 24px 0 0; padding: 12px 14px; max-height: 300px; overflow: auto; b
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 600px) {
   main { padding: 18px; }
+  #window-language { margin: 12px 18px 0 auto; }
   .top { flex-direction: column; gap: 16px; min-height: 0; }
   .top img { width: 112px; height: 112px; }
   button, button.link, select, input { min-height: 44px; }

@@ -440,7 +440,7 @@ static void plan(const VkExec *s, VkExecJob *j, int hook, const op_hdr *before) 
         S.planned[S.now.planned++] = *j;
     }
     if (j->kind == VK_JOB_DLSS) hold(HOLD_DLSS);
-    if (j->kind == VK_JOB_COLOR_ALIAS_RESET) hold(HOLD_COLOR);
+    if (j->kind == VK_JOB_COLOR_ALIAS_RESET || j->kind == VK_JOB_GAME_AO) hold(HOLD_COLOR);
 }
 
 // From the game's tonemap draw to the next G-buffer the scene is in the colour grade's stand-in, and one flag for all

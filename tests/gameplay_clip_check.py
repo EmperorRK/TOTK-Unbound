@@ -68,7 +68,7 @@ def main():
                         *([] if os.name == 'nt' else ['-lm'])], check=True)
         subprocess.run([exe], cwd=folder, check=True)
         clips = folder / 'game/clips'
-        assert len(list(clips.iterdir())) == 10
+        assert len(list(clips.iterdir())) == 11
         check_avi(clips / 'clip-20261228-000000.avi', 1, 1, has_audio=False)
         for suffix, seconds, first in [('-2', 2, 16), ('-3', 20, 106), ('-4', 20, 121), ('-5', 1, 436)]:
             check_avi(clips / f'clip-20261228-000000{suffix}.avi', seconds, first)
@@ -78,12 +78,19 @@ def main():
         check_avi(clips / 'clip-20261228-000000-8.avi', 2, 496, fps=30, has_audio=False)
         check_avi(clips / 'clip-20261228-000000-9.avi', 35, 556, fps=15)
         check_avi(clips / 'clip-20261228-000000-10.avi', 1, 1081, fps=60)
+        check_avi(clips / 'clip-20261228-000000-11.avi', 3, 1141, width=1280, height=720, fps=30)
         reports = folder / 'game/reports'
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000.zip') as archive:
+            assert b'texture_heap: 537 of 559 MiB used, peak 550 MiB' in archive.read('report.txt')
             assert 'video.avi' not in archive.namelist() and 'video_frames.tsv' not in archive.namelist()
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000-2.zip') as archive:
             assert archive.testzip() is None
+            report = archive.read('report.txt')
+            assert b'COOP_PASSWORD = <private>' in report and b'COOP_PASSWORD = x' not in report
+            assert b'example.lan' not in report and b'COOP_MODE = join' in report
             check_avi(Path(archive.extract('video.avi', folder)), 1, 406)
+        with zipfile.ZipFile(reports / 'totk-report-20261228-000000-3.zip') as archive:
+            check_avi(Path(archive.extract('video.avi', folder)), 3, list(range(1141, 1231, 2)), width=852, height=480)
         print('gameplay clips and reports passed', 'including FFmpeg decode' if shutil.which('ffmpeg') else '(decode skipped)')
 
 

@@ -540,6 +540,29 @@ void menu_cursor_poll(uint64_t *buttons) {
     int want_cursor = cursor_feature_on();
     int want_talk = dialogue_feature_on();
     int want_map_zoom = !want_cursor && RT_V143 && gameplay_tweaks_map_zoom();
+    // Inventory+ screens (armor_screen.cpp, item_screen.cpp) work on both 1.2.1 and 1.4.3 without reading 1.4.3-only
+    // menu layouts, so let them take pointer clicks whenever menu_cursor is enabled.
+    if (!want_cursor && (cursor_cfg_bits() & CFG_BIT_CURSOR) && (inv_armor_drawn() || inv_items_drawn())) {
+        uint64_t now = plat_now_ms();
+        int kbm_active = ikb_foreground() && input_kbm_last();
+        publish_pointer_mode(kbm_active);
+        int down_l = ikb_down(KEY_MOUSE_L), down_r = ikb_down(KEY_MOUSE_R);
+        int pressed_r = down_r && !prev_r;
+        prev_l = down_l;
+        prev_r = down_r;
+        if (now < btn_hold_until) {
+            *buttons |= btn_hold_mask;
+            return;
+        }
+        if (kbm_active) {
+            float x, y;
+            pending_click = 0;
+            if (ikb_pointer(&x, &y)) inv_armor_pointer(x, y, down_l);
+            if (pressed_r && (inv_items_popup() || !inv_armor_close()))
+                *buttons |= btn_hold_mask = 1ull << B_B, btn_hold_until = now + CLICK_HOLD_MS;
+        }
+        return;
+    }
     if (!want_cursor && !want_talk && !want_map_zoom) {
         publish_pointer_mode(0);
         tell_shows(0);

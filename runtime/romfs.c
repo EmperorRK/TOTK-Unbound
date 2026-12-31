@@ -51,15 +51,20 @@ static void start(void *arg) {
     uint64_t t0 = plat_now_ns();
     char path[ROM_DIR];
     lw_begin(LW_FILES);
+    lw_op(LW_FILES, "Opening the file index");
     rom_index_path(path);
     open_index(path);
     rom_need(snprintf(path, sizeof path, "%s/romfs.bin", rt_config()->romfs) < (int)sizeof path, "image path");
     rom_image_open(path, ROMFS_IMAGE_SIZE);
     rom_install_dir(path);
+    lw_op(LW_FILES, "Verifying the game image");
     rom_image_verify(ROMFS_IMAGE_SHA256, path);
+    lw_op(LW_FILES, "Loading file overrides");
     rom_patches_load();
     rom_made_grown();
+    lw_op(LW_FILES, "Checking cached resource sizes");
     rom_sizes_build();
+    lw_op(LW_FILES, "Finishing the file index");
     rom_made_rest();
     size_t added = overlay_number(&overlays, &rom);
     lw_end(LW_FILES);
@@ -242,6 +247,7 @@ uint32_t romfs_open(uint64_t *out, const char *name) {
     __atomic_add_fetch(&total_opened, 1, __ATOMIC_RELAXED);
     note_open(game.name, over);
     vk_itemtype_opened(i, game.name);
+    movie_opened(game.name);
     return 0;
 }
 

@@ -122,7 +122,7 @@ The Minus+Plus combo never reaches the game. In the menu the arrow keys, the D-p
 
 ## Remapping
 
-The *Keybinds* tab of the settings menu lists all port hotkeys at the top, followed by every Switch button, the eight stick directions the keys drive (movement and camera) and the shake key, each with two key cells and a controller cell. Select a cell, press A or Enter, then press the new key, mouse button or controller button; Esc or five seconds without a press cancel, and a controller button cancels a key cell. Delete, Backspace or X clears the selected cell. A key another action has moves to the new one (the description names the action it left); a controller button swaps with the one it replaces. The *Button layout* row heads the buttons, and the remaps sit on top of it: a face button (south, east, west, north) chosen in a controller cell follows the layout, so switching between Nintendo and Xbox later moves it with the other face buttons, while any other button (a shoulder, the d-pad, a back paddle) is physical and stays where it is in both layouts. Putting every button back as the layout in use has it, or *Reset all buttons*, returns to the defaults. F1, F8, F10, F11 and Esc cannot be bound (the menu, the flight recorder and the window keep them). Punctuation keys are named by their place on a US keyboard; the menu shows the character the keyboard layout in use puts there.
+The *Keybinds* tab of the settings menu lists all port hotkeys at the top, followed by every Switch button, the eight stick directions the keys drive (movement and camera) and the shake key, each with two key cells and two controller cells: either button presses it, so a back paddle can jump while the face button goes on jumping, and works in menus. Select a cell, press A or Enter, then press the new key, mouse button or controller button; Esc or five seconds without a press cancel, and a controller button cancels a key cell. Delete, Backspace or X clears the selected cell. A key another action has moves to the new one (the description names the action it left); a controller button swaps with the one it replaces, or simply moves when the cell was empty. The *Button layout* row heads the buttons, and the remaps sit on top of it: a face button (south, east, west, north) chosen in either controller cell follows the layout, so switching between Nintendo and Xbox later moves it with the other face buttons, while any other button (a shoulder, the d-pad, a back paddle) is physical and stays where it is in both layouts. Putting every button back as the layout in use has it, or *Reset all buttons*, returns to the defaults. F1, F8, F10, F11 and Esc cannot be bound (the menu, the flight recorder and the window keep them). Punctuation keys are named by their place on a US keyboard; the menu shows the character the keyboard layout in use puts there.
 
 The tab writes `totk.ini` lines, one per Switch button or stick direction: `bind_<button> = <entry>, <entry>, ...`. The button is `A B X Y L R ZL ZR PLUS MINUS LEFT UP RIGHT DOWN LCLICK RCLICK`, or a stick direction `LSTICK_LEFT LSTICK_UP LSTICK_RIGHT LSTICK_DOWN` (movement, W A S D by default) and `RSTICK_...` (camera, the arrow keys), or `SHAKE` (keys only, G by default). An entry is `pad:<name>` or `key:<name>`:
 
@@ -483,9 +483,12 @@ under **F1 → Camera → Photos → Gameplay clips**:
 | `screenshot_clip_audio` | `1` | `1` records mono game audio in clips; `0` records video only |
 | `screenshot_clip_hold` | `0.5` | hold duration in seconds (`0.2` to `2.0`) before saving a clip |
 
+The recorded frames stay in memory, at most 512 MiB of them. The highest settings together (1080p, 60 fps, high,
+a minute) can pass that, and the clip then holds fewer seconds. A slow processor can miss frames at 1080p and 60 fps.
+
 Saving a clip leaves the history available for another clip. If recording has just started or the recorded
 picture changed size, the clip can be shorter. The **Problem recorder** switch still controls whether
-Ctrl+F8 includes video in a report (and keeps its 480p / 15 fps / 20 s budget when clips are off).
+Ctrl+F8 includes video in a report (always 480p, 15 fps and 20 s, whatever the clips are set to).
 
 A press of the screenshot gamepad button (`screenshot_pad`, default `guide` — the Home / Guide button) or key
 (`screenshot_key`, default `none`) saves the next presented frame into `screenshots/<date>_<time>.png` next to
@@ -551,6 +554,9 @@ Online controllers (NES, SNES, N64, Sega Genesis). What each one gets:
   playing them as the Switch does; `rumble_curve` is for two-motor pads and does not apply. A single Joy-Con gets the
   stronger side. A Joy-Con pair keeps SDL's two-motor rumble (left Joy-Con low, right high), because SDL passes a raw
   report to one Joy-Con of the pair only. `rumble_hd = 0` gives all of them the two-motor rumble.
+  The reports stay 30 ms apart, as SDL keeps its own: SDL reads no buttons or sticks from a Switch controller while a
+  report waits to be written, and it drops none, so faster ones froze the controller for as long as it shook
+  (`runtime/gamepad_rumble.c`, `HD_APART_NS`).
 - **Player and Home lights:** SDL lights the first player light of the controller it opens. The Home button's ring
   stays as the controller has it.
 - **Battery:** SDL reports it for these controllers, but the menu shows a battery only for a DualSense.

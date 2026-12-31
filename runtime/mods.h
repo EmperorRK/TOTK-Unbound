@@ -29,8 +29,9 @@ enum {                             // ModPatch.code. Most switch at once; ones w
     MOD_PATCH_IDLE_POSES,          // a pose now and then while he is left alone
     // zgw_armor.c (rom_made.c)
     MOD_PATCH_ZORA_WATERFALL,      // ZGW's Zora Royal Sash climbs waterfalls (all upgrade ranks)
+    MOD_PATCH_NEW_CLOTHES,         // zgw_clothes.c: people react to the Princess' New Clothes
 };
-enum { MOD_PATCHES_MAX = 30 };     // for one mod
+enum { MOD_PATCHES_MAX = 30, MOD_CODE_SETS = 32 };     // for one mod
 typedef struct {
     char id[64], label[128];       // its folder in mod-patches/, and its name in the menu
     char desc[512];                // for the menu; "" shows the general text
@@ -99,7 +100,7 @@ typedef struct {
 
     // its patch files (build-cache/exefs.status, exefs.data)
     int nsets;                     // the patch sets mod_<number> that hold its code, those of its modules included
-    uint32_t sets[16];
+    uint32_t sets[MOD_CODE_SETS];
     int ndata;                     // the files that only write data, by the hash of their path
     uint32_t data[16];
     uint32_t data_bytes;           // how much all of them write into main's data
@@ -109,7 +110,7 @@ typedef struct {
 
     // its code modules exefs/subsdk* (build-cache/plugins.status, plugin_init.c)
     int nplugins, plugin_hooks;    // the ones in the build, and the places in the game they hook
-    uint32_t plugin_keys[4], plugin_contents[4];   // hash of the path and of the file of each
+    uint32_t plugin_keys[MOD_CODE_SETS], plugin_contents[MOD_CODE_SETS];   // hash of the path and of the file of each
     char plugin_file[64];          // the first one's name
     char code[64];                 // the ones that never run: "subsdk9", "main, subsdk9"
     char plugin_note[256];         // why the build refused one

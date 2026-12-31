@@ -18,6 +18,9 @@
 static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GAMEPAD_ONLY] = "Gamepad only",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignore keyboard and mouse input in the game while a controller is connected. F1 and F10 still work.",
+    [UI_MENU_TAP_SPRINT] = "Tap to sprint",
+    [UI_MENU_TAP_SPRINT_DESC] = "Tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again. "
+                                "Holding the button still works.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).
@@ -1478,6 +1481,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
+    [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
+                                     "screen still goes black while the game reloads the world, as it does after the cutscene.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
@@ -1531,6 +1537,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_MODE_OFF] = "Off",
     [UI_MENU_COOP_MODE_HOST] = "Host",
     [UI_MENU_COOP_MODE_JOIN] = "Join",
+    [UI_MENU_COOP_BROKER] = "Room broker",
+    [UI_MENU_COOP_BROKER_DESC] = "Enter the same trusted broker as your friends (hostname or IPv4, optional :port, default 5580). "
+                                 "Hosting publishes a code after restart. Leave blank for direct play. Turn off local-only hosting first.",
+    [UI_MENU_COOP_ROOM_CODE] = "Room code",
+    [UI_MENU_COOP_ROOM_CODE_DESC] = "Join with a code like HYRULE-4829 instead of the server address. When hosting with a broker, "
+                                    "leave blank to generate one or request a code. Share the active code and a strong room password privately.",
+    [UI_MENU_COOP_CLEAR_CODE] = "Clear room code",
+    [UI_MENU_COOP_CLEAR_CODE_DESC] = "Join by address or let the broker choose a code when hosting. Restart to apply.",
+    [UI_MENU_COOP_CLEAR_BROKER] = "Use direct play",
+    [UI_MENU_COOP_CLEAR_BROKER_DESC] = "Clear the saved broker and room code. Restart to play by address only.",
     [UI_MENU_COOP_HOST] = "Server address",
     [UI_MENU_COOP_HOST_DESC] = "IPv4 address or hostname of the host or co-op server to join (for example 127.0.0.1 or a "
                                "Tailscale address). Takes effect at the next start.",
@@ -1541,8 +1557,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_PORT] = "Port",
     [UI_MENU_COOP_PORT_DESC] = "The port for hosting or joining a co-op session (default 5578), TCP and UDP. Movement and voice go by UDP where it gets through, which is smoother on a bad connection; without it everything goes by TCP. Takes effect at the next start.",
     [UI_MENU_COOP_PASSWORD] = "Room password",
-    [UI_MENU_COOP_PASSWORD_DESC] = "Optional password checked when players join. Leave empty for an open room. Sent as a "
-                                   "hash, never logged. Takes effect at the next start.",
+    [UI_MENU_COOP_PASSWORD_DESC] = "Use a long, unique password to verify both sides of the encrypted connection. Leave empty for an open room. Restart to apply.",
     [UI_MENU_COOP_PASSWORD_CLEAR] = "Clear room password",
     [UI_MENU_COOP_PASSWORD_CLEAR_DESC] = "Remove the saved room password so the session accepts players without one.",
     [UI_MENU_COOP_LOCAL_ONLY] = "Local-only host (127.0.0.1)",
@@ -2465,7 +2480,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
     [UI_BINDS_HELP] = "Choose a cell, press A or Enter, and then press the key, mouse button or controller button you "
                       "want. X or Delete empties the cell. If a key is taken already, it moves to the new cell; a "
-                      "controller button trades places with the old one.",
+                      "controller button trades places with the old one. The second controller cell adds another button "
+                      "for the same action, such as a back paddle, and the first one keeps working.",
     [UI_BINDS_COL_KEY1] = "Key 1", [UI_BINDS_COL_KEY2] = "Key 2", [UI_BINDS_COL_PAD] = "Controller",
     [UI_BINDS_GROUP_BUTTONS] = "Buttons", [UI_BINDS_GROUP_MOVE] = "Movement", [UI_BINDS_GROUP_CAMERA] = "Camera",
     [UI_BINDS_PRESS_KEY] = "Press a key or mouse button for %s",
@@ -2836,6 +2852,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
+    [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
@@ -2843,6 +2861,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "between them stays green. You can no longer tell them from real parts, and they "
                                         "still vanish like Zonaite copies. "
                                         "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_HIDE] = "Hide Ultrahand glue",
+    [UI_MENU_QOL_GLUE_HIDE_DESC] = "The green glue between the parts of a build is not drawn, so it looks like one piece. "
+                                   "The parts hold and come apart as before. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_SHOW] = "Show glue while using Ultrahand",
+    [UI_MENU_QOL_GLUE_SHOW_DESC] = "The glue comes back while Ultrahand is active, so you can see how parts are joined, and "
+                                   "goes again when you put it away. Off hides it all the time.",
     [UI_MENU_CHEATS_NONE] = "There are no cheats for your game version. Cheats come with mods, as an Atmosphere cheat "
                             "file named after the game's build: mods\\<mod>\\cheats\\%s. They are read when the game "
                             "starts. If a cheat changes the game's code, the game is built again at that start, "
@@ -2864,10 +2888,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_CHEAT_UNSUPPORTED_DESC] = "This cheat cannot be used with this version of the game:",
     [UI_LW_STAGE_START] = "Getting ready",
     [UI_LW_STAGE_GPU] = "Starting the graphics",
-    [UI_LW_STAGE_FILES] = "Preparing the game files",
-    [UI_LW_STAGE_SHADERS] = "Loading shaders",
+    [UI_LW_STAGE_FILES] = "Loading game files",
+    [UI_LW_STAGE_MODS] = "Checking installed mods",
+    [UI_LW_STAGE_MOD_MERGE] = "Merging mods",
+    [UI_LW_STAGE_SHADERS] = "Preparing shaders",
     [UI_LW_STAGE_PIPELINES] = "Building pipelines",
-    [UI_LW_STAGE_GAME] = "Starting the game",
+    [UI_LW_STAGE_GAME] = "Starting game",
+    [UI_LW_STALL_MSG] = "Still in %s (%d:%02d without progress)",
+    [UI_LW_OPEN_LOG] = "Open log",
+    [UI_LW_SAVE_REPORT] = "Save stall report",
+    [UI_LW_REPORT_SAVED] = "Report saved",
     [UI_LW_FAILED] = "The game stopped",
     [UI_LW_FAILED_HINT] = "You find the reason in the log below. Copy it if you want to report the problem, and close "
                           "this window.",
@@ -2942,6 +2972,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_ZORA_WATERFALL] = "Zora Royal Sash climbs waterfalls",
     [UI_MENU_MODS_ZORA_WATERFALL_DESC] = "Lets ZGW's Zora Royal Sash swim up waterfalls like the Zora Armor, across every upgrade rank. "
                                          "Applies at the next start.",
+    [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
+    [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
+                                      "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "
@@ -3755,6 +3788,28 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "equip it. The new armor screen does this by itself. ZL pins the piece, so it "
                                    "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_ARMOR_LOOK] = "Armor look",
+    [UI_MENU_ARMOR_LOOK] = "Show other armor",
+    [UI_MENU_ARMOR_LOOK_DESC] = "Link shows the pieces you pick here and keeps the defense, effects and set bonus of the "
+                                "armor he wears. The inventory still shows the armor he wears, and your save is not "
+                                "changed. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_LOOK_PICK_DESC] = "The piece Link shows here, from the armor you own. A costume that covers the whole body "
+                                     "hides the other two picks.",
+    [UI_MENU_ARMOR_LOOK_WORN] = "What Link wears",
+    [UI_MENU_ARMOR_LOOK_BARE] = "Nothing",
+    [UI_MENU_ARMOR_LOOK_DYE_HEAD] = "Head dye",
+    [UI_MENU_ARMOR_LOOK_DYE_BODY] = "Body dye",
+    [UI_MENU_ARMOR_LOOK_DYE_LEGS] = "Legs dye",
+    [UI_MENU_ARMOR_LOOK_DYE_DESC] = "The color of the piece shown. It costs nothing, and the piece in your inventory keeps its own.",
+    [UI_MENU_ARMOR_DELETE] = "Allow removing armor",
+    [UI_MENU_ARMOR_DELETE_DESC] = "Adds a Remove choice to each piece in the armor list below, for armor you do not want to "
+                                  "keep. A removed piece is gone for good, and the game may not offer it again. Off by "
+                                  "default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_DELETE_ROW] = "Remove",
+    [UI_MENU_ARMOR_DELETE_ROW_DESC] = "Takes this one piece out of your inventory for good. Choose it twice to confirm. "
+                                      "Load an earlier save to get it back.",
+    [UI_MENU_ARMOR_DELETE_SURE] = "Remove for good?",
+    [UI_MENU_ARMOR_DELETE_WORN] = "Link wears this piece",
     [UI_MENU_GRP_DYE] = "Dye outfit",
     [UI_MENU_DYE_ALL] = "Whole outfit",
     [UI_MENU_DYE_HEAD] = "Head",
@@ -4119,9 +4174,75 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHD_LENS_FLARE_DESC] = "Flares when looking at the sun and at bright lights.",
     [UI_MENU_SHD_BLOOM] = "Bloom",
     [UI_MENU_SHD_BLOOM_DESC] = "The glow around bright areas.",
+    [UI_MENU_ANIM_FAVORITE_CLEAR] = "Clear favorite",
+    [UI_MENU_ANIM_FAVORITE_CLEAR_DESC] = "Removes the saved animation favorite without changing the pose currently playing.",
+    [UI_MENU_ZGW_FAVORITES_MANAGE] = "Manage ZGW favorites",
+    [UI_MENU_ZGW_FAVORITES_MANAGE_DESC] = "Choose body poses for exploration and inventory independently, and arrange their cycling order. Browsing does not play a pose.",
+    [UI_MENU_ZGW_FAVORITES_BROWSE] = "Browse",
+    [UI_MENU_ZGW_FAVORITES_EXPLORATION] = "Exploration",
+    [UI_MENU_ZGW_FAVORITES_INVENTORY] = "Inventory",
+    [UI_MENU_ZGW_EXPLORATION_ORDER] = "Exploration order",
+    [UI_MENU_ZGW_INVENTORY_ORDER] = "Inventory order",
+    [UI_MENU_ZGW_INVENTORY_NO_VANILLA] = "Ignore vanilla poses (inventory)",
+    [UI_MENU_ZGW_INVENTORY_NO_NEUTRAL] = "Ignore neutral pose (inventory)",
+    [UI_MENU_ZGW_FAVORITES_RESET_ORDER] = "Reset order",
+    [UI_MENU_ZGW_FAVORITES_CLEAR] = "Clear",
+    [UI_MENU_ZGW_FAVORITES_CLOSE] = "Close",
+    [UI_MENU_ZGW_FAVORITES_MOVE_UP] = "Move up",
+    [UI_MENU_ZGW_FAVORITES_MOVE_DOWN] = "Move down",
+    [UI_MENU_ZGW_FAVORITES_REORDER] = "Drag the numbered handle or use Move up / Move down.",
+    [UI_MENU_ZGW_FAVORITES_EMPTY] = "No favorites selected. Cycling uses all available ZGW poses in Pose Wheel order.",
+    [UI_MENU_ZGW_FAVORITES_MISSING] = "Icon unavailable",
+    [UI_MENU_ZGW_FAVORITES_TOTAL] = "%d poses",
+    [UI_MENU_ZGW_FAVORITES_WHEEL_ORDER] = "Pose Wheel order",
+    [UI_MENU_ZGW_FAVORITES_LOADING] = "Loading the installed Pose Wheel icons...",
+    [UI_MENU_ZGW_FAVORITES_NO_POSES] = "No readable ZGW body poses.",
+    [UI_MENU_ZGW_FAVORITES_NO_VANILLA_DESC] = "Exclude the vanilla selfie poses from inventory cycling. Requires at least one Inventory favorite.",
+    [UI_MENU_ZGW_FAVORITES_NO_NEUTRAL_DESC] = "Use the first available Inventory favorite as the default and reset pose. Requires at least one Inventory favorite.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT] = "Export Favorites",
+    [UI_MENU_ZGW_FAVORITES_IMPORT] = "Import Favorites",
+    [UI_MENU_ZGW_FAVORITES_EXPORTED] = "Exported pose_favorites.ini next to totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT_FAILED] = "Could not write pose_favorites.ini. Existing favorites are unchanged.",
+    [UI_MENU_ZGW_FAVORITES_IMPORTED] = "Imported favorites, order, and inventory flags.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_MISSING] = "No pose_favorites.ini next to totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_INVALID] = "Invalid or unreadable pose_favorites.ini. No settings changed.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_UNKNOWN] = "The file contains a pose not in the installed catalog. No settings changed.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_LOCKED] = "An environment variable fixes a favorites setting. No settings changed.",
 };
 
 static const char *const text_pt[UI_TEXT_COUNT] = {
+    [UI_MENU_ZGW_FAVORITES_MANAGE] = "Gerir favoritos de ZGW",
+    [UI_MENU_ZGW_FAVORITES_MANAGE_DESC] = "Escolhe e ordena as poses separadamente para a exploração e o inventário. Percorrer a lista não ativa as poses.",
+    [UI_MENU_ZGW_FAVORITES_BROWSE] = "Procurar",
+    [UI_MENU_ZGW_FAVORITES_EXPLORATION] = "Exploração",
+    [UI_MENU_ZGW_FAVORITES_INVENTORY] = "Inventário",
+    [UI_MENU_ZGW_EXPLORATION_ORDER] = "Ordem na exploração",
+    [UI_MENU_ZGW_INVENTORY_ORDER] = "Ordem no inventário",
+    [UI_MENU_ZGW_INVENTORY_NO_VANILLA] = "Ignorar poses originais (inventário)",
+    [UI_MENU_ZGW_INVENTORY_NO_NEUTRAL] = "Ignorar pose neutra (inventário)",
+    [UI_MENU_ZGW_FAVORITES_RESET_ORDER] = "Repor ordem",
+    [UI_MENU_ZGW_FAVORITES_CLEAR] = "Limpar",
+    [UI_MENU_ZGW_FAVORITES_CLOSE] = "Fechar",
+    [UI_MENU_ZGW_FAVORITES_MOVE_UP] = "Subir",
+    [UI_MENU_ZGW_FAVORITES_MOVE_DOWN] = "Descer",
+    [UI_MENU_ZGW_FAVORITES_REORDER] = "Arrasta o número ou usa Subir e Descer.",
+    [UI_MENU_ZGW_FAVORITES_EMPTY] = "Sem favoritos. As poses disponíveis de ZGW seguem a ordem da roda de poses.",
+    [UI_MENU_ZGW_FAVORITES_MISSING] = "Ícone indisponível",
+    [UI_MENU_ZGW_FAVORITES_TOTAL] = "%d poses",
+    [UI_MENU_ZGW_FAVORITES_WHEEL_ORDER] = "Ordem da roda de poses",
+    [UI_MENU_ZGW_FAVORITES_LOADING] = "A carregar os ícones da roda de poses…",
+    [UI_MENU_ZGW_FAVORITES_NO_POSES] = "Não foi possível ler as poses corporais de ZGW.",
+    [UI_MENU_ZGW_FAVORITES_NO_VANILLA_DESC] = "Ignora as poses de autorretrato originais no inventário. Requer um favorito de inventário.",
+    [UI_MENU_ZGW_FAVORITES_NO_NEUTRAL_DESC] = "Usa o primeiro favorito disponível como pose inicial e ao repor. Requer um favorito de inventário.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT] = "Exportar favoritos",
+    [UI_MENU_ZGW_FAVORITES_IMPORT] = "Importar favoritos",
+    [UI_MENU_ZGW_FAVORITES_EXPORTED] = "Ficheiro pose_favorites.ini guardado junto a totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_EXPORT_FAILED] = "Não foi possível gravar pose_favorites.ini. Favoritos inalterados.",
+    [UI_MENU_ZGW_FAVORITES_IMPORTED] = "Favoritos, ordem e opções de inventário importados.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_MISSING] = "Não há pose_favorites.ini junto a totk.exe.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_INVALID] = "pose_favorites.ini inválido ou ilegível. Definições inalteradas.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_UNKNOWN] = "O catálogo instalado não contém uma das poses do ficheiro. Definições inalteradas.",
+    [UI_MENU_ZGW_FAVORITES_IMPORT_LOCKED] = "Uma variável de ambiente fixa uma opção dos favoritos. Definições inalteradas.",
     SWKBD("Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar"),
     [UI_GAME_EXIT] = "Sair para o ambiente de trabalho",
     [UI_GAME_EXIT_CONFIRM] = "Sair para o ambiente de trabalho?\nO progresso desde a última gravação será perdido.",

@@ -21,6 +21,7 @@ TESTS = {
     'material_scroll': [],
     'item_search': [],
     'gear_row': [],
+    'pouch_prompts': ['input_map.c'],
     'perf': [],
     'mod_text': ['ui/mod_text.cpp', 'CATALOG'],
     'language': ['CATALOG'],
@@ -76,7 +77,18 @@ def main():
         return obj, *run(a.cc, '-std=gnu23', '-O0', '-w', *include, '-c', source, '-o', obj)
 
     def test(name):
-        sources = [rt / s for s in TESTS[name] if s != 'CATALOG']
+        sources = []
+        for s in TESTS[name]:
+            if s == 'CATALOG':
+                continue
+            p = rt / s
+            if p.suffix == '.c':
+                obj, code, text = compile_c(p)
+                if code:
+                    return name, code, text
+                sources.append(obj)
+            else:
+                sources.append(p)
         if 'CATALOG' in TESTS[name]:
             sources += [o for o, _, _ in catalog if o.stem != 'stubs' or name != SETTINGS_OF_ITS_OWN]
         exe = out / f'menu_{name}_test.exe'
