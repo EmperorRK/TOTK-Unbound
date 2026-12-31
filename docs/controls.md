@@ -538,6 +538,9 @@ Online controllers (NES, SNES, N64, Sega Genesis). What each one gets:
   playing them as the Switch does; `rumble_curve` is for two-motor pads and does not apply. A single Joy-Con gets the
   stronger side. A Joy-Con pair keeps SDL's two-motor rumble (left Joy-Con low, right high), because SDL passes a raw
   report to one Joy-Con of the pair only. `rumble_hd = 0` gives all of them the two-motor rumble.
+  The reports stay 30 ms apart, as SDL keeps its own: SDL reads no buttons or sticks from a Switch controller while a
+  report waits to be written, and it drops none, so faster ones froze the controller for as long as it shook
+  (`runtime/gamepad_rumble.c`, `HD_APART_NS`).
 - **Player and Home lights:** SDL lights the first player light of the controller it opens. The Home button's ring
   stays as the controller has it.
 - **Battery:** SDL reports it for these controllers, but the menu shows a battery only for a DualSense.

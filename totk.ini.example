@@ -1063,6 +1063,10 @@
 # Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
 # Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
 # gamepad_only = 0
+# Tap to sprint (1 = on): a short press of the sprint button keeps Link sprinting until the left stick is let go. Pressing
+# it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
+# Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_sprint = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
