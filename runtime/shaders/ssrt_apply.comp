@@ -1,5 +1,6 @@
 #version 450
 #include "material.glsl"
+#include "character.glsl"
 // Tier 1 Screen-Space Ray Tracing — Pass 4: Full-Res Joint-Bilateral Upsample & HDR Composite (Milestone 5 — runtime/vk_ssrt.c).
 // Upsamples denoised half-res SSR and SSGI onto the full-res B10G11R11 HDR scene with depth-edge preservation
 // and albedo-weighted energy conservation (preserving TotK's stylized lighting balance).
@@ -87,9 +88,8 @@ void main() {
         // eyes) is kept, as there.
         vec4 cls = texelFetch(u_class, px, 0);
         int cls_r = int(cls.r * 255.0 + 0.5);
-        int cls_g = int(cls.g * 255.0 + 0.5);
         int aw_bits = int(round(texelFetch(u_albedo, px, 0).a * 255.0));
-        bool is_char = (cls_g == 125 || cls_g == 253);
+        bool is_char = is_character(ivec3(cls.rgb * 255.0 + 0.5));
         bool is_hair = is_char && cls_r == 11;
         bool is_eye = is_char && cls_r == 13;
         int mark = is_char ? int(round(cls.b * 255.0)) : 0;

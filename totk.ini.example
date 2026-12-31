@@ -1063,6 +1063,10 @@
 # Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
 # Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
 # gamepad_only = 0
+# Tap to sprint (1 = on): a short press of the sprint button keeps Link sprinting until the left stick is let go. Pressing
+# it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
+# Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_sprint = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -1953,6 +1957,10 @@
 # and arrives in about a second each instead of about five. The load itself is the same. Game versions 1.2.1 and 1.4.3. Off by
 # default. Read at start.
 # quick_travel = 0
+# Skip the Blood Moon cutscene: its movie ends right after it starts. The Blood Moon itself still comes and brings back
+# enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
+# Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
+# skip_blood_moon = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.
