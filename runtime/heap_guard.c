@@ -46,12 +46,14 @@ uint64_t heap_guard_fit(uint64_t want_kib, uint64_t need_kib, unsigned share_pct
 // patch switches are all sized from it), and the game's own heap lowers the room as soon as it exists.
 uint64_t heap_guard_tex_kib(uint64_t want_kib, uint64_t need_kib, unsigned share_pct, int *low) {
     static int state;   // 0 not read, 1 on, 2 off
+    static int low_ram;  // TOTK_LOW_RAM: the player's own extra is left out
     static uint64_t room, ram;
     *low = 0;
     if (!want_kib) return 0;
     if (!state) {
         const char *on = cfg_get("TOTK_TEX_HEAP_GUARD");
         state = on && *on && !atoi(on) ? 2 : 1;
+        low_ram = cfg_bool("TOTK_LOW_RAM");
         plat_mem_start_room(&room, &ram);
         // TOTK_TEST_MEM_ROOM=<room MiB>,<RAM MiB>: pretend to be a smaller PC (tests)
         const char *t = getenv("TOTK_TEST_MEM_ROOM");
@@ -63,6 +65,13 @@ uint64_t heap_guard_tex_kib(uint64_t want_kib, uint64_t need_kib, unsigned share
                t ? " (TOTK_TEST_MEM_ROOM)" : "");
     }
     if (state == 2) return want_kib;
+    if (low_ram && want_kib > need_kib) {
+        static int low_ram_logged;
+        if (!low_ram_logged++)
+            rt_log("heap guard: TOTK_LOW_RAM=1: extra texture heap capped to %llu KiB (pack/mod minimum) instead of %llu KiB",
+                   (unsigned long long)need_kib, (unsigned long long)want_kib);
+        want_kib = need_kib;
+    }
     uint64_t kib = heap_guard_fit(want_kib, need_kib, share_pct, room, ram, low);
     static int logged;
     if ((kib < want_kib || *low) && !logged++)

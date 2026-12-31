@@ -1,6 +1,7 @@
 // HDR: what the present does on an HDR10 window. The picture becomes PQ codes in an RGBA16F image of its own size
 // (shaders/hdr_encode.comp), which is then scaled into the window like any other. Our menu is drawn into an image of its
 // own and laid over the window at the HUD's white (shaders/hdr_ui.frag), as its colours are sRGB.
+#include "vk_color_grade.h"
 #include "vk_hdr.h"
 
 #include <string.h>
@@ -25,7 +26,7 @@ static const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 
 static const VkImageLayout UNDEFINED = VK_IMAGE_LAYOUT_UNDEFINED, GENERAL = VK_IMAGE_LAYOUT_GENERAL,
                            TARGET = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, READ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
-typedef struct { int32_t at[2], size[2]; float white, peak, srgb, none; } EncodeParams;   // as in hdr_encode.comp
+typedef struct { int32_t at[2], size[2]; float white, peak, srgb; int32_t cb_mode; float cb_strength; } EncodeParams;   // as in hdr_encode.comp
 typedef struct { float white, none[3]; } MenuParams;                                      // as in hdr_ui.frag
 
 static int ready(void) {
@@ -48,9 +49,12 @@ VkImage vk_hdr_encode(VkCommandBuffer cb, unsigned slot, VkImage src, VkFormat f
     const VkImageView game = own_view(&H.game, slot, src, fmt, 0);
     if (!game) return VK_NULL_HANDLE;
     const HdrNits n = vk_hdr_nits();
+    int cb_mode = 0;
+    float cb_str = 0.0f;
+    vk_color_vision_params(&cb_mode, &cb_str);
     // an sRGB format is decoded as it is read; plain 8-bit pixels hold sRGB too, and the shader decodes them
     const EncodeParams p = {{crop[0], crop[1]}, {crop[2], crop[3]}, n.ui, n.peak,
-                            fmt == VK_FORMAT_R8G8B8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_UNORM, 0};
+                            (float)(fmt == VK_FORMAT_R8G8B8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_UNORM), cb_mode, cb_str};
     own_image_barrier(cb, src, GENERAL, GENERAL, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     own_image_barrier(cb, H.codes.img, UNDEFINED, GENERAL, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     own_bind(cb, &H.encode_layout, H.encode, (OwnArg[]){own_texture(H.nearest, game), own_storage(H.codes.view)}, &p);

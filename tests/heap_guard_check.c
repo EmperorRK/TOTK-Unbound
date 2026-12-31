@@ -10,6 +10,7 @@ static uint64_t t_room, t_ram;
 static int reads, logs, bad;
 void plat_mem_start_room(uint64_t *room, uint64_t *ram) { reads++, *room = t_room, *ram = t_ram; }
 const char *cfg_get(const char *k) { return getenv(k); }
+int cfg_bool(const char *k) { const char *v = getenv(k); return v && strcmp(v, "0"); }
 void rt_log(const char *f, ...) { (void)f, logs++; }
 
 #define GIB (1ull << 30)
@@ -19,6 +20,12 @@ static void check(int ok, const char *what) { if (!ok) printf("FAILED: %s\n", wh
 int main(int argc, char **argv) {
     const uint64_t slider = 16384 * MIB_KIB, pack = 3300 * MIB_KIB, patch = 464 * MIB_KIB, step = 128 * MIB_KIB;
     int low;
+    if (argc > 1 && !strcmp(argv[1], "low")) {   // use less RAM: the player's extra goes, the packs' room stays, even with memory to spare
+        t_room = 100 * GIB, t_ram = 64 * GIB;
+        check(heap_guard_tex_kib(slider, pack, 13, &low) == pack && !low, "TOTK_LOW_RAM=1 keeps the packs' room only");
+        check(heap_guard_tex_kib(slider, 0, 13, &low) == 0 && !low, "TOTK_LOW_RAM=1 without a pack");
+        return bad;
+    }
     if (argc > 1) {   // off: the setting leaves the growth alone on any PC
         t_room = GIB, t_ram = 8 * GIB;
         check(heap_guard_tex_kib(slider, pack, 13, &low) == slider && !low, "TOTK_TEX_HEAP_GUARD=0");

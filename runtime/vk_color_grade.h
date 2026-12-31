@@ -47,6 +47,7 @@ void vk_color_sdr10_set_active(int on);
 int  vk_color_sdr10_active(void);
 VkImage vk_color_sdr10_encode(VkCommandBuffer cb, unsigned slot, VkImage src, VkFormat fmt, const int crop[4]);
 void vk_color_sdr10_to_srgb8(const uint8_t *in, uint8_t *out, size_t px, int a2r);
+void vk_color_vision_params(int *mode, float *strength);
 
 // Status & UI helpers (Colour tab).
 int  vk_color_tonemap_matched(void);

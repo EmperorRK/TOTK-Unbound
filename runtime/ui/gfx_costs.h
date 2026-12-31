@@ -57,6 +57,20 @@ static const char kGfxCostAniso[] =
     "GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs.";
 static const char kGfxCostDrawDistance[] =
     "GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas.";
+static const char kGfxCostDistanceFade[] =
+    "GPU cost: low (~0.2-0.4 ms at 1080p) — smoothly fades newly appearing distant scenery in over ~1 second.";
+static const char kGfxCostGfxPreset[] =
+    "GPU cost: depends on the chosen quality tier — Potato through Savage plus PC Handheld.";
+static const char kGfxCostLowRam[] =
+    "GPU cost: none (saves ~1 GB of RAM on 8 GB PCs and iGPUs via BC3 texture packing and tighter heap limits).";
+static const char kGfxCostGtaoHalfRes[] =
+    "GPU cost: cuts XeGTAO GPU time to roughly one third with a nearly identical look.";
+static const char kGfxCostColorblind[] =
+    "GPU cost: free (folded into the existing SDR/HDR present encode pass).";
+static const char kGfxCostDeband[] =
+    "GPU cost: low (~0.1-0.3 ms) — smooths sky and fog banding before sharpening.";
+static const char kGfxCostRetro[] =
+    "GPU cost: low (~0.1-0.3 ms) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter.";
 static const char kGfxCostGrassRange[] =
     "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
 static const char kGfxCostLodBias[] =
@@ -249,6 +263,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_GRASS_RANGE", kGfxCostGrassRange},
     {"TOTK_LOD_BIAS", kGfxCostLodBias},
     {"TOTK_DRAW_DISTANCE", kGfxCostDrawDistance},
+    {"TOTK_DISTANCE_FADE", kGfxCostDistanceFade},
+    {"TOTK_GFX_PRESET", kGfxCostGfxPreset},
+    {"TOTK_LOW_RAM", kGfxCostLowRam},
     {"TOTK_LOD_STEADY", kGfxCostLodSteady},
     {"TOTK_SCENE_UPSCALER", kGfxCostSceneUpscaler},
     {"TOTK_DLSS", kGfxCostDlssMode},
@@ -279,6 +296,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_PCSS", kGfxCostPcss},
     {"TOTK_CONTACT_SHADOWS", kGfxCostContactShadows},
     {"TOTK_GTAO_QUALITY", kGfxCostGtaoQuality},
+    {"TOTK_GTAO_HALF_RES", kGfxCostGtaoHalfRes},
     {"TOTK_GTAO_STRENGTH", kGfxCostGtaoParam},
     {"TOTK_GTAO_RADIUS", kGfxCostGtaoParam},
     {"TOTK_GAME_AO", kGfxCostGameAo},
@@ -308,6 +326,11 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##depth_fog_green", kGfxCostAction},
     {"TOTK_WATERCOLOR", kGfxCostWatercolor},
     {"TOTK_WATERCOLOR_EDGES", kGfxCostWatercolorParam},
+    {"TOTK_DEBAND", kGfxCostDeband},
+    {"TOTK_RETRO_FILTER", kGfxCostRetro},
+    {"TOTK_RETRO_STRENGTH", kGfxCostRetro},
+    {"TOTK_COLORBLIND_MODE", kGfxCostColorblind},
+    {"TOTK_COLORBLIND_STRENGTH", kGfxCostColorblind},
     {"TOTK_SCENE_SHARPEN", kGfxCostSharpen},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LENS_FLARE", kGfxCostLensFlareStrength},

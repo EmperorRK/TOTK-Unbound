@@ -5,11 +5,13 @@
 // ---- the limit. All of these follow the settings while the game runs
 uint64_t frame_step_cap_ns(void);          // the shortest time from one of the game's frames to the next, with the real-time step
 uint64_t frame_bg_period_ns(void);         // the same while the window is not in front (TOTK_BG_FPS), 0 for no such limit; any thread
-double frame_step_limit_hz(void);          // pictures per second at most, for the player and the driver; 0 before the start; any thread
+double frame_step_limit_hz(void);          // pictures per second at most, for the player and the driver; 0 before the start or uncapped; any thread
 void frame_limit_look(void);               // applies changed settings; the presenting thread
 double frame_speed(void);                  // how fast the game's time goes: 1, or less or more in slow motion (TOTK_FREECAM_TIME_SCALE)
+void frame_rate_panic_toggle(void);        // temporarily caps to 30 fps for finicky physics, restores previous cap on second press
+int frame_rate_panic_active(void);         // 1 while the temporary 30 fps panic cap is active
 
-enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 240 };   // frame_step.c has the reason for the high one
+enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 360 };   // above 240 is experimental on 1.4.3 physics (frame_step.c)
 
 // ---- the step and the clocks
 void frame_step_init(void);                // after rt_patches_init and before the game starts

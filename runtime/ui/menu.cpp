@@ -61,6 +61,7 @@ extern "C" {
 #include "update.h"
 #include "companion.h"
 #include "cfg.h"
+#include "gfx_presets.h"
 #include "fx_bypass.h"
 #include "first_person.h"
 #include "ragdoll.h"
@@ -681,32 +682,37 @@ static void row_pt_br_import(void) {
 // selector as "Custom (75 FPS)". Unset, the older fps60 = 0 still means 30.
 static void row_fps_limit() {
     // 72 divides 144 Hz evenly and 80 divides 240 Hz
-    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144"};
+    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144", "240", "360"};
     static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60, UI_MENU_FPS_72,
-                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144,
+                                          UI_MENU_FPS_240, UI_MENU_FPS_360};
     enum { RATES = sizeof rates / sizeof *rates };
     static char top[64], custom[48], custom_val[8];
     double hz = gfx_window_refresh_hz();
     if (hz > 0) snprintf(top, sizeof top, menu_text(UI_MENU_FPS_DISPLAY_HZ), hz);
     else snprintf(top, sizeof top, "%s", menu_text(UI_MENU_FPS_DISPLAY));
-    // the limit in effect as frame_rate.c reads it: 0 for display, above 240 is 240, anything else not 30..240 is 60
+    // the limit in effect as frame_rate.c reads it: 0 for display, -2 for uncapped, above 360 is 360, anything else not 30..360 is 60
     const char *set = cfg_get("TOTK_FPS_LIMIT"), *old = cfg_get("TOTK_FPS60");
     int now;
     if (set && !strcasecmp(set, "display")) now = 0;
+    else if (set && !strcasecmp(set, "uncapped")) now = -2;
     else if ((!set || !*set) && old && !strcmp(old, "0")) now = 30;
     else {
         now = (int)lround(cfg_double("TOTK_FPS_LIMIT"));
-        if (now > 240) now = 240;
+        if (now > 360) now = 360;
         if (now < 30) now = 60;
     }
-    const char *vals[RATES + 2], *names[RATES + 2];
+    const char *vals[RATES + 3], *names[RATES + 3];
     int n = 0, cur = -1;
     for (int i = 0; i < RATES; i++, n++) {
         vals[n] = rates[i], names[n] = menu_text(rate_names[i]);
         if (now == atoi(rates[i])) cur = n;
     }
     vals[n] = "display", names[n] = top;
-    if (!now) cur = n;
+    if (now == 0) cur = n;
+    n++;
+    vals[n] = "uncapped", names[n] = menu_text(UI_MENU_FPS_UNCAPPED);
+    if (now == -2) cur = n;
     n++;
     if (cur < 0) {   // a typed rate: its own entry, so the selector names what is in effect
         snprintf(custom_val, sizeof custom_val, "%d", now);
@@ -715,8 +721,8 @@ static void row_fps_limit() {
     }
     opt_choice_list("TOTK_FPS_LIMIT", UI_MENU_FPS_LIMIT, vals, names, n, UI_MENU_FPS_LIMIT_DESC, cur);
     // the monitor's rate shows as its number, so typing or stepping starts from it
-    int exact = now ? now : hz > 0 ? (int)fmin(lround(hz), 240) : -1;
-    opt_number_entry("##fps_limit_exact", "TOTK_FPS_LIMIT", UI_MENU_FPS_EXACT, UI_MENU_FPS_EXACT_DESC, 30, 240, exact,
+    int exact = now > 0 ? now : now == 0 && hz > 0 ? (int)fmin(lround(hz), 360) : -1;
+    opt_number_entry("##fps_limit_exact", "TOTK_FPS_LIMIT", UI_MENU_FPS_EXACT, UI_MENU_FPS_EXACT_DESC, 30, 360, exact,
                      "%d FPS");
 }
 
@@ -762,11 +768,35 @@ static const char *window_mode_note(void) {
     return note;
 }
 
+static void row_gfx_preset(void) {
+    static const char *const vals[] = {"potato", "low", "original", "high", "savage", "handheld", "custom"};
+    const char *names[] = {
+        menu_text(UI_MENU_GFX_PRESET_POTATO), menu_text(UI_MENU_GFX_PRESET_LOW),
+        menu_text(UI_MENU_GFX_PRESET_ORIGINAL), menu_text(UI_MENU_GFX_PRESET_HIGH),
+        menu_text(UI_MENU_GFX_PRESET_SAVAGE), menu_text(UI_MENU_GFX_PRESET_HANDHELD),
+        menu_text(UI_MENU_GFX_PRESET_CUSTOM),
+    };
+    const char *cur_name = gfx_preset_current();
+    int cur = 6;
+    for (int i = 0; i < 6; i++)
+        if (!strcmp(cur_name, vals[i])) cur = i;
+    if (opt_choice_list("TOTK_GFX_PRESET", UI_MENU_GFX_PRESET, vals, names, cur == 6 ? 7 : 6,
+                        UI_MENU_GFX_PRESET_DESC, cur)) {
+        const char *picked = cfg_stored("TOTK_GFX_PRESET");
+        if (picked && strcmp(picked, "custom")) {
+            bool ok = gfx_preset_apply(picked) != 0;
+            menu_toast(ok ? UI_MENU_DEVICE_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
+        }
+    }
+}
+
 // Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
 // Image quality, the frame rate on Performance; both are linked here because players look for them here first.
 static void tab_display(float scale) {
     opt_begin("##screen", scale);
     row_device_preset();
+    row_gfx_preset();
+    opt_toggle("TOTK_LOW_RAM", UI_MENU_LOW_RAM, UI_MENU_LOW_RAM_DESC);
 
     opt_group(UI_MENU_GRP_WINDOW);
     static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
@@ -899,6 +929,7 @@ static void rows_textures(void) {
                                      "+0.25", "+0.50", "+0.75", "+1.00 (softest)"};
     opt_choice_list("TOTK_LOD_BIAS", UI_MENU_LOD_BIAS, lodv, lodn, 9, UI_MENU_LOD_BIAS_DESC);
     row_draw_distance();
+    opt_toggle("TOTK_DISTANCE_FADE", UI_MENU_DISTANCE_FADE, UI_MENU_DISTANCE_FADE_DESC);
     row_grass_range();
     opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
 }
@@ -908,6 +939,13 @@ static void rows_picture(void) {
     opt_slider("TOTK_WATERCOLOR", UI_MENU_WATERCOLOR, 0, 16, UI_MENU_WATERCOLOR_DESC, 1, "%.0f px");
     if (cfg_double("TOTK_WATERCOLOR") > 0)
         opt_slider("TOTK_WATERCOLOR_EDGES", UI_MENU_WATERCOLOR_EDGES, 0, 100, UI_MENU_WATERCOLOR_EDGES_DESC, 5, "%.0f %%");
+    static const UiTextId deband_lv[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH};
+    opt_choice("TOTK_DEBAND", UI_MENU_DEBAND, deband_lv, 4, UI_MENU_DEBAND_DESC);
+    static const UiTextId retro_modes[] = {UI_MENU_OFF, UI_MENU_RETRO_CRT, UI_MENU_RETRO_LCD,
+                                           UI_MENU_RETRO_PIXELATE, UI_MENU_RETRO_ANAGLYPH};
+    opt_choice("TOTK_RETRO_FILTER", UI_MENU_RETRO_FILTER, retro_modes, 5, UI_MENU_RETRO_FILTER_DESC);
+    if (strcmp(cfg_stored("TOTK_RETRO_FILTER"), "off"))
+        opt_slider("TOTK_RETRO_STRENGTH", UI_MENU_RETRO_STRENGTH, 0, 100, UI_MENU_RETRO_STRENGTH_DESC, 5, "%.0f %%");
     opt_slider("TOTK_DEPTH_COLOR", UI_MENU_DEPTH_COLOR, 0, 100, UI_MENU_DEPTH_COLOR_DESC, 5, "%.0f %%");
     if (cfg_double("TOTK_DEPTH_COLOR") > 0) {
         opt_slider("TOTK_DEPTH_COLOR_RANGE", UI_MENU_DEPTH_COLOR_RANGE, 0, 100, UI_MENU_DEPTH_COLOR_RANGE_DESC, 0.5f, "%.1f m");
@@ -1078,6 +1116,7 @@ static void tab_lighting(float scale) {
     static const UiTextId gtao_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH, UI_MENU_GTAO_ULTRA};
     opt_choice("TOTK_GTAO_QUALITY", UI_MENU_GTAO_Q, gtao_q, 5, UI_MENU_GTAO_Q_DESC);
     if (strcmp(cfg_stored("TOTK_GTAO_QUALITY"), "off")) {
+        opt_toggle("TOTK_GTAO_HALF_RES", UI_MENU_GTAO_HALF_RES, UI_MENU_GTAO_HALF_RES_DESC);
         opt_slider("TOTK_GTAO_STRENGTH", UI_MENU_GTAO_STR, 0, 200, UI_MENU_GTAO_STR_DESC, 10, "%.0f %%");
         opt_slider("TOTK_GTAO_RADIUS", UI_MENU_GTAO_RAD, 0.2f, 4.0f, UI_MENU_GTAO_RAD_DESC, 0.1f, "%.1f m");
     }
@@ -1839,6 +1878,13 @@ static void tab_color(float scale) {
     }
 
     if (any_changed) cfg_set("TOTK_COLOR_PRESET", "custom");
+
+    // 8.65 Colour-Vision (Colour-Blindness) Filter (SDR & HDR present pass)
+    opt_group(UI_MENU_GRP_COLORBLIND);
+    static const UiTextId cb_modes[] = {UI_MENU_CB_OFF, UI_MENU_CB_PROTANOPIA, UI_MENU_CB_DEUTERANOPIA, UI_MENU_CB_TRITANOPIA};
+    opt_choice("TOTK_COLORBLIND_MODE", UI_MENU_COLORBLIND_MODE, cb_modes, 4, UI_MENU_COLORBLIND_MODE_DESC);
+    if (strcmp(cfg_stored("TOTK_COLORBLIND_MODE"), "off"))
+        opt_slider("TOTK_COLORBLIND_STRENGTH", UI_MENU_COLORBLIND_STRENGTH, 10, 100, UI_MENU_COLORBLIND_STRENGTH_DESC, 5, "%.0f %%");
 
     // 8.7 Output & HDR
     opt_group(UI_MENU_GRP_CG_OUTPUT);
@@ -2602,6 +2648,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_EFFECTS_BYPASS_KEY", UI_MENU_FX_BYPASS_KEY},
+        {"TOTK_FPS_PANIC_KEY", UI_MENU_FPS_PANIC_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
@@ -2655,7 +2702,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_EMITTER_KEY", "TOTK_ANIM_KEY", "TOTK_ZGW_POSE_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
         "TOTK_COOP_TEAM_KEY",
-        "TOTK_SPAWN_AGAIN_KEY", "TOTK_GLOSS_PICK_KEY",
+        "TOTK_SPAWN_AGAIN_KEY", "TOTK_GLOSS_PICK_KEY", "TOTK_FPS_PANIC_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2966,6 +3013,12 @@ static void row_effects_bypass_key(void) {
     static char note[64];
     binds_key_row("TOTK_EFFECTS_BYPASS_KEY", UI_MENU_FX_BYPASS_KEY, UI_MENU_FX_BYPASS_KEY_DESC,
                   key_taken("TOTK_EFFECTS_BYPASS_KEY", note, sizeof note));
+}
+
+static void row_fps_panic_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_FPS_PANIC_KEY", UI_MENU_FPS_PANIC_KEY, UI_MENU_FPS_PANIC_KEY_DESC,
+                  key_taken("TOTK_FPS_PANIC_KEY", note, sizeof note));
 }
 
 static void row_color_bypass_key(void) {
@@ -3510,6 +3563,18 @@ static void tab_keybinds(float scale) {
                         UI_MENU_FX_BYPASS_PAD_DESC, -1, pad_taken("TOTK_EFFECTS_BYPASS_PAD", note, sizeof note));
     }
     row_effects_bypass_key();
+    {
+        static const char *const combos[] = {"none", "l+r+dpad_down", "zl+zr+dpad_down"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+        opt_choice_list("TOTK_FPS_PANIC_PAD", UI_MENU_FPS_PANIC_PAD, combos, names, 3,
+                        UI_MENU_FPS_PANIC_PAD_DESC, -1, pad_taken("TOTK_FPS_PANIC_PAD", note, sizeof note));
+    }
+    row_fps_panic_key();
     row_quicksave_key();
     row_quickload_key();
     row_cursor_key();
@@ -3528,6 +3593,7 @@ static void tab_keybinds(float scale) {
             "FREECAM_FLIGHT_REC_PAD", "FREECAM_FLIGHT_REC_KEY",
             "FREECAM_FLIGHT_PLAY_PAD", "FREECAM_FLIGHT_PLAY_KEY",
             "COLOR_BYPASS_PAD", "EFFECTS_BYPASS_PAD", "EFFECTS_BYPASS_KEY",
+            "FPS_PANIC_PAD", "FPS_PANIC_KEY",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD", "GLOSS_PICK_KEY", "GLOSS_PICK_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",

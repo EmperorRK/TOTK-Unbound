@@ -1,8 +1,9 @@
 #version 450
 // The game's picture on an HDR10 display (runtime/vk_hdr_pass.c vk_hdr_encode): the part of it that is shown, as PQ codes, for
-// FSR 1 or the blit to scale into the window.
+// FSR 1 or the blit to scale into the window. Also applies optional colour-vision Daltonization in linear BT.709 light.
 #extension GL_GOOGLE_include_directive : enable
 #include "hdr_pq.glsl"
+#include "color_vision.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(binding = 0) uniform sampler2D picture;                 // 1.0 is the white of the HUD
 layout(binding = 1, rgba16f) uniform writeonly image2D codes;
@@ -10,6 +11,8 @@ layout(push_constant) uniform Params {
     ivec2 corner, size;                                        // of the part
     float white, peak;                                         // nits: of 1.0, and the most the display shows
     float srgb;                                                // 1: the picture holds sRGB codes, and no view decodes them
+    int cb_mode;                                               // 0 = off, 1 = protanopia, 2 = deuteranopia, 3 = tritanopia
+    float cb_strength;                                         // 0.1..1.0
 };
 
 void main() {
@@ -17,5 +20,6 @@ void main() {
     if (at.x >= size.x || at.y >= size.y) return;
     vec3 light = max(texelFetch(picture, corner + at, 0).rgb, 0.0);
     if (srgb != 0.0) light = light_of_srgb(min(light, 1.0));
+    if (cb_mode > 0 && cb_strength > 0.0) light = color_vision_apply(light, cb_mode, cb_strength);
     imageStore(codes, at, vec4(pq_of_light(light, white, peak), 1.0));
 }

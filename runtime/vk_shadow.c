@@ -35,9 +35,9 @@ int shadow_setup(int host_import) {
     const char *v = cfg_get("TOTK_SHADOW"), *ahead = cfg_value("TOTK_SYNC_AHEAD");
     int chosen = v && *v;
 #ifdef _WIN32
-    on = chosen ? strcmp(v, "0") != 0 : plat_is_wine();
+    on = chosen ? strcmp(v, "0") != 0 : (cfg_bool("TOTK_LOW_RAM") ? 0 : plat_is_wine());
 #else
-    on = chosen ? strcmp(v, "0") != 0 : 1;
+    on = chosen ? strcmp(v, "0") != 0 : (cfg_bool("TOTK_LOW_RAM") && host_import ? 0 : 1);
 #endif
     if (!on && !host_import) {      // Adreno on Windows, some mobile and older drivers, TOTK_VK_NO_HOST_IMPORT=1
         rt_log("mem: no host import (VK_EXT_external_memory_host): shadow storage%s", chosen ? ", TOTK_SHADOW=0 overridden" : "");

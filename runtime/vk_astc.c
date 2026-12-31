@@ -76,7 +76,10 @@ static int wants_bc3(VkCtx *c) {
     const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
     int on;
     if (said && *said) on = *said != '0';
-    else {
+    else if (cfg_bool("TOTK_LOW_RAM")) {
+        on = 1;
+        rt_log("vk: TOTK_LOW_RAM=1: ASTC textures packed as BC3 to save RAM/VRAM");
+    } else {
         VkDeviceSize most = 0;
         for (uint32_t h = 0; h < c->mem_props.memoryHeapCount; h++) {
             const VkMemoryHeap *heap = &c->mem_props.memoryHeaps[h];
