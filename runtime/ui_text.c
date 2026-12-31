@@ -641,6 +641,24 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
+    [UI_MENU_BORDERLESS_MONITORS] = "Monitors to fill",
+    [UI_MENU_BORDERLESS_MONITORS_DESC] = "Stretches the borderless window over several monitors. They are numbered from "
+                                         "left to right. To fill them, also pick a game resolution of the window's "
+                                         "shape; until then the picture has black bars. With three monitors, HUD width "
+                                         "16:9 keeps the HUD on the middle one.",
+    [UI_MENU_BORDERLESS_ONE] = "The game's own monitor",
+    [UI_MENU_BORDERLESS_ALL] = "All monitors",
+    [UI_MENU_BORDERLESS_SOME] = "Monitors",
+    [UI_MENU_BORDERLESS_NEEDS_TWO] = "This needs two or more monitors.",
+    [UI_MENU_BORDERLESS_NEEDS_MODE] = "Set Window mode to Borderless fullscreen to use this.",
+    [UI_MENU_BORDERLESS_WINDOWS_ONLY] = "Only available on Windows.",
+    [UI_MENU_BORDERLESS_AREA] = "Monitors of different sizes",
+    [UI_MENU_BORDERLESS_AREA_DESC] = "What the window covers when the monitors differ in size or height. The shared part "
+                                     "is visible on every monitor and leaves the rest of the larger ones to the "
+                                     "desktop. Everything fills them all, but the parts of the picture beyond a "
+                                     "smaller monitor's edge cannot be seen.",
+    [UI_MENU_BORDERLESS_AREA_SHARED] = "The shared part",
+    [UI_MENU_BORDERLESS_AREA_FULL] = "Everything",
     [UI_MENU_PRESENT] = "Presentation",
     [UI_MENU_PRESENT_DESC] = "How finished frames reach the screen. Mailbox: no tearing and little delay; a newer "
                              "frame replaces one still waiting. VSync: no tearing, each frame waits for the screen's "
@@ -2457,7 +2475,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
     [UI_BINDS_HELP] = "Choose a cell, press A or Enter, and then press the key, mouse button or controller button you "
                       "want. X or Delete empties the cell. If a key is taken already, it moves to the new cell; a "
-                      "controller button trades places with the old one.",
+                      "controller button trades places with the old one. The second controller cell adds another button "
+                      "for the same action, such as a back paddle, and the first one keeps working.",
     [UI_BINDS_COL_KEY1] = "Key 1", [UI_BINDS_COL_KEY2] = "Key 2", [UI_BINDS_COL_PAD] = "Controller",
     [UI_BINDS_GROUP_BUTTONS] = "Buttons", [UI_BINDS_GROUP_MOVE] = "Movement", [UI_BINDS_GROUP_CAMERA] = "Camera",
     [UI_BINDS_PRESS_KEY] = "Press a key or mouse button for %s",
@@ -2828,6 +2847,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
+    [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
@@ -2835,6 +2856,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "between them stays green. You can no longer tell them from real parts, and they "
                                         "still vanish like Zonaite copies. "
                                         "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_HIDE] = "Hide Ultrahand glue",
+    [UI_MENU_QOL_GLUE_HIDE_DESC] = "The green glue between the parts of a build is not drawn, so it looks like one piece. "
+                                   "The parts hold and come apart as before. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_SHOW] = "Show glue while using Ultrahand",
+    [UI_MENU_QOL_GLUE_SHOW_DESC] = "The glue comes back while Ultrahand is active, so you can see how parts are joined, and "
+                                   "goes again when you put it away. Off hides it all the time.",
     [UI_MENU_CHEATS_NONE] = "There are no cheats for your game version. Cheats come with mods, as an Atmosphere cheat "
                             "file named after the game's build: mods\\<mod>\\cheats\\%s. They are read when the game "
                             "starts. If a cheat changes the game's code, the game is built again at that start, "
@@ -2940,6 +2967,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_ZORA_WATERFALL] = "Zora Royal Sash climbs waterfalls",
     [UI_MENU_MODS_ZORA_WATERFALL_DESC] = "Lets ZGW's Zora Royal Sash swim up waterfalls like the Zora Armor, across every upgrade rank. "
                                          "Applies at the next start.",
+    [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
+    [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
+                                      "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "
@@ -3101,6 +3131,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_TIME_MIN_DESC] = "The minutes past the hour picked in Time of day.",
     [UI_MENU_WORLD_CLOUDS] = "Cloud pattern",
     [UI_MENU_WORLD_CLOUDS_DESC] = "Swaps the clouds for another of the patterns they are made from. 0 leaves them to the game.",
+    [UI_MENU_WEATHER_RAIN_FREQ] = "Rain frequency",
+    [UI_MENU_WEATHER_RAIN_FREQ_DESC] = "How often it rains. Weather still changes as usual, and dry regions stay dry. Where it is cold enough, rain falls as snow, so this changes snow too. Thunderstorms have their own setting.",
+    [UI_MENU_WEATHER_THUNDER_FREQ] = "Thunderstorm frequency",
+    [UI_MENU_WEATHER_THUNDER_FREQ_DESC] = "How often thunderstorms come. Regions that never have them stay without.",
+    [UI_MENU_WEATHER_RAIN_INTENSITY] = "Rain intensity",
+    [UI_MENU_WEATHER_RAIN_INTENSITY_DESC] = "Makes all rain light or heavy. Thunderstorms keep their own rain.",
+    [UI_MENU_WEATHER_FREQ_NORMAL] = "Normal", [UI_MENU_WEATHER_FREQ_LESS] = "Less",
+    [UI_MENU_WEATHER_FREQ_MORE] = "More", [UI_MENU_WEATHER_FREQ_NEVER] = "Never",
+    [UI_MENU_WEATHER_FREQ_ALWAYS] = "Always", [UI_MENU_WEATHER_RAIN_LIGHT] = "Light",
+    [UI_MENU_WEATHER_RAIN_HEAVY] = "Heavy",
     [UI_MENU_WORLD_CLIMATE] = "Climate",
     [UI_MENU_WORLD_CLIMATE_DESC] = "Gives the whole world one region's climate: its temperature, wind, sky and the weather it tends to have. "
                                    "Cold and heat hurt as they do in that region. A weather picked above still wins. Dark woods turns the "
@@ -3431,6 +3471,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
     [UI_MENU_EMITTER_EMBERS] = "Embers",
     [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_FIREWORKS] = "Fireworks",
     [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
     [UI_MENU_EMITTER_AMOUNT_DESC] = 
         "How many particles the next spot you place gives off. Spots already placed keep theirs.",
@@ -3541,7 +3582,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OUTPUT_RES_TYPED] = "Custom game resolution",
     [UI_MENU_OUTPUT_RES_TYPED_DESC] = "Type any game resolution as width x height, such as 3440x1440, and press "
                                       "Enter: from 1280x720 to 7680x4320 (odd numbers are rounded down to even ones). "
-                                      "Any shape from 4:3 to 32:9 gets a HUD layout of its own. Applies after a "
+                                      "Any shape from 4:3 to 48:9 gets a HUD layout of its own. Applies after a "
                                       "restart.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Exact 3D render scale",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Any 3D render scale from 25 to 400 %: type it with the keyboard, or step it "
@@ -3753,6 +3794,28 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "equip it. The new armor screen does this by itself. ZL pins the piece, so it "
                                    "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_ARMOR_LOOK] = "Armor look",
+    [UI_MENU_ARMOR_LOOK] = "Show other armor",
+    [UI_MENU_ARMOR_LOOK_DESC] = "Link shows the pieces you pick here and keeps the defense, effects and set bonus of the "
+                                "armor he wears. The inventory still shows the armor he wears, and your save is not "
+                                "changed. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_LOOK_PICK_DESC] = "The piece Link shows here, from the armor you own. A costume that covers the whole body "
+                                     "hides the other two picks.",
+    [UI_MENU_ARMOR_LOOK_WORN] = "What Link wears",
+    [UI_MENU_ARMOR_LOOK_BARE] = "Nothing",
+    [UI_MENU_ARMOR_LOOK_DYE_HEAD] = "Head dye",
+    [UI_MENU_ARMOR_LOOK_DYE_BODY] = "Body dye",
+    [UI_MENU_ARMOR_LOOK_DYE_LEGS] = "Legs dye",
+    [UI_MENU_ARMOR_LOOK_DYE_DESC] = "The color of the piece shown. It costs nothing, and the piece in your inventory keeps its own.",
+    [UI_MENU_ARMOR_DELETE] = "Allow removing armor",
+    [UI_MENU_ARMOR_DELETE_DESC] = "Adds a Remove choice to each piece in the armor list below, for armor you do not want to "
+                                  "keep. A removed piece is gone for good, and the game may not offer it again. Off by "
+                                  "default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_DELETE_ROW] = "Remove",
+    [UI_MENU_ARMOR_DELETE_ROW_DESC] = "Takes this one piece out of your inventory for good. Choose it twice to confirm. "
+                                      "Load an earlier save to get it back.",
+    [UI_MENU_ARMOR_DELETE_SURE] = "Remove for good?",
+    [UI_MENU_ARMOR_DELETE_WORN] = "Link wears this piece",
     [UI_MENU_GRP_DYE] = "Dye outfit",
     [UI_MENU_DYE_ALL] = "Whole outfit",
     [UI_MENU_DYE_HEAD] = "Head",
