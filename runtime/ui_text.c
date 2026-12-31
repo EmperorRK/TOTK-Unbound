@@ -3136,6 +3136,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_TIME_MIN_DESC] = "The minutes past the hour picked in Time of day.",
     [UI_MENU_WORLD_CLOUDS] = "Cloud pattern",
     [UI_MENU_WORLD_CLOUDS_DESC] = "Swaps the clouds for another of the patterns they are made from. 0 leaves them to the game.",
+    [UI_MENU_WEATHER_RAIN_FREQ] = "Rain frequency",
+    [UI_MENU_WEATHER_RAIN_FREQ_DESC] = "How often it rains. Weather still changes as usual, and dry regions stay dry. Where it is cold enough, rain falls as snow, so this changes snow too. Thunderstorms have their own setting.",
+    [UI_MENU_WEATHER_THUNDER_FREQ] = "Thunderstorm frequency",
+    [UI_MENU_WEATHER_THUNDER_FREQ_DESC] = "How often thunderstorms come. Regions that never have them stay without.",
+    [UI_MENU_WEATHER_RAIN_INTENSITY] = "Rain intensity",
+    [UI_MENU_WEATHER_RAIN_INTENSITY_DESC] = "Makes all rain light or heavy. Thunderstorms keep their own rain.",
+    [UI_MENU_WEATHER_FREQ_NORMAL] = "Normal", [UI_MENU_WEATHER_FREQ_LESS] = "Less",
+    [UI_MENU_WEATHER_FREQ_MORE] = "More", [UI_MENU_WEATHER_FREQ_NEVER] = "Never",
+    [UI_MENU_WEATHER_FREQ_ALWAYS] = "Always", [UI_MENU_WEATHER_RAIN_LIGHT] = "Light",
+    [UI_MENU_WEATHER_RAIN_HEAVY] = "Heavy",
     [UI_MENU_WORLD_CLIMATE] = "Climate",
     [UI_MENU_WORLD_CLIMATE_DESC] = "Gives the whole world one region's climate: its temperature, wind, sky and the weather it tends to have. "
                                    "Cold and heat hurt as they do in that region. A weather picked above still wins. Dark woods turns the "
@@ -3466,6 +3476,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
     [UI_MENU_EMITTER_EMBERS] = "Embers",
     [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_FIREWORKS] = "Fireworks",
     [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
     [UI_MENU_EMITTER_AMOUNT_DESC] = 
         "How many particles the next spot you place gives off. Spots already placed keep theirs.",
