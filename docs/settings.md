@@ -327,12 +327,12 @@ With `highfps_fix` on, confirming a drop temporarily limits the game to 30 fps f
 
 ## Online co-op
 
-A beta, for game version 1.4.3 only; on 1.2.1 and 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
+A beta, for game versions 1.2.1 and 1.4.3; on 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
-| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
-| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port or look up coop_room_code through coop_broker). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.2.1 and 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `coop_mode` (default `off`) | Online co-op mode (1.2.1 and 1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port or look up coop_room_code through coop_broker). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_broker` (default empty) | Optional room-code discovery and relay broker (`host` or `host:port`, default port `5580`). When set, hosting registers a `WORD-NNNN` room code (with `coop_local_only = 0`) and joining with `coop_room_code` connects directly via STUN/UDP hole punching or falls back to an end-to-end encrypted blind TCP relay. Leave empty for direct IP / LAN / Tailscale play. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_room_code` (default empty) | Room code such as `HYRULE-4829`. When `coop_mode = join`, looks up the room through `coop_broker` instead of connecting to `coop_host:coop_port`. When `coop_mode = host` with `coop_broker` set, requests that code if available (leave empty to have the broker generate one). Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join (used when `coop_room_code` is empty). Takes effect at the next start. | Online co-op only. | Caution |

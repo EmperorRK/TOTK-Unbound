@@ -114,7 +114,8 @@ static void test(void) {
 }
 
 void coop_strike_step(Cpu *c) {
-    if (!c->x[19] || c->x[19] != game_player_actor()) return;
+    uint64_t whose = coop_get64(c->x[0] + 0x78);
+    if (!whose || whose != game_player_actor()) return;
     test();
     if (!__atomic_load_n(&waiting_n, __ATOMIC_RELAXED)) return;
     uint64_t list = c->x[0];

@@ -13,7 +13,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
-> **1.2.1** is the most tested. **1.4.3** also works, and is the version for online co-op (beta). Setup accepts **1.1.0**, which is untested here.
+> **1.2.1** is the most tested. **1.4.3** also works. Both have online co-op (beta). Setup accepts **1.1.0**, which is untested here.
 > The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/TOTK-Unbound/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
@@ -31,7 +31,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 - **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Windows borderless/exclusive fullscreen and Win10 SSE4.2 fixes, mod-replaced built-in patch conflict fix, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
 
 > [!WARNING]
-> **Online co-op is a beta (game 1.4.3 on Windows only). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
+> **Online co-op is a beta (Windows and Linux; everyone in a room on the same game version, 1.2.1 or 1.4.3). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
 > it for good. The game can crash at very high speed, and boss fights and cutscenes differ between players. Traffic is now encrypted, and online room codes need a self-hosted broker address. Read [how to play](docs/online.md), [what each option does to your save](docs/online.md#what-it-does-to-your-save)
 > and the [known problems](docs/online.md#known-problems).
 

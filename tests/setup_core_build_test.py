@@ -245,7 +245,8 @@ class BuildTest(unittest.TestCase):
                 return [p.name for p in window.parts_for(setup)]
         with_it = names('1.4.3')
         self.assertIn('coop', with_it)
-        self.assertNotIn('coop', names('1.2.1'))
+        self.assertIn('coop', names('1.2.1'))
+        self.assertNotIn('coop', names('1.1.0'))
         (kit / modparts.Coop.TOOL).unlink()
         self.assertEqual(names('1.4.3'), [n for n in with_it if n != 'coop'])
 

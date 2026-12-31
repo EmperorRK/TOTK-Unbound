@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_ground.h"
 #include "coop_hooked.h"
 #include "coop_items.h"
@@ -24,17 +25,17 @@
 
 // The game's own calls on what an actor wears and holds (its EquipmentUser). Clothes and the like sit in fixed places, 0x18
 // bytes each from 0xe0; what is held in others from 0x20: 0 the weapon, 3 the bow, 4 the shield.
-#define WEAR 0x7000c48ac0ull          // (gear, slot, &name, colour, 0, 1): a piece by its actor's name
-#define TAKE_OFF 0x7001b7c028ull      // (gear, place, 0)
-#define HOLD 0x7000af100cull          // (gear, slot, &name, state, life, extra life, &fused, 1; on the stack 0, 0, 0, extra life, 0, ..)
-#define LET_GO 0x7001b70a04ull        // (gear, held place, 0, 0, 0, 0, 1)
-#define SET_STATE 0x70004f59ecull     // (gear, held place, 1 drawn / 2 put away)
-#define ARROW_ON 0x7001b75888ull      // (gear)
-#define ARROW_OFF 0x70006c54d0ull
-#define DEVICE_ON 0x7001b6f608ull     // (gear, &on, held place)
-#define DEVICE_OFF 0x7001b6f674ull    // (gear, held place)
-#define SHOW 0x7001b87b50ull          // (model component, visible)
-#define OVERLAPS 0x700049d82cull      // (gear): hides what one worn piece says of another; only with bit 22 of gear + 0x4600
+#define WEAR MAIN_AT(0xc48ac0, 0x67d1a4)         // (gear, slot, &name, colour, 0, 1): a piece by its actor's name
+#define TAKE_OFF MAIN_AT(0x1b7c028, 0x13444ac)   // (gear, place, 0)
+#define HOLD MAIN_AT(0xaf100c, 0xd40ea4)         // (gear, slot, &name, state, life, extra life, &fused, 1; on the stack 0, 0, 0, extra life, 0, ..)
+#define LET_GO MAIN_AT(0x1b70a04, 0xf7d3e8)      // (gear, held place, 0, 0, 0, 0, 1)
+#define SET_STATE MAIN_AT(0x4f59ec, 0xfa905c)    // (gear, held place, 1 drawn / 2 put away)
+#define ARROW_ON MAIN_AT(0x1b75888, 0x15cf508)   // (gear)
+#define ARROW_OFF MAIN_AT(0x6c54d0, 0xd15f00)
+#define DEVICE_ON MAIN_AT(0x1b6f608, 0x15d093c)   // (gear, &on, held place)
+#define DEVICE_OFF MAIN_AT(0x1b6f674, 0x6a9e30)   // (gear, held place)
+#define SHOW MAIN_AT(0x1b87b50, 0x157bba4)        // (model component, visible)
+#define OVERLAPS MAIN_AT(0x49d82c, 0x66f370)      // (gear): hides what one worn piece says of another; only with bit 22 of gear + 0x4600
 enum { HELD_STATES = 0x3ec4, HELD_ARROW = 0x3efc, HELD_CHARGE = 0x3f00, PLACE_BATTERY = 11, PLACE_HAIR = 7, SLOT_BATTERY = 18, SLOT_ARM = 19, SLOT_HAIR = 15, SLOT_CLOTHES = 9 };
 enum { DRAWN = 1, AWAY = 2 };
 // What a player does not want seen on them (plugins_pose_options).
@@ -208,8 +209,8 @@ int coop_battery_own(float out[2]) {   // any thread; 0: he has none, or it was 
 // COOP_FAR_AREAS of them. With more players those go to the nearest who need one: whoever stands by this Link has his. Farther
 // ones have no world here, only a name and a sign on the map, until somebody comes nearer than one who has a place.
 static uint64_t centre_holder(void) {
-    uint64_t h = STEPS(MAIN, 0x3ad7450, 0);
-    return h && coop_get64(h + 8) == MAIN + 0x36cce88 ? h + 8 : 0;
+    uint64_t h = STEPS(MAIN, VER(0x3ad7450, 0x4722920), 0);
+    return h && coop_get64(h + 8) == MAIN_AT(0x36cce88, 0x4385b18) ? h + 8 : 0;
 }
 static int in_the_open(int id) { return coop_ground_own() > COOP_GROUND_NONE && coop_ground_of(id) > COOP_GROUND_NONE; }
 #define BESIDE_M 60.0f     // so near, this Link's own area is theirs too
@@ -260,8 +261,8 @@ static void centre(Cpu *c, int slot, const float *pos, float far) {   // NULL: n
     if (!pos) g_place[place].slot = 0;
     coop_ground_area(slot, id_of(slot), h ? pos : NULL);
     if (!h) return;
-    if (pos) memcpy(at, pos, sizeof at), rt_call(c, 0x7001f35ba0ull, 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + place));
-    else rt_call(c, 0x7001f35c28ull, 2, h, (uint64_t)(2 + place));
+    if (pos) memcpy(at, pos, sizeof at), rt_call(c, MAIN_AT(0x1f35ba0, 0x27f25b0), 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + place));
+    else rt_call(c, MAIN_AT(0x1f35c28, 0x27f262c), 2, h, (uint64_t)(2 + place));
 }
 
 // ---- dressing

@@ -20,11 +20,11 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "input.h"
 #include "coop_core.h"
 #include "rom_files.h"
 
-#define MAIN 0x7000000000ull
 
 static int world_goes_on, strips_live, menus_live;   // what was served
 static void pauses_logged(void);
@@ -272,7 +272,7 @@ void coop_menus_frame(void) {
 // The pause manager ([main+0x3add388]) while the game runs: what may ask for a pause (a hash of its name, the parts it
 // stops as bits, how often it is asked for now) and the parts stopped now, the same bits. Which bit a part has is found by
 // the hash of its name in a table (the hash modulo its size, then the next free place).
-#define PAUSE_MANAGER (MAIN + 0x3add388)
+#define PAUSE_MANAGER MAIN_AT(0x3add388, 0x4728688)
 #define PLAYER_CONTROLLER 0x53920242u   // the game's hash of "Custom_Controller_Player"
 typedef struct {
     uint32_t naskers, pad0;
@@ -366,7 +366,7 @@ static int link_waits(void) {
 void coop_menus_held(Cpu *c) {
     enum { DPAD = 0x100000 | 0x240000 | 0x400000 | 0x800000 };
     uint64_t *held = (uint64_t *)(uintptr_t)c->x[8];
-    *held = link_waits() ? *held & ~(uint64_t)DPAD : c->x[21];
+    *held = link_waits() ? *held & ~(uint64_t)DPAD : c->x[VER(21, 22)];
 }
 
 static void go_to(Cpu *c, uint64_t function) {
@@ -378,7 +378,7 @@ static void go_to(Cpu *c, uint64_t function) {
 // being made, fail, and then throw his weapon instead. In the plain game he first asks once the list has closed.
 void coop_menus_throw(Cpu *c) {
     if (link_waits()) c->x[0] = 0;
-    else go_to(c, MAIN + 0x1d025e0);
+    else go_to(c, MAIN_AT(0x1d025e0, 0x1108e30));
 }
 
 // He also has a material that he does not use put away again each frame: the one just picked, while the list is still open.
@@ -388,5 +388,5 @@ void coop_menus_box(Cpu *c) {
 
 // And the list's "this was picked" is a signal used up by whoever reads it first; it waits for his first frame after the menu.
 void coop_menus_picked(Cpu *c) {
-    if (!link_waits()) go_to(c, MAIN + 0x45b178);
+    if (!link_waits()) go_to(c, MAIN_AT(0x45b178, 0x660cdc));
 }
