@@ -59,6 +59,7 @@ static struct {
     uint64_t screen_since;
     const char *why;         // what a FAILED or a step out of time says
     uint64_t reading, hud_since;   // the slot reads are redirected since; the HUD is back since; 0 not
+    char custom_slot[1200];  // non-empty: load this archived checkpoint folder instead of <profile>/quicksave/slot
 } run = {.step = -1};
 enum { OFF = -1, OUT = -2 };
 
@@ -165,7 +166,8 @@ static Answer choose(const Step *s, uint64_t now) {
     if (!menu_ui_focus_to(button)) return wait_or(s->no_focus);
     if (s->loads) {
         char slot[1200];
-        quicksave_path(slot, sizeof slot, "slot");
+        if (run.custom_slot[0]) snprintf(slot, sizeof slot, "%s", run.custom_slot);
+        else quicksave_path(slot, sizeof slot, "slot");
         fs_save_read_from(slot);
         reading_set(now);
     }
@@ -197,6 +199,18 @@ static const Step way[] = {
 enum { STEPS = sizeof way / sizeof *way };
 
 // ---- the way
+static void start_from(uint64_t now, const char *slot_dir) {
+    const char *why = quicksave_blocked();
+    if (why) { quicksave_tell(UI_QS_NOT_NOW, "quickload: not now", why); return; }
+    if (run.reading) reading_end("the next quick load starts");
+    if (slot_dir) snprintf(run.custom_slot, sizeof run.custom_slot, "%s", slot_dir);
+    else run.custom_slot[0] = 0;
+    rt_log("quickload: through the game's load menu, under the held picture");
+    menu_toast(UI_QS_LOADING, 4000);
+    run.begun = now, run.screen[0] = 0;
+    go(0, now);
+}
+
 void quickload_start(uint64_t now) {
     char slot[1200];
     quicksave_path(slot, sizeof slot, "slot");
@@ -205,13 +219,15 @@ void quickload_start(uint64_t now) {
         return;
     }
     if (plat_fs_kind(slot) != PLAT_FS_DIR) { quicksave_tell(UI_QS_NONE, "quickload", "there is no quick save"); return; }
-    const char *why = quicksave_blocked();
-    if (why) { quicksave_tell(UI_QS_NOT_NOW, "quickload: not now", why); return; }
-    if (run.reading) reading_end("the next quick load starts");
-    rt_log("quickload: through the game's load menu, under the held picture");
-    menu_toast(UI_QS_LOADING, 4000);
-    run.begun = now, run.screen[0] = 0;
-    go(0, now);
+    start_from(now, NULL);
+}
+
+void quickload_start_dir(uint64_t now, const char *slot_dir) {
+    if (!slot_dir || plat_fs_kind(slot_dir) != PLAT_FS_DIR) {
+        quicksave_tell(UI_QS_NONE, "save_history", "checkpoint folder is missing");
+        return;
+    }
+    start_from(now, slot_dir);
 }
 
 static void give_up(uint64_t now) {

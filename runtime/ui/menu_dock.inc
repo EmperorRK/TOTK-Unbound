@@ -114,7 +114,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_READOUTS, "ENEMY_HEALTH ENEMY_HEALTH_RANGE DAMAGE_METER STAMINA_BAR DURABILITY_HUD ACTOR_WATCHER", false},
         {UI_MENU_DOCK_GRP_POPUPS, "HIDE_RUPEE_POPUP HIDE_POE_POPUP HUD_HIDE_PICKUP HUD_HIDE_COUNTER", false},
         {UI_MENU_UI_LAYOUT, "HUD_WIDTH", false}}},
-    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS", false}, {kNoText, "##play_time", false}}},
+    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS SAVE_MANUAL_HISTORY ##save_history_pick ##save_history_load", false}, {kNoText, "##play_time", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_CHEATS, {{kNoText, "", false, TAB_CHEATS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
@@ -197,7 +197,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_DEVICE, "AUDIO_DEVICE AUDIO_CHANNELS", false},
         {UI_MENU_DOCK_GRP_TURN_OFF_A_SOUND, "MUTE_PICKUP_CHIME MUTE_TALK_CUE MUTE_ACTION_CUE MUTE_DIALOGUE_CUE MUTE_POUCH_FULL_CUE MUTE_HEART_REFILL MUTE_HEART_LOSS", false}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_GRP_LANGUAGE, {
-        {kNoText, "MENU_LANG LANG ##ptbr_import ##ptbr_remove", false},
+        {kNoText, "MENU_LANG LANG RTL_TEXT ##ptbr_import ##ptbr_remove", false},
         {UI_MENU_GRP_TRANSLATIONS, "##lang_export ##lang_reload ##lang_open ##lang_*", true}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_DOCK_PAGE_MENU_LOOK, {
         {kNoText, "MENU_THEME MENU_FONT", false},

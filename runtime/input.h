@@ -107,6 +107,7 @@ void menu_ui_over_poll(void);
 int quicksave_on(void);                             // the setting, and a game version it knows
 void quicksave_keys(uint8_t *down, int act);        // takes its two keys out of down; with act they work
 void quicksave_request(int load);                   // as the keys do: 0 save, 1 load
+void quicksave_request_load_dir(const char *dir);   // load an archived checkpoint folder via the Load menu
 int quicksave_busy(void);                           // a load is on its way through the game's menus
 int quicksave_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);   // 1: these are its presses, not the player's
 

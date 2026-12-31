@@ -94,6 +94,14 @@ The latest setup includes the features below. Each dated entry records what chan
   It works with cel shading on and off. Off by default.
 - One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
   to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
+- **Save profiles:** keep several playthroughs apart, each with its own saves, album, compendium, Hero's Path and options.
+  Create, copy, rename, delete and switch them in the Companion under *Saves*, with the game closed. The saves you have
+  stay where they are, as *Default*. [How it works](docs/save-profiles.md)
+- **Manual save history:** keep a copy of every save you make yourself, apart from the autosaves that replace each other
+  (*F1 › Game › Saves*, `save_manual_history`, off by default). The Companion puts one back on every game version; on
+  1.4.3 you can also load one from the F1 menu.
+- **Arabic and Hebrew text** for text packs you supply yourself: letters join and read from right to left (`rtl_text`, off
+  by default).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
   gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
   Particles › Placed particles*; amount sets how often they go up, reach how big they get. In online co-op everyone
