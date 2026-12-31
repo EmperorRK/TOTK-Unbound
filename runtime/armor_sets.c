@@ -1256,7 +1256,7 @@ static void host_frame(Cpu *c) {
     c->x[0] = c->x[19];   // the replaced instruction
     static unsigned frame;
     frame++;
-    fuse_hide_step();
+    fuse_hide_step(c);
     spawner_frame(c);
     hood_step(c);
     if (hood.to) return;   // the other changes of clothes wait until the hood has moved

@@ -225,7 +225,7 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 
 #### `fuse_hide_weapon`, `fuse_hide_shield`
 
-`1` stops drawing what is fused to the weapon or to the shield Link carries, in his hand, on his back and on the inventory's Link. The fused thing is an actor of its own; only its model is switched off, the way the game's own function does it (main+0x157bba4 on 1.2.1, main+0x1b87b50 on 1.4.3), so attack power, effects, durability and reach stay those of the fused weapon. The Magic Rod, Magic Scepter and Magic Staff keep showing their gem. Item icons, weapons on the ground and those of others look as in the game, and a weapon that is dropped or thrown shows its fuse again. `runtime/fuse_hide.c` does it once a frame from the main-loop site of the `armor_sets` patch set, which these switches turn on too. Game versions 1.2.1 and 1.4.3.
+`1` stops drawing what is fused to the weapon or to the shield Link carries, in his hand, on his back and on the inventory's Link. The switch hides the fused object's visible materials and shows the original blade. Turning it off restores only the materials the switch changed, so a horn that normally shows a single blade still shows just one. Attack power, effects, durability and reach stay those of the fused weapon. The Magic Rod, Magic Scepter and Magic Staff keep showing their gem. Item icons, weapons on the ground and those of others look as in the game, and a weapon that is dropped or thrown shows its fuse again. `runtime/fuse_hide.c` does it once a frame from the main-loop site of the `armor_sets` patch set, which these switches turn on too. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: fuses show as in the game. A change takes effect at once.
 
