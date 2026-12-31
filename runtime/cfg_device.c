@@ -126,12 +126,15 @@ typedef struct { unsigned w, h; } Size;
 static const Size shaped[] = {
     {2560, 1080}, {3440, 1440}, {3840, 1600}, {5120, 2160},                 // about 21:9
     {3840, 1080}, {5120, 1440}, {7680, 2160},                               // 32:9
+    {5760, 1080}, {7680, 1440},                                             // 48:9, three 16:9 monitors side by side
     {1280, 800},  {1680, 1050}, {1920, 1200}, {2560, 1600},                 // 16:10
     {1920, 1280}, {2160, 1440}, {2256, 1504}, {2880, 1920}, {3000, 2000},   // 3:2
     {1440, 1080}, {1600, 1200}, {2048, 1536}, {2732, 2048},                 // 4:3
     {2340, 1080}, {3120, 1440}, {2400, 1080}, {3200, 1440},                 // phones
 };
 #define SAME_SHAPE 0.01   // this much apart, two aspect ratios count as one
+#define WIDEST (48.0 / 9)
+#define WIDEST_START (32.0 / 9)   // a wider picture costs too much to be anyone's default
 
 static double apart(double a, double b) { return fabs(a / b - 1); }
 static double aspect(Size s) { return (double)s.w / s.h; }
@@ -146,7 +149,7 @@ int cfg_shape_size(unsigned w, unsigned h, unsigned out[2]) {
         if (best ? d < least : d <= least) best = s, least = d;
     }
     // A shape without a size of its own in the list, up to the two ends that the layout tool can do, is its own size.
-    if (!best && (ours < 4.0 / 3.0 * (1 - SAME_SHAPE) || ours > 32.0 / 9.0 * (1 + SAME_SHAPE))) return 0;
+    if (!best && (ours < 4.0 / 3.0 * (1 - SAME_SHAPE) || ours > WIDEST * (1 + SAME_SHAPE))) return 0;
     out[0] = best ? best->w : w, out[1] = best ? best->h : h;
     return 1;
 }
@@ -174,7 +177,7 @@ static int prompts_fit_screen(void) {
 // The smallest listed size of the screen's shape that has 1080 lines, or else the largest one that fits.
 static Size size_for(int w, int h) {
     Size best = {0, 0};
-    if (apart((double)w / h, 16.0 / 9) <= SAME_SHAPE) return best;
+    if (apart((double)w / h, 16.0 / 9) <= SAME_SHAPE || (double)w / h > WIDEST_START * (1 + SAME_SHAPE)) return best;
     for (const Size *s = shaped; s < shaped + COUNT(shaped); s++) {
         if ((int)s->w > w || (int)s->h > h || apart(aspect(*s), (double)w / h) > SAME_SHAPE) continue;
         int tall = s->h >= 1080, had = best.h >= 1080;

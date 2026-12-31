@@ -17,11 +17,13 @@ from .engine import Failed
 
 # The game's list (runtime/cfg.c SHAPED), in its order: of two equally close ones the first counts
 SIZES = [tuple(map(int, size.split('x'))) for size in (
-    '2560x1080 3440x1440 3840x1600 5120x2160 3840x1080 5120x1440 7680x2160 1280x800 1680x1050 1920x1200 2560x1600 '
+    '2560x1080 3440x1440 3840x1600 5120x2160 3840x1080 5120x1440 7680x2160 5760x1080 7680x1440 '
+    '1280x800 1680x1050 1920x1200 2560x1600 '
     '1920x1280 2160x1440 2256x1504 2880x1920 3000x2000 1440x1080 1600x1200 2048x1536 2732x2048 2340x1080 3120x1440 '
     '2400x1080 3200x1440').split()]
 SAME = 0.01                                     # shapes that differ by less are one
-NARROWEST, WIDEST = 4 / 3 * 0.99, 32 / 9 * 1.01
+NARROWEST, WIDEST = 4 / 3 * 0.99, 48 / 9 * 1.01
+WIDEST_START = 32 / 9 * 1.01                    # a wider picture is made and used only when output_res asks for it
 CAPS = {'16:9': 16 / 9, '21:9': 21 / 9}         # hud_width: how far the HUD may spread on a wider screen
 MADE = re.compile(r'romfs-patches(-[a-z-]+?)?-\d+x\d+(-hud\d+x\d+)?')
 HALF = re.compile(r'romfs-patches[\w-]*\.part-[\w-]+')
@@ -51,7 +53,7 @@ def first_choice(width, height):
     """The resolution the game takes by itself on a screen that is not 16:9, or None."""
     ratio = width / height
     fits = sorted(size for size in SIZES if apart(size, ratio) <= SAME and size[0] <= width and size[1] <= height)
-    if not fits or common(ratio):
+    if not fits or common(ratio) or ratio > WIDEST_START:
         return None
     return next((size for size in fits if size[1] >= 1080), fits[-1])
 
@@ -61,7 +63,7 @@ def wanted(screens, chosen):
     sizes = set()
     for screen in screens:
         long, short = max(screen), min(screen)      # a screen that stands upright: the game's window lies
-        if short:
+        if short and long / short <= WIDEST_START:
             if (own := folder_size(long, short)) in SIZES:
                 sizes.add(own)
             if start := first_choice(long, short):

@@ -6,11 +6,16 @@
 #include <string.h>
 
 #include "coop_game.h"
+#include "coop_at.h"
 #include "coop_rewards.h"
 #include "cpu.h"
 #include "host.h"
 #include "platform/platform.h"
 
+#ifndef GAME_VERSION   // -DGAME_VERSION=121 tests the other version of the game
+#define GAME_VERSION 143
+#endif
+const int rt_game_version = GAME_VERSION;
 static int failed;
 #define CHECK(x) do { if (!(x)) failed++, printf("%s:%d: %s\n", __FILE__, __LINE__, #x); } while (0)
 
@@ -44,16 +49,17 @@ uint64_t rt_call(Cpu *c, uint64_t fn, int n, ...) {
     va_list a;
     va_start(a, n);
     if (fn == 0x70021960a0ull) rupees += (int)va_arg(a, uint64_t);
+    if (fn == 0x7001ecb3e8ull) rupees += **(int *const *)(uintptr_t)(va_arg(a, uint64_t) + 0x20);   // 1.2.1: the step of an event
     va_end(a);
     (void)c;
-    return fn == 0x70020ae25cull ? (uint64_t)room : 0;
+    return fn == MAIN_AT(0x20ae25c, 0x1585404) ? (uint64_t)room : 0;
 }
 int coop_progress_has_item(const char *item) { return !strcmp(item, story); }
 void coop_progress_give(Cpu *c, const char *item, int n) { (void)c; sprintf(given + strlen(given), "%s*%d ", item, n); }
 int coop_progress_quest_state(uint32_t q) { for (int i = 0; i < nfinished; i++) if (finished[i] == q) return 1; return 0; }
 int coop_progress_shared_flag(uint32_t f) { return f == game_flag_hash("HorseInnMemberPoint"); }
 int plat_mem_read(uint64_t a, void *out, size_t n) {
-    uint64_t v = a == 0x7003ada558ull ? 0x1000 : a == 0x1058 ? event : 0x2000;
+    uint64_t v = a == MAIN_AT(0x3ada558, 0x47258c8) ? 0x1000 : a == 0x1058 ? event : 0x2000;
     memcpy(out, &v, n);
     return 1;
 }

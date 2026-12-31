@@ -199,6 +199,9 @@ int armor_preview_is_costume(const char *actor) {
         if (*actor && !strcmp(costumes.actor[i], actor)) return 1;
     return 0;
 }
+void armor_preview_learn_costume(const char *actor) {
+    if (!armor_preview_is_costume(actor)) snprintf(costumes.actor[costumes.n++ % 16], ARMOR_ACTOR, "%s", actor);
+}
 
 // Pins that cannot be worn together: a costume pinned last drops the pieces, a piece pinned last drops the costume. Done
 // on the main thread and not at the press, since a costume may be known as one only after it went on. Under the lock.
@@ -347,7 +350,7 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         if (atomic_load(flags) & EU_COSTUME) {
             now_on.costume = 1;
             // a pinned one steps back at the next look
-            if (!armor_preview_is_costume(name)) memcpy(costumes.actor[costumes.n++ % 16], name, sizeof name);
+            armor_preview_learn_costume(name);
         }
     }
     atomic_store(&held, any(now_on.shown));

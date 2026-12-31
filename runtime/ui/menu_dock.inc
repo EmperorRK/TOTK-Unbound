@@ -26,7 +26,7 @@ struct DockPage {
 static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
-        {UI_MENU_GRP_WINDOW, "FULLSCREEN WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
+        {UI_MENU_GRP_WINDOW, "FULLSCREEN BORDERLESS_MONITORS BORDERLESS_AREA WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
         {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_FRAMERATE, {
@@ -90,7 +90,7 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
         {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
-        {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK DREAM_HOME ##dream_home_off", false},
+        {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS MORE_DROPPED_ITEMS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK GLUE_HIDE GLUE_IN_ULTRAHAND DREAM_HOME ##dream_home_off", false},
         {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
@@ -100,6 +100,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT SWORD_RECHARGE DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
+        {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},
         {UI_MENU_GRP_ARMOR, "FULL_SET_BONUS", false},
         {kNoText, "", false, TAB_INVENTORY, "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_INVENTORY, {
@@ -113,7 +114,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_READOUTS, "ENEMY_HEALTH ENEMY_HEALTH_RANGE DAMAGE_METER STAMINA_BAR DURABILITY_HUD ACTOR_WATCHER", false},
         {UI_MENU_DOCK_GRP_POPUPS, "HIDE_RUPEE_POPUP HIDE_POE_POPUP HUD_HIDE_PICKUP HUD_HIDE_COUNTER", false},
         {UI_MENU_UI_LAYOUT, "HUD_WIDTH", false}}},
-    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS", false}, {kNoText, "##play_time", false}}},
+    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS SAVE_MANUAL_HISTORY ##save_history_pick ##save_history_load", false}, {kNoText, "##play_time", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_CHEATS, {{kNoText, "", false, TAB_CHEATS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
@@ -196,7 +197,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_DEVICE, "AUDIO_DEVICE AUDIO_CHANNELS", false},
         {UI_MENU_DOCK_GRP_TURN_OFF_A_SOUND, "MUTE_PICKUP_CHIME MUTE_TALK_CUE MUTE_ACTION_CUE MUTE_DIALOGUE_CUE MUTE_POUCH_FULL_CUE MUTE_HEART_REFILL MUTE_HEART_LOSS", false}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_GRP_LANGUAGE, {
-        {kNoText, "MENU_LANG LANG ##ptbr_import ##ptbr_remove", false},
+        {kNoText, "MENU_LANG LANG RTL_TEXT ##ptbr_import ##ptbr_remove", false},
         {UI_MENU_GRP_TRANSLATIONS, "##lang_export ##lang_reload ##lang_open ##lang_*", true}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_DOCK_PAGE_MENU_LOOK, {
         {kNoText, "MENU_THEME MENU_FONT", false},

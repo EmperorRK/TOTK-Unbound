@@ -1,4 +1,5 @@
 #include "coop_hooked.h"
+#include "coop_at.h"
 #include "coop_puppet.h"
 
 #include <math.h>
@@ -36,7 +37,7 @@ uint64_t coop_steps(uint64_t a, const uint32_t *step, int n) {
 }
 int model_bones(uint64_t model, Bones *b) {
     uint16_t n = 0;
-    b->unit = STEPS(model, 0x40, 0xe8), b->skeleton = STEPS(b->unit, 0x110), b->bone = STEPS(b->skeleton, 0x18);
+    b->unit = STEPS(model, 0x40, 0xe8), b->skeleton = STEPS(b->unit, VER(0x110, 0x170)), b->bone = STEPS(b->skeleton, 0x18);
     uint64_t file = 0;
     if (!b->bone || !(file = coop_get64(b->skeleton)) || !coop_get(file + 0x38, &n, 2)) return 0;
     return b->n = n, n > 0;
@@ -156,14 +157,14 @@ void bind_bone(uint64_t bind, const char *bone) {
 void bind_to(Cpu *c, uint64_t bind, const CoopRef *to, const char *bone) {
     static struct { uint64_t zero, data; uint32_t id; uint8_t flag, pad[3]; } link;
     memset(&link, 0, sizeof link), link.data = to->data, link.id = to->id;
-    rt_call(c, 0x70001b0614ull, 3, bind + 0x70, (uint64_t)(uintptr_t)&link, (uint64_t)0);
+    rt_call(c, MAIN_AT(0x1b0614, 0xb7c980), 3, bind + 0x70, (uint64_t)(uintptr_t)&link, (uint64_t)0);
     bind_bone(bind, bone);
     uint8_t on;
     if (coop_get(bind + 0x1a4, &on, 1)) on |= 1, coop_put(bind + 0x1a4, &on, 1);
 }
 // What hangs is placed right only when the other was done first that frame: the game's list of such pairs. 0: there is none.
 int done_first(Cpu *c, uint64_t first, uint64_t then, int on) {
-    uint64_t list = STEPS(0x7000000000ull, 0x3ad6d80);
-    if (list) rt_call(c, on ? 0x70005b811cull : 0x7000baeb7cull, 3, list, first, then);
+    uint64_t list = STEPS(0x7000000000ull, VER(0x3ad6d80, 0x4722268));
+    if (list) rt_call(c, on ? MAIN_AT(0x5b811c, 0xa2c958) : MAIN_AT(0xbaeb7c, 0xf517a4), 3, list, first, then);
     return list != 0;
 }

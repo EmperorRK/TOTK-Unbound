@@ -65,7 +65,7 @@ layout(push_constant) uniform HwrtSkylightPC {
     vec4 p;   // x: the sky visibility's strength (0..1; 0 also when the signal holds none), y: test view,
               // z: signal width - 1, w: signal height - 1
     vec4 q;   // x: far plane, y: depth width - 1, z: depth height - 1, w: near plane (metres)
-    vec4 r;   // x: 1 with the lamp image bound, y: 1 with the normal target bound, z: 1 with the object classes bound (2: characters
+    vec4 r;   // x: bit 0 lamp image bound, bit 1 prefiltered sky, y: 1 with the normal target bound, z: 1 with the object classes bound (2: characters
               // take their bounce light with their ambient light),
               // w: the share of the sky the camera itself sees (0..1)
     vec4 c;   // the game's curve for the baked occlusion (vk_frame.h VK_C13_OCC_CURVE): x blend, y scale, z power, w offset
@@ -126,25 +126,32 @@ void main() {
         ivec3 cls = ivec3(texelFetch(u_class, fp, 0).rgb * 255.0 + 0.5);
         character = is_character(cls);
     }
+    int rflags = int(pc.r.x + 0.5);
+    bool has_lamps = (rflags & 1) != 0;
+    bool prefilt = (rflags & 2) != 0;
     float z0 = lin_z(d0);
     int view = int(pc.p.y + 0.5);
     float vis = 1.0;
     if (!character && (pc.p.x > 0.0 || view == 24)) {
-        // The 5x5 depth-aware Gaussian of hwrt_sunlight.frag: four rays a pixel are too few to hand on as they are
-        float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
-        const float gw[3] = float[3](1.0, 0.6065, 0.1353);
-        float acc = 0.0, wsum = 0.0;
-        for (int dy = -2; dy <= 2; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
-                ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
-                float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-                float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
-                float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
-                acc += texelFetch(u_rt, q, 0).b * w;
-                wsum += w;
+        if (prefilt) {
+            vis = clamp(texelFetch(u_rt, hc, 0).b, 0.0, 1.0);
+        } else {
+            // The 5x5 depth-aware Gaussian of hwrt_sunlight.frag: four rays a pixel are too few to hand on as they are
+            float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
+            const float gw[3] = float[3](1.0, 0.6065, 0.1353);
+            float acc = 0.0, wsum = 0.0;
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
+                    float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
+                    float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
+                    float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
+                    acc += texelFetch(u_rt, q, 0).b * w;
+                    wsum += w;
+                }
             }
+            vis = wsum > 1e-4 ? clamp(acc / wsum, 0.0, 1.0) : 1.0;
         }
-        vis = wsum > 1e-4 ? clamp(acc / wsum, 0.0, 1.0) : 1.0;
         // Against the camera's own share of the sky: the game's ambient light near the camera is what its probe of
         // the surroundings measured around Link (far away a plain sky-to-ground blend takes over), so indoors or in
         // a cave it is dim already, and a surface that sees as little sky as the camera, a few metres from Link,
@@ -200,7 +207,7 @@ void main() {
 
     float k = pc.r.y > 0.5 ? occlusion_factor(nb) : 1.0;
     vec3 add = vec3(0.0);
-    if (pc.r.x > 0.5 && vis < 0.999) {
+    if (has_lamps && vis < 0.999) {
         vec2 uv = (vec2(hc) + 0.5) / vec2(hlim + 1);
         add = max(lamps_at(uv, z0, flim), vec3(0.0)) * (1.0 - vis);
     }
