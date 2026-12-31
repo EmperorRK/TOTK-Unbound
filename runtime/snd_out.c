@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "fireworks.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -491,6 +492,8 @@ static void measure(SndOut *o) {
 
 void snd_out_play(SndOut *o, const SndFeed *feed) {
     seat_channels(o, feed, feed->gain * snd_volume_player() * snd_out_game_volume());
+    float *rows[2] = {o->mix[0], o->mix[1]};
+    fireworks_mix(rows, o->channels, o->frame, o->rate, snd_volume_player() * snd_volume_effects() * snd_out_game_volume());
     if (feed->channels) dump(o);
     interleave(o);
     measure(o);

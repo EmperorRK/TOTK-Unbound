@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = {
     'input': [],
     'script': [],
-    'choices': [],
+    'choices': ['window_span.c'],
     'material_scroll': [],
     'item_search': [],
     'gear_row': [],

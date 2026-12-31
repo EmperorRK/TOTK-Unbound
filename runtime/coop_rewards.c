@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_known.h"
 #include "cpu.h"
@@ -206,7 +207,7 @@ static const char *not_sent(char kind, const char *name) {
 // ---- the game that earns them
 static uint64_t event_now(void) {   // [[main+0x3ada558] + 0x58]
     uint64_t p = 0;
-    return plat_mem_read(0x7003ada558ull, &p, 8) && p && plat_mem_read(p + 0x58, &p, 8) ? p : 0;
+    return plat_mem_read(MAIN_AT(0x3ada558, 0x47258c8), &p, 8) && p && plat_mem_read(p + 0x58, &p, 8) ? p : 0;
 }
 int coop_rewards_event_running(void) { return event_now() != 0; }
 
@@ -386,12 +387,17 @@ size_t coop_rewards_lines(char *out, size_t cap, int ready, const uint32_t *done
 // ---- the pouch
 int coop_rewards_pouch_room(Cpu *c, const char *item, int n) {   // main+0x20ae25c(pouch manager, &name, count, 0, 0)
     uint64_t pouch = 0;
-    if (!plat_mem_read(0x70039601e8ull, &pouch, 8) || !pouch || !plat_mem_read(pouch, &pouch, 8) || !pouch) return 0;
+    if (!plat_mem_read(MAIN_AT(0x39601e8, 0x4630020), &pouch, 8) || !pouch || !plat_mem_read(pouch, &pouch, 8) || !pouch) return 0;
     coop_unbundle(&item, &n);   // a bundle is given as what is in it
-    return (int)rt_call(c, 0x70020ae25cull, 5, pouch, (uint64_t)(uintptr_t)&item, (uint64_t)(uint32_t)n, (uint64_t)0, (uint64_t)0) & 1;
+    return (int)rt_call(c, MAIN_AT(0x20ae25c, 0x1585404), 5, pouch, (uint64_t)(uintptr_t)&item, (uint64_t)(uint32_t)n, (uint64_t)0, (uint64_t)0) & 1;
 }
 
-void coop_rewards_rupees(Cpu *c, int n) { rt_call(c, 0x70021960a0ull, 1, (uint64_t)(int64_t)n); }
+void coop_rewards_rupees(Cpu *c, int n) {
+    if (RT_V143) { rt_call(c, 0x70021960a0ull, 1, (uint64_t)(int64_t)n); return; }
+    // 1.2.1 has no function for it, only the step of an event: that, with its number
+    struct { uint64_t head[3]; uint32_t state, unused; uint64_t number, rest[4]; } step = {.number = (uint64_t)(uintptr_t)&(uint64_t){(uint64_t)(uint32_t)n}};
+    rt_call(c, 0x7001ecb3e8ull, 1, (uint64_t)(uintptr_t)&step);
+}
 
 static uint32_t had_flag(const char *item) {   // the game sets it with the first one, and keeps it when that is sold or upgraded
     char name[96];

@@ -275,12 +275,13 @@ int input_map_set_key(InputMap *m, int action, int slot, int key) {
     return loser;
 }
 
-int input_map_set_pad(InputMap *m, int action, int layout, int pad) {
-    ActionBinds *b = &m->of[action];
-    int had = b->npads > 0, loser = -1;
-    uint8_t given = b->pads[0];   // what the others get for the button
-    b->npads = 0;
-    if (pad != PAD_NONE) {
+int input_map_set_pad(InputMap *m, int action, int slot, int layout, int pad) {
+    ActionBinds *b = &m->of[action], old = *b;
+    int had = slot < old.npads, loser = -1;
+    uint8_t given = had ? old.pads[slot] : PAD_NONE;   // what the others get for the button
+    if (pad == PAD_NONE) {
+        if (had) list_drop(b->pads, &b->npads, given);
+    } else {
         // "Has the button" is judged in the layout the player sees: there a letter and a plain entry can be the same one.
         for (int a = 0; a < BUTTONS; a++) {
             ActionBinds *o = &m->of[a], was = *o;
@@ -297,6 +298,10 @@ int input_map_set_pad(InputMap *m, int action, int layout, int pad) {
             if (had && !has_given && entry_pad(given, layout) != pad) list_add(o->pads, &o->npads, given);
             loser = a;
         }
+        // As with a key: it takes the slot's place, or the earlier one if the action had it elsewhere.
+        b->npads = 0;
+        for (int i = 0; i < old.npads; i++)
+            list_add(b->pads, &b->npads, i == slot || entry_pad(old.pads[i], layout) == pad ? pad_entry(pad, layout) : old.pads[i]);
         list_add(b->pads, &b->npads, pad_entry(pad, layout));
     }
     int all_default = 1;
