@@ -251,13 +251,13 @@ def nail_islands(xy: np.ndarray) -> np.ndarray:
     return (~np.isin(lab, list(outside))).astype(np.uint8)
 
 
-def soften_nails(xy: np.ndarray) -> np.ndarray:
+def soften_nails(xy: np.ndarray, detail: float = NAILS[3]) -> np.ndarray:
     m = nail_islands(xy)
     mf = m.astype(np.float32)[..., None]
     v = xy.astype(np.float32) / 127.5 - 1
     # the blur weighted by the nail mask: no flat map is averaged into a nail's edge
     low = imgops.gaussian(v * mf, NAILS[2]) / np.maximum(imgops.gaussian(mf, NAILS[2]), 1e-3)
-    soft = low + NAILS[3] * (v - low)
+    soft = low + detail * (v - low)
     # texels from the outline inward (1 on the outline), and the outline's direction
     depth = np.zeros(m.shape, np.float32)
     cur = m

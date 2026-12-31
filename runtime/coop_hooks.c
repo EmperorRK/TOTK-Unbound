@@ -210,6 +210,14 @@ static void glider_opens(Cpu *c) { glider(c, 1); }
 static void glider_closes(Cpu *c) { glider(c, 0); }
 static void pouch_worn(Cpu *c) { if (coop_figure_player(node_actor(X(0))) < 0) go_on(c, 0x2791ee0); }   // a figure wears its own player's
 static void figure_static_equip(Cpu *c) { if (coop_figure_player(X(0)) >= 0) { X(0) = 0; return; } go_on(c, 0x0cbffa0); }   // ZGW's PouchPlayer slime head must not dress a figure
+// Inside the game's function that puts a piece on, at its first step: x0 whose gear, x1 the slot, x22 the piece's name. Refused, it
+// goes on with no name, finds no piece by it and answers 0.
+static void clothes_put_on(Cpu *c) {
+    static const char none[] = "";
+    static const char *const nothing = none;
+    if (!coop_figure_clothes_refused(X(0), (int)X(1))) { go_on(c, 0xc4961c); return; }
+    X(0) = 0, X(22) = (uint64_t)(uintptr_t)&nothing;
+}
 // The animations of one actor come from up to 32 files, each with the skeleton it was made for where the bones are to be fitted. A
 // cutscene's own animations have none: they are made for Link. When Link is drawn as somebody else, they get his other files' one.
 static void animations_joined(Cpu *c) {
@@ -485,7 +493,7 @@ static const struct { uint16_t at; void (*hook)(Cpu *c); } kHooks[] = {   // on 
     {0x17d0, dead_hands_open}, {0x17e0, logic_made}, {0x17f0, logic_gone}, {0x1800, glider_opens}, {0x1810, glider_closes},
     {0x1820, travelers}, {0x1830, dragons}, {0x1850, link_is_hit}, {0x1860, zgw_frame}, {0x1870, zgw_float}, {0x1880, sheathed_place},
     {0x1890, sheathed_turn}, {0x18a0, effect_starts}, {0x18b0, hit_shown}, {0x18c0, awaited_actors}, {0x18d0, text_kept_1}, {0x18e0, text_kept_2},
-    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1910, figure_static_equip}, {0x1920, link_state_read}, {0x1930, sound_emitter_unlink}, {0x1940, sound_child_read}, {0x1960, body_shape_read}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
+    {0x18f0, controller_asked}, {0x1900, item_known}, {0x1910, figure_static_equip}, {0x1920, link_state_read}, {0x1930, sound_emitter_unlink}, {0x1940, sound_child_read}, {0x1960, body_shape_read}, {0x1970, clothes_put_on}, {0x1da0, target_refreshed}, {0x1db0, thing_perceived},
 };
 __attribute__((constructor)) static void coop_hooks(void) {
     for (size_t i = 0; i < sizeof kHooks / sizeof *kHooks; i++) rt_register_host(RT_PATCH_PAGE + kHooks[i].at, kHooks[i].hook);

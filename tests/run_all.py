@@ -76,6 +76,7 @@ TESTS = {
     'prompt_completion_test': ('.venv', 'cc', ['--out', '<out>'], 'compiles production prompt scheduling and completion checks'),
     'hud_layout_test':          ('.venv-py314', None, [], ''),
     'release_linux_apprun_test': ('system', None, [], ''),
+    'release_coop_test': ('system', None, [], ''),
     'nso_test':                 ('.venv', None, [], ''),
     'encodings_test':           ('.venv', None, [], ''),
     'exefs_patches_test':       ('.venv', None, [], ''),

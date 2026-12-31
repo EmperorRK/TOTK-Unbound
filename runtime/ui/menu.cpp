@@ -53,6 +53,7 @@
 extern "C" {
 #include "amiibo.h"
 #include "armor_dye.h"
+#include "armor_look.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
@@ -67,6 +68,7 @@ extern "C" {
 #include "teleport.h"
 #include "true_pause.h"
 #include "anim_player.h"
+#include "glue_hide.h"
 #include "zgw_play.h"
 #include "inv_cam.h"
 #include "inv_look.h"
@@ -3785,6 +3787,7 @@ static void qol_apply(void) {
     first = 0, seen = v;
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
+        {"dropped_items", "TOTK_MORE_DROPPED_ITEMS"},
         {"free_autobuild", "TOTK_FREE_AUTOBUILD"},
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
@@ -3793,7 +3796,7 @@ static void qol_apply(void) {
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -3907,14 +3910,89 @@ static void rows_dye(void) {
 }
 
 static bool armor_ready;   // the pouch is read; asked for as soon as the menu opens, so the rows do not come late
+
+// Armor look (armor_look.c): for each part the piece Link shows, among those he has, with a dye of its own.
+static void rows_armor_look(void) {
+    if (!armor_look_available()) return;
+    opt_group(UI_MENU_GRP_ARMOR_LOOK);
+    opt_toggle("TOTK_ARMOR_LOOK", UI_MENU_ARMOR_LOOK, UI_MENU_ARMOR_LOOK_DESC);
+    if (!cfg_bool("TOTK_ARMOR_LOOK")) return;
+    if (!armor_ready) {
+        opt_text(UI_MENU_ARMOR_LOADING, false);
+        return;
+    }
+    ArmorLook look;
+    armor_look_get(&look);
+    const auto &stock = armor_screen::stock;
+    static const char *const ids[ARMOR_PARTS] = {"##look_head", "##look_body", "##look_legs"};
+    static const char *const dye_ids[ARMOR_PARTS] = {"##look_dye_head", "##look_dye_body", "##look_dye_legs"};
+    const UiTextId parts[ARMOR_PARTS] = {UI_MENU_WARDROBE_HEAD, UI_MENU_WARDROBE_BODY, UI_MENU_WARDROBE_LEGS};
+    const UiTextId dye_parts[ARMOR_PARTS] = {UI_MENU_ARMOR_LOOK_DYE_HEAD, UI_MENU_ARMOR_LOOK_DYE_BODY, UI_MENU_ARMOR_LOOK_DYE_LEGS};
+    const char *dyes[ARMOR_DYES];
+    for (int i = 0; i < ARMOR_DYES; i++) dyes[i] = menu_text((UiTextId)(UI_MENU_DYE_0 + i));
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        // a name once, however many copies and star levels of the piece there are
+        static std::vector<const char *> actors, names;
+        static ArmorPiece gone;   // a look whose piece is no longer in the inventory stays on and in the list
+        actors = {"", ARMOR_LOOK_BARE};
+        names = {menu_text(UI_MENU_ARMOR_LOOK_WORN), menu_text(UI_MENU_ARMOR_LOOK_BARE)};
+        int cur = !look.actor[p][0] ? 0 : !strcmp(look.actor[p], ARMOR_LOOK_BARE) ? 1 : -1;
+        for (int i = 0; i < stock.pouch.count; i++) {
+            if (stock.pieces[i].slot_tag - 1 != p) continue;
+            const char *name = stock.pieces[i].name;
+            const bool chosen = !strcmp(look.actor[p], stock.pouch.actor[i]);
+            size_t k = 2;
+            while (k < names.size() && strcmp(names[k], name)) k++;
+            if (k == names.size()) names.push_back(name), actors.push_back(stock.pouch.actor[i]);
+            if (chosen) actors[k] = stock.pouch.actor[i], cur = (int)k;
+        }
+        std::vector<size_t> order(names.size());
+        for (size_t k = 0; k < order.size(); k++) order[k] = k;
+        std::sort(order.begin() + 2, order.end(), [&](size_t a, size_t b) { return strcmp(names[a], names[b]) < 0; });
+        static std::vector<const char *> sorted;
+        sorted.clear();
+        int at = -1;
+        for (size_t k = 0; k < order.size(); k++) {
+            sorted.push_back(names[order[k]]);
+            if (cur == (int)order[k]) at = (int)k;
+        }
+        if (at < 0) {
+            armor_piece(look.actor[p], &gone);
+            at = (int)sorted.size(), sorted.push_back(gone.name);
+        }
+        const int was = at;
+        if ((opt_pick_text(ids[p], menu_text(parts[p]), sorted.data(), (int)sorted.size(), &at, menu_text(UI_MENU_ARMOR_LOOK_PICK_DESC)) ||
+             at != was) && at < (int)order.size() && at != was)
+            armor_look_set(p, actors[order[at]], -1), armor_look_get(&look);
+        if (at < 2) continue;
+        static ArmorPiece shown[ARMOR_PARTS];
+        static char shown_for[ARMOR_PARTS][ARMOR_ACTOR];
+        if (strcmp(shown_for[p], look.actor[p])) {
+            snprintf(shown_for[p], ARMOR_ACTOR, "%s", look.actor[p]);
+            armor_piece(look.actor[p], &shown[p]);
+        }
+        if (!shown[p].dyeable) continue;
+        int dye = look.dye[p] + 1;   // the list starts with the piece's own color, the game's numbers with the first dye
+        if (dye < 0 || dye >= ARMOR_DYES) dye = 0;
+        const int dye_was = dye;
+        if (opt_pick_text(dye_ids[p], menu_text(dye_parts[p]), dyes, ARMOR_DYES, &dye, menu_text(UI_MENU_ARMOR_LOOK_DYE_DESC)) || dye != dye_was)
+            if (dye != dye_was) armor_look_set(p, look.actor[p], dye - 1);
+    }
+}
+
 static void rows_armor_browser(void) {
     opt_toggle("TOTK_ARMOR_BROWSER", UI_MENU_ARMOR_BROWSER, UI_MENU_ARMOR_BROWSER_DESC);
     if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
+    opt_toggle("TOTK_ARMOR_DELETE", UI_MENU_ARMOR_DELETE, UI_MENU_ARMOR_DELETE_DESC);
     if (!armor_ready) {
         opt_text(UI_MENU_ARMOR_LOADING, false);
         return;
     }
     static std::string expanded, query;
+    static int armed = -1;   // the entry of the piece whose row was chosen once: the second time takes it out
+    static char armed_for[ARMOR_ACTOR];
+    static uint64_t armed_at;
+    if (armed >= 0 && plat_now_ns() - armed_at > 5000000000ull) armed = -1;
     std::vector<std::string> &pins = armor_screen::favorites();
     static bool complete, save_error;
     static int page;
@@ -3995,7 +4073,22 @@ static void rows_armor_browser(void) {
                 line += std::string(" · ") + buf;
             }
             for (int j = 0; j < pc.nfx; j++) line += std::string(" · ") + armor_fx_text(pc.fx[j], buf, sizeof buf);
-            opt_text_str(line.c_str(), false);
+            if (!cfg_bool("TOTK_ARMOR_DELETE")) {
+                opt_text_str(line.c_str(), false);
+                continue;
+            }
+            const int entry = stock.pouch.entry[i];
+            const char *actor = stock.pouch.actor[i];
+            const bool worn = std::find(stock.pouch.worn_entry, stock.pouch.worn_entry + ARMOR_PARTS, entry) != stock.pouch.worn_entry + ARMOR_PARTS;
+            const bool sure = armed == entry && !strcmp(armed_for, actor);
+            char row[48];
+            snprintf(row, sizeof row, "##wardrobe_delete_%d", entry);
+            if (worn) opt_disable_next(UI_MENU_ARMOR_DELETE_WORN);
+            if (opt_text_row(row, line.c_str(), menu_text(sure ? UI_MENU_ARMOR_DELETE_SURE : UI_MENU_ARMOR_DELETE_ROW), nullptr,
+                             menu_text(UI_MENU_ARMOR_DELETE_ROW_DESC), false) != 2 || worn)
+                continue;
+            if (sure) armor_pouch_delete(entry, actor), armed = -1;
+            else armed = entry, armed_at = plat_now_ns(), snprintf(armed_for, sizeof armed_for, "%s", actor);
         }
     }
 }
@@ -4206,6 +4299,7 @@ static void tab_qol(float scale) {
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
+    opt_toggle("TOTK_SKIP_BLOOD_MOON", UI_MENU_SKIP_BLOOD_MOON, UI_MENU_SKIP_BLOOD_MOON_DESC);
     // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
     // chest list the row stays greyed and says how to get it.
     if (mods_zgw_on()) {
@@ -4221,10 +4315,16 @@ static void tab_qol(float scale) {
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    if (rt_patch_set("dropped_items") >= 0)
+        opt_toggle("TOTK_MORE_DROPPED_ITEMS", UI_MENU_QOL_DROPPED_ITEMS, UI_MENU_QOL_DROPPED_ITEMS_DESC);
     if (rt_patch_set("free_autobuild") >= 0)
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)
         opt_toggle("TOTK_AUTOBUILD_NORMAL_LOOK", UI_MENU_QOL_AUTOBUILD_LOOK, UI_MENU_QOL_AUTOBUILD_LOOK_DESC);
+    if (glue_hide_supported()) {
+        opt_toggle("TOTK_GLUE_HIDE", UI_MENU_QOL_GLUE_HIDE, UI_MENU_QOL_GLUE_HIDE_DESC);
+        if (cfg_bool("TOTK_GLUE_HIDE")) opt_toggle("TOTK_GLUE_IN_ULTRAHAND", UI_MENU_QOL_GLUE_SHOW, UI_MENU_QOL_GLUE_SHOW_DESC);
+    }
     // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
     if (dream_home_refused()) {
         opt_disable_next_text("");
@@ -4319,6 +4419,7 @@ static void tab_inventory(float scale) {
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_dye();
+        rows_armor_look();
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -4497,8 +4598,9 @@ static void tab_mods(float scale) {
             {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
             {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
             {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
+            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
         };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_ZORA_WATERFALL + 1);
+        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
         const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
         for (int k = m->patch_count - 1; k >= 0; k--) {
             const ModPatch *p = &m->patches[k];

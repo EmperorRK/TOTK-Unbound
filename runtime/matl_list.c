@@ -48,6 +48,10 @@ static char *last_word(char *s) {
     return p == s ? NULL : word;
 }
 
+// "character" in place of a kind: VK_MATL_CHARACTER, a part of a character that keeps its own shading; its gloss is
+// written but not used.
+enum { KIND_CHARACTER = 32 };
+
 static int kind_of(const char *s) {
     static const char *const names[] = {
         [VK_MATL_KIND_KEEP] = "keep",       [VK_MATL_KIND_CLOTH] = "cloth",
@@ -64,7 +68,12 @@ static int kind_of(const char *s) {
         if (!strcasecmp(s, names[i])) return i;
     if (!strcasecmp(s, "gems") || !strcasecmp(s, "crystal")) return VK_MATL_KIND_GEM;
     if (!strcasecmp(s, "wood")) return VK_MATL_KIND_STONE;
+    if (!strcasecmp(s, "character")) return KIND_CHARACTER;
     return -1;
+}
+
+static uint8_t mark_of(int kind, int gloss) {
+    return kind == KIND_CHARACTER ? VK_MATL_CHARACTER : VK_MATL_MARK(kind, gloss);
 }
 
 static int gloss_of(const char *s) {
@@ -143,7 +152,7 @@ static int read_mark_list(const char *name, void *ctx) {
             rt_log("%s line %d: expected a 16-digit hex id, material kind and gloss 0..31", path, line);
             continue;
         }
-        ml->add(id, VK_MATL_MARK(kind, gloss));
+        ml->add(id, mark_of(kind, gloss));
     }
     free(text);
     return 1;
@@ -211,7 +220,7 @@ void matl_list_load(void (*add)(uint64_t id, uint8_t mark)) {
             rules = more;
         }
         names |= !hex;
-        rules[count++] = (Rule){s, id, line, VK_MATL_MARK(kind, gloss)};
+        rules[count++] = (Rule){s, id, line, mark_of(kind, gloss)};
     }
     if (names) resolve_names(rules, count, "glossy.txt");
     // Two names can share one content id, and a direct id can override either. Resolve before calling add;

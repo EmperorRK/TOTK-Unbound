@@ -8,6 +8,26 @@ replay must match is in [maxwell.md](maxwell.md); the effects themselves are des
 Everything here was measured on game 1.2.1 at a 1600x900 scene unless a line says otherwise. A fact that is missing is
 unknown, not absent: add it here when you measure it, with how.
 
+## Character skin in the G-buffer
+
+On game 1.2.1 with the ZGW swimsuit, a 2133×1199 frame dump at the right shoulder
+showed slot 0 RG values of (12, 253) on the torso and (12, 160) on the separate
+arm. The change followed the mesh cut while the albedo and normal stayed continuous.
+The red channel identifies skin in both draws. `character.glsl` therefore counts class
+160 as a character where the material is skin, and leaves weapons and shields out. The
+ray tracing passes, the placed lights, the screen-space reflections and the wet surfaces
+all ask it, so the arm is lit like the shoulder.
+
+The rings on that arm are class 160 too, with types 8 and 9 like a weapon's metal (a dump
+with `tools/zgw_arm.py --rings`: about 3,000 type 8 and 600 type 9 pixels). Their textures,
+`Link_RaulSkin_Ring_*` and `Link_RaulSkin_Ornaments_Time_*`, belong to that arm alone, so
+`zgw_arm.py` lists them in `material-maps/zgw-rings.marks` with the kind `character`. The
+material layer writes mark 147 (`vk_matlayer.h` `VK_MATL_CHARACTER`) in slot 0's blue on
+their pixels, and `character.glsl` counts class 160 with that mark as a character. Mark 147
+shades like no mark: it falls among the item marks, and its column of the table's row 3
+holds 0. A surface the player picks with the gloss key takes a pick mark instead, and a
+picked ring then counts as a held item again.
+
 ## The passes of a frame
 
 In replay order. The recogniser is the function in `runtime/vk_pass.c` that tells the pass from its targets alone; the
