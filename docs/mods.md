@@ -238,15 +238,20 @@ Put that folder above ZGW in your mod manager.
 
 ### Zelda's own right arm for ZGW
 
-ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` the setup gives her a right arm like her
-left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
-ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
-ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
-Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
-ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
-and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
-ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
-the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
+ZGW's Zelda wears the Zonai arm of the game. With ZGW installed, the setup also makes her a right arm like her left one,
+on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from ZGW is downloaded or
+shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam, ZGW's nails on the
+right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does. It comes in four mod
+patches, each a row under ZGW in the Mods tab and all off, so the arm stays as the game and ZGW give it until you switch
+one on: *Zelda's own right arm* (`mod-patches/zgw-arm`), *with the Zonai rings* (`zgw-arm-rings`), *with ZGW's
+markings* (`zgw-arm-tattoos`) and *with rings and markings* (`zgw-arm-rings-tattoos`). A switch takes effect at the next
+start. They load with cel shading on and off, and form one group: with two switched on, the later one in that list is used
+whole, so their files never mix. Together they take about 3.2 MB and about 12 s of the setup run, made again
+when ZGW's files change. The arm's nail normal map wins over the one in `zgw-clean-skin`.
+
+A `zgw_arm` line in `totk.ini` from before (`on`, `rings`, `tattoos`, `rings+tattoos`) keeps that arm on after the
+update: its patch is made switched on and lowest in the group, so a choice switched on in the Mods tab wins over it, and
+switching it off there sticks. New installs need no setting.
 
 If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
 before with its Zonai arm, and the setup tries again when ZGW or the setting changes.

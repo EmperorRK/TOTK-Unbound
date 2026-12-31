@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Zelda's own right arm in the Mods tab:** with ZGW installed, Setup now always makes the arm, plain, with the Zonai
+  rings, with ZGW's markings, or with both, as four rows under ZGW, all off; switch one on and restart. Before, the
+  arm needed a `zgw_arm` line in `totk.ini` and had no row. An install with that line keeps its arm on.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
 
