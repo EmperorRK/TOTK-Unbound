@@ -84,6 +84,8 @@ place washed out self-shadows on faces and clothes at Hateno (#499). The draw ho
 view and keeps the original sampler. The same blue also strengthens the ambient light's colour in the lighting pass
 (lighting target 2 above): with the darkness gone, a yellow shade stayed in shrine corners until `vk_skycolor.c`
 changed that row of the environment block as well. At 100% the hook schedules no work. XeGTAO runs separately.
+At high quality and 2133x1199 it takes 0.31 ms (trace 0.22, denoise 0.10); with `TOTK_GTAO_HALF_RES=1` 0.18 ms (trace 0.06,
+denoise with the upsample 0.12), measured on 1.2.1 with nothing else running.
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
 the water classes.

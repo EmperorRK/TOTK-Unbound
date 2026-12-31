@@ -46,8 +46,8 @@ static void log_limit(int now) {
     double monitor = gfx_window_refresh_hz();
     if (now != DISPLAY && now != UNCAPPED && now <= USUAL) rt_log("frame rate: limit %d fps", now);
     else if (!frame_step_realtime()) rt_log("frame rate: limits above %d need the real-time step (TOTK_REALTIME=1); %d fps", USUAL, USUAL);
-    else if (now == UNCAPPED) rt_log("frame rate: no limit but the game's own, %.0f fps", frame_step_most_hz());
-    else if (now != DISPLAY) rt_log("frame rate: limit %d fps%s", now, now > frame_step_most_hz() ? ", more than this version of the game can take without frame generation" : "");
+    else if (now == UNCAPPED) rt_log("frame rate: no limit but the game's own, %d fps", FRAME_STEP_MOST_HZ);
+    else if (now != DISPLAY) rt_log("frame rate: limit %d fps%s", now, now > FRAME_STEP_MOST_HZ ? ", more than the game can take without frame generation" : "");
     else if (monitor > 0) rt_log("frame rate: limit at the monitor's refresh rate (%.3f Hz now)", monitor);
     else rt_log("frame rate: limit at the monitor's refresh rate (%d until the window measures it)", USUAL);
 }
@@ -161,11 +161,11 @@ double frame_speed(void) {
 }
 
 // What the player sees at most, before slow motion. exact: the monitor's true rate for a number that stands for it.
-// Never more of the game's own frames than it can step through (frame_step_most_hz), not even uncapped. Frame generation shows two
+// Never more of the game's own frames than it can step through (FRAME_STEP_MOST_HZ), not even uncapped. Frame generation shows two
 // pictures for each of those.
 static double pictures_per_second(int exact) {
     int is = __atomic_load_n(&limit, __ATOMIC_RELAXED);
-    double most = frame_step_most_hz() * (gfx_frame_gen_live() ? 2 : 1), hz = most;
+    double most = (double)FRAME_STEP_MOST_HZ * (gfx_frame_gen_live() ? 2 : 1), hz = most;
     if (is != UNCAPPED) {
         hz = is != DISPLAY ? (exact ? part_of_refresh(is) : is) : gfx_window_refresh_hz();
         if (hz < FRAME_LIMIT_LOW * 0.995) hz = USUAL;   // no window yet, so no rate
@@ -179,7 +179,7 @@ uint64_t frame_step_cap_ns(void) {
     double hz = pictures_per_second(1);
     // In slow motion a frame's step is only a part of its time, and may not get shorter than the game can take
     double speed = frame_speed();
-    if (speed < 1) hz = fmin(hz, fmax(frame_step_most_hz() * speed, FRAME_LIMIT_LOW));
+    if (speed < 1) hz = fmin(hz, fmax((double)FRAME_STEP_MOST_HZ * speed, FRAME_LIMIT_LOW));
     // With frame generation every second picture is not the game's (vk_presenter.c). In menus and fades it makes none, and the
     // game draws all of them.
     if (gfx_frame_gen_live()) hz = hz / 2 < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / 2;

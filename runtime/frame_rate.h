@@ -15,7 +15,7 @@ void frame_rate_panic_toggle(void);        // 30 fps until the next call, for ph
 int frame_rate_panic_active(void);         // 1 while the temporary 30 fps panic cap is active
 
 enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 360 };   // what the setting takes
-double frame_step_most_hz(void);           // the most steps per second this version of the game survives; frame_step.c has the reason
+enum { FRAME_STEP_MOST_HZ = 240 };   // the most steps per second the game survives; frame_step.c has the reason
 
 // ---- the step and the clocks
 void frame_step_init(void);                // after rt_patches_init and before the game starts

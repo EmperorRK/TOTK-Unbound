@@ -6,7 +6,7 @@
 [frame rate]
 # Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, 240, 360, any integer from 30 to 360, display (the refresh
 # rate of the window's monitor, at most 360), or uncapped (as many as the game can take). Above 60 is experimental and needs
-# realtime = 1; 1.4.3 goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once.
+# realtime = 1; the game goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once.
 # With mailbox or fifo presentation (vk_present, the default) a frame reaches the screen at a vertical blank, so a limit
 # that does not divide the monitor's refresh rate keeps each frame on screen for a different number of refreshes. On a
 # 320 Hz monitor 80, 64, 40 and 32 divide it and 90 does not: 90 fps alternates 3 and 4 refreshes per frame, which reads
@@ -273,7 +273,7 @@
 # One-click graphics quality preset: potato, low, original, high, savage, handheld, or custom (default: leaves settings
 # untouched until picked in the menu). Applying a preset updates resolution, upscaler, shadows, draw distance, and AO.
 # gfx_preset = custom
-# Use less RAM mode: 1 saves roughly 1 GB of memory on 8 GB Windows PCs and integrated GPUs by packing decoded ASTC
+# Use less RAM mode: 1 saves about 0.8 GB of video memory (the PC's own memory on integrated GPUs) by packing decoded ASTC
 # textures as BC3, avoiding shadow storage copies, and capping optional extra texture heap growth. Read at start.
 # low_ram = 0
 # Presentation mode: mailbox (default when the driver offers it, vsync otherwise), fifo (vsync), adaptive (vsync that
@@ -669,7 +669,7 @@
 # eye_light_debug = 0                # 1 = the eye pixels in magenta, 2 = each eye's centre and size as found
 # Full-resolution XeGTAO Screen-Space Ambient Occlusion (Screen tab, live):
 # gtao_quality = off                 # off, low, medium, high, ultra
-# gtao_half_res = 0                  # 1 = trace XeGTAO at half resolution with depth-aware bilateral upsample (~1/3 GPU cost)
+# gtao_half_res = 0                  # 1 = trace XeGTAO at half resolution with depth-aware bilateral upsample (a little over half the GPU time)
 # gtao_strength = 100                # 0 to 200 %
 # gtao_radius = 1.5                  # 0.2 to 4.0 m
 # gtao_debug = 0                     # 1 = render denoised AO factor in greyscale

@@ -256,7 +256,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Mod archives (`.tkcl`) merged by the setup](docs/mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Controls › Keybinds | both | — |
 | [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Controls › Keybinds, Camera › Free camera | both | on (F12) |
-| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–360 fps; 240 at most on 1.4.3 without frame generation), or uncapped | Graphics › Frame rate | both | 60 |
+| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–360 fps; 240 at most without frame generation), or uncapped | Graphics › Frame rate | both | 60 |
 | [Coordinates feed](#zgw-mod-support) for the companion map | Companion › Live map | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Controls › Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Game › Amiibo | both | off |
@@ -519,7 +519,7 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
   unaffected.
 - **Restart now:** a button at the bottom of every page once a changed setting needs a restart.
 - **Frame rate limit:** a list on *Graphics › Frame rate* with the usual rates (72 and 80 fps included) and the monitor's
-  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 360 fps (1.4.3 goes to 240 at most without frame generation).
+  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 360 fps (240 at most without frame generation).
 
 Every binding: [docs/controls.md](docs/controls.md).
 

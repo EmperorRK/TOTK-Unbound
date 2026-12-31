@@ -930,8 +930,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FPS_LIMIT] = "Frame rate limit",
     [UI_MENU_FPS_LIMIT_DESC] = "The most frames per second the game draws: one of the usual rates or the monitor's "
                                "rate. Exact frame rate below takes any rate from 30 to 360. Above 60 is experimental "
-                               "and needs Game speed follows the clock (Mods, Built-in fixes; on by default). Game version 1.4.3 "
-                               "goes to 240 at most without frame generation.",
+                               "and needs Game speed follows the clock (Mods, Built-in fixes; on by default). 240 "
+                               "is the most without frame generation.",
     [UI_MENU_FPS_30] = "30 FPS", [UI_MENU_FPS_40] = "40 FPS", [UI_MENU_FPS_45] = "45 FPS",
     [UI_MENU_FPS_60] = "60 FPS",
     [UI_MENU_FPS_72] = "72 FPS",
@@ -1553,11 +1553,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GFX_PRESET_HANDHELD] = "PC Handheld",
     [UI_MENU_GFX_PRESET_CUSTOM] = "Custom",
     [UI_MENU_LOW_RAM] = "Use less RAM",
-    [UI_MENU_LOW_RAM_DESC] = "Saves roughly 1 GB of memory on 8 GB Windows PCs and integrated GPUs by packing decoded ASTC textures as BC3, avoiding shadow pool copies, and capping optional texture heap growth. Applies after a restart.",
+    [UI_MENU_LOW_RAM_DESC] = "Saves about 0.8 GB of video memory (the PC's own memory on integrated GPUs) by packing decoded ASTC textures as BC3, avoiding shadow pool copies, and capping optional texture heap growth. Applies after a restart.",
     [UI_MENU_DISTANCE_FADE] = "Smooth distance fade-in",
     [UI_MENU_DISTANCE_FADE_DESC] = "Fades newly appearing distant scenery objects in smoothly over about a second instead of popping in abruptly. Useful with higher draw distances. Applies at once.",
     [UI_MENU_GTAO_HALF_RES] = "Half-resolution XeGTAO",
-    [UI_MENU_GTAO_HALF_RES_DESC] = "Traces ambient occlusion at half resolution and upsamples with a depth-aware bilateral filter. Uses roughly a third of the GPU time with a nearly identical look. Applies at once.",
+    [UI_MENU_GTAO_HALF_RES_DESC] = "Traces ambient occlusion at half resolution and upsamples with a depth-aware bilateral filter. Uses a little over half of the GPU time with a nearly identical look. Applies at once.",
     [UI_MENU_GRP_COLORBLIND] = "Colour-vision filter",
     [UI_MENU_COLORBLIND_MODE] = "Colour-vision mode",
     [UI_MENU_COLORBLIND_MODE_DESC] = "Daltonization filter for Protanopia, Deuteranopia, or Tritanopia. Applies to the 3D scene and game HUD in both SDR and HDR with no extra pass, leaving the F1 menu and Purah Pad photos untouched. Applies at once.",

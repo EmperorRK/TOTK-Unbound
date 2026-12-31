@@ -138,8 +138,8 @@ static void find_link(void) {
 // ---------------------------------------------------------------- limits
 static double hz_now(void) { return 1e9 / (double)frame_step_cap_ns(); }
 static int near(double a, double b) { return fabs(a - b) < 0.001 * b; }
-// The steps per second a version survives: 1.4.3's physics crashes above 240
-static double most(void) { return rt_game_version >= 143 ? 240 : 360; }
+// The steps per second the game survives: its physics crashes above 240 on 1.2.1 and 1.4.3
+static double most(void) { return 240; }
 static void limits(void) {
     const double top = most();
     const struct { const char *limit, *old; double refresh; const char *cap; double paced, told; } cases[] = {
@@ -160,7 +160,7 @@ static void limits(void) {
     }
     set("TOTK_REFRESH_CAP", 0), *said = 0, set("TOTK_FPS_LIMIT", "361"), hz_now();
     expect(strstr(said, "=361 is above 360") && strstr(said, "limit 360 fps"), "a limit that is too high goes unsaid");
-    expect(!strstr(said, "more than this version") == (top >= 360), "the version's own limit goes unsaid");
+    expect(!strstr(said, "more than the game can take") == (top >= 360), "the game's own limit goes unsaid");
     generated = 1, expect(near(hz_now(), 180) && near(frame_step_limit_hz(), 360), "360 with frame generation"), generated = 0;
     set("TOTK_FPS_LIMIT", "uncapped"), scene_limit = 50, expect(near(hz_now(), 50), "a menu's limit when uncapped"), scene_limit = 1e9;
     generated = 1, expect(near(hz_now(), top) && near(frame_step_limit_hz(), 2 * top), "uncapped with frame generation"), generated = 0;
