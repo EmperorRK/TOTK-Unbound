@@ -112,6 +112,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **People notice the Princess' New Clothes:** with ZGW, villagers, travellers and other people can react to this set as if
   Link wore nothing, in the world and in conversations. The set keeps its defense and its bonus. Off by default
   (*F1 › Mods*, under ZGW), on 1.2.1 and 1.4.3. Suggested by shadowstar765.
+- **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
+  *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
+  build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
+  you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
+  grayson_07962.
 
 ## 2.0.1 — 2026-12-29
 

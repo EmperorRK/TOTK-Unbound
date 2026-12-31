@@ -764,6 +764,8 @@ const CfgMeta cfg_rows[] = {
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
+    {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
+    {"GLUE_IN_ULTRAHAND", "1", "0|1", LIVE, "cheats"},   // drawn after all while Ultrahand is in use
     // Inventory+ (cfg.c INVENTORY): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},
@@ -802,6 +804,7 @@ const CfgMeta cfg_rows[] = {
     {"HUD_HIDE_GEAR", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_ABILITY", "0", "0|1", RESTART, "display"},
     {"QUICK_TRAVEL", "0", "0|1", RESTART, "cheats"},   // quick_travel.c: the fast travel events rom_made.c serves at start
+    {"SKIP_BLOOD_MOON", "0", "0|1", LIVE, "cheats"},   // movie.c: a Blood Moon's movie ends after its first frame
     {"HUD_HIDE_COUNTER", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_PICKUP", "0", "0|1", RESTART, "display"},
     {"HIDE_RUPEE_POPUP", "0", "0|1", LIVE, "display"},   // gfx_present.c patches_follow: the patch sets of these names
