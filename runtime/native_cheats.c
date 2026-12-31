@@ -310,10 +310,6 @@ int native_cheats_choice_count(void) { return NCHOICES; }
 
 const char *native_cheats_choice_key(int i) { return i >= 0 && i < NCHOICES ? g_choices[i].key : NULL; }
 
-const char *native_cheats_choice_name(int i) { return i >= 0 && i < NCHOICES ? g_choices[i].name : NULL; }
-
-const char *native_cheats_choice_where(int i) { return i >= 0 && i < NCHOICES ? choice_where(&g_choices[i]) : NULL; }
-
 int native_cheats_choice_n(int i) { return i >= 0 && i < NCHOICES ? g_choices[i].n : 0; }
 
 const char *native_cheats_choice_value(int i, int j) {
@@ -329,8 +325,6 @@ int native_cheats_choice_live(int i) { return i >= 0 && i < NCHOICES && choice_l
 int native_cheats_choice_selected(int i) { return i >= 0 && i < NCHOICES ? g_choices[i].on : 0; }
 
 const char *native_cheats_key(int i) { return i >= 0 && i < NCHEATS ? g_cheats[i].key : NULL; }
-
-const char *native_cheats_where(int i) { return i >= 0 && i < NCHEATS ? where_of(&g_cheats[i]) : NULL; }
 
 int native_cheats_on(int i) { return i >= 0 && i < NCHEATS && g_cheats[i].on; }
 

@@ -21,6 +21,7 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
@@ -113,19 +114,6 @@ static void img_barrier(VkCommandBuffer cb, VkImage img, uint32_t layers, VkPipe
     vkCmdPipelineBarrier2(cb, &di);
 }
 
-static int make_pipe(VkCtx *c, const uint32_t *code, size_t bytes, VkPipeline *out) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return 0;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = G.layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS;
-}
-
 static int make_view(VkCtx *c, VkImage img, VkFormat f, VkImageViewType t, uint32_t layers, VkImageView *out) {
     VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = img, .viewType = t, .format = f,
                                 .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers}};
@@ -191,9 +179,9 @@ static int init(VkCtx *c) {
         !make_img(c, 1, 1, 6, nf, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, &G.none) ||
         !make_view(c, G.none.img, nf, VK_IMAGE_VIEW_TYPE_CUBE, 6, &G.none_cube) ||
         !make_view(c, G.none.img, nf, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 6, &G.none_array) ||
-        !make_pipe(c, wet_cover_spv, sizeof wet_cover_spv, &G.p_cover) ||
-        !make_pipe(c, wet_trace_spv, sizeof wet_trace_spv, &G.p_trace) ||
-        !make_pipe(c, wet_apply_spv, sizeof wet_apply_spv, &G.p_apply)) {
+        !vk_make_pipe(c, G.layout, wet_cover_spv, sizeof wet_cover_spv, &G.p_cover) ||
+        !vk_make_pipe(c, G.layout, wet_trace_spv, sizeof wet_trace_spv, &G.p_trace) ||
+        !vk_make_pipe(c, G.layout, wet_apply_spv, sizeof wet_apply_spv, &G.p_apply)) {
         rt_log("vk: wet surfaces off: their pipelines could not be created");
         return 0;
     }
