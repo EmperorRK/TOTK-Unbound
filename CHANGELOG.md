@@ -89,6 +89,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
 
