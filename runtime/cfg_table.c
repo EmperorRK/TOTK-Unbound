@@ -1127,6 +1127,7 @@ const CfgName cfg_names[] = {
     {"XLATE_ID", NULL},
     {"XLATE_KEEP", NULL},
     {"XLATE_PROCS", NULL},
+    {"ZGW_ARM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
 };
 const int cfg_name_count = sizeof cfg_names / sizeof *cfg_names;

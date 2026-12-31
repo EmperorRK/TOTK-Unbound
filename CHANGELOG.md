@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Zelda's own right arm for ZGW:** with `zgw_arm = on` in `totk.ini`, Setup gives ZGW's Zelda a right arm like her left
+  one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings`, `tattoos` or `rings+tattoos` keep the Zonai rings or ZGW's markings.
+  It works with cel shading on and off. Off by default.
 - One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
   to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
