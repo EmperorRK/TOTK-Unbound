@@ -35,6 +35,7 @@ static const uint8_t kRule[128] = {
     ['y'] = TO_ALL, ['z'] = TO_ALL, ['w'] = TO_ALL, ['g'] = TO_ALL, ['v'] = TO_ALL, ['V'] = TO_ALL,            // physics, building
     ['G'] = TO_ALL | KEEP, ['S'] = TO_ALL | KEEP, ['A'] = TO_ALL | KEEP, ['M'] = TO_ALL | KEEP, ['Q'] = TO_ALL | KEEP,   // progress
     ['D'] = TO_ALL | KEEP, ['b'] = TO_ALL | KEEP, ['q'] = TO_ALL | KEEP, ['N'] = TO_ALL, ['T'] = TO_ALL,
+    ['k'] = TO_ALL | OWN,                                                                                       // fireworks
     ['C'] = FROM_REF, ['K'] = FROM_REF, ['r'] = TO_REF,                                                        // time, weather
     ['!'] = TALK, ['@'] = TALK, ['%'] = TALK,
 };

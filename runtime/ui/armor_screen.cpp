@@ -101,7 +101,7 @@ static void read(void *) {
 static const std::set<unsigned> &all_letters(void);
 
 bool ready(uint32_t width, uint32_t height) {
-    if (!cfg_bool("TOTK_ARMOR_BROWSER")) return false;
+    if (!cfg_bool("TOTK_ARMOR_BROWSER") && !cfg_bool("TOTK_ARMOR_LOOK")) return false;
     static uint64_t asked;
     const uint64_t now = plat_now_ns();
     if (now - asked > 2000000000ull) armor_sets_refresh(), asked = now;
@@ -114,7 +114,8 @@ bool ready(uint32_t width, uint32_t height) {
     }
     if (!armor_pouch_snapshot(&latest)) return false;
     if (!job.load() && (!stocked || latest.capacity != stock.pouch.capacity || latest.count != stock.pouch.count ||
-                        memcmp(latest.actor, stock.pouch.actor, latest.count * ARMOR_ACTOR))) {
+                        memcmp(latest.actor, stock.pouch.actor, latest.count * ARMOR_ACTOR) ||
+                        memcmp(latest.entry, stock.pouch.entry, latest.count * sizeof *latest.entry))) {
         incoming.pouch = latest;
         // as sharp as the largest place on the screen needs, while the texture stays within about 50 MB
         const float need = 134 * fminf(width / 1280.f, height / 720.f);
@@ -125,6 +126,7 @@ bool ready(uint32_t width, uint32_t height) {
     }
     if (stocked) {
         memcpy(stock.pouch.worn, latest.worn, sizeof stock.pouch.worn);
+        memcpy(stock.pouch.worn_entry, latest.worn_entry, sizeof stock.pouch.worn_entry);
         if (width && height) game_art::warm(fminf(width / 1280.f, height / 720.f), all_letters());
     }
     return stocked;
