@@ -90,3 +90,6 @@ jobs:
       - name: Ground texture bands
         if: ${{ !cancelled() }}
         run: python tests/ground_bands_test.py
+      - name: Fault detector
+        if: ${{ !cancelled() }}
+        run: python tests/fault_detector_test.py

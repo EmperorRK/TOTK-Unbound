@@ -76,6 +76,7 @@ scene you expected. Title menus on a slow boot eat presses, and runs of one scri
 | which object held the address of a GPU memory fault | `TOTK_ADDR_REPORT=1` (off by default: it slows recording, on AMD's Windows driver more and more over a session); the `vk: fault address` lines after the device lost |
 | a crash | the crash report at the end of the log: exception, guest and host addresses, registers |
 | what a player saw, from their machine | their problem report zip (Ctrl+F8, `runtime/problem_report.c`, [tester-guide.md](../tester-guide.md#save-a-problem-report)): `video.avi` (MJPEG, the last 20 s at 15 fps; extract frames with `ffmpeg -i video.avi -vf fps=5 f%03d.png`), `frametimes.tsv` and `inputs.tsv` on the same clock as `video_frames.tsv` (ms before the report), `report.txt` with the player position, mods and settings, and the log |
+| whether anything broke, over many runs or in a report | `python tools/fault_detector.py <log, frames.tsv, report zip or install folder>`: crashes, a lost device, Vulkan errors and frames far over their neighbours; exit code 1 on a fault, `--json` for scripts. The logs of `--probe-*` runs hold faults made on purpose |
 | a run on a large card that acts like a small one | `TOTK_VRAM_LIMIT_MIB=<MiB>` |
 
 Frame dumps: a draw's argument lines come before its pass header. Pass numbers shift between runs, so find a pass by
