@@ -103,6 +103,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - **Armor look:** Link can show other armor than he wears, piece by piece and with its own dye, and keeps the defense, effects and set bonus of what he wears (*F1 › Game › Gear › Armor look*, `armor_look`, off by default).
 - **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
+- Lowering the game's own ambient occlusion no longer leaves a yellow shade in the corners of shrines. The game also
+  made the light there more colorful, and that now fades with the occlusion. Thanks to Kadu2137 for the report.
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
