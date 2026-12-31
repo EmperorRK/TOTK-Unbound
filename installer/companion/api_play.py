@@ -1,7 +1,9 @@
 """The Play page's calls (play.py does the work)."""
+import re
 import threading
 
-from . import api_map, modlist, play, profiles, quickstart, ready, saves, startset
+from .. import steam
+from . import api_map, launch_opts, modlist, play, profiles, quickstart, ready, saves, startset
 from .api_mods import _guard, _install
 from .server import Raw, route
 
@@ -46,9 +48,37 @@ def _start(app, query, body):
         if proc and proc.poll() is None:
             raise play.Refused('The game is already running.')
         _no_setup(app)
-        app.data['game'] = play.safe_start(install) if safe else play.start(install)
+        app.data['game'] = play.safe_start(install) if safe else \
+            play.start(install, no_launch_flags=bool(body.get('no_launch_flags')))
         app.data['safe'] = safe
     return 200, {'ok': True}
+
+
+@route('POST', '/api/play/steam')
+@_guard
+def _add_to_steam(app, query, body):
+    try:
+        return 200, steam.add_shortcut(_install(app))
+    except (OSError, steam.VdfError) as e:
+        raise play.Refused(str(e)) from None
+
+
+@route('GET', '/api/launch-options')
+@_guard
+def _launch_options(app, query, body):
+    install = _install(app)
+    return 200, {**launch_opts.load(install), 'discord_app_id': play.setting(install, 'discord_app_id')}
+
+
+@route('POST', '/api/launch-options')
+@_guard
+def _save_launch_options(app, query, body):
+    install, discord = _install(app), str(body.get('discord_app_id') or '').strip()
+    if discord and not re.fullmatch(r'[0-9]{17,20}', discord):
+        raise play.Refused("A Discord application ID has 17 to 20 digits. Discord's developer page shows it.")
+    if discord != play.setting(install, 'discord_app_id'):
+        play.put_setting(install, 'discord_app_id', discord, 'discord')
+    return 200, {**launch_opts.save(install, body), 'discord_app_id': discord}
 
 
 @route('GET', '/api/play/problem')
