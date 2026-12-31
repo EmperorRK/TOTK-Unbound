@@ -462,6 +462,7 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
     mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_prof_end(cb, &span, 1);
     ex->recorded += 24;
+    vk_exec_draw_new_cb(ex);   // the game's compute pipeline and sets are bound again
 }
 
 static void kill_img(VkCtx *c, OwnImg *o) {

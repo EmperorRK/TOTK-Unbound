@@ -280,7 +280,7 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
                     VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
                         VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
         ex->recorded += 10;
-        ex->dirty = VK_EXEC_DIRTY_ALL;
+        vk_exec_draw_new_cb(ex);   // our pipeline's fixed state replaced what the game's draws had set
         vk_texture_lock();
         publish_locked(t->image, G.copy.img, G.copy.view);
         vk_texture_unlock();
