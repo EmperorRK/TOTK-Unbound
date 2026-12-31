@@ -57,6 +57,7 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | **Between players** | | | | |
 | Team | [`coop_team`](../settings.md#online-co-op) | choice | none | See the linked settings reference. |
 | Player duels (experimental) | [`coop_duel`](../settings.md#online-co-op) | on/off | 0 | See the linked settings reference. |
+| When you lose | [`coop_duel_end`](../settings.md#online-co-op) | choice | hearts | See the linked settings reference. |
 | Player bumping (experimental) | [`coop_bump`](../settings.md#online-co-op) | on/off | 0 | See the linked settings reference. |
 | **On screen** | | | | |
 | Party HUD | [`coop_party_hud`](../settings.md#online-co-op) | on/off | 1 | See the linked settings reference. |

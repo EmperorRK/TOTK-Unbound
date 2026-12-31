@@ -24,6 +24,7 @@ extern "C" {
 #include "mods.h"
 #include "platform/platform.h"
 #include "ui_art.h"
+#include "ui_text.h"
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
@@ -44,8 +45,9 @@ static const char *const sign_names[SIGN_COUNT] = {
     "BonusIcon72_ShieldUpBig_00", "WeaponType_36x36_Sword", "WeaponType_36x36_BigSword", "WeaponType_36x36_Spear"};
 
 // The sizes the views write in, in units of the scale. Text of a size between them is drawn from the next larger face.
-struct Face { bool bold; float size; };
-static const Face faces[] = {{true, 34}, {true, 15}, {false, 20}};
+// title: large, so it has the letters of YOU LOST alone (coop_overlay.cpp), and only text of its size is drawn from it.
+struct Face { bool bold; float size; bool title; };
+static const Face faces[] = {{true, 34, false}, {true, 15, false}, {false, 20, false}, {false, TITLE, true}};
 enum { FACES = sizeof faces / sizeof *faces, WIDE = 2048, GAP = 2 };
 
 struct Letter { float x, y, w, h, advance; short u, v; };   // in pixels of the face, from the pen on the baseline
@@ -85,6 +87,8 @@ struct Shelf {
 
 static void read_font(Shelf &shelf, bool bold) {
     size_t n = 0;
+    std::set<unsigned> title;
+    letters(title, ui_text(UI_COOP_YOU_LOST));
     unsigned char *file = ui_art_font(bold, &n);
     stbtt_fontinfo font;
     font_bad = false;
@@ -92,7 +96,7 @@ static void read_font(Shelf &shelf, bool bold) {
         for (int f = 0; f < FACES; f++) {
             if (faces[f].bold != bold) continue;
             const float px = shelf.art.pixels[f], k = stbtt_ScaleForMappingEmToPixels(&font, px);
-            for (unsigned c : shelf.art.letters) {
+            for (unsigned c : faces[f].title ? title : shelf.art.letters) {
                 const int glyph = stbtt_FindGlyphIndex(&font, (int)c);
                 if (!glyph) continue;
                 int advance, side, w = 0, h = 0, x = 0, y = 0, u = 0, v = 0;
@@ -176,7 +180,7 @@ bool upload(const MenuTarget *t) {
 static int face_for(const char *text, float size, bool bold) {
     int best = -1;
     for (int f = 0; f < FACES; f++) {
-        if (faces[f].bold != bold) continue;
+        if (faces[f].bold != bold || (faces[f].title && size != faces[f].size)) continue;
         const bool fits = faces[f].size >= size - .5f;
         if (best < 0 || (fits ? faces[best].size < size - .5f || faces[f].size < faces[best].size
                               : faces[best].size < size - .5f && faces[f].size > faces[best].size)) best = f;

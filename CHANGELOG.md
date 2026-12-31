@@ -111,6 +111,9 @@ The latest setup includes the features below. Each dated entry records what chan
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
+  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
+  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
 
 ## 2.0.1 — 2026-12-29
 

@@ -7,6 +7,7 @@
 #include "coop_actors.h"
 #include "coop_death.h"
 #include "coop_game.h"
+#include "coop_lost.h"
 #include "coop_player.h"
 #include "host.h"
 #include "ragdoll.h"
@@ -49,7 +50,7 @@ static void look_at_all(const CoopTag *who, int can) {   // the hosting game; wh
 }
 
 void coop_rescue_tick(int in_world) {
-    ragdoll_hold(in_world && coop_down_token() != 0);
+    ragdoll_hold(in_world && (coop_down_token() || coop_lost_down()));
     if (!in_world) { over(); return; }
     unsigned token = coop_down_token();
     int wanted = cfg_bool("TOTK_COOP_RESCUE"), me = coop_self(), players = 0;
