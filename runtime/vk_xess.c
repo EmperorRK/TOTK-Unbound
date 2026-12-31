@@ -34,7 +34,6 @@ int vk_xess_dispatch(VkCommandBuffer cb, const VkXessDispatch *d) { return (void
 #include <windows.h>
 
 #define XESS_TYPES_ONLY
-#include <stdbool.h>
 #include "third_party/xess/xess.h"
 #include "third_party/xess/xess_vk.h"
 
