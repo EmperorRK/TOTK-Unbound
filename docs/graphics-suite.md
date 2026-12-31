@@ -130,8 +130,9 @@ Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise
 - **The game's own occlusion** (`game_ao`, percent kept, 100 by default; Lighting tab, Ambient occlusion): the game
   works out an occlusion of its own at quarter size, copies it into the blue of lighting target 0, and its composite
   scales the ambient light of most surfaces with it. Players report dark edges and flicker on far buildings at high
-  resolutions from it (issue #435). Below 100 a half-size pass right before the composite pulls it toward none
-  (`vk_game_ao.c`), so XeGTAO or the ray-traced occlusion can take its place.
+  resolutions from it (issue #435). The slider changes only the environment. At 0% its lighting shaders read full visibility,
+  and at 1–99% they read a scaled copy (`vk_game_ao.c`). Characters keep their self-shadows at every setting.
+  XeGTAO and ray-traced occlusion work independently.
 
 ### Anti-aliasing and downscaling
 

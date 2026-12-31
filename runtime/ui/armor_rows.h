@@ -73,6 +73,13 @@ inline bool same(const Names &a, const Names &b) {
     return true;
 }
 
+// A focuses Wear when any change is being tried on. Otherwise the actual worn
+// piece in the focused row can be removed, not a filtered-out or empty row.
+inline bool can_remove(const Names &worn, const Names &pick, int part, const char *actor, bool outfits) {
+    return !outfits && part >= 0 && part < ARMOR_PARTS && actor && *actor &&
+           same(pick, Names{}) && !strcmp(worn.actor[part], actor);
+}
+
 // What Link has on with the picks over his own clothes.
 inline Names shown(const Names &worn, const Names &pick) {
     Names out = worn;

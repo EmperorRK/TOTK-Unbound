@@ -210,6 +210,13 @@ def code():
     return f
 
 
+def grouped_plugins():
+    f = Folder()
+    sets = [f.patch('Grouped', f'exefs/subsdk{i}', 'plugin', '-', f'plugin{i}, 2 hooks')[0] for i in range(6)]
+    f.picks = [f'100 {sets[0]} {sets[-1]}']
+    return f
+
+
 def modules():
     f = Folder()
     f.put('ZGW', 'romfs/PoseWheel/zgw-pose-wheel.json')
@@ -311,7 +318,7 @@ def fixed():
     merging = folders_to_merge()
     merging.settings['TOTK_MODS_MERGE'] = 'off'
     return {'plain mods': plain(), 'a safe start': safe, 'code': code(), 'code, without code': every, 'code, main unknown': unknown,
-            'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
+            'grouped plugins': grouped_plugins(), 'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
             'patches': patches(), 'archives': archives(), 'archives, other list': archives('key'),
             'archives, one not prepared': archives('2'), 'loose mods to merge': folders_to_merge(), 'no merging': merging,
             'no mods folder': nothing}

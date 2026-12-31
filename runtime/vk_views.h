@@ -17,6 +17,7 @@ void vkv_swizzle(const VkTexImage *img, const view_t *v, int hv, uint8_t out[4])
 int vkv_spec(const VkTexImage *img, const view_t *v, int hv, uint16_t type, int storage, VkvSpec *out);   // 0: img cannot serve it
 
 // The view of img for a shader, VK_NULL_HANDLE when img cannot serve it. Kept until the image goes. Texture lock held.
+VkImageView vkv_view(const VkTexImage *img, const VkvSpec *s);
 VkImageView vkv_shader(const VkTexImage *img, const view_t *v, int hv, uint16_t type, int storage);
 
 // All views of an image, for one that is not a registered texture: vkv_take (texture lock held, NULL if there are none)

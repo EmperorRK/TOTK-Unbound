@@ -18,6 +18,8 @@ static void add(char *to, size_t size, const char *f, va_list a) {
 static void note(const char *f, ...) { va_list a; va_start(a, f), add(seen, sizeof seen, f, a), va_end(a); }
 void rt_log(const char *f, ...) { va_list a; va_start(a, f), add(output, sizeof output, f, a), va_end(a); }
 void rt_logf(const char *f, ...) { va_list a; va_start(a, f), add(output, sizeof output, f, a), va_end(a); }
+static int got_debug;
+void frame_descend_message(const char *p, size_t n) { got_debug = n == 3 && !memcmp(p, "a t", 3); }
 void rt_log_raw(const char *p, size_t n) { rt_log("raw(%.*s)", (int)n, p); }
 
 static PlatJmp out;
@@ -143,7 +145,7 @@ int main(void) {
     rt_svc_tick_offset = 23;
     CALLS("", 0x1e, 0, X1_KEPT, 0, 0), REGS(1023, X1_KEPT, 0x1e);
     CALLS("", 0x27, (uint64_t)(uintptr_t) "a text", 3, 0, 0), REGS(0, 3, 0x27);
-    expect(!strcmp(output, "raw(a t)"), "the debug text", 0x27);
+    expect(got_debug && !strcmp(output, "raw(a t)"), "the debug text", 0x27);
     CALLS("", 0x27, 0, 0, 0, 0);
     expect(!output[0], "no debug text", 0x27);
     ENDS_WITH("64 KiB", 0x27, 0, 65537, 0, 0);

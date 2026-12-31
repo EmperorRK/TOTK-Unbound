@@ -21,6 +21,21 @@ int mem_guest_readable(uint64_t a, uint64_t n) {
 }
 
 #define V143 (TEST_VERSION == 143)
+// Separate synthetic guest addresses let the event reader check its pointer chain.
+#define GUEST 0x7100000000ull
+static uint8_t events[0x3000];
+int plat_mem_read(uint64_t a, void *out, size_t n) {
+    if (a == test_base + (V143 ? 0x3ada558 : 0x47258c8) && n == 8) {
+        uint64_t manager = GUEST;
+        memcpy(out, &manager, n);
+        return 1;
+    }
+    if (a < GUEST || n > sizeof events || a - GUEST > sizeof events - n) return 0;
+    memcpy(out, events + (a - GUEST), n);
+    return 1;
+}
+int mem_reserve_snapshot(uint64_t v[5]) { memset(v, 0, 5 * sizeof *v); return 0; }
+
 #define POOL 0x130000000ull
 #define SIZE (6000ull << 20)
 static uint8_t *const alloc = mem + 0x1000;
@@ -94,6 +109,24 @@ int main(void) {
     uint64_t tries = M.tries;
     heap_meter_frame();
     assert(M.tries == tries);
+    put(events + 0x58, GUEST + 0x100);
+    put32(events + 0x100 + 0xeb0, 1);
+    put(events + 0x100 + 0xeb8, GUEST + 0x1200);
+    put(events + 0x1200, GUEST + 0x1300);
+    put(events + 0x1308, GUEST + 0x1400);
+    const char *names[] = {"DmF_SY_WorldReset", "DmF_SY_WorldResetForMemoryShortage", "DmF_SY_WorldResetOther"};
+    for (int i = 0; i < 3; i++) {
+        strcpy((char *)events + 0x1400, names[i]);
+        put32(events + 0x1310, (uint32_t)strlen(names[i]) + 1);
+        assert(moon_event() == (i + 1) % 3);
+    }
+    // Both slots point to a valid event, but only the first is in bounds.
+    strcpy((char *)events + 0x1400, names[0]);
+    put32(events + 0x1310, (uint32_t)strlen(names[0]) + 1);
+    put(events + 0x1208, GUEST + 0x1300);
+    assert(moon_event() == 1);
+    put32(events + 0x100 + 0xf18, 1);
+    assert(moon_event() == 0);
     puts("heap meter: ok");
     return 0;
 }
