@@ -208,6 +208,27 @@ class SnapshotTest(unittest.TestCase):
             self.assertGreater(ok, 5)
             self.assertGreater(commits[0], 5, 'the writer really committed during the reads')
 
+    def test_interrupted_in_place_update(self):
+        with tempfile.TemporaryDirectory() as t:
+            prof = make_profile(Path(t) / 'p')
+            marker = prof / 'save-tx' / 'inplace'
+            marker.mkdir(parents=True)
+            dest = Path(t) / 'c'
+            with self.assertRaises(saves.Unavailable):
+                saves.snapshot(prof, UID, dest, tries=1, wait=0)
+            self.assertFalse(dest.exists())
+            marker.rmdir()
+            # The update starts during the copy, before any file identity changes.
+            def start_update(rel):
+                marker.mkdir(exist_ok=True)
+                return True
+
+            with self.assertRaises(saves.Unavailable):
+                saves.snapshot(prof, UID, dest, tries=1, wait=0, only=start_update)
+            self.assertFalse(dest.exists())
+            marker.rmdir()
+            self.assertEqual(saves.snapshot(prof, UID, dest), dest)
+
     def test_only_some_files(self):
         with tempfile.TemporaryDirectory() as t:
             prof = make_profile(Path(t) / 'p')
