@@ -114,6 +114,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
 - Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
+- **People notice the Princess' New Clothes:** with ZGW, villagers, travellers and other people can react to this set as if
+  Link wore nothing, in the world and in conversations. The set keeps its defense and its bonus. Off by default
+  (*F1 › Mods*, under ZGW), on 1.2.1 and 1.4.3. Suggested by shadowstar765.
 - **Linked mods:** a mod in the `mods` folder that is a link to a folder or file elsewhere, on another drive for example, now loads
   whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.

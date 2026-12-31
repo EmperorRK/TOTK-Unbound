@@ -82,6 +82,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/tap_sprint.c` (tap to sprint) | `python tests\tap_sprint_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |
+| `runtime/zgw_clothes.c` (reactions to the Princess' New Clothes) | `clang -std=gnu11 -Iruntime tests/zgw_clothes_test.c -o <out>`, then run it |
 | `runtime/armor_look.c` (armor look) | `clang -std=gnu11 -Iruntime tests/armor_look_test.c -o <out>`, then run it with a scratch folder |
 | `runtime/outfit_code.c` (outfit codes and cards) | `clang -std=gnu11 -Iruntime tests/outfit_code_test.c -o <out>`, then run it; a card made in the game, read back after a JPEG copy |
 | `runtime/heap_meter.c` (texture heap meter) | `python tests\heap_meter_check.py --clang <clang>` |

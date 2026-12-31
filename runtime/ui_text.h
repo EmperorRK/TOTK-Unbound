@@ -521,6 +521,7 @@ typedef enum {
     UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC,
     UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC,
     UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC,
+    UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC,   // zgw_clothes.c
     UI_MENU_ZGW_MIMICS, UI_MENU_ZGW_MIMICS_DESC, UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason

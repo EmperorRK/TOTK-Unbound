@@ -186,6 +186,9 @@ These are listed in the same places, off by default, and work at once unless not
   ([controls.md](controls.md)) keeps its say in between. The change is part of your save, as with the key.
 - **Zora Royal Sash climbs waterfalls** (`zgw-zora-waterfall`, applies at the next start): adds waterfall climbing to
   ZGW's Zora Royal Sash across all upgrade ranks, matching the Zora Armor.
+- **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
+  nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
+  every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.
