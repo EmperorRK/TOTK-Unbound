@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "fireworks.h"
 #include "host.h"
 #include "particles_fs_spv.h"
 #include "particles_mv_spv.h"
@@ -41,7 +42,7 @@
 #include "vk_prof.h"
 #include "world_state.h"
 
-enum { SLOTS = 8, UBO_STRIDE = 512, DRIPS = 1024, MAX_DRAWS = PART_KINDS + MAX_EMITTERS };
+enum { SLOTS = 8, UBO_STRIDE = 512, DRIPS = 1024, MAX_DRAWS = PART_KINDS + MAX_EMITTERS + FW_SHELLS };
 #define CLOCK_WRAP 1024.0        // the shaders' clock (s); every speed and swing there is a whole number of turns in it
 #define ENV_LEVEL 3              // the environment cube's level the light is read from: 8x8 texels a face
 #define DRIP_TRIES 2600.0        // places a second rain_drips.comp looks at for an edge, at 100 %
@@ -56,6 +57,7 @@ static const struct { const char *key; int count, verts; float box[3], size, glo
     [PART_SNOW]      = {"TOTK_PARTICLES_SNOW", 14000, 6, {26, 14, 26}, 0.016f, 0.0f, 0.8f},
     [PART_DRIP]      = {"TOTK_RAIN_DRIPS", DRIPS, 6, {0, 0, 0}, 0.014f, 0.0f, 0.0f},
     [PART_SPARKLE]   = {NULL, 0, 6, {0, 0, 0}, 0.035f, 7.0f, 0.0f},
+    [PART_FIREWORK]  = {NULL, 0, 6, {0, 0, 0}, 0.13f, 30.0f, 0.0f},
 };
 // An emitter's particles at 100 % for a reach of 4 m, and the height of its column (m)
 static const struct { int count; float height; } EM[PART_KINDS] = {
@@ -236,7 +238,22 @@ void vk_particles_plan(VkExecJob *j) {
     }
     Emitter em[MAX_EMITTERS];
     int nem = vk_emitters_list(em);
+    FwShell shell[FW_SHELLS];
+    int shells = fireworks_step(dt, f->cam_world, f->view, shell);
+    for (int i = 0; i < shells; i++) {
+        const FwShell *w1 = &shell[i];
+        float a = 1.0f, rel[3];
+        for (int k = 0; k < 3; k++) rel[k] = (float)(w1->burst[k] - cam[k]);
+        a -= ramp(FW_FAR * 0.8f, FW_FAR, sqrtf(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]));
+        // par.z: below 0, so no interior hides it; which type it is
+        s->d[s->ndraws].pc = (PartPC){.box = {w1->age, w1->radius, w1->lean[0], w1->lean[1]},
+                                      .off = {rel[0], rel[1], rel[2], PART_FIREWORK},
+                                      .wind = {w1->rgb[0], w1->rgb[1], w1->rgb[2], a},
+                                      .par = {K[PART_FIREWORK].size, K[PART_FIREWORK].glow, -(float)w1->type, (float)w1->seed}};
+        s->d[s->ndraws].verts = 6, s->d[s->ndraws++].count = FW_SPARKS;
+    }
     for (int i = 0; i < nem; i++) {
+        if (em[i].kind == PART_FIREWORK) continue;
         double d[3] = {em[i].pos[0] - cam[0], em[i].pos[1] - cam[1], em[i].pos[2] - cam[2]};
         double far2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
         if (far2 > 160.0 * 160.0) continue;

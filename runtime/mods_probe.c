@@ -548,8 +548,9 @@ static void probe_patches(const char *root) {
               "the switches hold at the next start");
     }
     // The port's own built-in patches for ZGW (the higher id is the later one): listed by the mod's files, whatever its name
-    if (rt_patch_set("zgw_wheel") >= 0 && rt_patch_set("anim_player") >= 0 && rt_patch_set("armor_sets") >= 0) {
-        enum { NCODE = 7 };
+    if (rt_patch_set("zgw_wheel") >= 0 && rt_patch_set("anim_player") >= 0 && rt_patch_set("armor_sets") >= 0 &&
+        rt_patch_set("new_clothes") >= 0) {
+        enum { NCODE = 8 };
         put(root, "Merged/romfs/PoseWheel/zgw-pose-wheel.json");
         put(root, "Files/romfs/PoseWheel/zgw-pose-wheel.json");
         put(root, "Merged/exefs/subsdk2");
