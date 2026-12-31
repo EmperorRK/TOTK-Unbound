@@ -8,6 +8,9 @@ typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
 
 int  vk_game_ao_wanted(void);   // 1 when the setting is below 100
+// The factor on the environment block's VK_C13_AO_COLOR for the lighting of this frame, 1 for the game's own
+// (vk_skycolor.c makes the change)
+float vk_game_ao_color_scale(void);
 // The hook before the lighting composite (VK_JOB_GAME_AO): scale blue for environment draws
 int  vk_game_ao_plan(const VkExec *ex, int pass, VkExecJob *j);
 void vk_game_ao_exec(VkExec *ex, const VkExecJob *j);

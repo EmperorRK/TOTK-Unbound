@@ -20,13 +20,58 @@ static void row_window_size(void) {
         set_typed_size("TOTK_WINDOW_SIZE", typed, 640, 360, 7680, 4320);
 }
 
+// The size of the window over the monitors the settings name; false when that is one monitor.
+static bool span_size(const std::string &monitors, const std::string &area, PixelSize &size) {
+    SpanMonitor m[SPAN_MONITORS];
+    SpanRect r;
+    const int n = gfx_window_monitors(m, SPAN_MONITORS);
+    if (!window_span(monitors.c_str(), area == "full", m, n, gfx_window_max_side(), nullptr, &r)) return false;
+    size = {r.right - r.left, r.bottom - r.top};
+    return true;
+}
+
+// Which monitors borderless covers: its own, all, or some of three or four. A window is one rectangle, so a group with
+// another monitor inside its rectangle is not offered; totk.ini takes any. More monitors than four: totk.ini too.
+static void row_borderless_monitors(void) {
+    SpanMonitor m[SPAN_MONITORS];
+    const int n = gfx_window_monitors(m, SPAN_MONITORS);
+    const std::string set = cfg_value("TOTK_BORDERLESS_MONITORS"), area = cfg_value("TOTK_BORDERLESS_AREA");
+    Choices list;
+    const auto offer = [&](const std::string &value, const std::string &shown) {
+        PixelSize size;
+        list.add(value, span_size(value, area, size) ? shown + " (" + size.text(" \u00d7 ") + ")" : shown);
+    };
+    list.add("one", menu_text(UI_MENU_BORDERLESS_ONE));
+    if (n > 1) offer("all", menu_text(UI_MENU_BORDERLESS_ALL));
+    for (const std::string &group : monitor_groups(m, n)) offer(group, menu_text(UI_MENU_BORDERLESS_SOME) + (" " + group));
+    if (list.find(set) < 0) list.add(set, set);
+    const bool borderless = gfx_cfg_fullscreen() == 1;
+#ifdef _WIN32
+    if (n < 2) opt_disable_next(UI_MENU_BORDERLESS_NEEDS_TWO);
+    else if (!borderless) opt_disable_next(UI_MENU_BORDERLESS_NEEDS_MODE);
+#else
+    opt_disable_next(UI_MENU_BORDERLESS_WINDOWS_ONLY);
+#endif
+    opt_choice_list("TOTK_BORDERLESS_MONITORS", UI_MENU_BORDERLESS_MONITORS, list.values(), list.names(), list.count(),
+                    UI_MENU_BORDERLESS_MONITORS_DESC);
+    // Only where the two answers differ
+    PixelSize shared, whole;
+    if (!borderless || !span_size(set, "shared", shared) || !span_size(set, "full", whole) || shared == whole) return;
+    Choices areas;
+    areas.add("shared", std::string(menu_text(UI_MENU_BORDERLESS_AREA_SHARED)) + " (" + shared.text(" \u00d7 ") + ")");
+    areas.add("full", std::string(menu_text(UI_MENU_BORDERLESS_AREA_FULL)) + " (" + whole.text(" \u00d7 ") + ")");
+    opt_choice_list("TOTK_BORDERLESS_AREA", UI_MENU_BORDERLESS_AREA, areas.values(), areas.names(), areas.count(),
+                    UI_MENU_BORDERLESS_AREA_DESC);
+}
+
 // The usual sizes of each shape of screen. Another shape than 16:9 moves the camera and the HUD (resolution.c res_init)
-// and takes a layout the setup makes per shape (installer/core/shapes.py); any shape from 4:3 to 32:9 has one
+// and takes a layout the setup makes per shape (installer/core/shapes.py); any shape from 4:3 to 48:9 has one
 // (cfg_device.c cfg_shape_size), so other sizes can be typed in.
 static void row_output_res(void) {
     static const PixelSize sizes[] = {
         {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3200, 1800}, {3840, 2160},                  // 16:9
         {2560, 1080}, {3440, 1440}, {3840, 1600}, {5120, 2160}, {3840, 1080}, {5120, 1440}, {7680, 2160},  // 21:9, 32:9
+        {5760, 1080}, {7680, 1440},                                                                        // 48:9
         {1280, 800}, {1680, 1050}, {1920, 1200}, {2560, 1600},                                             // 16:10
         {1920, 1280}, {2160, 1440}, {2256, 1504}, {2880, 1920}, {3000, 2000},                              // 3:2
         {1440, 1080}, {1600, 1200}, {2048, 1536}, {2732, 2048},                                            // 4:3
@@ -34,6 +79,16 @@ static void row_output_res(void) {
     };
     Choices list;
     for (const PixelSize &s : sizes) s.add_to(list);
+    // A window over several monitors may have a shape that is not in the list
+    PixelSize window;
+    if (gfx_cfg_fullscreen() == 1 &&
+        span_size(cfg_value("TOTK_BORDERLESS_MONITORS"), cfg_value("TOTK_BORDERLESS_AREA"), window)) {
+        window = {window.w & ~1, window.h & ~1};
+        unsigned shape[2];
+        if (window.w <= 7680 && window.h <= 4320 && window.w >= 1280 && window.h >= 720 && list.find(window.text("x")) < 0 &&
+            cfg_shape_size((unsigned)window.w, (unsigned)window.h, shape))
+            window.add_to(list);
+    }
     const int need = ROMFS_NEED_LAYOUT | ROMFS_NEED_SHAPED_PROMPTS;   // what the shape itself asks for (ui/menu_folders.h)
     const char *note = nullptr;
     if (folders_missing(need)) {

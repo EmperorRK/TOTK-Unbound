@@ -29,7 +29,7 @@ import pgo  # noqa: E402
 import release_manifest  # noqa: E402
 import shader_list  # noqa: E402
 from installer.layout import KIT_ITEMS  # noqa: E402
-from release_common import MAIN_ROOT, ROOT, Downloads, Package, copy_files, copy_tree, mib, run, sha256_file  # noqa: E402
+from release_common import MAIN_ROOT, ROOT, Downloads, Package, build_coop_server, copy_files, copy_tree, mib, run, sha256_file  # noqa: E402
 
 WORK = MAIN_ROOT / 'toolchain/release-work'
 CHECK = MAIN_ROOT / 'build/release-check'
@@ -130,9 +130,9 @@ TOOLS_FILES = [
     'modcode.py', 'plugin_code.py', 'plugin_hooks.py', 'plugin_record.py',
     'pack_shader_cache.py', 'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py',
     'shader_census.py', 'shader_list.py', 'txtg.py', 'ultrawide_layout.py',
-    'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'zgw_skin.py',
+    'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'zgw_skin.py', 'zgw_arm.py', 'ainb_graph.py',
 ]
-TOOLS_DIRS = ['data']
+TOOLS_DIRS = ['data', 'coop']
 
 FORBIDDEN_WIN = (
     'bin/hactool.exe',
@@ -146,6 +146,8 @@ FORBIDDEN_WIN = (
     'python/Lib/site-packages/cffi',
     'python/Lib/site-packages/pycparser',
 )
+
+COOP_SERVER = 'bin/totk-coop-server.exe'
 
 RECOMPLAUNCHER_MISSING_PYTHON = 4
 RECOMPLAUNCHER_CMD = (
@@ -268,12 +270,13 @@ def our_programs():
     return found
 
 
-def build_bin(out):
+def build_bin(out, llvm):
     sdl = unpack('sdl3-dll') / 'SDL3.dll'
     if sha256_file(sdl) != SDL3_DLL_SHA256:
         sys.exit(f'{sdl}: unexpected SDL3.dll hash')
     copy_files([*our_programs().items(), (sdl, 'SDL3.dll'), (unpack('opus') / 'ucrt64/bin/libopus-0.dll', 'libopus-0.dll'),
                 (unpack('ninja') / 'ninja.exe', 'totk_ninja.exe')], out / 'bin')
+    build_coop_server([llvm / 'bin/clang.exe'], out / COOP_SERVER, '-lws2_32', '-lbcrypt', env=clean_env(llvm / 'bin'))
 
 
 # What the link of a game takes from each MSYS2 package: folders and files of include/, files of lib/
@@ -437,7 +440,7 @@ def update_entries(out: Path):
                 yield item
     for rel in ('data/shader_list.tsv', 'bin/totk_xlate.exe', 'bin/totk_xlate.id',
                 'bin/totk_tkmerge.exe', 'bin/totk_tkmerge.id', 'bin/totk_ninja.exe',
-                'bin/totk-coop-server.exe'):
+                COOP_SERVER):
         if (root / rel).is_file():
             yield root / rel
 
@@ -476,7 +479,7 @@ def main(argv=None):
     release.start_anew()
     build_python(out)
     llvm = build_llvm(out)
-    build_bin(out)
+    build_bin(out, llvm)
     build_deps(out)
     trained = profiles()
     release.build_runtime(llvm, trained)
@@ -490,6 +493,7 @@ def main(argv=None):
     release.check_content()
     check_no_legacy(out)
     release.check_setup()
+    release.check_coop(COOP_SERVER)
     release.print_sizes()
     if a.zip:
         write_zip(out, a.zip.resolve())

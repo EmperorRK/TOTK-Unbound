@@ -362,7 +362,7 @@ static void step(char *text, char *out) {
         for (int i = 2; i < n; i++) pads[input_pad_id(w[i])] = 1;
         add_buttons(out, input_map_pad_buttons(pads, layout));
     } else if (is(w[0], "key")) lost = input_map_set_key(&input_map, action_id(w[1]), atoi(w[2]), input_key_id(w[3]));
-    else if (is(w[0], "pad")) lost = input_map_set_pad(&input_map, action_id(w[1]), layout, input_pad_id(w[3]));
+    else if (is(w[0], "pad")) lost = input_map_set_pad(&input_map, action_id(w[1]), 0, layout, input_pad_id(w[3]));
     else if (is(w[0], "keysof"))
         for (int i = 0, k = input_map_keys_of(&input_map, action_id(w[1]), ids, INPUT_BINDING_MAX); i < k; i++) add_word(out, input_key_name(ids[i]));
     else if (is(w[0], "padsof"))
@@ -393,7 +393,7 @@ static void probe_bindings(void) {
         snprintf(list + n, sizeof list - n, "pad:default");
         cfg_set("TOTK_BIND_A", list);
         input_map_configure();
-        input_map_set_pad(&input_map, B_B, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);   // a change to another action
+        input_map_set_pad(&input_map, B_B, 0, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);   // a change to another action
         input_map_line(&input_map, B_A, line, sizeof line);
         cfg_set("TOTK_BIND_A", line);
         input_map_configure();
@@ -505,7 +505,7 @@ static void probe_shapes(void) {
     static const unsigned shapes[][4] = {   // a screen and the size whose folder it takes, 0 for none
         {5120, 2160, 2560, 1080}, {3440, 1440, 3440, 1440}, {1920, 800, 3840, 1600}, {2560, 1600, 1280, 800}, {3000, 2000, 1920, 1280}, {5120, 1440, 3840, 1080},
         {7680, 2160, 3840, 1080}, {1024, 768, 1440, 1080}, {2048, 1536, 1440, 1080}, {3120, 1440, 2340, 1080}, {2560, 1200, 2560, 1200}, {2000, 1080, 2000, 1080},
-        {1920, 1080, 0, 0}, {2560, 1440, 0, 0}, {1280, 1024, 0, 0}, {1080, 1920, 0, 0}, {7680, 1440, 0, 0}};
+        {1920, 1080, 0, 0}, {2560, 1440, 0, 0}, {1280, 1024, 0, 0}, {1080, 1920, 0, 0}, {7680, 1440, 5760, 1080}, {7680, 1200, 0, 0}};
     for (size_t i = 0; i < COUNT(shapes); i++) {
         unsigned got[2] = {0, 0};
         CHECK(cfg_shape_size(shapes[i][0], shapes[i][1], got) == (shapes[i][2] != 0) && got[0] == shapes[i][2] && got[1] == shapes[i][3],

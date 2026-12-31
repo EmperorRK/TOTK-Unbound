@@ -47,6 +47,8 @@ enum {
                            // 0 in clear weather, so clouds cast shadows, and 1 under a closed sky, so none show
     VK_C13_WET = 14,       // w: how wet the game's own surfaces are, 0..1: 1 in heavy rain, falling by about 0.015 a
                            // second after it
+    VK_C13_AO_COLOR = 30,  // w: how soon the ambient light keeps its own colour as the game's screen-space occlusion o
+                           // opens: the lighting pass multiplies its saturation by 2 - min(clamp(o * w), ...)
     VK_C13_FAR_AMBIENT = 38,   // rows 38, 39 rgb: the light in the shade far from the camera; near it that light is the
                            // environment cube's times [37].x
     VK_C13_ENV_SCALE = 37, // x: the lighting pass's factor on the environment cube, its ambient light near the camera

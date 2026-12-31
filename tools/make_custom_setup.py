@@ -27,6 +27,7 @@ import license_texts  # noqa: E402
 import pgo  # noqa: E402
 import release_manifest  # noqa: E402
 import runtime_abi  # noqa: E402
+from release_common import build_coop_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -45,6 +46,7 @@ TOOLS_FILES = [
     'shader_list.py', 'ultrawide_layout.py', 'modcode.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'plugin_record.py',
     'plugin_hooks.py', 'plugin_code.py', 'txtg.py',
     'imgops.py', 'ground_bands.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'matl_index.py',
+    'zgw_arm.py', 'ainb_graph.py',
 ]
 TOOLS_DIRS = ['data', 'coop']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}
@@ -228,11 +230,7 @@ def build_runtime(out, gen, work_dir, version_tag='v121'):
     runtime_abi.write_abi_files(ROOT / 'runtime', rt)
 
     # The co-op server program, shipped in bin/: its own main and the room, world and areas a hosting game has too.
-    run([llvm / 'bin' / 'clang.exe', '-O2', '-std=gnu2x', '-I', ROOT / 'runtime', ROOT / 'server' / 'totk_coop_server.c',
-         ROOT / 'server' / 'coop_broker.c',
-         *(ROOT / 'runtime' / f for f in ('coop_relay.c', 'coop_world.c', 'coop_areas.c', 'coop_crypto.c',
-                                         'coop_discovery.c', 'sha256.c', 'third_party/monocypher/monocypher.c')),
-         '-lws2_32', '-lbcrypt', '-o', out / 'bin' / 'totk-coop-server.exe'], env=env)
+    build_coop_server([llvm / 'bin' / 'clang.exe'], out / 'bin' / 'totk-coop-server.exe', '-lws2_32', '-lbcrypt', env=env)
 
 
 def sync_sources(out):

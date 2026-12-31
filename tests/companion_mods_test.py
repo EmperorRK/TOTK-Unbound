@@ -18,6 +18,7 @@ import types
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -148,6 +149,60 @@ class RecogniseTest(Base):
 
 
 class InstallTest(Base):
+    def test_mixed_bare_options_stay_separate(self):
+        st = self.stage_zip(lambda s: (put(s / 'Blue/Pack/a.pack.zs', b'blue'),
+                                       put(s / 'Red/Pack/a.pack.zs', b'red'),
+                                       put(s / 'Red/UI/menu.bfarc'),
+                                       put(s / 'Normal/romfs/Pack/a.pack.zs', b'normal')))
+        names = [c['name'] for c in st['candidates']]
+        self.assertCountEqual(names, ['Blue', 'Red', 'Normal'])
+        for name in ('Red', 'Normal', 'Blue'):
+            mods.install_staged(self.inst, st['stage'], names.index(name), keep=name != 'Blue')
+            root = self.mods / name / 'romfs'
+            self.assertEqual((root / 'Pack/a.pack.zs').read_text(), name.lower())
+            self.assertEqual((root / 'UI/menu.bfarc').exists(), name == 'Red')
+
+    def test_preview_uses_draft_order_and_prepared_archives(self):
+        self.mod('A', 'RomFS/Pack/a.pack.zs', 'RomFS/TexToGo/x.pack.zs')
+        self.mod('B', 'contents/0100F2C0115B6000/romfslite/Pack/a.pack.zs')
+        put(self.mods / 'C.tkcl')
+        put(self.mods / 'D.tkcl')
+        ini = self.inst / 'totk.ini'
+        before = ini.read_bytes()
+        with mock.patch.object(merge, 'tkmerge_id', return_value='test'):
+            for archive in merge.discover_all_tkcl(self.inst):
+                prepared = merge.prepared_dir(self.inst, merge.prepare_id(archive, 'test'))
+                (prepared / 'romfs').mkdir(parents=True)
+                put(prepared / merge.PREPARE_STAMP, 'game=\n')
+                put(prepared / merge.INDEX_NAME, f'Pack/a.pack.zs\t1\t{archive.name}\nSound/a.bwav\t2\tsame\n')
+            order = ['B', 'D.tkcl', 'A', 'C.tkcl']
+            result = mods.merge_preview(self.inst, order, ['A'])
+            self.assertEqual(result, {'count': 1, 'files': [{'path': 'Pack/a.pack.zs', 'gameText': False,
+                                                             'mods': ['B', 'D.tkcl', 'C.tkcl']}], 'pending': []})
+            put(self.mods / 'C.tkcl', b'changed')
+            result = mods.merge_preview(self.inst, order, ['B', 'A'])
+            self.assertEqual(result['pending'], ['C.tkcl'])
+            self.assertEqual(result['count'], 0)
+        self.assertEqual(ini.read_bytes(), before)
+
+    def test_custom_directory_and_language_fallback(self):
+        from installer import romfslite
+        from installer.core import buildparts
+        put(self.inst / 'totk.ini', '[mods]\nmods_dir = "My Mods"\n')
+        folder = self.inst / 'My Mods'
+        put(folder / 'Text/romfs/Mals/EUfr.Product.121.sarc.zs')
+        put(folder / 'Split/RomfsLiteEX/TKMM001/Pack/a.pack.zs')
+        put(folder / 'Extra.tkcl')
+        self.mod('Ignored')
+        self.assertEqual(mods.mods_dir(self.inst), folder)
+        self.assertEqual(romfslite.split_mods(self.inst), [folder / 'Split'])
+        self.assertEqual(buildparts.mod_roots(self.inst), [folder / 'Split', folder / 'Text'])
+        self.assertEqual([a.name for a in merge.discover_tkcl_mods(self.inst)], ['Extra.tkcl'])
+        result = mods.merge_preview(self.inst, ['Split', 'Text', 'Extra.tkcl'], ['Extra.tkcl'])
+        self.assertEqual(result['pending'], ['Split'])
+        self.assertEqual(result['files'], [{'path': merge.text_target(self.inst), 'mods': ['Text'], 'gameText': True}])
+        self.assertEqual(merge.folder_conflicts(self.inst)[0], [merge.text_target(self.inst)])
+
     def stage_zip(self, build, name='Pkg.zip', links=()):
         src = self.t / 'src'
         shutil.rmtree(src, ignore_errors=True)
