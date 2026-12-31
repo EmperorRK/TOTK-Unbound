@@ -66,6 +66,7 @@ static void storage_init(void *unused) {
     account_uid(uid);
     snprintf(user, sizeof user, "%016llx%016llx", (unsigned long long)uid[1], (unsigned long long)uid[0]);
     save_live_open(profile, user);
+    if (pouch_slots_keep_save()) save_live_keep("pre-slots");
     tree_delete(in_profile(path, "temp"), 0, NULL);
     need_folder(path);
     need_folder(in_profile(path, "cache"));

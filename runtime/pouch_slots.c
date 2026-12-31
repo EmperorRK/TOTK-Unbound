@@ -126,6 +126,8 @@ static int saves_are_long(void) {
     return yes;
 }
 
+int pouch_slots_keep_save(void) { return cfg_bool("TOTK_POUCH_SLOTS") && rt_patch_set("pouch_slots") >= 0 && !saves_are_long(); }
+
 #ifdef RT_PATCH_PAGE
 
 // ---- sorting

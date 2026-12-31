@@ -13,6 +13,9 @@ int pouch_slots_schema_build(const void *in, size_t n, const void *zsdic, size_t
 // Whether that list is served this start. Without it the pouches are the game's, and the start ends here,
 // with the reason for the player, when a save has items in the extra places.
 void pouch_slots_served(int served);
+// Whether to keep a backup of the save as it is now: the extra places are asked for, and no save has an item in one yet, so
+// this is the last one that loads anywhere else.
+int pouch_slots_keep_save(void);
 int pouch_slots_refused(void);   // the setting is on, but a mod's save layout or code keeps the game's pouches
 
 // Which of a save's files hold pouches, by the file's name in the slot's folder: 0 progress.sav, 6

@@ -5,7 +5,8 @@
 // with a manifest.json beside the save's files. The Companion reads and writes the same store
 // (installer/companion/manager.py). Reasons: `commit`, the save a commit replaced, and `boot`, the save a start found,
 // are made by the game and thinned out by it. `manual`, `pre-edit`, `pre-import`, `pre-restore` and `pre-update` are the
-// player's and stay, like every folder with any other name. Old builds left the reason `commit` out.
+// player's and stay, like every folder with any other name. `pre-slots` is the last save without items in the extra weapon,
+// bow and shield places (pouch_slots.h). Old builds left the reason `commit` out.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -26,6 +27,10 @@ int save_backup_take(const BackupStore *store, const char *save);
 // whatever its reason, holds the same; then deletes the oldest of those beyond TOTK_SAVE_BOOT_BACKUPS (10; 0: no such
 // backups, none deleted). `staging`: a folder beside the store the copy is made in.
 void save_backup_start(const BackupStore *store, const char *save, const char *staging);
+
+// Copies the folder `save` into the store as this user's only backup with the reason `reason`, one of those that stay. The one
+// it takes the place of goes when the new one is whole. 0 when there is none now.
+int save_backup_keep(const BackupStore *store, const char *save, const char *staging, const char *reason);
 
 // What a folder name in the store says.
 enum { BACKUP_NOT, BACKUP_COMMIT, BACKUP_START, BACKUP_KEPT };

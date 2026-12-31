@@ -210,6 +210,31 @@ static void start_backups(void) {
     free(text);
 }
 
+static int keep(const char *text) {   // 1 when the store changed
+    char was[4096];
+    strcpy(was, names());
+    if (text) save("save", text);
+    CHECK(save_backup_keep(&store, at("save"), staging, "pre-slots") && !tree_exists(staging), "one is kept");
+    return strcmp(was, names()) != 0;
+}
+
+static void one_kept_backup(void) {
+    empty(), starts = 2;
+    CHECK(keep("one") && strstr(names(), "-pre-slots ") && !strstr(strstr(names(), "-pre-slots ") + 1, "-pre-slots ") && !keep("one"), "%s", names());
+    char first[64];
+    snprintf(first, sizeof first, "%s", names());
+    clock_ms += 1000;
+    save("store/20260101-000000-000-manual", "mine");
+    CHECK(keep("two") && !strstr(names(), first) && strstr(names(), "-pre-slots ") && strstr(names(), "-manual "), "the new one takes its place: %s", names());
+    for (int i = 0; i < 6; i++) clock_ms += 1000, start(i % 2 ? "a" : "b"), take("c");
+    CHECK(strstr(names(), "-pre-slots ") && strstr(names(), "-manual "), "the game never thins it out: %s", names());
+    store.user = "00000000000000090000000000000009";
+    CHECK(keep("his"), "another user's");
+    store.user = "00000000000000020000000000000001";
+    CHECK(strstr(strstr(names(), "-pre-slots ") + 1, "-pre-slots "), "leaves mine: %s", names());
+    CHECK(!tree_delete(at("save"), 0, NULL) && !save_backup_keep(&store, at("save"), staging, "pre-slots"), "no save");
+}
+
 int main(void) {
     CHECK(plat_exe_path(top, sizeof top), "the test's folder");
     char *end = plat_last_sep(top);
@@ -219,5 +244,6 @@ int main(void) {
     the_names();
     commit_backups();
     start_backups();
+    one_kept_backup();
     return t_result("save backups");
 }

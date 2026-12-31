@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 void save_live_open(const char *profile, const char *user);   // once, before the rest
+int save_live_keep(const char *reason);                       // the save as the one backup with this reason, before the game runs
 const char *save_live_committed(void);                        // the folder of the committed save
 
 const char *save_live_mount(void);   // the working copy's folder, made at the first of the open mounts
