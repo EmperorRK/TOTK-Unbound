@@ -91,6 +91,15 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
+In Companion, open **Mods → Installed → Preview merge** to check the order and switches on screen before saving.
+The preview shows up to 100 shared paths, with the highest priority mod first. **Game text** means the setup uses
+the game's language archive as a base for mod messages. If an archive or split export still needs preparation,
+run setup and preview again. The preview skips loose replacements such as textures.
+
+When installing an archive, you can select separate options even if some contain bare game folders such as
+`Pack` or `Voice` and others include a `romfs` wrapper. Install only the variants you want. If you keep your mods
+elsewhere, set `mods_dir` under `[mods]` in `totk.ini`. A relative path starts in the game folder.
+
 Mods kept apart in `mods` are combined the way a TKMM merge combines them. When two enabled mods (folders,
 `.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
 start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
