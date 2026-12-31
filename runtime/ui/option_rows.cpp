@@ -1019,19 +1019,44 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
 
 // ---- Binding rows: a label and a column per cell ----
 
-static void draw_fitted_text(ImDrawList *dl, float x0, float x1, float y, float h, ImU32 col, const char *txt,
-                             bool center) {
-    ImFont *font = ImGui::GetFont();
-    float fs = ImGui::GetFontSize();
-    float avail_w = x1 - x0;
-    float tw = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, txt).x;
-    if (tw > avail_w) {
-        fs = fmaxf(fs * avail_w / tw, fs * 0.65f);
-        tw = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, txt).x;
+// Where txt breaks into the two lines whose wider one is the narrowest: at a space, or at any character in a text
+// without one, as Japanese and Chinese are written.
+static const char *best_line_break(ImFont *font, float size, const char *txt, float *wider) {
+    const bool spaces = strchr(txt, ' ') != nullptr;
+    const char *best = nullptr;
+    for (const char *at = txt + 1; *txt && *at; at++) {
+        if (spaces ? *at != ' ' : ((unsigned char)*at & 0xC0) == 0x80) continue;
+        const float w = fmaxf(font->CalcTextSizeA(size, FLT_MAX, 0.0f, txt, at).x,
+                              font->CalcTextSizeA(size, FLT_MAX, 0.0f, at + spaces).x);
+        if (!best || w < *wider) best = at, *wider = w;
     }
-    float tx = (center && tw < avail_w) ? x0 + (avail_w - tw) * 0.5f : x0;
-    ImVec4 clip(x0, y, x1, y + h);
-    dl->AddText(font, fs, ImVec2(tx, y + (h - fs) * 0.5f), col, txt, nullptr, 0.0f, &clip);
+    return best;
+}
+
+// txt between x0 and x1 in a row of height h: smaller when it is too wide, and on two lines when it would get too small
+// to read on one (two_lines). "Right back button" and "Right back button 2" differ only in their last character.
+static void draw_fitted_text(ImDrawList *dl, float x0, float x1, float y, float h, ImU32 col, const char *txt,
+                             bool center, float size, bool two_lines) {
+    ImFont *font = ImGui::GetFont();
+    const float avail_w = x1 - x0, one_line_min = 0.65f, least = 0.5f;
+    const ImVec4 clip(x0, y, x1, y + h);
+    auto line = [&](float fs, float top, const char *from, const char *to) {
+        const float tw = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, from, to).x;
+        const float tx = center && tw < avail_w ? x0 + (avail_w - tw) * 0.5f : x0;
+        dl->AddText(font, fs, ImVec2(tx, top), col, from, to, 0.0f, &clip);
+    };
+    const float full_w = font->CalcTextSizeA(size, FLT_MAX, 0.0f, txt).x;
+    const float fit = full_w > avail_w ? avail_w / full_w : 1.0f;
+    float wider = 0.0f;
+    const char *cut = two_lines && fit < one_line_min ? best_line_break(font, size, txt, &wider) : nullptr;
+    if (!cut) {
+        const float fs = size * fmaxf(fit, least);
+        line(fs, y + (h - fs) * 0.5f, txt, nullptr);
+        return;
+    }
+    const float fs = size * fmaxf(fminf(avail_w / wider, one_line_min), least);
+    line(fs, y + h * 0.5f - fs, txt, cut);
+    line(fs, y + h * 0.5f, cut + (*cut == ' '), nullptr);
 }
 
 static void compute_bind_grid(float origin_x, float total_w, float col_x[OPT_BIND_CELLS], float *col_w) {
@@ -1048,14 +1073,10 @@ void opt_bind_header(const char *const titles[OPT_BIND_CELLS]) {
     float col_x[OPT_BIND_CELLS], col_w;
     compute_bind_grid(pos.x, total_w, col_x, &col_w);
     const float fs = ImGui::GetFontSize() * 0.80f;
-    ImFont *font = ImGui::GetFont();
     const RowTheme theme = query_row_theme();
-    for (int i = 0; i < OPT_BIND_CELLS; i++) {
-        const char *txt = titles[i];
-        float tw = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, txt).x;
-        ImGui::GetWindowDrawList()->AddText(font, fs, ImVec2(col_x[i] + (col_w - tw) * 0.5f, pos.y), theme.muted_fg,
-                                            txt);
-    }
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    for (int i = 0; i < OPT_BIND_CELLS; i++)
+        draw_fitted_text(dl, col_x[i], col_x[i] + col_w, pos.y, fs * 1.2f, theme.muted_fg, titles[i], true, fs, false);
     ImGui::Dummy(ImVec2(total_w, fs * 1.2f));
 }
 
@@ -1084,7 +1105,8 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const float rad = 7.0f * g_ui.scale;
     const float cell_pad = 6.0f * g_ui.scale;
-    draw_fitted_text(dl, pos.x + 16.0f * g_ui.scale, col_x[0] - fs * 0.3f, pos.y, row_h, theme.label_fg, label, false);
+    draw_fitted_text(dl, pos.x + 16.0f * g_ui.scale, col_x[0] - fs * 0.3f, pos.y, row_h, theme.label_fg, label, false,
+                     fs, true);
 
     int outcome = -1;
     bool any_foc = false, any_hov = false;
@@ -1094,7 +1116,8 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
         const char *cell_txt = (cells[i] && cells[i][0]) ? cells[i] : "-";
         if (!enabled[i]) {
             dl->AddRect(tl, br, theme.cell_disabled, rad);
-            draw_fitted_text(dl, tl.x + cell_pad, br.x - cell_pad, tl.y, row_h, theme.disabled_fg, cell_txt, true);
+            draw_fitted_text(dl, tl.x + cell_pad, br.x - cell_pad, tl.y, row_h, theme.disabled_fg, cell_txt, true, fs,
+                             true);
             continue;
         }
         ImGui::SetCursorScreenPos(tl);
@@ -1120,7 +1143,8 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
         dl->AddRectFilled(tl, br, foc ? theme.fill_focus : hov ? theme.fill_hover : theme.fill_idle, rad);
         dl->AddRect(tl, br, (hov || foc) ? theme.accent : theme.stroke_idle, rad, 0,
                     foc ? 2.2f : hov ? 1.8f : 1.0f);
-        draw_fitted_text(dl, tl.x + cell_pad, br.x - cell_pad, tl.y, row_h, theme.value_active, cell_txt, true);
+        draw_fitted_text(dl, tl.x + cell_pad, br.x - cell_pad, tl.y, row_h, theme.value_active, cell_txt, true, fs,
+                         true);
         ImGui::PopID();
     }
 
