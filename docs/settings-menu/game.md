@@ -27,8 +27,8 @@
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
 | Skip the Blood Moon cutscene | [`skip_blood_moon`](../settings.md#skip_blood_moon) | on/off | 0 | Skip the Blood Moon cutscene: its movie ends right after it starts. |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2000) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2009) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2009) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2018) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Teleport
 
@@ -46,6 +46,10 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1905) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
 | **Armor look** | | | | |
 | Show other armor | [`armor_look`](../settings.md#armor_look) | on/off | 0 | Armor look: Link shows the pieces picked in the menu (Gear > Armor look) for head, body and legs, and keeps the defense, effects and set bonus of the armor he wears. |
+| **Look of the inventory screens** | | | | |
+| Inventory theme | [`inv_theme`](../settings.md#gameplay-and-inventory) | choice | default | The colors of the new inventory screens: default (the game's cream on dark green), light (dark text on near white), menu (follows menu_theme, your own menu_colors included) or custom, which takes three #RRGGBB colors from inv_colors: background, text, accent. |
+| Background image | [`inv_bg`](../settings.md#gameplay-and-inventory) | choice | off | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
+| ↳ Fade the picture | [`inv_bg_fade`](../settings.md#gameplay-and-inventory) | slider | 60 | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
 | Armor sets | [`armor_sets`](../settings.md#armor_sets) | on/off | 0 | Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor). |
@@ -69,6 +73,10 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Body armor height | [`inv_cam_body_height`](../../totk.ini.example#L1849) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example#L1850) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example#L1851) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| **Look of the inventory screens** | | | | |
+| Inventory theme | [`inv_theme`](../settings.md#gameplay-and-inventory) | choice | default | The colors of the new inventory screens: default (the game's cream on dark green), light (dark text on near white), menu (follows menu_theme, your own menu_colors included) or custom, which takes three #RRGGBB colors from inv_colors: background, text, accent. |
+| Background image | [`inv_bg`](../settings.md#gameplay-and-inventory) | choice | off | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
+| ↳ Fade the picture | [`inv_bg_fade`](../settings.md#gameplay-and-inventory) | slider | 60 | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
 | **Find armor** | | | | |
 | New inventory screens | [`armor_browser`](../settings.md#gameplay-and-inventory) | on/off | 0 | The new inventory screens: turns the Armor tab into a fitting room where Link stands in the middle and wears what you flip to (piece by piece or as whole outfits, with a search for names and effects), and gives weapons, bows, shields, materials, food, Zonai devices, key items and System matching full-screen layouts with 3D item previews and in-place holding. |
 | Allow removing armor | [`armor_delete`](../settings.md#gameplay-and-inventory) | on/off | 0 | Removing armor: each piece in the menu's armor list (armor_browser) gets a Remove choice, which takes this one copy out of the inventory for good after a second press. |

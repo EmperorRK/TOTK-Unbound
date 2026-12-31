@@ -20,6 +20,11 @@ const char *menu_bg_error(void);
 // Frees the texture; called before the Dear ImGui Vulkan back end shuts down (menu.cpp vk_down).
 void menu_bg_release(void);
 
+// The picture behind Link on our inventory screens (inv_bg), a file of the same folder. Called every frame the overlay has:
+// starts or finishes loading the chosen one and hands its pixels to vk_inv_bg.c, which draws it. The error as above.
+void inv_bg_frame(const MenuTarget *t);
+const char *inv_bg_error(void);
+
 // A PNG, JPG, BMP or TGA file's bytes as RGBA8, and the mean of a picture's pixels at another size: free() the result, NULL
 // on failure. Any thread.
 unsigned char *menu_image_load(const unsigned char *data, size_t n, int *w, int *h);

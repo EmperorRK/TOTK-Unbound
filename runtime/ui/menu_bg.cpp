@@ -52,6 +52,7 @@ extern "C" {
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void vk_queue_lock(void);
 void vk_queue_unlock(void);
+#include "inv_bg.h"
 }
 
 static const char kDir[] = "backgrounds";
@@ -494,4 +495,46 @@ void menu_bg_frame(const MenuTarget *t) {
     }
     // The picture in hand keeps showing while a new blur or size loads, so a slider drag does not flash the game.
     if (g.set) draw(t), g_shown = 1;
+}
+
+// ---- the inventory's picture: loaded the same way, drawn by the renderer (vk_inv_bg.c), since Link stands in front of it
+
+static struct {
+    Job *job;
+    char file[128];   // the one shown or refused, for a screen of w x h
+    int w, h;
+    char error[160];
+} inv;
+
+const char *inv_bg_error(void) { return inv.error; }
+
+void inv_bg_frame(const MenuTarget *t) {
+    const char *file = cfg_bool("TOTK_ARMOR_BROWSER") ? cfg_value("TOTK_INV_BG") : "off";
+    const bool off = !*file || !strcmp(file, "off");
+    if (inv.job && inv.job->done.load(std::memory_order_acquire)) {
+        Job *j = inv.job;
+        inv.job = NULL;
+        if (!off && !strcmp(j->file, file)) {
+            snprintf(inv.file, sizeof inv.file, "%s", j->file);
+            inv.w = j->screen_w, inv.h = j->screen_h, inv.error[0] = 0;
+            if (j->px) rt_log("inventory: background %s, %dx%d", j->file, j->w, j->h);
+            else snprintf(inv.error, sizeof inv.error, "%s: %s", j->file, j->error), rt_log("inventory: background %s", inv.error);
+            inv_bg_picture(j->px, j->w, j->h);
+            j->px = NULL;
+        }
+        free(j->px);
+        delete j;
+    }
+    if (off) {
+        if (inv.file[0]) inv_bg_picture(NULL, 0, 0);
+        inv.file[0] = inv.error[0] = 0;
+        return;
+    }
+    if (inv.job || (!strcmp(inv.file, file) && inv.w == (int)t->width && inv.h == (int)t->height)) return;
+    Job *j = new Job();
+    snprintf(j->file, sizeof j->file, "%s", file);
+    snprintf(j->path, sizeof j->path, "%s/%s", kDir, file);
+    j->screen_w = (int)t->width, j->screen_h = (int)t->height;
+    if (plat_thread_spawn(decode, j, "inv-bg", 0)) inv.job = j;
+    else delete j;
 }

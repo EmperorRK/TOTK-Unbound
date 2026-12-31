@@ -10,6 +10,7 @@
 #include "vk_particles.h"
 #include "vk_prof.h"
 #include "vk_pad_photo.h"
+#include "vk_inv_bg.h"
 #include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
@@ -151,6 +152,16 @@ int vk_scene_linear_depth(VkExecTarget *depth, float *znear, float *zfar) {
 }
 
 void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
+
+// The depth of a menu's character view, as its tonemap to w x h draws: the inventory's Link or item, over the world the menu
+// froze (vk_scene_plan, S.depth_new). 0 for the world's own scene.
+int vk_scene_figure_depth(uint32_t w, uint32_t h, VkExecTarget *depth) {
+    if (!vk_scene_world_tonemap(w, h) || S.depth_new || !S.hw_depth.tex) return 0;
+    *depth = S.hw_depth;
+    if (!(depth->img = vk_texture_get(depth->tex)) || depth->width != w || depth->height != h) return 0;
+    depth->image = depth->img->image;
+    return 1;
+}
 
 // The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
 int vk_scene_tonemap_draw(VkExec *ex, VkFxDraw *d) {
@@ -839,6 +850,7 @@ void vk_scene_release(void) {
     vk_skycolor_release();
     vk_particles_release();
     vk_rain_lens_release();
+    vk_inv_bg_release();
     vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();

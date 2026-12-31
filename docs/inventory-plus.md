@@ -26,6 +26,16 @@ On **Materials** and the other item tabs, press **Ctrl+F** or click **Find** at 
 
 Inventory+ starts loading item data, icons and fonts when the save opens. It reads your current inventory again while you use it, so sorting or using an item updates the list.
 
+## Themes and a picture for the new screens
+
+With **New inventory screens** on, **F1 → Game → Inventory** has the group **Look of the inventory screens**:
+
+- **Inventory theme:** **Default** is the game's cream on dark green. **Light** is dark text on near white. **Same as this menu** follows the settings menu's theme, your own menu colors included. **Custom** uses the three colors below it: **Background**, **Text** and **Accent**. Changing one of them switches to Custom.
+- **Background image:** a picture of your own behind Link and the items. Put PNG, JPG, BMP or TGA files in the `backgrounds` folder next to `totk.exe`, press **Reload list** and pick one. The settings menu's background uses the same folder, but each has its own choice.
+- **Fade the picture:** how far the picture goes into the theme's background color. Raise it when the text is hard to read.
+
+Every theme but the default also covers most of the world behind Link with its background color, so that the text can be read. The game's own inventory (**R3**) keeps its look.
+
 ## The new armor screen
 
 With **New inventory screens** on, open the inventory's Armor tab. Link stands in the middle and wears what you flip to. Beside him are your other pieces, in three rows at the height they are worn: head, body and legs. The panels of the game's own inventory are out of the picture while the screen is up.

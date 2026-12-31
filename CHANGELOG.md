@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Inventory themes:** the new inventory screens can be light, dark text on near white, follow the settings menu's theme or
+  use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
+  (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
   gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
   Particles › Placed particles*; amount sets how often they go up, reach how big they get.
