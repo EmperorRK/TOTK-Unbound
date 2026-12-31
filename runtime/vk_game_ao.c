@@ -11,6 +11,13 @@
 //
 // Environment draws alone get a different view of lighting target 0. At 0 a component swizzle returns 1 for blue.
 // In between, draw into a copy with blue = 1 - k + blue * k. The original stays intact for character lighting.
+//
+// The lighting pass uses the occlusion once more, for colour: it multiplies the saturation of the scenery's ambient
+// light by 2 - min(clamp(blue * s), clamp(baked occlusion * t)), s being VK_C13_AO_COLOR of the environment block. Up
+// to twice the saturation in an occluded corner is a yellow shade once the darkness over it is gone. The pass covers
+// characters too, whose blue has to stay, so not the blue but s changes: s / k reaches 1 the sooner the less occlusion
+// is kept, and at 0 everywhere. Only the lighting shaders of scenery read s, and the characters' ambient light is
+// their composite's own.
 #include "vk_game_ao.h"
 
 #include <string.h>
@@ -44,6 +51,22 @@ static int pct_now(void) {
 }
 
 int vk_game_ao_wanted(void) { return pct_now() < 100; }
+
+// TOTK_GAME_AO_AB=1 with TOTK_AB: the B blocks keep the game's occlusion, to compare in one run
+static int ab_on(void) {
+    static int ab = -1;
+    if (ab < 0) {
+        const char *e = cfg_get("TOTK_GAME_AO_AB");
+        ab = e && *e == '1';
+    }
+    return ab;
+}
+
+float vk_game_ao_color_scale(void) {
+    int pct = pct_now();
+    if (pct >= 100 || (ab_on() && rt_ab())) return 1.0f;
+    return 100.0f / (pct ? (float)pct : 0.1f);   // at 0 no less than 1 from the darkest blue the game makes
+}
 
 // ---- Planning: the lighting pass's target, then the composite that reads it
 
@@ -190,13 +213,7 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
         return;
     }
-    // TOTK_GAME_AO_AB=1 with TOTK_AB: the B blocks keep the game's occlusion, to compare in one run
-    static int ab = -1;
-    if (ab < 0) {
-        const char *e = cfg_get("TOTK_GAME_AO_AB");
-        ab = e && *e == '1';
-    }
-    if (ab && rt_ab()) {
+    if (ab_on() && rt_ab()) {
         __atomic_store_n(&binding.frame, 0, __ATOMIC_RELEASE);
         return;
     }
@@ -263,14 +280,14 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
                     VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
                         VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
         ex->recorded += 10;
-        ex->dirty = VK_EXEC_DIRTY_ALL;
+        vk_exec_draw_new_cb(ex);   // our pipeline's fixed state replaced what the game's draws had set
         vk_texture_lock();
         publish_locked(t->image, G.copy.img, G.copy.view);
         vk_texture_unlock();
         if (!G.logged) {
             G.logged = 1;
             rt_log("vk_game_ao: the game's own ambient occlusion at %d %% (lighting target 0, %ux%u%s)", pct,
-                   t->width, t->height, ab ? ", A/B: B keeps it" : "");
+                   t->width, t->height, ab_on() ? ", A/B: B keeps it" : "");
         }
     }
     plat_mutex_unlock(&G.lock);

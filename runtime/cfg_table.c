@@ -652,7 +652,7 @@ const CfgMeta cfg_rows[] = {
     {"RAIN_DRIPS", "0", "0..200", LOOK, "display"},
     // vk_emitters.c: the placed emitters. Kind, amount and reach are those of the next one placed
     {"EMITTERS", "0", "0|1", LIVE, "display"},
-    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles", LIVE, "display"},
+    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles|fireworks", LIVE, "display"},
     {"EMITTER_AMOUNT", "100", "10..300", LIVE, "display"},
     {"EMITTER_RADIUS", "4", "1..20", LIVE, "display"},
     // vk_eyelight.c: the catchlight's strength (0 = the pass is off), the floor and the sky reflection, percent
@@ -903,6 +903,9 @@ const CfgMeta cfg_rows[] = {
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE, "cheats"},
     {"WORLD_TIME_MIN", "0", "0..59", LIVE, "cheats"},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LOOK_WX, "cheats"},
+    {"WEATHER_RAIN_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_THUNDER_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_RAIN_INTENSITY", "normal", "normal|light|heavy", LIVE, "cheats"},
     {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|dark_woods|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LOOK_WX, "cheats"},
     {"WORLD_CLOUDS", "0", "0..20", LOOK_WX, "cheats"},
     {"WORLD_BLOOD_SKY", "0", "0..100", LOOK_WX, "cheats"},

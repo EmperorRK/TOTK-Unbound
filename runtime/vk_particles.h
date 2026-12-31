@@ -1,4 +1,4 @@
-// World particles: fireflies, butterflies, leaves, ash and embers, snow, rain drips and the placed emitters'. See
+// World particles: fireflies, butterflies, leaves, ash and embers, snow, rain drips, fireworks and the placed emitters'. See
 // vk_particles.c.
 #pragma once
 #include <stdint.h>
@@ -12,7 +12,7 @@ typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
 
 // The kinds, as the shaders number them (shaders/particles.glsl KIND_*)
-enum { PART_FIREFLY, PART_BUTTERFLY, PART_LEAF, PART_ASH, PART_SNOW, PART_DRIP, PART_SPARKLE, PART_KINDS };
+enum { PART_FIREFLY, PART_BUTTERFLY, PART_LEAF, PART_ASH, PART_SNOW, PART_DRIP, PART_SPARKLE, PART_FIREWORK, PART_KINDS };
 
 int  vk_particles_wanted(void);                           // 1 when any amount is above 0 or an emitter is placed
 void vk_particles_plan(VkExecJob *j);                     // scene_late, as it is planned (vk_scene.c): j->part

@@ -93,6 +93,7 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #                   +0x7b0..0x7bf
 #   +0x770..0x7af   the pose menu's host calls on the ability wheel (runtime/zgw_wheel.c, set zgw_wheel)
 #   +0x7c0..0x7cf   ZGW's read of its hidden gear (runtime/zgw_play.c)
+#   +0x7d0..0x7ef   host calls of ZGW's Princess' New Clothes (runtime/zgw_clothes.c, set new_clothes)
 #   +0xc00..0xcff   host calls of Descend (runtime/descend.c, set descend_own), also +0xd20..0xd3f
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)
