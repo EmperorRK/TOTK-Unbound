@@ -629,6 +629,8 @@ own games and for non-Steam shortcuts; the log then says `input: the gamepad pau
 @<ms> WHEEL <notches>
 <frame> QUICKSAVE|QUICKLOAD                # quicksave = 1's save or load key, once
 @<ms> QUICKSAVE|QUICKLOAD
+<frame> SCREENSHOT|CLIP                   # what a tap or a hold of the screenshot button does, once
+@<ms> SCREENSHOT|CLIP                     # (that button itself does not listen to scripted presses)
 <frame> TELEPORT <x> <y> <z>               # Link to these world coordinates, once
 @<ms> TELEPORT <x> <y> <z>
 <frame> CAMERA <x> <y> <z> <tx> <ty> <tz>  # the free camera at x y z, looking at tx ty tz, once
