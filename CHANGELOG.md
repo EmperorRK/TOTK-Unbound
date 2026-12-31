@@ -128,8 +128,10 @@ The latest setup includes the features below. Each dated entry records what chan
   frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
-- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+- **Online co-op on Linux (beta):** the AppImage now sets it up too, with the server program, and Linux and Windows
   players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- **Online co-op on game version 1.2.1 (beta):** all of it, as on 1.4.3. A room is for one game version, so everyone in it
+  needs the same one. Run the new Setup over your folder: it makes the other players' files and turns the Online tab on.
 - HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
   one, for as long as it shakes (#551).
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
