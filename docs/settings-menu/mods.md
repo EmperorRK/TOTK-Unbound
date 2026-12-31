@@ -15,7 +15,7 @@
 | Game speed follows the clock | [`realtime`](../../totk.ini.example#L45) | on/off | 1 | Real-time frame step: game speed follows the clock instead of the frame count. |
 | Flowing garments | [`garment_motion`](../settings.md#clothing) | on/off | 0 | Flowing garments (game 1.4.3). |
 | Loose cloth | [`cloth_loose`](../settings.md#clothing) | slider | 0 | Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the Switch 2 version. |
-| High frame rate fixes | [`highfps_fix`](../../totk.ini.example#L53) | on/off | 1 | Fix for physics that bounce at high frame rates. |
+| High frame rate fixes | [`highfps_fix`](../../totk.ini.example#L53) | on/off | 1 | Fix high-fps physics bounce. |
 | Climbing speed fix | [`climb_fix`](../../totk.ini.example#L59) | on/off | 1 | Climbing walls and ladders at full speed above 60 fps; 30 and 60 fps are unchanged. |
 
 ## Texture packs
