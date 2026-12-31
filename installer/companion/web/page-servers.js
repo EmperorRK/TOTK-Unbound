@@ -30,6 +30,9 @@ Companion.page('servers', {
     const sName = h('input', { value: 'My Co-op Server', placeholder: 'Server name', 'aria-label': 'Server name' });
     const sPort = h('input', { type: 'number', value: '5578', min: 1, max: 65533, style: 'width:90px', 'aria-label': 'Port' });
     const sLimit = h('input', { type: 'number', value: '4', min: 2, max: 8, style: 'width:70px', 'aria-label': 'Player limit' });
+    const percent = label => h('input', { type: 'number', value: '0', min: 0, max: 200, step: 10, style: 'width:70px', 'aria-label': label });
+    const sHealth = percent('Enemy health, percent more for each extra player');
+    const sDamage = percent('Enemy damage, percent more for each extra player');
     const sPass = h('input', { type: 'password', placeholder: 'Optional password', 'aria-label': 'Password' });
 
     const addName = h('input', { placeholder: 'Nickname (optional)', 'aria-label': 'Server nickname' });
@@ -75,6 +78,8 @@ Companion.page('servers', {
               name: sName.value,
               port: Number(sPort.value) || 5578,
               players: Number(sLimit.value) || 4,
+              enemy_health: Number(sHealth.value) || 0,
+              enemy_damage: Number(sDamage.value) || 0,
               password: sPass.value,
             });
             say('ok', 'Server started.');
@@ -84,7 +89,9 @@ Companion.page('servers', {
         localBox.replaceChildren(
           h('h2', null, 'Run my own server'),
           h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Traffic is encrypted (X25519 + ChaCha20-Poly1305); set a room password before exposing it beyond your home network or Tailscale. Windows may ask to let the server through the firewall.'),
-          h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn));
+          h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn),
+          h('div', { class: 'row' }, h('span', { class: 'dim' }, 'For each player after the first:'),
+            h('label', null, 'Enemy health + ', sHealth, ' %'), h('label', null, 'Enemy damage + ', sDamage, ' %')));
       }
     }
 

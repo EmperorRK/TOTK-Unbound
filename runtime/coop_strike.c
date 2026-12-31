@@ -76,6 +76,7 @@ int coop_strike_damage(int quarters) {
     int fixed = __atomic_exchange_n(&fixed_blow, 0, __ATOMIC_ACQ_REL);
     return quarters < fixed && plat_now_ms() < __atomic_load_n(&spared_until, __ATOMIC_ACQUIRE) ? fixed : quarters;
 }
+int coop_strike_friendly(void) { return plat_now_ms() < __atomic_load_n(&spared_until, __ATOMIC_ACQUIRE); }
 int coop_strike_spares(void) {
     uint64_t now = plat_now_ms();
     if (now >= __atomic_load_n(&spared_until, __ATOMIC_ACQUIRE)) return 0;

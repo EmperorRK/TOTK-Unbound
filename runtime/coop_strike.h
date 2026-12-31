@@ -7,6 +7,7 @@ typedef struct { float from[3], vel[3], factor, impulse; int type, intensity, kn
 int coop_strike(const float from[3], int quarters);   // a sword's blow; 0: the game's damage step is not ours here
 int coop_strike_as(const CoopHit *hit);
 int coop_strike_damage(int quarters);                 // what a hit takes off his life: more when it is a friend's fixed blow
+int coop_strike_friendly(void);                       // the damage Link takes now is a friend's blow; any thread
 int coop_strike_spares(void);                         // the blow that takes his last life now is a friend's: he keeps some
 void coop_strike_step(Cpu *c);                        // coop_hooks.c: before the game takes the hits an actor got
 void coop_duel_tick(int me);                          // the game thread: the other players' weapons, with player duels on

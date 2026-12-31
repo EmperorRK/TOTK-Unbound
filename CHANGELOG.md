@@ -95,6 +95,9 @@ The latest setup includes the features below. Each dated entry records what chan
   room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
 - Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
   asks only for what the game folder really lacks. A first install checks everything as before.
+- **Stronger enemies for more players:** the host of an online room can give enemies more health and more damage for each
+  extra player (*F1 › Online › Room*, off by default). It also works on dedicated servers. Everyone needs this version to
+  play together. Suggested by shadowgoob.
 - **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
   (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).

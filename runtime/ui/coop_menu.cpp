@@ -14,6 +14,7 @@
 extern "C" {
 #include "cfg.h"
 #include "coop_chat.h"
+#include "coop_difficulty.h"
 #include "coop_player.h"
 #include "coop_core.h"
 #include "coop_relay.h"
@@ -264,6 +265,14 @@ extern "C" void coop_menu_tab(float scale) {
         opt_number_entry("TOTK_COOP_PORT", "TOTK_COOP_PORT", UI_MENU_COOP_PORT, UI_MENU_COOP_PORT_DESC, 1, 65535, port, "%d");
     }
     opt_slider("TOTK_COOP_PLAYER_LIMIT", UI_MENU_COOP_LIMIT, 2, 8, UI_MENU_COOP_LIMIT_DESC, 1, "%.0f");
+    opt_slider("TOTK_COOP_ENEMY_HEALTH", UI_MENU_COOP_ENEMY_HEALTH, 0, COOP_DIFFICULTY_MOST, UI_MENU_COOP_ENEMY_HEALTH_DESC, 10, "%.0f %%");
+    opt_slider("TOTK_COOP_ENEMY_DAMAGE", UI_MENU_COOP_ENEMY_DAMAGE, 0, COOP_DIFFICULTY_MOST, UI_MENU_COOP_ENEMY_DAMAGE_DESC, 10, "%.0f %%");
+    int more_health, more_damage;
+    coop_difficulty_now(&more_health, &more_damage);
+    if (st == COOP_NET_ONLINE && (more_health || more_damage)) {
+        snprintf(value, sizeof value, "Health x%.4g, damage x%.4g", coop_difficulty_health(), coop_difficulty_damage());
+        opt_text_row("##coop_enemies", "Enemies now", value, nullptr, "What the host's settings make of the enemies with the players who are here now. Places that every player has alone stay as they are.", false);
+    }
     opt_slider("TOTK_COOP_FAR_AREAS", UI_MENU_COOP_FAR_AREAS, 0, 3, UI_MENU_COOP_FAR_AREAS_DESC, 1, "%.0f");
     {
         const char *pw = cfg_get("TOTK_COOP_PASSWORD");

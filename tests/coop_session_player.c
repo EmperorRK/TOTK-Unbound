@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_difficulty.h"
 #include "coop_net.h"
 #include "coop_player.h"
 #include "coop_session.h"
@@ -23,10 +24,13 @@ void rt_log(const char *fmt, ...) {
     va_end(ap);
     printf("%s\n", s), fflush(stdout);
 }
-const char *cfg_get(const char *k) { return !strcmp(k, "TOTK_COOP") ? g_what : getenv(k) ? getenv(k) :
+static char g_rules[2][8];   // the host's settings, changed by a line "<health> <damage>" on stdin
+const char *cfg_get(const char *k) { return !strcmp(k, "TOTK_COOP_ENEMY_HEALTH") ? g_rules[0] : !strcmp(k, "TOTK_COOP_ENEMY_DAMAGE") ? g_rules[1] :
+    !strcmp(k, "TOTK_COOP") ? g_what : getenv(k) ? getenv(k) :
     !strcmp(k, "TOTK_COOP_LOCAL_ONLY") ? "1" : !strcmp(k, "TOTK_COOP_PASSWORD") ? "test" : NULL; }
 double coop_now(void) { return 100; }
 int coop_player_limit(void) { return 4; }
+int coop_percent_more(const char *key) { return atoi(cfg_get(key)); }
 int mods_count(void) { return 0; }
 ModInfo *mods_at(int i) { (void)i; return NULL; }
 void coop_line(char *line) { rt_log("heard %s", line); }
@@ -58,6 +62,10 @@ int main(int argc, char **argv) {
     if (argc != 3) return 2;
     g_name = argv[1], g_what = argv[2];
     coop_session_start(!strncmp(g_what, "host:", 5) ? 1 : 2);
-    getchar();   // until its input ends
+    char line[64];
+    while (fgets(line, sizeof line, stdin)) {   // until its input ends
+        if (*line == '?') rt_log("enemies: health x%.2f, damage x%.2f", coop_difficulty_health(), coop_difficulty_damage());
+        else sscanf(line, "%7s %7s", g_rules[0], g_rules[1]);
+    }
     return 0;
 }

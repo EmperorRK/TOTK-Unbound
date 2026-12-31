@@ -14,6 +14,8 @@
 | Server address | [`coop_host`](../settings.md#online-co-op) | row | 127.0.0.1 | See the linked settings reference. |
 | Port | [`coop_port`](../settings.md#online-co-op) | row | 5578 | See the linked settings reference. |
 | Player limit | [`coop_player_limit`](../settings.md#online-co-op) | slider | 4 | See the linked settings reference. |
+| Enemy health per extra player | [`coop_enemy_health`](../settings.md#online-co-op) | slider | 0 | See the linked settings reference. |
+| Enemy damage per extra player | [`coop_enemy_damage`](../settings.md#online-co-op) | slider | 0 | See the linked settings reference. |
 | Far loaded areas | [`coop_far_areas`](../settings.md#online-co-op) | slider | 3 | See the linked settings reference. |
 | Room password | [`coop_password`](../settings.md#online-co-op) | row |  | See the linked settings reference. |
 | Local-only host (127.0.0.1) | [`coop_local_only`](../settings.md#online-co-op) | on/off | 0 | See the linked settings reference. |

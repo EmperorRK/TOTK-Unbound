@@ -9,7 +9,7 @@ from pathlib import Path
 
 from coop_wire import Wire
 
-HELLO = b'~proto 13 m=73bcb694'
+HELLO = b'~proto 14 m=73bcb694'
 SHRINE = 0xfd3fb810ac5d6516      # an enemy placed in a shrine (coop_lists.h)
 _ports = itertools.count(20000 + os.getpid() % 9000 * 3, 3)     # the game's, the status and the control port
 
@@ -62,7 +62,7 @@ class Player:
         self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.buf, self.got, self.open = b'', [], True
         self.id = None
-        if hello and hello.startswith(b'~proto 13'):
+        if hello and hello.startswith(b'~proto 14'):
             self.s = Wire(self.s, hello, password)
             self.id = self.s.id
         elif hello:
@@ -148,11 +148,11 @@ def handshake(exe, d):
             all_in[-1].send(b'E 1 last'); assert all_in[0].until(b'E')
     with Server(exe, d, '--password', 'Tears', '--mods-hash', 'any') as s:
         bad = Player(s.port, HELLO); eq(bad.until(b'X'), b'X password'); assert bad.closed()
-        good = s.join(b'~proto 13 m=whatever', password=b'Tears'); eq(good.id, 1)
+        good = s.join(b'~proto 14 m=whatever', password=b'Tears'); eq(good.id, 1)
         eq(s.join(password=b'Tears').id, 2)
     with Server(exe, d, '--mods-hash', 'abcd0123') as s:
         bad = Player(s.port, HELLO); eq(bad.until(b'X'), b'X mods abcd0123')
-        assert s.join(b'~proto 13 m=abcd0123\n').id
+        assert s.join(b'~proto 14 m=abcd0123\n').id
 
 
 def silent(exe, d):
@@ -213,6 +213,18 @@ def reference(exe, d):
         eq(c.until(b'c '), b'c 2 4 7 2'); eq(b.until(b'c '), b'c 2 4 7 2')
         b.send(b'K 3 aa'); eq(heard(b, c), [b'K 3 aa'])
         d4 = s.join(); eq(d4.id, 1); b.until(b'c 2 4 7 3')
+
+
+def rules(exe, d):
+    with Server(exe, d, '--enemy-health', '50', '--enemy-damage', '200') as s:
+        a = s.join(); assert b'~rules 50 200' in a.seen, a.seen
+        b = s.join(); assert b'~rules 50 200' in b.seen, b.seen
+        settle(a, b)
+        try: a.send(b'~rules 0 0'); a.send(b'N x')
+        except OSError: pass
+        c = s.join(); assert b'~rules 50 200' in c.seen and b'~rules 0 0' not in b.got + b.seen
+    for bad in '-1', '201', 'x', '5x':
+        assert subprocess.run([exe, '--enemy-health', bad], capture_output=True).returncode == 2, bad
 
 
 def pings(exe, d):
@@ -340,7 +352,7 @@ def status(exe, d):
     with Server(exe, d) as s:
         a = s.join(); b = s.join(); a.send(b'W\t1\tRyn\ta\tb\tc\tZelda\tx', b'B 1 MainField'); heard(a, b)
         rows = [l.split('\t') for l in s.status().splitlines()]
-        eq(rows[0][:3], ['S', '13', '4']); me = next(r for r in rows if r[:2] == ['p', '1'])
+        eq(rows[0][:3], ['S', '14', '4']); me = next(r for r in rows if r[:2] == ['p', '1'])
         eq(me[3:], ['127.0.0.1', 'MainField', 'Ryn', 'Zelda']); assert ['r', '1', '0', '0'] in rows
         ev = [r[2] for r in rows if r[0] == 'e']; assert any('player 2 connected' in e for e in ev), ev
 
@@ -369,7 +381,7 @@ def kept_whole(exe, d):
         a = s.join(); seed(a, pin, reward); b = s.join(); b.until(b'G!'); eq(heard(a, b), [pin, reward])
 
 
-CHECKS = [not_yet_checked, not_shared, kept_whole, handshake, silent, pinned_mods_end, routing, hits, reference, pings, talk, bad_input, world, first_leaves, held_rewards, backups, areas, status]
+CHECKS = [not_yet_checked, not_shared, kept_whole, handshake, silent, pinned_mods_end, routing, hits, reference, rules, pings, talk, bad_input, world, first_leaves, held_rewards, backups, areas, status]
 
 
 def random_lines(exe, d, seed_no=7):
