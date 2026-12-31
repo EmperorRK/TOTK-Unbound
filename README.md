@@ -246,6 +246,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | System › Sound | both | 100% |
 | [Custom resolution and exact render scale](docs/settings-gallery.md#screen) | Graphics › Screen, Image quality | both | 1920×1080, game scale |
 | [Window mode](docs/settings-gallery.md#window-mode): windowed, borderless or exclusive fullscreen | Graphics › Screen; `F11` | both | windowed |
+| One borderless window over all monitors, or the ones you choose (Windows) | Graphics › Screen | both | off |
 | [SDR and HDR Chroma](docs/settings-gallery.md#color) | Graphics › Color | both | 100% |
 | [Camera paths and depth of field](docs/settings-gallery.md#camera) | Camera › Camera paths, Photos | both | blur off |
 | [Photo tools](docs/settings-gallery.md#take-photos): self-timer, framing guides, photo shapes, saved views, a camera that follows Link | Camera › Photos, Free camera | both | off |
@@ -542,6 +543,8 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
 - **Unlimited Ultrahand parts** (*Game › Quality of life*): the part limit raised from 21 to 128 (on by default).
+- **More dropped items** (*Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there. The game keeps 21 of each and lets the oldest vanish.
 - **[Armor browser](docs/inventory-plus.md)** (*Game › Inventory*) and **Durability numbers** (*Game › Gear*, off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (*System › Sound*, seven switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the

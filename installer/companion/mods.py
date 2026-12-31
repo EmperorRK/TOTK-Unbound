@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from . import paths
-from .. import ini, romfslite
+from .. import ini, merge, romfslite
 
 TITLE = '0100F2C0115B6000'
 FORMS = ('{}', 'atmosphere/contents/' + TITLE + '/{}', 'contents/' + TITLE + '/{}', TITLE + '/{}')
@@ -40,7 +40,9 @@ BAD = {'ultracam': 'UltraCam is a Switch plugin; the port has its own camera, re
 # Top folders of a bare RomFS (an archive whose files go straight into romfs/).
 ROMFS_TOPS = {'Actor', 'AI', 'AS', 'Banc', 'Effect', 'Event', 'Font', 'GameData', 'Layout', 'LevelSensor', 'Logic',
               'Mals', 'Model', 'Movie', 'Pack', 'Phive', 'RSDB', 'Sequence', 'Shader', 'Sound', 'System', 'TexToGo',
-              'UI', 'Material', 'Game'}
+              'UI', 'Material', 'Game', 'Voice', 'TerrainArc', 'ELink2', 'SLink2', 'GameBalance', 'GameParameter',
+              'AISchedule', 'ActorSystem', 'AnimationEvent', 'CameraAnimation', 'Chemical', 'Component', 'Cooking',
+              'Ecosystem', 'Env', 'Rumble', 'Scene', 'WorldMgr'}
 MAX_UNPACK = 40 << 30   # the biggest texture packs unpack to about 8 GB
 
 
@@ -82,11 +84,7 @@ def _mods_keys(install):
 
 
 def mods_dir(install):
-    v = os.environ.get('TOTK_MODS_DIR') or _mods_keys(install).get('mods_dir')
-    if v:
-        p = Path(v)
-        return p if p.is_absolute() else Path(install) / p
-    return Path(install) / 'mods'
+    return merge.mods_directory(Path(install))
 
 
 def _split(v):
@@ -295,10 +293,8 @@ def listing(install):
 
 # ---- changes (the caller holds the profile lock)
 
-def set_state(install, order, disabled):
-    """Write mods_order and mods_disabled. Names must be mods in the folder; the full order is written."""
+def _validate_state(install, order, disabled):
     have = set(_entries(mods_dir(install)))
-    order, disabled = list(order), list(disabled)
     for n in order + disabled:
         if n not in have:
             raise Refused(f'no mod named {n}')
@@ -308,6 +304,48 @@ def set_state(install, order, disabled):
         raise Refused('The mods folder changed. Reload the page before saving.')
     if len(set(order)) != len(order):
         raise Refused('a mod is listed twice')
+
+
+def merge_preview(install, order, disabled):
+    """Preview the draft order without preparing archives, joining exports or writing the player's settings."""
+    from .. import layout
+    _validate_state(install, order, disabled)
+    if merge.read_ini_mods(install)[2] == 'off':
+        raise Refused('Merging is off. Set mods_merge to auto in totk.ini to combine shared files.')
+    directory = mods_dir(install)
+    archives = {m.name: m for m in merge.discover_all_tkcl(install)}
+    options = merge.read_ini_mod_options(install)
+    locale, target = merge.game_locale(install), merge.text_target(install)
+    helper_id = merge.tkmerge_id(layout.find().tkmerge) if archives else ''
+    folders, indexes, pending = [], {}, []
+    priority = {name: i for i, name in enumerate(order) if name not in disabled}
+    for name in priority:
+        path = directory / name
+        if name in archives:
+            pid = merge.prepare_id(archives[name], helper_id, locale, options.get(name))
+            if merge.is_prepared(install, pid):
+                indexes[name] = merge.read_index(merge.prepared_dir(install, pid) / merge.INDEX_NAME)
+            else:
+                pending.append(name)
+        elif romfslite.parts_root(path):
+            pending.append(name)
+        elif root := merge.resolve_folder_romfs(path):
+            folders.append(merge.FolderModInput(name=name, path=path, romfs=root))
+    maps = [(f, merge.scan_folder_mergeable(f.romfs)) for f in folders]
+    base = merge.text_base_needed(install, folders)
+    writers = merge.folder_writers(target, maps, indexes, base)
+    shared, _ = merge.shared_files(list(indexes.values()))
+    for rel in shared:
+        writers.setdefault(rel, [name for name, idx in indexes.items() if rel in idx])
+    files = [{'path': rel, 'mods': sorted(writers[rel], key=priority.get), 'gameText': base and rel == target}
+             for rel in sorted(writers)[:100]]
+    return {'count': len(writers), 'files': files, 'pending': pending}
+
+
+def set_state(install, order, disabled):
+    """Write mods_order and mods_disabled. Names must be mods in the folder; the full order is written."""
+    order, disabled = list(order), list(disabled)
+    _validate_state(install, order, disabled)
     path = ini_path(install)
     try:
         text = path.read_text(encoding='utf-8')
@@ -449,13 +487,14 @@ def unpack(archive, dest):
 
 def find_roots(base):
     """Mod roots in an unpacked tree: folders that hold a romfs/exefs/cheats part in a layout the game reads (not
-    looked into further), .tkcl files, and a bare RomFS (game folders at the top) as one root."""
+    looked into further), .tkcl files, and each bare RomFS option."""
     base = Path(base)
     roots = []
     for dirpath, dirnames, filenames in os.walk(base):
         d = Path(dirpath)
         depth = len(d.relative_to(base).parts)
-        roots += [d / f for f in filenames if f.lower().endswith('.tkcl')]
+        dirnames.sort()
+        roots += [d / f for f in sorted(filenames) if f.lower().endswith('.tkcl')]
         if is_project(d):
             roots.append(d)          # one mod with options: its option folders are not mods of their own
             dirnames[:] = []
@@ -468,13 +507,18 @@ def find_roots(base):
                 continue
         if depth >= 5:
             dirnames[:] = []
-    if not roots:
-        for dirpath, dirnames, _ in os.walk(base):
-            if ROMFS_TOPS & set(dirnames):
-                roots.append(('bare', Path(dirpath)))
-                break
-            if len(Path(dirpath).relative_to(base).parts) >= 3:
-                dirnames[:] = []
+    # A wrapper named Pack or Model may itself contain a normal mod. Give explicit layouts priority.
+    explicit = set(roots)
+    wrappers = explicit | {p for root in explicit for p in root.parents}
+    for dirpath, dirnames, _ in os.walk(base):
+        d = Path(dirpath)
+        if d in explicit:
+            dirnames.clear()
+            continue
+        tops = [n for n in dirnames if n in ROMFS_TOPS and d / n not in wrappers]
+        if tops:
+            roots.append(('bare', d, sorted(tops)))
+        dirnames[:] = sorted(n for n in dirnames if n not in tops) if len(d.relative_to(base).parts) < 5 else []
     return roots
 
 
@@ -509,14 +553,22 @@ def stage(install, archive, game_version, title=None, source=None):
             unpack(archive, work / 'tree')
         base_name = _clean_name(title or archive.stem)
         cands = []
-        for r in find_roots(work / 'tree'):
+        roots = find_roots(work / 'tree')
+        containers = {parent for root in roots for parent in (root[1] if isinstance(root, tuple) else root).parents}
+        for r in roots:
             if isinstance(r, tuple):
                 bare = r[1]
-                wrap = work / 'bare'
+                wrap = work / f'bare-{len(cands)}'
                 wrap.mkdir()
                 name = base_name if bare == work / 'tree' else _clean_name(bare.name)
                 rel = str(bare.relative_to(work / 'tree')) if bare != work / 'tree' else '.'
-                os.replace(bare, wrap / 'romfs')
+                if bare not in containers:
+                    os.replace(bare, wrap / 'romfs')
+                else:
+                    # Keep siblings and archives available for the next install from the same stage.
+                    (wrap / 'romfs').mkdir()
+                    for top in r[2]:
+                        os.replace(bare / top, wrap / 'romfs' / top)
                 r = wrap
             else:
                 rel = str(r.relative_to(work / 'tree')) or '.'

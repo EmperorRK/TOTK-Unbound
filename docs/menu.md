@@ -203,6 +203,7 @@ gives the house in Tarrey Town 32 rooms and starts off too. **Saves:** Quick sav
 | row | what it does |
 |---|---|
 | Ultrahand part limit | raises Ultrahand's cap from 21 parts to 128. The cap is enforced by five separate gates in the game (attach gate, bond-list cap, safety valve, bind-point reject, overflow walk), all patched together; measured sites are in `recomp/patches-v121.txt`. Off is vanilla. A build past roughly 40 parts is untested |
+| More dropped items | what Link drops stays on the ground until 63 materials, and 63 weapons, bows and shields, lie there. The game takes the oldest away past 21 of each. Enemies' drops keep the game's limits. Turned off, what lies over the limit vanishes the next time an item is dropped or picked up. The sites are in `recomp/patches-v121.txt` |
 | Durability numbers | while the weapon (right), bow (right while aiming) or shield (left) quick-select is open, draws the hovered item's remaining uses above the selection frame, hidden while the strip slides and shown again once the cursor locks on the next item. The equipped item's count comes live from the durability read hook, and any other hovered item's from GameData by its offset from the equipped slot. Game versions 1.2.1 and 1.4.3; nothing is drawn while infinite durability is on. Off (the default) is the stock strip |
 | Descend | While aiming Ascend, press Left stick click to aim down. A greyed-out row explains what prevents it from running and names any mod that replaces it. [Troubleshooting](controls.md#descend-with-remapped-controls) |
 | Sparkle on items | Hidden removes the glint on items on the ground after restart. You can still pick them up. |
@@ -279,8 +280,8 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
   conflicts are flagged under the row.
 - **Fixed shortcuts:** Read-only reference for Settings menu (`F1`/`Esc`, `Minus+Plus`), Performance overlay (`F10`,
   `L3+R3`), Fullscreen (`F11`), and Flight recorder (`F8`).
-- **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and one
-  controller cell per row), plus *Reset all buttons*.
+- **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and two
+  controller cells per row), plus *Reset all buttons*.
 
 ## Amiibo, Autobuild, Mods, Texture packs, Cheats
 
