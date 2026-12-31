@@ -1915,6 +1915,7 @@ site coop main 23fa500 978b0906 @host:1810   # bl 0x6bc918 -> +0x1810: and close
 site coop main 2791910 94000174 @host:16f0   # bl 0x2791ee0 -> +0x16f0: an AI that wears what is in the pouch
 site coop main 2526eac 979e643d @host:1910   # bl 0x0cbffa0 -> +0x1910: OneShotEquipmentUserRequestCreateStaticEquipment: not on a figure
 site coop main 25270ac 979e63bd @host:1910   # bl 0x0cbffa0 -> +0x1910: the same, by blackboard
+site coop main c48afc 940002c8 @host:1970   # bl 0xc4961c -> +0x1970: a piece is put on: on a figure, only by the co-op
 site coop main a09bec 94000181 @host:1570   # bl 0xa0a1f0 -> +0x1570: the animations of an actor are joined (char_model.c)
 # ZGW's look and sheathed weapons, for each player as they set it: ZGW's two animation nodes, and where a weapon on a back sits.
 site coop main 2228f24 97914ad5 @host:1860   # bl 0x67ba78 -> +0x1860: ExecuteASSetAndSetFrame

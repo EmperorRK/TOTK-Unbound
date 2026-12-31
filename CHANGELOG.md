@@ -119,6 +119,8 @@ The latest setup includes the features below. Each dated entry records what chan
   grayson_07962.
 - The new inventory shows the Flamebreaker armor without stars with its set again, in Whole outfits and in Find, with its
   defense and flame guard. A piece whose data stands under another name is now read from there (#549).
+- In online co-op, changing your outfit or its dye no longer changes what the other players wear on your screen, and
+  ZGW's colors no longer mix between you (#553).
 
 ## 2.0.1 — 2026-12-29
 
