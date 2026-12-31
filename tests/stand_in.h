@@ -137,7 +137,12 @@ int plat_fs_list(const char *dir, int (*cb)(const char *, int, uint64_t, void *)
         struct stat st;
         snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || stat(path, &st)) continue;
-        if (!cb(e->d_name, S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE, (uint64_t)st.st_size, ctx)) break;
+        int kind = S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
+#ifndef _WIN32
+        struct stat own;   // a link is a link, as the real list says
+        if (!lstat(path, &own) && S_ISLNK(own.st_mode)) kind = PLAT_FS_LINK;
+#endif
+        if (!cb(e->d_name, kind, kind == PLAT_FS_LINK ? 0 : (uint64_t)st.st_size, ctx)) break;
     }
     closedir(d);
     return PLAT_FS_OK;
