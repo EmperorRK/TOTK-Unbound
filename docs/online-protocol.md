@@ -59,6 +59,7 @@ Each side sends a beat four times a second with what it has received, so the oth
 | `y` `z` `w` `g` `v` `T` | moved things, pushes, things made in play, glue, devices, triggers (below) | everyone |
 | `V` | devices, from builds before 1.8 | everyone |
 | `N` | enemies beaten, for the counts (below) | everyone |
+| `k` | placed fireworks: `k <own number> <show clock>`, then six numbers a spot (`runtime/coop_fireworks.c`); every two seconds, without spots when they were taken away | everyone |
 | `G` `S` `A` `M` `Q` `D` `b` `q` | progress, chests with a Sage's Will, items, map stamps and pins, quests, beaten enemies, broken things, rewards | everyone; a server keeps them |
 | `C` `K` | clock, weather | everyone, from the reference only |
 | `r` | a rest | the reference |
