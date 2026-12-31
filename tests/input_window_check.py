@@ -35,7 +35,8 @@ static float px, py;                 // where the made-up pointer is, in a windo
 static int seen_over;                // and whether it is over the window
 int input_cursor_allowed(void) { return allowed; }
 int menu_is_open(void) { return menu; }
-int coop_chat_typing(void) { return typing; }
+int coop_chat_typing(void) { return typing == 1; }
+int dev_console_typing(void) { return typing == 2; }
 int input_gameplay_active(void) { return playing; }
 int input_cursor_key(void) { return cursor_key; }
 unsigned cfg_version(void) { return settings; }
@@ -428,7 +429,7 @@ FAULTS = [   # file (/ the only system that shows it), what is broken, the text,
     ('win', 'the arrow shows while held', 'if (!pointer && !ikb_captured()) break;', 'if (!pointer) break;'),
     ('win', 'an accent key has a mark', '& 0x7fffffff;   // without', '| 0x80000000;   // without'),
     ('win', 'a key missing', '[KEY_NUM_DIV] = VK_DIVIDE,', ''),
-    ('sdl', 'a repeated Escape counts', 'if (first && !coop_chat_typing())', 'if (e->down && !coop_chat_typing())'),
+    ('sdl', 'a repeated Escape counts', 'if (first && !coop_chat_typing()', 'if (e->down && !coop_chat_typing()'),
     ('sdl', 'typing lets go', 'first && !coop_chat_typing()', 'first'),
     ('sdl', 'keys stay down', 'memset((void *)down, 0, sizeof down);', ''),
     ('sdl', 'Escape stays down', 'plat_xchg32(&escape_down, 0);', ''),

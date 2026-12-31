@@ -8,13 +8,14 @@ static SHORT held_key(int vk) { return (vk == VK_CONTROL ? g_ctrl : vk == VK_MEN
 
 #include "menu_parts_check.h"
 
-static bool g_open, g_typing;
+static bool g_open, g_typing, g_console;
 static std::string g_heard;
 template <class... V> static void hear(const char *f, V... v) { char s[64]; snprintf(s, sizeof s, f, v...); g_heard += s; }
 
 extern "C" {
 int menu_is_open(void) { return g_open; }
 int menu_takes_text(void) { return g_open || g_typing; }
+int dev_console_allowed(void) { return g_console; }
 void menu_event_key(int key, int down) { hear("%s%s ", down ? "+" : "-", ImGui::GetKeyName((ImGuiKey)key)); }
 void menu_event_mouse_pos(float x, float y) { hear("at %g,%g ", x, y); }
 void menu_event_mouse_button(int button, int down) { hear("%cbutton%d ", down ? '+' : '-', button); }
@@ -65,6 +66,17 @@ int main(void) {
     SAME(send(WM_KEYDOWN, 'A') + send(WM_CHAR, 'a') + send(WM_MOUSEMOVE) + send(WM_LBUTTONDOWN) + send(WM_MOUSEWHEEL, 120 << 16), "");
     SAME(send(WM_SETFOCUS) + send(WM_KILLFOCUS), "focus1 focus0 ");
     SAME(send(WM_PAINT) + send(WM_SIZE), "");
+
+    // The key left of 1, by its place: the console's where that may open, else nobody's
+    const LPARAM left_of_1 = 0x29 << 16;
+    SAME(send(WM_KEYDOWN, VK_OEM_3, left_of_1), "");
+    g_console = true;
+    SAME(send(WM_KEYDOWN, VK_OEM_3, left_of_1), "act" + std::to_string((int)MenuAct::CONSOLE) + " !");
+    SAME(send(WM_KEYDOWN, VK_OEM_5, left_of_1), "act" + std::to_string((int)MenuAct::CONSOLE) + " !");   // a German keyboard
+    SAME(send(WM_KEYDOWN, VK_OEM_3, 0x27 << 16) + send(WM_KEYUP, VK_OEM_3, left_of_1), "");
+    g_open = true;
+    SAME(send(WM_KEYDOWN, VK_OEM_3, left_of_1), "");
+    g_open = g_console = false;
 
     // A chat message is typed with the menu closed: keys and characters, but not the mouse
     g_typing = true;

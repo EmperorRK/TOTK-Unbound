@@ -51,6 +51,15 @@ def _scene_status(fields):
     return 'other'
 
 
+def histogram(text):
+    """frametime_hist_ms ("<8:10,8-12:50,...") as [{bucket, count, pct}]; [] when a report has none or it is damaged."""
+    pairs = [re.fullmatch(r'\s*([^:]{1,12}):(\d{1,9})\s*', part) for part in (text or '').split(',')]
+    total = sum(int(m[2]) for m in pairs if m)
+    if not all(pairs) or not total:
+        return []
+    return [{'bucket': m[1], 'count': int(m[2]), 'pct': round(int(m[2]) * 100 / total, 2)} for m in pairs]
+
+
 def _run(report):
     f = report.fields
     metrics = {}
@@ -67,6 +76,7 @@ def _run(report):
         'game_version': f['game_version'],
         'fields': f,
         'metrics': metrics,
+        'histogram': histogram(f.get('frametime_hist_ms')),
         'flags': {
             'standard': report.standard and scene == 'lookout_landing',
             'frame_gen_on': f['frame_gen'].lower() != 'off',
@@ -212,6 +222,7 @@ def compare_runs(run: dict, baseline: dict | None, match_reason: str = '') -> di
         'baseline_timestamp_utc': baseline['timestamp_utc'],
         'baseline_build_label': baseline['build_label'],
         'baseline_game_version': baseline['game_version'],
+        'baseline_histogram': baseline.get('histogram') or [],
         'match_reason': match_reason or 'Selected baseline run',
         'deltas': deltas,
         'changes': changes,

@@ -187,6 +187,37 @@ static void compute_lows(double *low1_fps, double *low01_fps) {
     }
 }
 
+static double hist_percentile_ms(double pct) {
+    uint64_t total = g_run.game_frames;
+    if (total < 10) return -1.0;
+    uint64_t target = (uint64_t)((pct / 100.0) * (double)total);
+    if (target < 1) target = 1;
+    uint64_t acc = 0;
+    for (int b = 0; b < BENCH_BINS; b++) {
+        acc += g_run.hist[b];
+        if (acc >= target) return (b + 1) * 0.25;
+    }
+    return BENCH_BINS * 0.25;
+}
+
+static void format_hist_buckets(char *out, size_t cap) {
+    // 7 frame-time buckets (ms): <8, 8-12, 12-16.75, 16.75-25, 25-33.5, 33.5-50, >=50
+    // Bin width is 0.25 ms, so upper bin indices are 32, 48, 67, 100, 134, 200.
+    static const int cuts[6] = {32, 48, 67, 100, 134, 200};
+    uint64_t bkt[7] = {0};
+    for (int b = 0; b < BENCH_BINS; b++) {
+        uint32_t n = g_run.hist[b];
+        if (!n) continue;
+        int k = 0;
+        while (k < 6 && b >= cuts[k]) k++;
+        bkt[k] += n;
+    }
+    snprintf(out, cap, "<8:%llu,8-12:%llu,12-16.7:%llu,16.7-25:%llu,25-33.3:%llu,33.3-50:%llu,>=50:%llu",
+             (unsigned long long)bkt[0], (unsigned long long)bkt[1], (unsigned long long)bkt[2],
+             (unsigned long long)bkt[3], (unsigned long long)bkt[4], (unsigned long long)bkt[5],
+             (unsigned long long)bkt[6]);
+}
+
 static void format_utc_now(char *iso, size_t iso_cap, char *stamp, size_t stamp_cap) {
     time_t t = time(NULL);
     struct tm tm_utc;
@@ -327,9 +358,20 @@ static void finish_run(uint64_t now_ns) {
     if (low01_fps > 0.0) sb_put(&sb, "low_01_fps: %.1f\n", low01_fps);
     else sb_put(&sb, "low_01_fps: unavailable\n");
     sb_put(&sb, "avg_frame_ms: %.2f\n", avg_ms);
+    double p50_ms = hist_percentile_ms(50.0);
+    double p95_ms = hist_percentile_ms(95.0);
+    double p99_ms = hist_percentile_ms(99.0);
+    if (p50_ms > 0.0) sb_put(&sb, "p50_frame_ms: %.2f\n", p50_ms);
+    if (p95_ms > 0.0) sb_put(&sb, "p95_frame_ms: %.2f\n", p95_ms);
+    if (p99_ms > 0.0) sb_put(&sb, "p99_frame_ms: %.2f\n", p99_ms);
     sb_put(&sb, "max_frame_ms: %.2f\n", max_ms);
     sb_put(&sb, "spike_threshold_ms: %.1f\n", BENCH_SPIKE_MS);
     sb_put(&sb, "spikes: %llu\n", (unsigned long long)g_run.spikes);
+    if (g_run.game_frames >= 10) {
+        char hist_buf[192];
+        format_hist_buckets(hist_buf, sizeof hist_buf);
+        sb_put(&sb, "frametime_hist_ms: %s\n", hist_buf);
+    }
     if (g_run.vram_seen) sb_put(&sb, "peak_vram_mb: %llu\n", (unsigned long long)(g_run.peak_vram_bytes / (1024ull * 1024ull)));
     else sb_put(&sb, "peak_vram_mb: unavailable\n");
     if (vram_total_bytes > 0) sb_put(&sb, "vram_total_mb: %llu\n", (unsigned long long)(vram_total_bytes / (1024ull * 1024ull)));

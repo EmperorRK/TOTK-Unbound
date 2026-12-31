@@ -254,7 +254,7 @@ class Settings:
         out = bytearray(bom)
 
         def add(line):
-            if out and out[-1:] not in (b'\n', b'\r') and bytes(out) != bom:
+            if out and out[-1:] not in (b'\n', b'\r'):   # a byte order mark alone counts as an open line, as in cfg_ini.c
                 out.extend(eol)
             out.extend(line + eol)
         for i, ((text, end), key) in enumerate(zip(lines, keys)):

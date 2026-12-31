@@ -7,6 +7,7 @@
 
 extern "C" {
 #include "coop_chat.h"
+#include "dev_console.h"
 #include "input.h"
 #include "input_map.h"
 #include "platform/platform.h"
@@ -42,7 +43,7 @@ template <class Decide> void decide_open(Decide decide) {
 }
 
 void arrived(const MenuEvent &e) {
-    if (!menu_is_open() && coop_chat_typing() < 2) return;   // 2: a chat message is typed over the game
+    if (!menu_is_open() && coop_chat_typing() < 2 && dev_console_typing() < 2) return;   // 2: typed over the game
     Guard hold(inbox_lock);
     inbox.add(e);
 }
@@ -88,7 +89,7 @@ ImGuiKey pad_key(int button) {
 }   // namespace
 
 extern "C" int menu_is_open(void) { return is_open.load(std::memory_order_relaxed); }
-extern "C" int menu_takes_text(void) { return menu_is_open() || coop_chat_typing(); }
+extern "C" int menu_takes_text(void) { return menu_is_open() || coop_chat_typing() || dev_console_typing(); }
 extern "C" void menu_toggle(void) {
     if (!menu_gave_up()) decide_open([](bool open) { return !open; });
 }
@@ -120,6 +121,7 @@ void menu_do(MenuAct act) {
     case MenuAct::SAVE_PROFILE: return menu_prof_export_csv();
     case MenuAct::BENCHMARK: return menu_bench_toggle();
     case MenuAct::REPORT: return menu_problem_report();
+    case MenuAct::CONSOLE: return dev_console_toggle();
     case MenuAct::NONE:
     case MenuAct::SWALLOW: return;
     }

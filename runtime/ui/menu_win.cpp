@@ -11,6 +11,7 @@
 #include "ui/window_keys.h"
 
 extern "C" {
+#include "dev_console.h"
 #include "input_win.h"
 #include "ui/menu.h"
 }
@@ -41,7 +42,9 @@ static MenuAct act_of(WPARAM vk, LPARAM info) {
     case VK_F10: press.key = KeyPress::F10; break;
     case VK_F11: press.key = KeyPress::F11; break;
     case VK_ESCAPE: press.key = KeyPress::ESCAPE; break;
-    default: return MenuAct::NONE;
+    default:   // by its place, as its character is another one on most keyboards
+        if (LOBYTE(HIWORD(info)) != 0x29 || menu_is_open() || !dev_console_allowed()) return MenuAct::NONE;
+        press.key = KeyPress::CONSOLE;
     }
     press.repeated = HIWORD(info) & KF_REPEAT;
     press.ctrl = held(VK_CONTROL), press.alt = held(VK_MENU), press.shift = held(VK_SHIFT);

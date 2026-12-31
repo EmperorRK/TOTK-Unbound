@@ -6,6 +6,7 @@
 
 #include "cfg.h"
 #include "coop_chat.h"
+#include "dev_console.h"
 #include "gameplay_tweaks.h"
 #include "host.h"
 #include "input.h"
@@ -206,7 +207,7 @@ static void on_key(const SDL_KeyboardEvent *e) {
     if (e->scancode == SDL_SCANCODE_F8) plat_xchg32(&f8_down, e->down);
     if (e->scancode == SDL_SCANCODE_ESCAPE) {
         plat_xchg32(&escape_down, e->down);
-        if (first && !coop_chat_typing()) mouse_wish_escape();   // there it only leaves the line
+        if (first && !coop_chat_typing() && !dev_console_typing()) mouse_wish_escape();   // there it only leaves the line
     }
     if (first && key != KEY_NONE && key == input_cursor_key() && !menu_is_open()) mouse_wish_key();
 }

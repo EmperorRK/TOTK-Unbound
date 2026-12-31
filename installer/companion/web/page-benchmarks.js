@@ -193,6 +193,20 @@
           h('ul', { class: 'bench-steps' }, invalid.map(x => h('li', null, h('span', { class: 'mono' }, x.id), ': ', (x.errors || []).join('; ')))));
       }
 
+      function drawHistogram(run, comp) {   // how many frames took how long, with the baseline's bar under this run's
+        const rows = run.histogram || [], base = new Map(((comp && comp.baseline_histogram) || []).map(b => [b.bucket, b.pct]));
+        if (!rows.length) return null;
+        const most = Math.max(...rows.map(b => b.pct), ...base.values(), 1);
+        const bar = (cls, pct) => h('div', { class: cls, style: `width:${(pct / most * 100).toFixed(1)}%` });
+        return h('div', null,
+          h('h4', null, 'Frame times'),
+          h('div', { class: 'bench-hist' }, rows.flatMap(b => [
+            h('span', { class: 'dim num-cell' }, b.bucket + ' ms'),
+            h('div', null, bar('run', b.pct), base.size ? bar('base', base.get(b.bucket) || 0) : null),
+            h('span', { class: 'num-cell' }, b.pct.toFixed(1) + ' %', base.size ? h('span', { class: 'dim' }, ` (${(base.get(b.bucket) || 0).toFixed(1)} %)`) : null)])),
+          base.size ? h('p', { class: 'dim' }, 'Lower bar and number in brackets: the baseline') : null);
+      }
+
       function drawRunOverview(run, comp) {
         const m = run.metrics;
         const f = run.fields;
@@ -261,6 +275,7 @@
             h('b', { class: deltaClass(comp.deltas.avg_fps) }, fmtDelta(comp.deltas.avg_fps, 'FPS')),
             ' vs. ', fmtWhen(comp.baseline_timestamp_utc), ' · ', comp.match_reason) : null,
           h('div', { class: 'stat-grid' }, tiles),
+          drawHistogram(run, comp),
           h('div', { class: 'bench-flags' }, fgLine, wuLine, locLine),
           h('details', { class: 'bench-specs' },
             h('summary', null, 'Hardware & settings'),

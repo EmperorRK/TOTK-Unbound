@@ -95,6 +95,9 @@ static void port_keys(void) {
         CHECK(act(KeyPress::F8, with) == MenuAct::NONE);
     }
     CHECK(act(KeyPress::OTHER, "c") == MenuAct::NONE);
+    CHECK(act(KeyPress::CONSOLE) == MenuAct::CONSOLE && act(KeyPress::CONSOLE, "s", true) == MenuAct::CONSOLE);
+    CHECK(act(KeyPress::CONSOLE, "c") == MenuAct::NONE && act(KeyPress::CONSOLE, "a") == MenuAct::NONE);
+    CHECK(act(KeyPress::CONSOLE, "", true, true) == MenuAct::SWALLOW);   // held: it does not open and close, nor write
 
     static const KeyRun runs[] = {{65, 26, 500}, {48, 10, 700}, {13, 1, 900}};
     CHECK(menu_key_of(runs, 65) == 500 && menu_key_of(runs, 90) == 525 && menu_key_of(runs, 91) == 0 && menu_key_of(runs, 64) == 0);

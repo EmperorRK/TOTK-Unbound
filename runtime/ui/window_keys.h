@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 struct KeyPress {
-    enum Key { OTHER, F1, F8, F10, F11, ESCAPE } key;
+    enum Key { OTHER, F1, F8, F10, F11, ESCAPE, CONSOLE } key;   // CONSOLE: the key left of 1, where the console may open
     bool repeated;   // the key was down already
     bool ctrl, alt, shift;
 };
@@ -13,7 +13,7 @@ struct KeyPress {
 enum class MenuAct {
     NONE,      // not a key of the port: the menu or the game may use it
     SWALLOW,   // one of the port's, but there is nothing to do: nobody else gets it either
-    TOGGLE, NEXT_OVERLAY, NEXT_PROFILE_VIEW, PIN_PROFILE, SAVE_PROFILE, BENCHMARK, REPORT
+    TOGGLE, NEXT_OVERLAY, NEXT_PROFILE_VIEW, PIN_PROFILE, SAVE_PROFILE, BENCHMARK, REPORT, CONSOLE
 };
 
 // menu_reads: the menu takes the keyboard, so Esc is for it. It closes itself, one level at a time.
@@ -31,6 +31,7 @@ inline MenuAct menu_act_of(const KeyPress &k, bool menu_reads) {
         break;
     case KeyPress::F11: if (only_ctrl) act = MenuAct::BENCHMARK; break;
     case KeyPress::F8: if (only_ctrl) act = MenuAct::REPORT; break;
+    case KeyPress::CONSOLE: if (!k.ctrl && !k.alt) act = MenuAct::CONSOLE; break;
     }
     return act != MenuAct::NONE && k.repeated ? MenuAct::SWALLOW : act;
 }
