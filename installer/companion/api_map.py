@@ -40,6 +40,7 @@ STORY_TABLE = ('Pack/Bootup.', '.pack.zs',
 # Places at least this far above the highest ground within REACH units sit on a sky island. On the 1.2.1 and 1.4.3
 # data the highest surface place is 151 above it (Tabantha Great Bridge) and the lowest sky place 280 (Ukoojisi Shrine).
 SKY_ABOVE, REACH = 200, 80
+SKY_STAY = 40       # Link stays in the Sky until he is this far below that line (Atlas.layer_at)
 
 
 class Ground:
@@ -588,6 +589,7 @@ class Atlas:
                        '01': functools.lru_cache(maxsize=12)(self._pixels),
                        '00': functools.lru_cache(maxsize=3)(self._pixels)}
         self.reading = threading.Lock()
+        self.heights = {}           # the Surface height cells read for the live position (layer_at)
         self.floor = functools.lru_cache(maxsize=4)(self._floor)
         before = sorted(k for k in self.tiles['after'] if self.tiles['before'][k] is not self.tiles['after'][k])
         self.view = dict(version=version, fingerprint=digest.hexdigest(), markers=markers, regions=region_labels, temples=temple_view, layers=LAYERS,
@@ -651,6 +653,26 @@ class Atlas:
         elif story not in STORIES:
             return None
         return self.cut(story, layer, zoom, x, y)
+
+    def layer_at(self, x, y, z, before=None):
+        """The layer of a moving position by the place rule. before is its last layer: leaving the Sky takes a lower
+        height than entering it, so a glide at the line does not switch the map back and forth."""
+        if y < DEPTHS_BELOW:
+            return 'U'
+        with self.reading:
+            ground = Ground(None)
+            ground.cells = self.heights
+            cells = {(int((a + 6000) // 1000), int((b + 5000) // 1000))
+                     for a in (x - REACH, x + REACH) for b in (z - REACH, z + REACH)}
+            missing = {(i, j) for i, j in cells if 0 <= i < 12 and 0 <= j < 10} - self.heights.keys()
+            if missing:
+                if stamp(self.folder) != self.stamp:
+                    raise ValueError('The RomFS changed since the map opened.')
+                with formats.Romfs(self.folder) as rf:   # the height maps are vanilla files in either source
+                    ground.rf = rf
+                    for cell in missing:
+                        ground.cell(*cell)
+            return layer_of('MainField', 'Live', x, y + (SKY_STAY if before == 'S' else 0), z, ground.highest)
 
     def story_state(self, data):
         """{flag: True, False or None} of view['story_flags'] in a save's progress."""
@@ -799,6 +821,9 @@ def prefs(app, query, body):
         return 200, read_prefs(app.state)
 
 
+LAYER_NAMES = {'S': 'Sky', 'G': 'Surface', 'U': 'Depths'}      # as web/page-map.js MAP_LAYERS
+
+
 def live_position(path, now):
     try:
         if not 0 <= now - path.stat().st_mtime <= 5:
@@ -810,6 +835,20 @@ def live_position(path, now):
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         pass
     return None
+
+
+def live_layer(app, pos):
+    """The name of the layer Link is on: the game's feed holds only his position. None while no map is open or its
+    height data cannot be read; the page then keeps the layer it shows."""
+    atlas = app.data.get('atlas')
+    if not atlas:
+        return None
+    try:
+        key = atlas.layer_at(pos['x'], pos['y'], pos['z'], app.data.get('live_layer'))
+    except (OSError, ValueError, KeyError, struct.error):
+        return None
+    app.data['live_layer'] = key
+    return LAYER_NAMES[key]
 
 
 def live_paths():
@@ -877,6 +916,8 @@ def live(app, query, body):
         pos = live_position(feed, now)
         if pos is None and feed != legacy:
             pos = live_position(legacy, now)
+        if pos and not pos['layer']:
+            pos['layer'] = live_layer(app, pos)
         return 200, {'position': pos}
     except OSError as e:
         return 503, {'error': f'Cannot request a live position. {e}'}

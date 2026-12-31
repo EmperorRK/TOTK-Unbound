@@ -291,7 +291,8 @@ A place's card shows its position as the game's minimap does: X, north (negative
 sea. **Copy coordinates** copies the same numbers.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
-you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+you open the map. The game sends only x, y and z: the Companion works out the layer from Link's height above the
+ground and switches the map to it. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
 The independent **F1 › Companion › Live map › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.

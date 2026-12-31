@@ -94,6 +94,7 @@ The latest setup includes the features below. Each dated entry records what chan
   attachment as it was, without a second copy.
 - HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
   one, for as long as it shakes (#551).
+- The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
 
 ## 2.0.1 — 2026-12-29
 

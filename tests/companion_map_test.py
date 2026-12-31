@@ -1135,6 +1135,48 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.live_position(feed, now)['z'], -3)
         self.assertIsNone(api_map.live_position(feed, now + 6))
 
+    def test_live_names_the_layer_the_game_leaves_out(self):
+        """The game writes only x, y and z; the map can follow Link between the layers only with a layer named."""
+        app = self.isolated()
+        feed = self.root / 'live-position.json'
+        atlas = object.__new__(api_map.Atlas)
+        atlas.folder, atlas.stamp, atlas.reading, atlas.heights = self.root, ('same',), threading.Lock(), {}
+        flat = struct.pack('<4I', 100, 100, 0, 0) + struct.pack('<2f', 100, 1) * 10000      # ground 100 high
+        opened = []
+
+        class Rom:
+            def __init__(self, folder):
+                opened.append(folder)
+                self.files = {'UI/Map/HeightMap/G_06-05.bhtmp.zs': None}
+            __enter__ = lambda rom: rom
+            __exit__ = lambda rom, *a: None
+            read = lambda rom, path: flat
+
+        def layer(x, y, z, **more):
+            feed.write_text(json.dumps(dict(version=1, t=1, x=x, y=y, z=z, **more)), encoding='utf-8')
+            status, reply = api_map.live(app, {}, None)
+            self.assertEqual(status, 200)
+            return reply['position']['layer']
+
+        with patch.object(api_map, 'live_paths', return_value=(feed, feed)), \
+                patch.object(api_map, 'stamp', return_value=('same',)), patch.object(api_map.formats, 'Romfs', Rom):
+            self.assertIsNone(layer(500, 110, 500))                     # no map open yet
+            app.data['atlas'] = atlas
+            self.assertEqual(layer(500, 110, 500), 'Surface')
+            self.assertEqual(layer(500, 290, 500), 'Surface')
+            self.assertEqual(layer(500, 310, 500), 'Sky')
+            self.assertEqual(layer(500, 290, 500), 'Sky')               # no switching back and forth at the line
+            self.assertEqual(layer(500, 250, 500), 'Surface')
+            self.assertEqual(layer(500, 290, 500), 'Surface')
+            self.assertEqual(layer(500, -500, 500), 'Depths')
+            self.assertEqual(layer(500, 40, 500), 'Surface')            # a cave
+            self.assertEqual(len(opened), 1)                            # the heights are read once
+            self.assertEqual(layer(-3000, 900, 500), 'Sky')             # no height data there
+            self.assertEqual(layer(99999, 100, 500), 'Surface')         # off the map
+            self.assertEqual(layer(500, 110, 500, layer='Depths'), 'Depths')    # a feed that names it is right
+            atlas.stamp, atlas.heights = ('older',), {}
+            self.assertIsNone(layer(500, 110, 500))                     # a replaced RomFS: the position still works
+
     def test_live_requires_opt_in_and_renews_until_last_detach(self):
         app = self.isolated()
         feed = self.root / 'live-position.json'
