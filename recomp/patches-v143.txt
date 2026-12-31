@@ -1577,6 +1577,15 @@ site armor_sets main 724514 b90a6f58 @host:e80   # str w24, [x26, #0xa6c] -> bl 
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 9fc9a8 2a1503e0 @host:e70   # mov w0, w21 -> bl page+0xe70
 
+# Armor look (runtime/armor_look.c; TOTK_ARMOR_LOOK, off by default and switched while the game runs): Link shows another
+# piece than he wears. The function that adds up defense, effects and the set bonus of the clothes that are on ends every
+# path at its load of the owner; the host call does that load and puts the worn pieces' values back. The second site is in
+# the equip function, past its prologue, and tells that the game dressed Link itself. ZGW hooks that function's first
+# instruction and the copy of the effects before the first site; both still run. Host functions: patch page +0xda0, +0xdb0.
+set armor_look TOTK_ARMOR_LOOK 0
+site armor_look main 49ce40 f9400f48 @host:da0   # ldr x8, [x26, #0x18] -> bl page+0xda0
+site armor_look main c48af8 aa0003f4 @host:db0   # mov x20, x0 -> bl page+0xdb0
+
 # ---- Native cheats, the 1.2.1 third tranche on 1.4.3 (docs/cheats-native.md, "The third tranche on 1.4.3"). Each
 # site is the 1.2.1 site's counterpart in 1.4.3 main (277178B7DBA1B6D4), found by the 1.4.3 cheat file's own address
 # or by the same instructions around it; every original word was read from 1.4.3 main. Appended after every other set,

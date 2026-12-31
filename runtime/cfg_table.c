@@ -782,6 +782,8 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_SETS", "0", "0|1", LIVE, "cheats"},
+    {"ARMOR_LOOK", "0", "0|1", LIVE, "cheats"},   // armor_look.c: Link shows another piece than he wears
+    {"ARMOR_DELETE", "0", "0|1", LIVE, "cheats"},   // ui/menu.cpp: the armor list can take a piece out of the inventory
     // ui/outfits_page.cpp: what an outfit's code or card carries beside the pieces, and the name under it
     {"OUTFIT_DYES", "1", "0|1", LIVE, "cheats"},
     {"OUTFIT_COLORS", "1", "0|1", LIVE, "cheats"},
