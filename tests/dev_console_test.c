@@ -23,9 +23,9 @@ void cfg_set(const char *name, const char *value) {
     snprintf(set_key[sets % 4], 64, "%s", name), snprintf(set_value[sets++ % 4], 64, "%s", value);
 }
 const CfgMeta *cfg_meta(const char *key) {
-    static const CfgMeta rows[] = {{"FPS_LIMIT", "60", "1..360", 1, "display"}, {"DLSS", "dlaa", "dlaa|quality", 1, "display"},
+    static const CfgMeta rows[] = {{"FPS_LIMIT", "60", "30|60|120|display", 1, "display"}, {"MENU_FPS", "0", "0..240", 1, "display"}, {"DLSS", "dlaa", "dlaa|quality", 1, "display"},
                                    {"LANG", "", NULL, 0, "language"}};
-    for (int i = 0; i < 3; i++) if (!strcasecmp(rows[i].key, key)) return &rows[i];
+    for (int i = 0; i < 4; i++) if (!strcasecmp(rows[i].key, key)) return &rows[i];
     return NULL;
 }
 uint32_t game_flag_hash(const char *name) { return !strcmp(name, "PlayerStatus.CurrentRupee"); }
@@ -97,6 +97,11 @@ static void settings(void) {
     CHECK(dev_console_run("set fps_limit 120") && !strcmp(set_key[0], "TOTK_FPS_LIMIT") && !strcmp(set_value[0], "120") && saves == 1);
     CHECK(dev_console_run("set dlss quality") && dev_console_run("set LANG en-US") && strstr(last(), "next start"));
     CHECK(!dev_console_run("set fps_limit 0") && !dev_console_run("set fps_limit 60x") && !dev_console_run("set dlss qual"));
+    int before = sets;
+    CHECK(dev_console_run("set fps_limit 50") && !dev_console_run("set fps_limit 29") && !dev_console_run("set fps_limit 241"));
+    CHECK(!dev_console_run("set dlss 50") && dev_console_run("set menu_fps 45") && !dev_console_run("set menu_fps 241"));
+    CHECK(dev_console_run("set fps_limit display") && sets == before + 3);
+    sets = before;
     CHECK(!dev_console_run("set nothing 1") && !dev_console_run("set dlss") && !dev_console_run("set") && sets == 3);
     CHECK(dev_console_run("get fps_limit") && strstr(last(), "fps_limit = 60"));
     CHECK(!dev_console_run("get nothing") && !dev_console_run("get"));

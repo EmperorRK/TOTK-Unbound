@@ -10,6 +10,7 @@
 #include "bench.h"
 #include "cfg.h"
 #include "coop_chat.h"
+#include "frame_rate.h"
 #include "game_flags.h"
 #include "input.h"
 #include "platform/platform.h"
@@ -210,6 +211,13 @@ static int allows(const char *values, const char *value) {   // cfg.h CfgMeta.va
     return 0;
 }
 
+// The table lists the usual frame rates; the game takes any between its ends, as the menu's exact rate does.
+static int exact_rate(const char *key, const char *value) {
+    char *end;
+    long n = strtol(value, &end, 10);
+    return !strcmp(key, "TOTK_FPS_LIMIT") && end != value && !*end && n >= FRAME_LIMIT_LOW && n <= FRAME_LIMIT_HIGH;
+}
+
 static int do_set(const char *rest) {
     char name[96], key[96];
     int end = 0;
@@ -217,7 +225,7 @@ static int do_set(const char *rest) {
     const char *value = rest + end;
     const CfgMeta *row = setting(name, key);
     if (!row) return 0;
-    if (!allows(row->values, value)) return say(CONSOLE_WRONG, "%s takes %s", name, row->values);
+    if (!allows(row->values, value) && !exact_rate(key, value)) return say(CONSOLE_WRONG, "%s takes %s", name, row->values);
     return change(key, value) && say(CONSOLE_DONE, "%s = %s%s", name, value, row->live ? "" : "   from the next start");
 }
 
