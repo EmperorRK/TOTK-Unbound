@@ -89,6 +89,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
+  settings and connection details. Older report ZIPs may still contain them.
+- **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more
+  room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
+- Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
+  asks only for what the game folder really lacks. A first install checks everything as before.
+- **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
+  (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
@@ -96,6 +104,11 @@ The latest setup includes the features below. Each dated entry records what chan
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
 - **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
   players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
+  one, for as long as it shakes (#551).
+- The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
+- Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
+  another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 
 ## 2.0.1 — 2026-12-29
 
