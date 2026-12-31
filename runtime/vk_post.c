@@ -199,7 +199,8 @@ static void deband_pass(Chain *c, const Snap *s) {
     if (s->deband <= 0 || !(p = vk_cfx_pipe(&G.deband, deband_spv, sizeof deband_spv, "debanding"))) return;
     VkProfSpan span = vk_prof_begin(c->cb, PROF_DEBAND);
     static const float iters[4]  = {0.0f, 1.0f, 2.0f, 3.0f};
-    static const float thresh[4] = {0.0f, 0.016f, 0.026f, 0.038f};
+    // How far a sample may be from the pixel and still count as the same gradient: one 8-bit step is about 0.004
+    static const float thresh[4] = {0.0f, 0.005f, 0.007f, 0.010f};
     static const float range[4]  = {0.0f, 12.0f, 16.0f, 24.0f};
     static const float grain[4]  = {0.0f, 0.0020f, 0.0030f, 0.0040f};
     int lv = s->deband > 3 ? 3 : s->deband;
@@ -233,7 +234,8 @@ static void retro_pass(Chain *c, const Snap *s) {
     VkProfSpan span = vk_prof_begin(c->cb, PROF_RETRO);
     float pc[8] = {(float)c->w, (float)c->h, (float)s->retro, s->retro_strength,
                    znear, zfar, zv ? 1.0f : 0.0f, 0.0f};
-    step(c, p, zv, VK_NULL_HANDLE, pc, sizeof pc);
+    // The shader names the depth in every mode, so it is always bound; pc[6] says whether it is one
+    step(c, p, zv ? zv : c->from, VK_NULL_HANDLE, pc, sizeof pc);
     vk_prof_end(c->cb, &span, 1);
 }
 

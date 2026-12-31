@@ -8,7 +8,7 @@ layout(binding = 0) uniform sampler2D src;
 layout(binding = 4, rgba16f) uniform writeonly image2D dst;
 
 layout(push_constant) uniform Params {
-    vec4 size;   // x: width, y: height, z: iterations (1..3), w: threshold (perceptual, e.g. 0.015..0.045)
+    vec4 size;   // x: width, y: height, z: iterations (1..3), w: threshold (perceptual, 0.005..0.010)
     vec4 opt;    // x: range (px at 1080p), y: grain (dither amplitude), z: frame_idx, w: unused
 } pc;
 
@@ -56,15 +56,11 @@ void main() {
         vec3 s2 = to_perceptual(textureLod(src, clamp(uv + o2, 0.0, 1.0), 0.0).rgb);
         vec3 s3 = to_perceptual(textureLod(src, clamp(uv - o2, 0.0, 1.0), 0.0).rgb);
 
+        // Each sample on its own must be close to the pixel. Their average is no test: grass and rock average out to
+        // about the pixel's own color, and would be smoothed away
+        vec3 d = max(max(abs(s0 - col), abs(s1 - col)), max(abs(s2 - col), abs(s3 - col)));
+        float w = 1.0 - smoothstep(base_thresh * 0.6, base_thresh, max(d.r, max(d.g, d.b)));
         vec3 avg = 0.25 * (s0 + s1 + s2 + s3);
-        vec3 diff = abs(col - avg);
-        float max_d = max(diff.r, max(diff.g, diff.b));
-        float thr = base_thresh * fi;
-        // Also check opposite pair gradients so thin lines / crisp text are not smoothed
-        vec3 pair_d = max(abs(s0 - s1), abs(s2 - s3));
-        float max_pair = max(pair_d.r, max(pair_d.g, pair_d.b));
-
-        float w = smoothstep(thr, thr * 0.35, max_d) * smoothstep(thr * 2.2, thr * 0.8, max_pair);
         col = mix(col, avg, w);
     }
 
