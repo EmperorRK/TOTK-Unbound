@@ -652,7 +652,7 @@ const CfgMeta cfg_rows[] = {
     {"RAIN_DRIPS", "0", "0..200", LOOK, "display"},
     // vk_emitters.c: the placed emitters. Kind, amount and reach are those of the next one placed
     {"EMITTERS", "0", "0|1", LIVE, "display"},
-    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles", LIVE, "display"},
+    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles|fireworks", LIVE, "display"},
     {"EMITTER_AMOUNT", "100", "10..300", LIVE, "display"},
     {"EMITTER_RADIUS", "4", "1..20", LIVE, "display"},
     // vk_eyelight.c: the catchlight's strength (0 = the pass is off), the floor and the sky reflection, percent

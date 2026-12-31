@@ -2949,6 +2949,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_ZORA_WATERFALL] = "Zora Royal Sash climbs waterfalls",
     [UI_MENU_MODS_ZORA_WATERFALL_DESC] = "Lets ZGW's Zora Royal Sash swim up waterfalls like the Zora Armor, across every upgrade rank. "
                                          "Applies at the next start.",
+    [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
+    [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
+                                      "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "
@@ -3450,6 +3453,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
     [UI_MENU_EMITTER_EMBERS] = "Embers",
     [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_FIREWORKS] = "Fireworks",
     [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
     [UI_MENU_EMITTER_AMOUNT_DESC] = 
         "How many particles the next spot you place gives off. Spots already placed keep theirs.",

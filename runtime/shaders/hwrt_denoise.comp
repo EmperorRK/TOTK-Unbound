@@ -15,7 +15,8 @@ layout(binding = 6) uniform sampler2D u_char;                   // full-res deta
 layout(push_constant) uniform HwrtDenoisePC {
     vec4 size;   // x: full_w, y: full_h, z: half_w, w: half_h
     vec4 opt;    // x: mode_bits (1=RTAO, 2=Shadows, 4=the blue channel is the sky visibility, not the GI probe,
-                 // 8=u_char holds this frame's characters, 16=show it: red the sun, green the occlusion),
+                 // 8=u_char holds this frame's characters, 16=show it: red the sun, green the occlusion,
+                 // 32=the shared filter stored linear depth in alpha),
                  // y: strength (0..1.5), z: zfar, w: debug view
     vec4 flags;  // x: has_sun (0/1), y: has_albedo (0/1), z: the camera's near plane in metres,
                  // w: the sun shadows are in the game's sunlight term already (0/1)
@@ -87,27 +88,45 @@ void main() {
         return;
     }
 
+    int mode = int(pc.opt.x + 0.5);
     float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
     vec3 acc = vec3(0.0);
     float wsum = 0.0;
 
-    // 5x5 depth-aware Gaussian bilateral filter over half-res RT results
-    const float gw[3] = float[3](1.0, 0.6065, 0.1353);
-    for (int dy = -2; dy <= 2; dy++) {
-        for (int dx = -2; dx <= 2; dx++) {
-            ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
-            float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-            float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
-            float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
-            acc += texelFetch(u_raw, q, 0).rgb * w;
-            wsum += w;
+    if ((mode & 32) != 0) {
+        // Pre-filtered half-res signal (hwrt_bilat.comp) with linear depth in alpha: 2x2 joint-bilateral upsample.
+        vec2 hf = (vec2(px) + 0.5) * 0.5 - 0.5;
+        ivec2 hb = ivec2(floor(hf));
+        vec2 fr = hf - vec2(hb);
+        for (int dy = 0; dy <= 1; dy++) {
+            float wy = dy == 1 ? fr.y : (1.0 - fr.y);
+            for (int dx = 0; dx <= 1; dx++) {
+                ivec2 q = clamp(hb + ivec2(dx, dy), ivec2(0), hlim);
+                vec4 s = texelFetch(u_raw, q, 0);
+                float dz = s.a >= 0.0 ? abs(s.a - z0) * inv_dz : 12.0;
+                float w = (dx == 1 ? fr.x : (1.0 - fr.x)) * wy * exp(-dz * dz * 2.5);
+                acc += s.rgb * w;
+                wsum += w;
+            }
+        }
+    } else {
+        // 5x5 depth-aware Gaussian bilateral filter over half-res RT results
+        const float gw[3] = float[3](1.0, 0.6065, 0.1353);
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
+                float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
+                float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
+                float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
+                acc += texelFetch(u_raw, q, 0).rgb * w;
+                wsum += w;
+            }
         }
     }
     vec3 rt = wsum > 1e-4 ? (acc / wsum) : vec3(1.0);
     float sun_vis = clamp(rt.x, 0.0, 1.0);
     float rtao_vis = clamp(rt.y, 0.0, 1.0);
 
-    int mode = int(pc.opt.x + 0.5);
     float strength = pc.opt.y;
     if ((mode & 8) != 0) {
         // A character has its own occlusion, traced at full size

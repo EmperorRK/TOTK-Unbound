@@ -107,7 +107,8 @@ int save_store_settle(SaveStore *s) {
     if (tree_exists(f[WHOLE]) || plat_fs_kind(f[SAVE]) == PLAT_FS_LINK) return settle_in_place(s);
     if (!retire_old(s, 1)) return waits(s, "the save before it is in the way");
     int had = tree_exists(f[SAVE]), error = had ? tree_move(f[SAVE], f[OLD], SWAP_MS) : PLAT_FS_OK;
-    if (error == PLAT_FS_XDEV) return settle_in_place(s);
+    // A folder watcher can block the directory rename while still allowing every file to be replaced.
+    if (error == PLAT_FS_XDEV || error == PLAT_FS_BUSY) return settle_in_place(s);
     if (error) return waits(s, "the committed save cannot be renamed");
     if (tree_move(s->ready, f[SAVE], WAIT_MS)) {
         if (had) tree_move(f[OLD], f[SAVE], WAIT_MS);

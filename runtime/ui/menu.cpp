@@ -1177,8 +1177,9 @@ static void tab_lighting(float scale) {
     opt_toggle("TOTK_EMITTERS", UI_MENU_EMITTER, UI_MENU_EMITTER_DESC);
     if (strcmp(cfg_value("TOTK_EMITTERS"), "0")) {
         static const UiTextId em_kind[] = {UI_MENU_PART_FIREFLIES, UI_MENU_PART_BUTTERFLIES, UI_MENU_PART_LEAVES,
-                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES};
-        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 6, UI_MENU_EMITTER_KIND_DESC);
+                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES,
+                                           UI_MENU_EMITTER_FIREWORKS};
+        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 7, UI_MENU_EMITTER_KIND_DESC);
         opt_slider("TOTK_EMITTER_AMOUNT", UI_MENU_EMITTER_AMOUNT, 10, 300, UI_MENU_EMITTER_AMOUNT_DESC, 10, "%.0f %%");
         opt_slider("TOTK_EMITTER_RADIUS", UI_MENU_EMITTER_RADIUS, 1, 20, UI_MENU_EMITTER_RADIUS_DESC, 1, "%.0f m");
         static char em_count[48];
@@ -4597,8 +4598,9 @@ static void tab_mods(float scale) {
             {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
             {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
             {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
+            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
         };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_ZORA_WATERFALL + 1);
+        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
         const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
         for (int k = m->patch_count - 1; k >= 0; k--) {
             const ModPatch *p = &m->patches[k];
