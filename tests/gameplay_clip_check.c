@@ -45,7 +45,13 @@ int frame_step_player_pos(float xyz[3]) { return 0; }
 int64_t frame_step_world_us(void) { return -1; }
 int mods_count(void) { return 0; }
 ModInfo *mods_at(int i) { return NULL; }
-int sysinfo_text(char *buf, size_t cap) { return 0; }
+int heap_meter_tex(uint64_t *used, uint64_t *peak, uint64_t *size) {
+    *used = 537ull << 20, *peak = 550ull << 20, *size = 559ull << 20;
+    return 1;
+}
+int sysinfo_text(char *buf, size_t cap) {
+    return snprintf(buf, cap, "  COOP_PASSWORD = x\n  TOTK_COOP_HOST=example.lan (environment)\n  COOP_MODE = join\n");
+}
 size_t plat_getenv(const char *name, char *out, size_t cap) { return 0; }
 int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "game/totk.exe") < (int)cap; }
 int64_t plat_file_size(const char *path) { return -1; }
@@ -114,6 +120,7 @@ int main(void) {
     play(2);
     gameplay_clip_request();
     assert(toast == UI_CLIP_SAVED);
+    problem_report_frame(1, now, 16666667, NULL);
     problem_report_request(0);
     assert(toast == UI_REPORT_TOAST_SAVED_NO_VIDEO);
     play(24);   // wrap both rings
