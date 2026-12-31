@@ -310,8 +310,10 @@ const CfgMeta cfg_rows[] = {
     {"EMITTER_KEY", "none", NULL, LIVE, "input"},
     {"EMITTER_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_NEXT_KEY", "f4", NULL, LIVE, "input"},
+    {"ARMOR_PREV_KEY", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_KEY", "f2", NULL, LIVE, "input"},
     {"ARMOR_NEXT_PAD", "none", NULL, LIVE, "input"},
+    {"ARMOR_PREV_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_PAD", "none", NULL, LIVE, "input"},
     // hotkeys.c / spawner.c: the key and gamepad combo that spawn the last spawned setup again
     {"SPAWN_AGAIN_KEY", "insert", NULL, LIVE, "input"},

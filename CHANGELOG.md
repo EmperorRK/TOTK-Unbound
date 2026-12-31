@@ -89,6 +89,27 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
+  armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
+  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
+  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+
+## 2.0.2 — 2026-12-31
+
+In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.
+
+Highlights:
+
+- **Fireworks:** place spots that send up shells over Hyrule, also for everyone in a co-op room (*F1 › Graphics › Particles › Placed particles*).
+- **Save profiles:** separate playthroughs, each with its own saves, made in the Companion under *Saves*.
+- **Looks:** show other armor than you wear and keep its effects (*F1 › Game › Gear*), or let Setup give ZGW's Zelda her own right arm (`zgw_arm` in `totk.ini`, off by default).
+- **Graphics:** ray tracing at High costs the graphics card less and its shadow edges lose their dot grid, and one borderless window can cover several monitors (*F1 › Graphics › Screen*).
+- **Tap to sprint and two buttons per action:** both under *F1 › Controls*.
+- **Quality of life:** choose how often it rains and thunders (*F1 › Cheats › World*), skip the Blood Moon cutscene, hide Ultrahand glue and keep more dropped items (*F1 › Game*).
+- **Co-op (beta):** now on game version 1.2.1 too, and on Linux. Setup makes the Online tab again.
+- **Fixes:** new saves arrive when another program holds the save folder, and Setup updates without the game files.
+
 - **Zelda's own right arm for ZGW:** with `zgw_arm = on` in `totk.ini`, Setup gives ZGW's Zelda a right arm like her left
   one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings`, `tattoos` or `rings+tattoos` keep the Zonai rings or ZGW's markings.
   It works with cel shading on and off. Off by default.
@@ -115,9 +136,6 @@ The latest setup includes the features below. Each dated entry records what chan
   room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
 - Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
   asks only for what the game folder really lacks. A first install checks everything as before.
-- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
-  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
-  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
 - **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
   (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
