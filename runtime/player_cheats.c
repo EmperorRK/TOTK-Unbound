@@ -5,6 +5,7 @@
 //                   main+0x4400b0), between the sum of the frame's damage (w9; x19 the component) and its use. The
 //                   durability slider's site is the instruction before it. Hearts are changed here as well: the update
 //                   goes on with the values it finds and stores them in the save's data itself, so nothing races it.
+//                   The actor watcher's changes to one actor's health are made here too, on that actor's own step.
 //   player_stamina  STAMINA, before the update of Link's stamina (x20), likewise. Its maximum is not in the object: the
 //                   game reads it from the save's data (PlayerStatus.MaxStamina) on each step, so it is set there.
 //   damage_dealt    where the attack multiplier of Link's status effects is stored: the patched code multiplies it by the
@@ -38,7 +39,7 @@
 #define SCRATCH_AT 0x2f4          // a float the game's getter writes
 
 enum {
-    COMP_ACTOR = 0x18, COMP_LIFE = 0x1830, COMP_MAX = 0x1838, COMP_BROKEN = 0x1848,
+    COMP_ACTOR = 0x18, COMP_LIFE = 0x1830, COMP_MAX = 0x1838, COMP_EXTRA = 0x1840, COMP_BROKEN = 0x1848,
     VALUE = 8,
     ACTOR_NAME = 0x218, ACTOR_PARTS = 0x228, PART_LIFE = 0x2f8,
     STAMINA_NOW = 0x74,
@@ -68,6 +69,9 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static struct { int on; float value; } asked[PC_REQUESTS];   // under lock
 static int n_asked;                                          // how many are on; read without the lock
 static uint64_t enemies_until;
+enum { LIVES = 32 };
+static struct { ActorRef ref; int what, value; } lives[LIVES];   // under lock: health changes that wait for their actor
+static int n_lives;                                          // read without the lock
 static struct { int valid; PlayerStats v; } now_;   // under lock: Link's values at the last step
 static uint64_t menu_read;                                   // when the menu last asked for them
 
@@ -104,7 +108,7 @@ static void switch_sets(void) {
     uint64_t now = plat_now_ms();
     int menu = now - __atomic_load_n(&menu_read, __ATOMIC_RELAXED) < 2000;
     int any = __atomic_load_n(&n_asked, __ATOMIC_ACQUIRE) > 0 || menu || logging();
-    turn(s_life, any || set_.taken != 1 || set_.regen > 0 || now < __atomic_load_n(&enemies_until, __ATOMIC_RELAXED));
+    turn(s_life, any || __atomic_load_n(&n_lives, __ATOMIC_ACQUIRE) > 0 || set_.taken != 1 || set_.regen > 0 || now < __atomic_load_n(&enemies_until, __ATOMIC_RELAXED));
     turn(s_stamina, any);
     turn(s_dealt, dealt != 1);
     turn(s_drop, set_.copies > 0);
@@ -183,13 +187,80 @@ static int32_t *value_of(uint64_t comp, int which) {
 static int32_t load(const int32_t *p) { return p ? __atomic_load_n(p, __ATOMIC_ACQUIRE) : 0; }
 static void store(int32_t *p, int32_t v) { __atomic_store_n(p, v, __ATOMIC_RELEASE); }
 
-// The enemies the request defeats: not the bosses a story step waits for, whose fights go by stages, nor the dragons
-static int is_foe(const char *name) {
-    static const char *const kept[] = {"DungeonBoss", "MiddleBoss", "Ganon", "Dragon_", "Assassin_Boss"};
-    if (strncmp(name, "Enemy_", 6)) return 0;
+// The bosses a story step waits for, whose fights go by stages, and the dragons
+int player_cheats_staged(const char *name) {
+    static const char *const kept[] = {"DungeonBoss", "MiddleBoss", "Ganon", "Dragon_", "Assassin_Boss", "Kohga"};
     for (size_t i = 0; i < sizeof kept / sizeof *kept; i++)
-        if (strstr(name, kept[i])) return 0;
-    return 1;
+        if (strstr(name, kept[i])) return 1;
+    return 0;
+}
+
+// The enemies the request defeats
+static int is_foe(const char *name) { return !strncmp(name, "Enemy_", 6) && !player_cheats_staged(name); }
+
+// ---- one actor's health
+
+static int life_at(ActorRef r) {   // under lock
+    for (int i = 0; i < n_lives; i++)
+        if (lives[i].ref.slot == r.slot && lives[i].ref.id == r.id) return i;
+    return -1;
+}
+
+static void life_drop(int i) {     // under lock
+    lives[i] = lives[n_lives - 1];
+    __atomic_store_n(&n_lives, n_lives - 1, __ATOMIC_RELEASE);
+}
+
+int player_cheats_actor_life(ActorRef r, int what, int value) {
+    if (!player_cheats_supported()) return 0;
+    plat_mutex_lock(&lock);
+    int i = life_at(r), ok = i >= 0 || n_lives < LIVES;
+    if (ok) {
+        if (i < 0) i = n_lives;
+        lives[i].ref = r, lives[i].what = what, lives[i].value = value;
+        if (i == n_lives) __atomic_store_n(&n_lives, n_lives + 1, __ATOMIC_RELEASE);
+    }
+    plat_mutex_unlock(&lock);
+    return ok;
+}
+
+int player_cheats_actor_waits(ActorRef r, int *value) {
+    if (!__atomic_load_n(&n_lives, __ATOMIC_ACQUIRE)) return 0;
+    plat_mutex_lock(&lock);
+    int i = life_at(r), what = i >= 0 ? lives[i].what : 0;
+    if (what) *value = lives[i].value;
+    plat_mutex_unlock(&lock);
+    return what;
+}
+
+void player_cheats_actor_prune(void) {
+    if (!__atomic_load_n(&n_lives, __ATOMIC_ACQUIRE)) return;
+    plat_mutex_lock(&lock);
+    for (int i = n_lives - 1; i >= 0; i--)
+        if (!actor_resolve(lives[i].ref)) life_drop(i);
+    plat_mutex_unlock(&lock);
+}
+
+// This actor's step, with the frame's damage: does what waits for it and gives the damage to go on with
+static int32_t actor_life_step(uint64_t comp, uint64_t actor, const char *name, int32_t sum) {
+    int what = 0, value = 0;
+    plat_mutex_lock(&lock);
+    for (int i = 0; i < n_lives && !what; i++)
+        if (actor_resolve(lives[i].ref) == actor) what = lives[i].what, value = lives[i].value, life_drop(i);
+    plat_mutex_unlock(&lock);
+    int32_t *life = value_of(comp, COMP_LIFE), *max = value_of(comp, COMP_MAX), was = load(life);
+    if (!what || !life || was <= 0) return sum;       // defeated already: its end is under way
+    if (what == ACTOR_LIFE_KILL) {
+        rt_log("player cheats: %s is defeated on request, life %d", name, was);
+        return LETHAL;
+    }
+    int32_t full = max ? load(max) : was, extra = load(value_of(comp, COMP_EXTRA));
+    if (what == ACTOR_LIFE_SET) value -= extra > 0 ? extra : 0;   // the list shows both added up
+    if (what == ACTOR_LIFE_FULL || value > full) value = full;
+    if (value < 1) value = 1;
+    rt_log("player cheats: %s: life %d -> %d of %d", name, was, value, full);
+    store(life, value);
+    return sum;
 }
 
 static _Atomic uint64_t last_fight;   // when Link was last hurt or an enemy last took damage
@@ -280,6 +351,10 @@ static void host_life(Cpu *c) {
     if (s[0] == 'P' && !strcmp(s, "Player")) {
         c->x[9] = (uint32_t)link_step(comp, sum);
         return;
+    }
+    if (__atomic_load_n(&n_lives, __ATOMIC_ACQUIRE)) {
+        int32_t with = actor_life_step(comp, actor, s, sum);
+        if (with != sum) c->x[9] = (uint32_t)(sum = with);
     }
     if (s[0] != 'E' || strncmp(s, "Enemy_", 6)) return;
     uint64_t now = plat_now_ms();
@@ -497,6 +572,10 @@ void player_cheats_request(PlayerCheat what, float value) { (void)what, (void)va
 int player_cheats_command(const char *text) { (void)text; return 0; }
 int player_cheats_stats(PlayerStats *out) { (void)out; return 0; }
 int player_cheats_damage_on(void) { return 0; }
+int player_cheats_actor_life(ActorRef r, int what, int value) { (void)r, (void)what, (void)value; return 0; }
+int player_cheats_actor_waits(ActorRef r, int *value) { (void)r, (void)value; return 0; }
+void player_cheats_actor_prune(void) {}
+int player_cheats_staged(const char *name) { (void)name; return 0; }
 void player_cheats_init(void) {}
 void player_cheats_frame(void) {}
 void player_cheats_drops(void) {}
