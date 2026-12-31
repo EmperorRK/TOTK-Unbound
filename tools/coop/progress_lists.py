@@ -467,7 +467,7 @@ def table(kind, name, items, form, per_line):
 
 def write(game):
     lists, word = sort_flags(game), lambda v: f'0x{v:08x}'
-    out = ['''// Written by tools/coop/progress_lists.py from the game's own files (1.4.3); change that. Flags, quests and values are the hashes
+    out = ['''// Written by tools/coop/progress_lists.py from the game's own files (1.4.3, which has all of 1.2.1's); change that. Flags, quests and values are the hashes
 // of their names (game_flag_hash). Read by coop_progress.c and its parts; what the lists mean is at the top of the tool.
 #pragma once
 #include <stdint.h>

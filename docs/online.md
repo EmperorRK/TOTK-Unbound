@@ -1,6 +1,6 @@
 # Online co-op (beta)
 
-Play with friends in one world: two to four people, up to eight. **It needs game version 1.4.3.** On 1.2.1 and 1.1.0 there is no online; everything else works there as before. Windows and Linux players can play together.
+Play with friends in one world: two to four people, up to eight. **It needs game version 1.2.1 or 1.4.3, the same one for everybody in the room.** On 1.1.0 there is no online; everything else works there as before. Windows and Linux players can play together.
 
 **This is a beta.** It can crash, things can look different for each player, and it can change your save in ways you cannot undo. Copy your save before you start, and read [what it does to your save](#what-it-does-to-your-save) and the [known problems](#known-problems) first.
 
@@ -8,7 +8,7 @@ On this page: [Before you start](#before-you-start) · [Host a room](#host-a-roo
 
 ## Before you start
 
-- **Everyone needs** the same version of the port, their own copy of the game at 1.4.3, ZGW in the same version, and the same mods in the same order. Mods that only hold textures may differ.
+- **Everyone needs** the same version of the port, their own copy of the game at the same version (all 1.2.1 or all 1.4.3), ZGW in the same version, and the same mods in the same order. Mods that only hold textures may differ.
 - **Copy your save.** In the Companion, open **Saves** and export the slot you play, or make a snapshot. Better still: play online with a copy of the game folder and leave your normal one alone.
 - **Connect safely.** All co-op traffic (chat, voice, positions, world state, and room password verification) is encrypted with X25519 key exchange and ChaCha20-Poly1305 on both TCP and UDP. Always set a **room password** when hosting over the open internet or through a room-code broker so both sides mutually verify the room before sharing game state. Tailscale or a home network still works as before.
 - Windows may ask whether the game may use the network. Allow it, or nobody can join you. On Linux, a firewall such as `ufw` or `firewalld` has to let TCP and UDP port 5578 in on the host's PC.
@@ -239,7 +239,7 @@ For developers. Use a separate copy of the profile and save for every game, and 
 
 ### Before launch
 
-Build both games from the same 1.4.3 build with ZGW. Use the same mod order in both windows. Generate CoopPeer from the local RomFS with Python 3.14 and place it above ZGW in the mod list.
+Build both games from the same build with ZGW, both on 1.2.1 or both on 1.4.3. Use the same mod order in both windows. Generate CoopPeer from the local RomFS with Python 3.14 and place it above ZGW in the mod list.
 
     python tools/coop/build_mod.py --over <ZGW-romfs> <game-romfs> <output>/mods/CoopPeer
 

@@ -89,7 +89,7 @@ static void read_list(void *arg) {
     (void)arg;
     uint64_t began = plat_now_ms();
     size_t n = 0;
-    uint8_t *file = romfs_read_plain("GameData/GameDataList.Product.140.byml.zs", &n);
+    uint8_t *file = romfs_read_plain(RT_V143 ? "GameData/GameDataList.Product.140.byml.zs" : "GameData/GameDataList.Product.110.byml.zs", &n);
     if (file) families_n = coop_zgw_families(file, n, &families);
     free(file);
     if (families_n) rt_log("coop: ZGW: %zu pieces of armour can have colours of their own (read in %d ms)", families_n, (int)(plat_now_ms() - began));

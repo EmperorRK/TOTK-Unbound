@@ -74,6 +74,7 @@ extern "C" {
 #include "inv_look.h"
 #include "fs.h"
 #include "input.h"
+#include "save_history.h"
 #include "ov.h"
 #include "ptbr_import.h"
 #include "ui_text_user.h"
@@ -2385,6 +2386,7 @@ static void tab_general(float scale) {
     row_game_lang();
     row_pt_br_import();
     row_menu_lang();
+    opt_toggle("TOTK_RTL_TEXT", UI_MENU_RTL_TEXT, UI_MENU_RTL_TEXT_DESC);
     rows_translations();
 
     // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
@@ -4217,6 +4219,42 @@ static void tab_gameplay(float scale) {
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
     opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
+    opt_toggle("TOTK_SAVE_MANUAL_HISTORY", UI_MENU_SAVE_MANUAL_HISTORY, UI_MENU_SAVE_MANUAL_HISTORY_DESC);
+    {
+        static SaveHistoryEntry hist[SAVE_HISTORY_MAX_ENTRIES];
+        static const char *labels[SAVE_HISTORY_MAX_ENTRIES];
+        static char shown[SAVE_HISTORY_MAX_ENTRIES][96];
+        static uint32_t seen_gen = ~0u;
+        static int hist_n = 0, hist_sel = 0;
+        uint32_t gen = save_history_generation();
+        if (gen != seen_gen) {
+            hist_n = save_history_list(hist, SAVE_HISTORY_MAX_ENTRIES);
+            for (int i = 0; i < hist_n; i++) {
+                snprintf(shown[i], sizeof shown[i], "%s%s%s",
+                         hist[i].created_utc[0] ? hist[i].created_utc : hist[i].id,
+                         hist[i].game_version[0] ? " (" : "",
+                         hist[i].game_version[0] ? hist[i].game_version : "");
+                if (hist[i].game_version[0]) strncat(shown[i], ")", sizeof shown[i] - strlen(shown[i]) - 1);
+                labels[i] = shown[i];
+            }
+            if (hist_sel >= hist_n) hist_sel = 0;
+            seen_gen = gen;
+        }
+        if (hist_n > 0) {
+            opt_pick_text("##save_history_pick", menu_text(UI_MENU_SAVE_HISTORY_PICK), labels, hist_n, &hist_sel,
+                          menu_text(UI_MENU_SAVE_HISTORY_PICK_DESC));
+            if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
+            if (opt_button("##save_history_load", UI_MENU_SAVE_HISTORY_LOAD, UI_MENU_SAVE_HISTORY_LOAD_DESC)) {
+                char verified[1024];
+                if (save_history_verified(hist[hist_sel].id, verified, sizeof verified)) {
+                    menu_set_open(false);
+                    quicksave_request_load_dir(verified);
+                } else menu_toast(UI_QS_LOAD_FAILED, 3500);
+            }
+        } else {
+            opt_text(UI_MENU_SAVE_HISTORY_EMPTY);
+        }
+    }
     opt_end();
 }
 

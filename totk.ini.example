@@ -1004,6 +1004,9 @@
 # @language of a translation file in the lang folder (docs/translating.md). Default: the Windows display language
 # (Simplified Chinese for any Chinese), English if it is none of them.
 # menu_lang = en
+# Right-to-left (Arabic / Hebrew) text support: 1 enables user-supplied RTL text packs in lang/ar/romfs or
+# lang/he/romfs beside totk.exe and merges Arabic/Hebrew glyphs into the menu font. Off by default. Read at start.
+# rtl_text = 0
 
 [discord]
 # Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the
@@ -1524,6 +1527,10 @@
 # Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). Taken on
 # startup before mounting the save and skipped when the save content matches the newest snapshot. Live.
 # save_boot_backups = 10
+# Retain every unique manual save in a -manual-history archive beside the save folder, separate from rotating
+# autosaves. F1 > Game > Saves and the Companion list them. No copy is deleted on its own, and each takes
+# about 3 MB. Off by default. Live.
+# save_manual_history = 0
 # Folder the Autobuild tab lists blueprints from (.cai, .txt, or a text file with a share code) and saves exports to.
 # Default: autobuild next to totk.exe. Live.
 # autobuild_dir =

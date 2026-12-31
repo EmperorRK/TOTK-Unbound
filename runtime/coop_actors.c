@@ -1,13 +1,14 @@
-// The game's live actors: 1.4.3. [[main+0x3ad7450]+0xf0]+0x170 begins a ring of them, linked at 0x188 of each.
+// The game's live actors. [[ACTOR_MANAGER]+0xf0]+0x170 begins a ring of them, linked at 0x188 of each.
 #include "coop_actors.h"
 
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "host.h"
 #include "platform/platform.h"
 
-#define ACTOR_MANAGER 0x7003ad7450ull
+#define ACTOR_MANAGER MAIN_AT(0x3ad7450, 0x4722920)
 enum { RING_AT = 0x188, NAME_AT = 0x218, ACTOR_PLACE = 0x2b4, PARTS_AT = 0x228, STATE_AT = 0x24, MOST = 20000 };
 
 double coop_now(void) { return (double)frame_step_world_us() / 1e6; }
@@ -90,7 +91,7 @@ uint64_t coop_linked(uint64_t link) {
 // The co-op runs on the thread that hands a frame to the display, while the main thread may be at the next one. One thing there cannot
 // stand state 4: the step through the list of actors somebody waits for (main+0x753590) reads through nothing for an actor that has
 // come. So either that step runs or the links are open, and who is second goes without: the step comes again with the next frame.
-#define ACTOR_SYSTEM 0x7003ad6d80ull
+#define ACTOR_SYSTEM MAIN_AT(0x3ad6d80, 0x4722268)
 enum { SYSTEM_STATE = 0x424, STATE_IDLE = 0, STATE_ALL = 4 };
 static uint8_t *system_state(void) {
     uint64_t s = coop_get64(ACTOR_SYSTEM);

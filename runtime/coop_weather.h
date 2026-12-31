@@ -13,5 +13,6 @@ void coop_weather_tick(double t);                // a follower, each present: th
 void coop_weather_role(int reference);           // this game became (1) or stopped being (0) the reference
 void coop_weather_left(void);                    // the session ended: this game's own weather again
 void coop_weather_test(int value);               // test: this weather, all three days, where Link is; -1: a sun shower
-// The game asks for a climate's weather now (the call at main+0x22da14, coop_hooks.c): answers for it.
-void coop_weather_asked(struct Cpu *c, uint64_t game_function);
+// The game asks for a climate's weather now (coop_hooks.c weather_chosen) and finds weather: what it is to be. ask: the game's
+// answer for another climate.
+int coop_weather_asked(struct Cpu *c, uint64_t sky, uint64_t climate, int weather, int (*ask)(struct Cpu *c, uint64_t climate, void *how), void *how);

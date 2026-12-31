@@ -2,7 +2,7 @@
 
   python tests/coop_session_test.py <coop_session_player.exe>
 """
-import random, re, socket, subprocess, sys, threading, time
+import os, random, re, socket, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/coop'))
@@ -134,8 +134,20 @@ def rules_follow_the_host():
     return [a, b, c], ''
 
 
+def one_game_version():
+    """A room is for one version of the game, whichever its host has; the other is told why."""
+    games = []
+    for ours, other in ('143', '121'), ('121', '143'):
+        p = port(); a = Game('A', f'host:{p}', dict(os.environ, GAME_VERSION=ours)); a.wait('hosting', 5)
+        b = Game('B', f'join:127.0.0.1:{p}', dict(os.environ, GAME_VERSION=ours)); c = Game('C', f'join:127.0.0.1:{p}', dict(os.environ, GAME_VERSION=other))
+        games += a, b, c
+        a.wait('heard E 1 B', 10); c.wait('another game version', 10)
+        assert not a.since(0, 'heard E 1 C')
+    return games, ''
+
+
 def main():
-    tests = [f for f in (heir_takes_over, host_starts_again, alone_nobody_takes_over, one_loses_its_connection, rules_follow_the_host) if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]]
+    tests = [f for f in (heir_takes_over, host_starts_again, alone_nobody_takes_over, one_loses_its_connection, one_game_version, rules_follow_the_host) if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]]
     bad = 0
     def one(f):
         try: games, note = f(); [g.kill() for g in games]; return f'ok     {f.__name__} {note}'
