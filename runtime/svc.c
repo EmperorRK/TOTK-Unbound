@@ -97,6 +97,7 @@ static void output_debug_string(Cpu *c, uint64_t pc) {   // x0 the text, x1 its 
     if (c->x[1] > 64 * 1024) give_up(c, 0x27, pc, "a text longer than 64 KiB");
     if (c->x[1]) {
         fflush(stdout);
+        frame_descend_message(host(c->x[0]), c->x[1]);
         rt_log_raw(host(c->x[0]), c->x[1]);
     }
     c->x[0] = 0;

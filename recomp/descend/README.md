@@ -35,3 +35,18 @@ setupCommandArg again only on a new id. The release gives the Descend text -1 an
 already, so the Descend text is never drawn and the pane keeps its layout default, the Japanese "[長押し]": seen on a
 save loaded with Link on a roof, aiming down before any other A prompt showed. Here the Descend text takes -3 and the
 Depths text keeps -2 (x1 - 3), ids no game message has.
+
+## Timing the drop
+
+At higher frame rates Link could pass through the landing surface after the preview. The bundled patch
+announces a confirmed drop with `[descend] event <number> confirmed: dropping below`. The guest's
+OutputDebugString handler in `runtime/svc.c` passes the bytes to `runtime/frame_rate.c` (`frame_descend_message`).
+When the built-in set and `highfps_fix` are both on, that message starts a temporary 30 fps limit.
+
+A frame cap alone still let Link fall through after a stall. During the drop, `runtime/frame_step.c`
+(`next_step`) uses a 1/30 second step, scaled down for slow motion, and clears the previous frame timings.
+Both changes expire after 150 ticks of game time even if no completion message arrives.
+
+When updating Ultimate Ascend, verify that it still emits that exact message in one call. Test both A and B
+at the preview on a roof over water. With A, check that the player is still on the predicted floor several
+seconds after the camera returns. B should take the player back to the roof at the original frame limit.
