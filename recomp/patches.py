@@ -97,6 +97,7 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)
 #   +0xd80..0xd9f   host calls of the armour effects (runtime/armor_effects.c, set armor_effects)
+#   +0xda0..0xdbf   host calls of the armor look (runtime/armor_look.c, set armor_look)
 #   +0xdc0..0xdcf   the animation player's host call (runtime/anim_player.c, set anim_player)
 #   +0xe40..0xe5f   host calls of auto-attach (runtime/auto_attach.c, set auto_attach), also +0xf00..0xf1f
 #   +0xe90..0xebf   host calls of the ragdoll button (runtime/ragdoll.c, set ragdoll)

@@ -2457,7 +2457,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
     [UI_BINDS_HELP] = "Choose a cell, press A or Enter, and then press the key, mouse button or controller button you "
                       "want. X or Delete empties the cell. If a key is taken already, it moves to the new cell; a "
-                      "controller button trades places with the old one.",
+                      "controller button trades places with the old one. The second controller cell adds another button "
+                      "for the same action, such as a back paddle, and the first one keeps working.",
     [UI_BINDS_COL_KEY1] = "Key 1", [UI_BINDS_COL_KEY2] = "Key 2", [UI_BINDS_COL_PAD] = "Controller",
     [UI_BINDS_GROUP_BUTTONS] = "Buttons", [UI_BINDS_GROUP_MOVE] = "Movement", [UI_BINDS_GROUP_CAMERA] = "Camera",
     [UI_BINDS_PRESS_KEY] = "Press a key or mouse button for %s",
@@ -2828,6 +2829,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
+    [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
@@ -2835,6 +2838,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                         "between them stays green. You can no longer tell them from real parts, and they "
                                         "still vanish like Zonaite copies. "
                                         "Applies to the next thing you build. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_HIDE] = "Hide Ultrahand glue",
+    [UI_MENU_QOL_GLUE_HIDE_DESC] = "The green glue between the parts of a build is not drawn, so it looks like one piece. "
+                                   "The parts hold and come apart as before. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_QOL_GLUE_SHOW] = "Show glue while using Ultrahand",
+    [UI_MENU_QOL_GLUE_SHOW_DESC] = "The glue comes back while Ultrahand is active, so you can see how parts are joined, and "
+                                   "goes again when you put it away. Off hides it all the time.",
     [UI_MENU_CHEATS_NONE] = "There are no cheats for your game version. Cheats come with mods, as an Atmosphere cheat "
                             "file named after the game's build: mods\\<mod>\\cheats\\%s. They are read when the game "
                             "starts. If a cheat changes the game's code, the game is built again at that start, "
@@ -3763,6 +3772,28 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "equip it. The new armor screen does this by itself. ZL pins the piece, so it "
                                    "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_ARMOR_LOOK] = "Armor look",
+    [UI_MENU_ARMOR_LOOK] = "Show other armor",
+    [UI_MENU_ARMOR_LOOK_DESC] = "Link shows the pieces you pick here and keeps the defense, effects and set bonus of the "
+                                "armor he wears. The inventory still shows the armor he wears, and your save is not "
+                                "changed. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_LOOK_PICK_DESC] = "The piece Link shows here, from the armor you own. A costume that covers the whole body "
+                                     "hides the other two picks.",
+    [UI_MENU_ARMOR_LOOK_WORN] = "What Link wears",
+    [UI_MENU_ARMOR_LOOK_BARE] = "Nothing",
+    [UI_MENU_ARMOR_LOOK_DYE_HEAD] = "Head dye",
+    [UI_MENU_ARMOR_LOOK_DYE_BODY] = "Body dye",
+    [UI_MENU_ARMOR_LOOK_DYE_LEGS] = "Legs dye",
+    [UI_MENU_ARMOR_LOOK_DYE_DESC] = "The color of the piece shown. It costs nothing, and the piece in your inventory keeps its own.",
+    [UI_MENU_ARMOR_DELETE] = "Allow removing armor",
+    [UI_MENU_ARMOR_DELETE_DESC] = "Adds a Remove choice to each piece in the armor list below, for armor you do not want to "
+                                  "keep. A removed piece is gone for good, and the game may not offer it again. Off by "
+                                  "default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_DELETE_ROW] = "Remove",
+    [UI_MENU_ARMOR_DELETE_ROW_DESC] = "Takes this one piece out of your inventory for good. Choose it twice to confirm. "
+                                      "Load an earlier save to get it back.",
+    [UI_MENU_ARMOR_DELETE_SURE] = "Remove for good?",
+    [UI_MENU_ARMOR_DELETE_WORN] = "Link wears this piece",
     [UI_MENU_GRP_DYE] = "Dye outfit",
     [UI_MENU_DYE_ALL] = "Whole outfit",
     [UI_MENU_DYE_HEAD] = "Head",
