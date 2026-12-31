@@ -230,8 +230,9 @@ ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` t
 left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
 ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
 ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
-`zgw_arm = rings` keeps the Zonai rings on her fingers; `off`, the default, keeps ZGW's arm and removes the patch at the
-next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
+Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
+ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
+and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
 ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
 the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
 

@@ -195,6 +195,32 @@ class SetupStep(unittest.TestCase):
         self.go()
         self.assertEqual(len(self.runs), 2)
 
+    def test_the_setting_names_off_on_and_any_extras(self):
+        for text, mode in (('on', 'on'), ('rings', 'rings'), ('Tattoos', 'tattoos'), ('rings+tattoos', 'rings+tattoos'),
+                           ('tattoos, rings', 'rings+tattoos'), ('rings tattoos', 'rings+tattoos'),
+                           ('rings+wings', 'off'), ('+', 'off')):
+            self.ini(f'zgw_arm = {text}\n')
+            self.assertEqual(self.part_cls(self.kit, '1.2.1', 'en-US', self.dest).mode(), mode, text)
+
+    def test_each_choice_is_made_again_with_its_options(self):
+        seen = []
+        for text, args in (('on', []), ('rings', ['--rings']), ('tattoos', ['--tattoos']),
+                           ('rings+tattoos', ['--rings', '--tattoos']), ('tattoos+rings', None)):
+            self.ini(f'zgw_arm = {text}\n')
+            _, warnings = self.go()
+            self.assertEqual(warnings, {})
+            if args is None:            # the same choice, written another way: nothing to make
+                self.assertEqual(len(self.runs), len(seen))
+                continue
+            seen.append(text)
+            self.assertEqual(len(self.runs), len(seen), text)
+            self.assertEqual([a for a in self.runs[-1] if str(a).startswith('--') and a not in ('--zgw', '--out', '--romfs')],
+                             args)
+            self.assertTrue((self.patch / 'patch.txt').is_file())
+        self.ini('zgw_arm = off\n')
+        self.go()
+        self.assertFalse(self.patch.exists())
+
     def test_rings_follow_the_setting(self):
         ring = self.zgw / 'TexToGo/Link_RaulSkin_Ring_Alb.txtg'
         ring.write_bytes(b'ring')

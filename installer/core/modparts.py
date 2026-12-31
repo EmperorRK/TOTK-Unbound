@@ -6,6 +6,7 @@ has the rules both sides share. Files in mods/ stay as they are, except TKMM's e
 """
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -316,7 +317,8 @@ class Zgw(_ModPatch):
 
 class ZgwArm(_ModPatch):
     """ZGW's Zelda with her own right arm in place of the Zonai arm (tools/zgw_arm.py): the left arm mirrored, with ZGW's
-    nails and skin dyes. totk.ini zgw_arm: off (the default), on, or rings to keep the Zonai rings on her fingers."""
+    nails and skin dyes. totk.ini zgw_arm: off (the default, ZGW's arm), on, or the extras rings (the Zonai rings on her
+    fingers) and tattoos (ZGW's markings on the arm), alone or together: rings+tattoos."""
     name, target, MARK = 'zgw_arm', PATCHES + '/zgw-arm', '.zgw-arm'
     after = _ModPatch.after + ('zgw',)
     TOOLS = ('zgw_arm.py', 'ainb_graph.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py',
@@ -331,19 +333,28 @@ class ZgwArm(_ModPatch):
     RINGS = ('Link_RaulSkin_Ring_', 'Link_RaulSkin_Ornaments_Time_')
     CHECKED = 'build-cache/zgw-arm.json'      # the key of the last run that met a ZGW the tool cannot use
 
+    EXTRAS = ('rings', 'tattoos')
+
     def mode(self):
-        """off, on or rings, as totk.ini says; anything else counts as off."""
+        """off, on, rings, tattoos or rings+tattoos, as totk.ini says. The extras may come in any order, joined by +, a
+        comma or spaces; a value with anything else counts as off."""
         value = (setting(self.folder / 'totk.ini', 'zgw_arm') or 'off').strip().lower()
         if value in ('on', '1', 'true', 'yes'):
             return 'on'
-        return 'rings' if value == 'rings' else 'off'
+        words = set(re.split(r'[\s,+]+', value)) - {''}
+        if not words or not words <= set(self.EXTRAS):
+            return 'off'
+        return '+'.join(e for e in self.EXTRAS if e in words)
+
+    def extras(self):
+        return set(self.mode().split('+')) & set(self.EXTRAS)
 
     def mod(self):
         return zgw_of(self.folder) if self.mode() != 'off' else None
 
     def sources(self, romfs):
         files = [f for f in self.SOURCES if (romfs / f).is_file()]
-        if self.mode() == 'rings':
+        if 'rings' in self.extras():
             files += sorted('TexToGo/' + p.name for p in _entries(romfs / 'TexToGo') if p.name.startswith(self.RINGS))
         return files
 
@@ -382,9 +393,9 @@ class ZgwArm(_ModPatch):
         name, romfs = mod
         work = job.folder / WORK / 'zgw-arm'
         _clear(work)
-        rings = ('--rings',) if self.mode() == 'rings' else ()
+        extras = tuple(f'--{e}' for e in self.EXTRAS if e in self.extras())
         code, last = self.kit.tool(job, 'tools/zgw_arm.py', '--zgw', romfs.parent, '--out', work,
-                                   '--romfs', job.folder / 'romfs', *rings)
+                                   '--romfs', job.folder / 'romfs', *extras)
         if code:
             # A ZGW the tool does not know: the game runs with ZGW's own Zonai arm, as without this setting, and the
             # next run tries again only when ZGW, the setting or the tool changed.

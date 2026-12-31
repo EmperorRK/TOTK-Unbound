@@ -90,7 +90,7 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - **Zelda's own right arm for ZGW:** with `zgw_arm = on` in `totk.ini`, Setup gives ZGW's Zelda a right arm like her left
-  one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings` keeps the Zonai rings.
+  one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings`, `tattoos` or `rings+tattoos` keep the Zonai rings or ZGW's markings.
   It works with cel shading on and off. Off by default.
 - **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
   settings and connection details. Older report ZIPs may still contain them.
