@@ -84,6 +84,7 @@ This is what we know of. The list is updated with every version.
 - Arrows, Brightblooms and picked up stones do not always look right in the other game.
 - **Other players' horses** cannot be bumped into.
 - **ZGW's chest mimics:** after one swallows you, other players can look undressed or wrong until they change clothes.
+- **Mods with code of their own** can change the same parts of the game as the co-op. With Master Cycle Zero on game version 1.2.1, things that others carry, throw or fight can be drawn a little off their place. If a mod changes more than that, co-op stays off, and *Online › Room › Status* says why. In 2.0.2, turn Master Cycle Zero off to play together.
 
 **Connection**
 - With some connections a guest stands still for 7 to 9 seconds every few minutes. We do not know the cause yet.
