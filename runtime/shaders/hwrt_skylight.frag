@@ -1,4 +1,5 @@
 #version 450
+#include "character.glsl"
 // Ray-traced sky visibility inside the game's own ambient light (runtime/vk_hwrt.c skylight_apply).
 //
 // The game's half-size lighting pass writes the diffuse light that is not the sun's into layer 0 of its third target
@@ -122,8 +123,8 @@ void main() {
     if (d0 <= 0.0 || d0 >= 0.999) return;
     bool character = false;
     if (pc.r.z > 0.5) {
-        int cls = int(texelFetch(u_class, fp, 0).g * 255.0 + 0.5);
-        character = cls == 125 || cls == 253;
+        ivec3 cls = ivec3(texelFetch(u_class, fp, 0).rgb * 255.0 + 0.5);
+        character = is_character(cls);
     }
     int rflags = int(pc.r.x + 0.5);
     bool has_lamps = (rflags & 1) != 0;

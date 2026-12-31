@@ -36,6 +36,7 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
+#include "tap_sprint.h"
 #include "ui/menu.h"
 #include "ui_layout.h"
 #include "zgw_play.h"
@@ -350,6 +351,7 @@ static Mix poll(void) {
     int quick = (up ? QUICK_UP : 0) | (down ? QUICK_DOWN : 0) | (m.buttons >> B_A & 1 ? QUICK_SEND : 0) |
                 (m.buttons >> B_B & 1 ? QUICK_LEAVE : 0);
     zgw_wheel_input(&m.buttons, !off_limits);
+    uint64_t sprint = tap_sprint_input(m.buttons, m.left, !off_limits);
     plat_mutex_unlock(&lock);
 
     freecam_input_act(flight);
@@ -361,10 +363,11 @@ static Mix poll(void) {
     coop_chat_keys(chat, !off_limits);
     zgw_play_step(m.buttons != 0);
     anim_live();
-    if (coop_down_token()) m = (Mix){0};
+    if (coop_down_token()) m = (Mix){0}, sprint = 0;
     add_directions(&m, m.left, B_SL_LEFT);
     add_directions(&m, m.right, B_SR_LEFT);
-    __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);
+    __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);   // what the player holds
+    m.buttons |= sprint;
     return m;
 }
 

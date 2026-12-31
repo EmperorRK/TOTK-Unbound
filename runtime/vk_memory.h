@@ -155,6 +155,8 @@ void vk_exec_image_gone(VkImage image);     // the replay's views of it go too (
 // ---- the uniform blocks of a submission, as they were when the game submitted it (vk_usnap.c). They are copied before
 // anything is recorded, and draws use the copy; a write by the GPU makes it void from there on.
 void vk_usnap_begin(const uint64_t *handles, int n, uint64_t fence);
+void vk_usnap_begin_async(const uint64_t *handles, int n, uint64_t fence);   // runs on a worker thread beside mirror_begin
+void vk_usnap_begin_wait(void);                                              // joins vk_usnap_begin_async before exec_ops
 void vk_usnap_end(uint64_t fence);
 // The copy of [addr, addr + n) as a descriptor; 0: there is none, take the memory. at: only writes up to this one count
 // (vk_usnap_drop_at), UINT32_MAX: all. hits: where the caller counts, to add up later, or NULL.

@@ -224,6 +224,8 @@ class Finish(_Build):
                  for name, entry in record.items() if name in OLD_NAMES}
         inputs = dict(self.source.get('inputs') or {})      # a rebuild knows them from the install before
         for kind in () if inputs else ('base', 'update'):
+            if not self.source.get(kind):
+                continue            # an update of a game whose record was lost
             path = Path(self.source[kind])
             info = path.stat()
             inputs[kind] = {'name': path.name, 'size': info.st_size, 'mtime_ns': info.st_mtime_ns}

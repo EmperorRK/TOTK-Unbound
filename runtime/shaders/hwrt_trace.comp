@@ -1,6 +1,7 @@
 #version 460
 #extension GL_EXT_ray_query : require
 #extension GL_EXT_nonuniform_qualifier : require
+#include "character.glsl"
 // Phase 10B Hardware Ray Tracing — Pass 2: VK_KHR_ray_query sun shadows, hardware RTAO and the alpha cutout.
 //
 // No BLAS is built with VK_GEOMETRY_OPAQUE_BIT_KHR, so every triangle a ray crosses reaches this shader as a candidate
@@ -47,7 +48,7 @@ layout(set = 2, binding = 1) readonly buffer RtDrawMeta {
 } u_draw;
 layout(set = 0, binding = 5) uniform sampler2D u_albedo;                  // full-res G-buffer albedo: the hit surface's colour
 layout(set = 0, binding = 6, rgba8) uniform writeonly image2D u_lvis;     // half-res: channel i = how much of placed light i reaches the pixel
-layout(set = 0, binding = 7) uniform sampler2D u_class;                   // full-res G-buffer slot 0: green 125 or 253 a character, red its material type (11 hair); read only with mode bit 4
+layout(set = 0, binding = 7) uniform sampler2D u_class;                   // full-res G-buffer slot 0: object class in green, material type in red (11 hair); read only with mode bit 4
 
 layout(push_constant) uniform HwrtTracePC {
     vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both; 4: u_class is the class target, 8: reuse previous samples)
@@ -472,8 +473,8 @@ void main() {
     // shape (an arm against the chest) and the world around it.
     int who = 0;   // 0 anything, 1 a character, 2 a character's hair
     if ((mode & 4) != 0) {
-        ivec2 c = ivec2(texelFetch(u_class, fpx, 0).rg * 255.0 + 0.5);
-        if (c.g == 125 || c.g == 253) who = c.r == 11 ? 2 : 1;
+        ivec3 c = ivec3(texelFetch(u_class, fpx, 0).rgb * 255.0 + 0.5);
+        if (is_character(c)) who = c.r == 11 ? 2 : 1;
     }
     float rtao_vis = 1.0;
     if ((mode & 1) != 0 && who != 2 && z0 < 110.0) {
