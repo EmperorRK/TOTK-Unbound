@@ -11,6 +11,9 @@
 // Time: the game shows a new frame at every picture it draws, right only when it draws 30 a second. So a finished frame
 // is held back until its time has come, counted from the first one, and looked at once per picture (movie_tick), one frame
 // at most. When the game draws more slowly, frames that are too late are left out, and the movie keeps time with its sound.
+//
+// TOTK_SKIP_BLOOD_MOON=1 ends a Blood Moon's movie after its first frame, which is black. The game then does what it does
+// at every movie's end; the Blood Moon itself, and what comes back with it, is the game's own.
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +65,7 @@ typedef struct {
     PlatCond work, rest;                         // for the thread: something may have come; from it: it does not decode
     int format, configured, started, ended, end; // ended: the last input was taken; end: the thread has to finish
     int w, h, format_told, last_error;
+    int cut;                                     // ends after its first frame
     int decoding, stopping;                      // stopping: a call waits for the thread to rest, and then empties all
     vpx_codec_ctx_t vpx;
     int vpx_open;
@@ -153,7 +157,17 @@ static int empty_frame(const Movie *m) {         // -1: none
         if (m->frame[i].state == EMPTY) return i;
     return -1;
 }
-static int is_last(const Movie *m, const Input *in) { return in->flags & LAST && !m->ended; }
+// ---- which movie it is: the game opens its file before it configures the decoder
+static const char *_Atomic opened;
+void movie_opened(const char *name) {
+    if (!strncmp(name, "Event/Movie/", 12)) atomic_store(&opened, name);
+}
+static int is_cut(void) {
+    const char *name = atomic_load(&opened);
+    return name && strstr(name, "BloodyMoon") && cfg_bool("TOTK_SKIP_BLOOD_MOON");
+}
+
+static int is_last(const Movie *m, const Input *in) { return (in->flags & LAST || (m->cut && in->size > 0)) && !m->ended; }
 
 // The next input can be decoded when there are frames for what comes out: a picture, and a frame without one that tells
 // the end.
@@ -235,6 +249,11 @@ static void movie_thread(void *movie) {
         if (is_last(m, &in)) {
             m->ended = 1;
             finished(m, empty_frame(m), 0, LAST, in.time);
+            while (m->cut && m->full.n) {        // what the game has sent already comes after the end
+                const int i = leave_line(&m->full);
+                m->input[i].state = EMPTY;
+                join_line(&m->empty, i);
+            }
             rt_log("movie: the end, after %llu frames of %.2f ms each, at most %.2f, and %llu errors", (unsigned long long)m->count.frames, ms_per_frame(m),
                    (double)m->count.most_ns / 1e6, (unsigned long long)m->count.errors);
         }
@@ -369,9 +388,11 @@ static uint32_t configure(Cpu *c, Movie *m) {
         if (!(m->frame[i].data = malloc((size_t)frame_bytes(m)))) rt_fatal("movie: no memory for the frames");
     m->configured = 1;
     m->format_told = m->last_error = 0;
+    m->cut = is_cut();
+    const int cut = m->cut;
     plat_mutex_unlock(&m->lock);
     kern_core_back(&away);
-    rt_log("movie: VP9, %dx%d", w, h);
+    rt_log("movie: VP9, %dx%d%s", w, h, cut ? ", a Blood Moon's: ends after its first frame (skip_blood_moon)" : "");
     return DONE_OK;
 }
 

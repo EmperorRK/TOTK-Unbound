@@ -92,7 +92,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK DREAM_HOME ##dream_home_off", false},
         {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
-        {UI_MENU_DOCK_GRP_LESS_CLUTTER, "HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
+        {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},

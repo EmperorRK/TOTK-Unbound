@@ -8,6 +8,10 @@ static coop_sock rs, gs;
 static double now = 100;
 static char out[COOP_FAST_LINE + 1];
 
+static void open_both(uint64_t key) {   // what one end locks with, the other opens with
+    static const uint8_t up[32] = {1, 2, 3}, down[32] = {4, 5, 6};
+    coop_fast_open(&room, key, 2, down, up, now), coop_fast_open(&game, key, 2, up, down, now);
+}
 static size_t get(coop_sock s, char *d) {   // the next datagram; 0: none
     for (int i = 0; i < 50; i++) {
         coop_ssize n = recv(s, d, COOP_FAST_MOST, 0);
@@ -38,7 +42,7 @@ static struct sockaddr_in where(coop_sock s) {
 int main(void) {
     rs = coop_listen_udp(0, 1), gs = coop_listen_udp(0, 1);
     assert(coop_sock_ok(rs) && coop_sock_ok(gs));
-    coop_fast_open(&room, 0x1234567890abcdefull, 2, now), coop_fast_open(&game, 0x1234567890abcdefull, 2, now);
+    open_both(0x1234567890abcdefull);
     game.to = where(rs), game.known = 1, room.to = where(gs), room.known = 1;
     const char *pose = "P\t2\t100\tx\n", *voice = "@2 abc\n";
     assert(!coop_fast_send(&game, gs, pose, strlen(pose), now));   // nobody answered yet
@@ -70,32 +74,36 @@ int main(void) {
     assert(!coop_fast_send(&game, gs, BONES("QUJD"), strlen(BONES("QUJD")), now) && *hear(&room, rs));
     assert(coop_fast_send(&game, gs, BONES("*QUJD"), strlen(BONES("*QUJD")), now) && *hear(&room, rs));
 
-    // strangers: a wrong key, another player, cut short, random bytes
+    // strangers: one bit changed anywhere in it, cut short, random bytes
     char bad[COOP_FAST_MOST];
     assert(coop_fast_send(&game, gs, pose, strlen(pose), now) && (n[0] = get(rs, d[0])));
     uint32_t came = room.came;
-    for (int i = 0; i < 20; i++) {
+    for (size_t i = 0; i < n[0]; i++) {
         memcpy(bad, d[0], n[0]);
-        if (i != 6 && i != 7 && (i < 8 || i > 11)) {
-            bad[i] ^= 1;
-            coop_fast_take(&room, bad, n[0], now, out, &ours);
-            assert(ours == (i == 4));   // the kind is no secret, the rest is
-        }
-        assert(!coop_fast_take(&room, bad, (size_t)i, now, out, &ours) && !ours);
+        assert(!coop_fast_take(&room, bad, i, now, out, &ours) && !ours);
+        bad[i] ^= 1;
+        assert(!coop_fast_take(&room, bad, n[0], now, out, &ours) && !ours);
     }
-    assert(room.came == came + 1);
+    assert(room.came == came);
+    assert(coop_fast_take(&room, d[0], n[0], now, out, &ours) && ours && room.came == came + 1);   // none of them spoiled the real one
     srand(1);
     for (int i = 0; i < 200000; i++) {   // with the right key, but anything after it
         size_t k = COOP_FAST_HEAD + (size_t)rand() % (i % 9 ? 60 : COOP_FAST_BODY);
         memcpy(bad, d[0], COOP_FAST_HEAD);
-        bad[4] = (char)(rand() % 3), bad[6] = (char)rand(), bad[8] = (char)rand(), bad[9] = (char)rand();
+        bad[4] = (char)(rand() % 3), bad[6] = (char)rand();
+        coop_fast_u32_(bad + 8, room.replay_max + 1 + (uint32_t)rand() % 3);
         for (size_t j = COOP_FAST_HEAD; j < k; j++) bad[j] = rand() % 8 ? "P@\t23 \n*"[rand() % 8] : (char)rand();
-        size_t got = coop_fast_take(&room, bad, k, now, out, &ours);
+        uint8_t nonce[12], body[COOP_FAST_BODY];
+        size_t m = k - COOP_FAST_HEAD;
+        memcpy(body, bad + COOP_FAST_HEAD, m), coop_fast_nonce_(bad, nonce);
+        coop_aead_seal(room.rx_key, nonce, bad, COOP_FAST_HEAD, body, m, (uint8_t *)bad + COOP_FAST_HEAD, (uint8_t *)bad + k);
+        size_t got = coop_fast_take(&room, bad, k + COOP_FAST_TAG, now, out, &ours);
+        assert(ours);
         assert(got <= COOP_FAST_LINE && (!got || ((*out == 'P' || *out == '@') && !memchr(out, '\n', got) && !out[got])));
     }
 
     // much is lost: less goes this way; nothing answers: TCP
-    coop_fast_open(&room, 7, 2, now), coop_fast_open(&game, 7, 2, now);
+    open_both(7);
     game.to = where(rs), game.known = 1, room.to = where(gs), room.known = 1;
     beats(2);
     double rate = game.rate;

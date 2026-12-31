@@ -247,6 +247,7 @@ uint32_t romfs_open(uint64_t *out, const char *name) {
     __atomic_add_fetch(&total_opened, 1, __ATOMIC_RELAXED);
     note_open(game.name, over);
     vk_itemtype_opened(i, game.name);
+    movie_opened(game.name);
     return 0;
 }
 
