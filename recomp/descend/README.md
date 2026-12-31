@@ -8,9 +8,18 @@ and 1.4.3 (`143.pchtxt`). Both are MIT: `LICENSE.txt` and `NOTICE.txt` are Ultim
 Every build turns the file for its game version into the patch set `descend` (`tools/exefs_patches.py`
 Output.descend), switched by the `descend` setting on the QOL tab (`docs/settings.md`, `descend`).
 
-## The one change
+## Local changes
 
-Each file differs from the release in one word. The release's `PATCH_SHA256SUMS.txt` gives the originals:
+Both versions change how Descend keeps a target locked while it searches for an exit far below the player.
+On 1.4.3, the patch also moves private state to bytes `+0x200` through `+0x20f` of the patch page to avoid
+overlap with Fieldworks and Master Cycle Zero. `recomp/patches.py` rejects `@load` references to those bytes
+in `page_load`. This reservation applies to every version. A mod that takes over a Descend instruction still
+disables built-in Descend, as described in [the mod guide](../../docs/mods.md).
+
+### Prompt message ID
+
+The table shows the prompt instruction on each version. The hashes come from the original release's
+`PATCH_SHA256SUMS.txt` and identify the unmodified files.
 
 | File | Release SHA-256 | Line | Release | Here |
 |---|---|---|---|---|
@@ -26,3 +35,18 @@ setupCommandArg again only on a new id. The release gives the Descend text -1 an
 already, so the Descend text is never drawn and the pane keeps its layout default, the Japanese "[長押し]": seen on a
 save loaded with Link on a roof, aiming down before any other A prompt showed. Here the Descend text takes -3 and the
 Depths text keeps -2 (x1 - 3), ids no game message has.
+
+## Timing the drop
+
+At higher frame rates Link could pass through the landing surface after the preview. The bundled patch
+announces a confirmed drop with `[descend] event <number> confirmed: dropping below`. The guest's
+OutputDebugString handler in `runtime/svc.c` passes the bytes to `runtime/frame_rate.c` (`frame_descend_message`).
+When the built-in set and `highfps_fix` are both on, that message starts a temporary 30 fps limit.
+
+A frame cap alone still let Link fall through after a stall. During the drop, `runtime/frame_step.c`
+(`next_step`) uses a 1/30 second step, scaled down for slow motion, and clears the previous frame timings.
+Both changes expire after 150 ticks of game time even if no completion message arrives.
+
+When updating Ultimate Ascend, verify that it still emits that exact message in one call. Test both A and B
+at the preview on a roof over water. With A, check that the player is still on the predicted floor several
+seconds after the camera returns. B should take the player back to the roof at the original frame limit.

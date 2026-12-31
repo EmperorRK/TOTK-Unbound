@@ -48,7 +48,7 @@ void rt_fatal(const char *f, ...) {
     exit(2);
 }
 static struct { const char *name, *value; } settings[] = {
-    {"TOTK_FPS_LIMIT", 0}, {"TOTK_FPS60", 0}, {"TOTK_REFRESH_CAP", 0}, {"TOTK_LOADING_FPS", 0}, {"TOTK_BG_FPS", "0"}, {"TOTK_FREECAM_TIME_SCALE", "100"},
+    {"TOTK_HIGHFPS_FIX", "1"}, {"TOTK_FPS_LIMIT", 0}, {"TOTK_FPS60", 0}, {"TOTK_REFRESH_CAP", 0}, {"TOTK_LOADING_FPS", 0}, {"TOTK_BG_FPS", "0"}, {"TOTK_FREECAM_TIME_SCALE", "100"},
     {"TOTK_FREECAM_TIME_SCOPE", "freecam"}, {"TOTK_SPEED_PROBE", "1"}, {"TOTK_CLOTH_LOOSE", "12.5"}, {"TOTK_GARMENT_MOTION", "1"}, {"TOTK_SHOTS", 0},
 };
 static unsigned version;
@@ -65,8 +65,8 @@ int cfg_int(const char *n) { return atoi(cfg_value(n)); }
 double cfg_double(const char *n) { return atof(cfg_value(n)); }
 int cfg_bool(const char *n) { return atoi(cfg_value(n)) != 0; }
 
-enum { REALTIME, CLOTH, CLIMB, FPS60, SETS };
-static const char *const set_names[SETS] = {"realtime", "cloth", "climb", "fps60"};
+enum { REALTIME, CLOTH, CLIMB, FPS60, DESCEND, SETS };
+static const char *const set_names[SETS] = {"realtime", "cloth", "climb", "fps60", "descend"};
 static int sets[SETS] = {1, 0, 1, 1}, no_sets;   // -1: this version has none
 static _Alignas(16) uint8_t page[64];
 int rt_patch_set(const char *n) {
@@ -260,8 +260,42 @@ static void trace(int realtime) {   // tools read these lines
     rt_trace = 0;
 }
 
-// ---------------------------------------------------------------- pictures
+// ---------------------------------------------------------------- the built-in Descend drop
 #ifndef OLD
+static void descend_limits(void) {
+    static const char drop[] = "[descend] event 123 confirmed: dropping below";
+    static const char preview[] = "[descend] event 123 preview reached";
+    set("TOTK_FPS_LIMIT", "60");
+    set("TOTK_FREECAM_TIME_SCALE", "100");
+    refresh = generated = loading = 0;
+    sets[DESCEND] = 0;
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 60), "the built-in Descend is disabled");
+    sets[DESCEND] = 1;
+    set("TOTK_HIGHFPS_FIX", "0");
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 60), "high frame rate fixes are disabled");
+    set("TOTK_HIGHFPS_FIX", "1");
+    static const char other[] = "[descend] event abc confirmed: dropping below";
+    frame_descend_message(other, sizeof other - 1);
+    frame_descend_message(preview, sizeof preview - 1);
+    frame_descend_message(drop, sizeof drop - 2);
+    frame_descend_message(drop, sizeof drop);
+    expect(near(hz_now(), 60), "a preview or an incomplete message changed the limit");
+    frame_descend_message(drop, sizeof drop - 1);
+    expect(near(hz_now(), 30) && !sets[FPS60], "Descend did not use the game's 30 fps step");
+    set("TOTK_FPS_LIMIT", "90");
+    for (int i = 0; i < 50; i++) {
+        shown += i == 0 ? 600000000 : i < 5 ? 150000000 : 33333333;
+        frame_step_present(shown, 2);
+        expect(near(frame_step_now_s(), 1. / 30), "a long frame changed the drop step");
+    }
+    expect(near(hz_now(), 30), "a new setting ended the drop early");
+    for (int i = 0; i < 40; i++) frame_step_present(shown += 33333333, 2);
+    expect(near(hz_now(), 90) && sets[FPS60], "the latest limit was not restored without a completion message");
+}
+
+// ---------------------------------------------------------------- pictures
 static void series(void) {
     static const struct { const char *text; int by_clock; double first, last, step; } good[] = {{"5-20:5", 0, 5, 20, 5}, {"0-0:1", 0, 0, 0, 1}, {"w1.5-3:0.5", 1, 1.5e6, 3e6, .5e6}, {"w0-1:0.000001", 1, 0, 1e6, 1}};
     static const char *const bad[] = {"5-20", "5-20:0", "w3-1:1", "w0-1:0.0000001", "w-1-3:1", "w0-1:1x", "wnan-1:1", "w0-1:-1", "w0-1e30:1", "x"};
@@ -317,6 +351,7 @@ int main(int argc, char **argv) {
         if (realtime) limits(), pictures(argv[2]);
 #ifndef OLD
         series();
+        if (realtime && rt_game_version != 110) descend_limits();
 #endif
     }
     if (failed && getenv("SHOW")) puts(said);

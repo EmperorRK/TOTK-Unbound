@@ -294,6 +294,8 @@ static int menu_on, inventory_on, layouts, wish_shot, wish_report, clean, full_s
 static const char *hook;
 int menu_overlay_frame(uint64_t f, const MenuTarget *t, const char **shot) { (void)f; layouts++, seen_scaler = t->scaler, *shot = hook; return menu_on; }
 void menu_overlay_draw(VkCommandBuffer cb) { (void)cb; drew(MENU | (inventory_on ? INVENTORY : 0)); }
+int menu_overlay_has_inventory(void) { return inventory_on; }
+void menu_overlay_inventory_draw(VkCommandBuffer cb) { (void)cb; drew(INVENTORY); }
 int menu_overlay_photo(void) { return inventory_on; }
 void menu_overlay_photo_draw(VkCommandBuffer cb) { (void)cb; drew(INVENTORY); }
 int screenshot_pending(char *p, size_t n) { if (!wish_shot) return 0; wish_shot = 0; snprintf(p, n, "shot.png"); return 1; }

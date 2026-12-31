@@ -48,6 +48,8 @@ typedef struct {
     uint64_t hides[ARMOR_SPLIT_WORDS];    // the parts of other pieces it hides
 } ArmorPiece;
 
+int armor_icon_name(const char *actor, char out[ARMOR_ACTOR]);   // exact served icon stem or its declared ActorInfo alias
+int armor_icon_elixir(const char *actor);                        // canonical elixir and ready-made aliases without a direct icon
 int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
 int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
 // A level-0 texture in an NVN format (linear rows of pixels or compressed blocks), decoded and scaled to size x size RGBA.
@@ -94,6 +96,7 @@ typedef struct {
 
 const char *armor_profile(void);
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
+void armor_pouch_remove(int part, const char *expected);
 int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread

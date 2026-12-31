@@ -21,10 +21,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cfg.h"
 #include "cpu.h"
 #include "host.h"
 #include "inv_cam.h"
 #include "layout.h"
+#include "zgw_play.h"
 #include "platform/platform.h"
 
 enum {
@@ -49,12 +51,17 @@ _Static_assert(sizeof(PlayRequest) == 0x30 && offsetof(PlayRequest, unless_playi
 static const char *const GAME_POSES[] = {"RaiseHandL", "OnthehipHandR", "LookUpNear", "LookUpFar", "LookDownNear", "LookDownFar",
                                          "SwordNoShield", "Sword", "Lsword", "Spear", "Bow"};
 #define N_GAME ((int)(sizeof GAME_POSES / sizeof GAME_POSES[0]))
-#define N_ZGW 99                // ZGW numbers its wheel's poses from 001; it has 69 in 1.0.8
+#define N_ZGW ZGW_POSES_MAX     // size of the ZGW catalog, when present
 #define N_ALL (N_GAME + N_ZGW)
 
 // The game keeps the pointer to a command's name while it plays, so the names stay where they are.
 static char names[N_ALL][40];
-static uint8_t found[N_ALL];    // places in names; written before n_found
+static uint16_t found[N_ALL];      // actual discovered slots, 1 + index in names (main thread only)
+static int n_available, n_names;
+static uint16_t eligible[N_ALL];   // non-neutral choices, ordered; protected by choice_lock
+static int omit_neutral;
+static uint16_t replacement_neutral;
+static PlatMutex choice_lock = PLAT_MUTEX_INIT;
 static char named[] = STANCE;
 static atomic_int n_found, chosen;
 static _Atomic uint64_t chosen_ns;
@@ -63,19 +70,82 @@ static struct {
     uint64_t doll;
     int pose;                   // what we played on it, 0 nothing
     int looked;                 // its animations were listed
+    unsigned cfg_seen;
     int body;                   // 1 + the body's slot, 0 not known yet
     uint64_t next;              // not before this
     int again;
 } on;
 
 int inv_pose_count(void) { return atomic_load(&n_found); }
-int inv_pose_now(void) { return atomic_load(&chosen); }
+static int chosen_id(void) { return atomic_load(&chosen); }
+int inv_pose_now(void) {
+    const int id = chosen_id();
+    if (!id) return 0;
+    int rank = 0;
+    plat_mutex_lock(&choice_lock);
+    for (int i = 0; i < inv_pose_count(); i++) if (eligible[i] == id) { rank = i + 1; break; }
+    plat_mutex_unlock(&choice_lock);
+    return rank;
+}
 uint64_t inv_pose_chosen_ns(void) { return atomic_load(&chosen_ns); }
 
 void inv_pose_choose(int by) {
-    const int n = inv_pose_count() + 1, was = inv_pose_now(), now = by && n > 1 ? ((was + by) % n + n) % n : 0;
+    plat_mutex_lock(&choice_lock);
+    const int count = inv_pose_count(), was = chosen_id();
+    int index = -1, now = 0;
+    for (int i = 0; i < count; i++) if (eligible[i] == was) { index = i; break; }
+    if (!by && count && omit_neutral) now = replacement_neutral;
+    if (by && count) {
+        // With a replacement neutral, cycle contains only available poses; zero is never a selectable step.
+        if (omit_neutral) {
+            int to = index < 0 ? (by > 0 ? 0 : count - 1) : ((index + by) % count + count) % count;
+            now = eligible[to];
+        } else {
+            int to = ((index + 1 + by) % (count + 1) + count + 1) % (count + 1);
+            now = to ? eligible[to - 1] : 0;
+        }
+    }
     atomic_store(&chosen_ns, plat_now_ns());
-    if (now != was) atomic_store(&chosen, now);
+    atomic_store(&chosen, now);
+    plat_mutex_unlock(&choice_lock);
+}
+
+// The discovered slots never change identity. Reconfiguring the list cannot make an old rank refer to a different pose.
+static void refresh_choices(void) {
+    uint16_t next[N_ALL];
+    int n = 0;
+    uint16_t first_favorite = 0;
+    const int has_favorites = zgw_inventory_favorites_active();
+    if (!(has_favorites && cfg_bool("TOTK_INV_POSE_IGNORE_VANILLA")))
+        for (int j = 0; j < n_available; j++) if (found[j] <= N_GAME) next[n++] = found[j];
+    uint8_t pick[ZGW_POSES_MAX];
+    int catalog = zgw_pose_catalog_count(), count = zgw_pose_ordered(1, 0, pick);
+    if (catalog) {
+        for (int i = 0; i < count; i++) {
+            const char *id = zgw_pose_catalog_id(pick[i]);
+            for (int j = 0; j < n_available; j++) {
+                const int k = found[j] - 1;
+                if (k >= N_GAME && !strcmp(names[k] + sizeof("ZGW_Selfie_SP_") - 1, id)) {
+                    next[n++] = found[j];
+                    if (!first_favorite && has_favorites) first_favorite = found[j];
+                    break;
+                }
+            }
+        }
+    } else if (!*cfg_value("TOTK_ZGW_INVENTORY_POSES")) {
+        for (int j = 0; j < n_available; j++) if (found[j] > N_GAME) next[n++] = found[j];
+    }
+    plat_mutex_lock(&choice_lock);
+    int keep = 0, was = chosen_id();
+    for (int i = 0; i < n; i++) keep |= next[i] == was;
+    const uint16_t replacement = has_favorites && cfg_bool("TOTK_INV_POSE_IGNORE_NEUTRAL") ? first_favorite : 0;
+    if (!replacement && omit_neutral) atomic_store(&chosen, 0);
+    else if (!keep) atomic_store(&chosen, replacement);
+    memcpy(eligible, next, (size_t)n * sizeof next[0]);
+    replacement_neutral = replacement;
+    omit_neutral = replacement != 0;
+    atomic_store(&n_found, n);
+    plat_mutex_unlock(&choice_lock);
 }
 
 // `named` and `names` live in host static storage, which sits below 4 GiB in a non-PIE Linux build, so do not gate
@@ -118,18 +188,27 @@ static void find_body(uint64_t player) {
 }
 
 // Which poses the actor's animation files hold.
-static void look_for_poses(Cpu *c, uint64_t player) {
+static int look_for_poses(Cpu *c, uint64_t player) {
     static _Alignas(16) uint64_t text;
     if (!names[0][0]) {
         for (int i = 0; i < N_GAME; i++) snprintf(names[i], sizeof names[i], "SelfCameraPose_%s", GAME_POSES[i]);
-        for (int i = 0; i < N_ZGW; i++) snprintf(names[N_GAME + i], sizeof names[0], "ZGW_Selfie_SP_%03d", i + 1);
+        int n = zgw_pose_catalog_count();
+        if (n) {
+            for (int i = 0; i < n; i++)
+                snprintf(names[N_GAME + i], sizeof names[0], "ZGW_Selfie_SP_%s", zgw_pose_catalog_id(i));
+        } else {
+            n = 99;  // stock numeric fallback
+            for (int i = 0; i < n; i++)
+                snprintf(names[N_GAME + i], sizeof names[0], "ZGW_Selfie_SP_%03d", i + 1);
+        }
+        n_names = N_GAME + n;
     }
     const uint64_t graphs = read_ptr(player + PLAYER_GRAPHS), list = read_ptr(graphs + GRAPHS_AT);
     int32_t n_graphs = 0;
-    if (!list || !read_ok(graphs + GRAPHS_N, &n_graphs, 4)) return;
-    uint8_t have[N_ALL];
+    if (!list || !read_ok(graphs + GRAPHS_N, &n_graphs, 4) || n_graphs <= 0) return 0;
+    uint16_t have[N_ALL];
     int n = 0, game = 0;
-    for (int i = 0; i < N_ALL; i++) {
+    for (int i = 0; i < n_names; i++) {
         int is = 0;
         for (int g = 0; g < n_graphs && g < 8 && !is; g++) {
             const uint64_t anims = read_ptr(read_ptr(list + 8 * (uint64_t)g) + GRAPH_ANIMS), find = read_ptr(read_ptr(anims) + ANIMS_FIND);
@@ -137,13 +216,16 @@ static void look_for_poses(Cpu *c, uint64_t player) {
             text = (uint64_t)(uintptr_t)names[i];
             is = !(rt_call(c, find, 3, anims, (uint64_t)0, (uint64_t)(uintptr_t)&text) & 0x8000);
         }
-        if (is) have[n++] = (uint8_t)i, game += i < N_GAME;
+        if (is) have[n++] = (uint16_t)(i + 1), game += i < N_GAME;
     }
-    if (n == inv_pose_count() && !memcmp(have, found, (size_t)n)) return;
-    atomic_store(&chosen, 0);
-    memcpy(found, have, (size_t)n);
-    atomic_store(&n_found, n);
-    rt_log("inventory poses: %d of the game, %d of ZGW", game, n - game);
+    if (n != n_available || memcmp(have, found, (size_t)n * sizeof have[0])) {
+        memcpy(found, have, (size_t)n * sizeof have[0]);
+        n_available = n;
+        rt_log("inventory poses: %d of the game, %d of ZGW", game, n - game);
+    }
+    on.cfg_seen = cfg_set_version();
+    refresh_choices();
+    return 1;
 }
 
 static int play(Cpu *c, uint64_t actor, const char *name) {
@@ -157,28 +239,40 @@ static void step(Cpu *c, uint64_t doll) {
     char runs[64];
     if (player && !on.body) find_body(player);
     if (!on.body || !playing(player, on.body - 1, runs)) return;   // he is still loading
-    if (!on.looked) look_for_poses(c, player), on.looked = 1;
+    if (!on.looked) {
+        if (!(on.looked = look_for_poses(c, player))) return;
+    } else if (on.cfg_seen != cfg_set_version()) {
+        on.cfg_seen = cfg_set_version();
+        refresh_choices();
+    }
     const uint64_t at = command_at(player, on.body - 1);
-    const int want = inv_armor_rows() ? inv_pose_now() : 0, held = on.pose && read_ptr(at) == (uint64_t)(uintptr_t)named;
+    const int want = inv_armor_rows() ? chosen_id() : 0, held = on.pose && read_ptr(at) == (uint64_t)(uintptr_t)named;
     if (!want) {
         if (!on.pose) return;
         if (held) play(c, doll, STANCE);
         rt_log("inventory poses: back to the game's stance");
-        on.pose = 0;
+        on.pose = 0, on.again = 0;
         return;
     }
     if (on.pose == want && (held || now < on.next)) return;
-    const char *name = names[found[want - 1]];
+    const char *name = names[want - 1];
     const int ok = play(c, doll, name) && playing(player, on.body - 1, runs) && !strcmp(runs, name);
     if (ok) ST64(at, (uint64_t)(uintptr_t)named);
-    if (on.pose != want) on.again = 0, rt_log("inventory poses: %d of %d, %s%s", want, inv_pose_count(), name, ok ? "" : ", refused by the game");
+    if (on.pose != want) on.again = 0, rt_log("inventory poses: %d of %d, %s%s", inv_pose_now(), inv_pose_count(), name, ok ? "" : ", refused by the game");
     else if (on.again++ < 3) rt_log("inventory poses: %s again%s", name, ok ? "" : ", refused by the game");
     on.pose = want, on.next = now + AGAIN_NS;
 }
 
 void inv_pose_frame(Cpu *c) {
     const uint64_t doll = inv_doll();
-    if (doll != on.doll) memset(&on, 0, sizeof on), on.doll = doll;
+    if (doll != on.doll) {
+        if (!doll) {
+            plat_mutex_lock(&choice_lock);
+            if (omit_neutral) atomic_store(&chosen, 0);
+            plat_mutex_unlock(&choice_lock);
+        }
+        memset(&on, 0, sizeof on), on.doll = doll;
+    }
     if (!doll || (!on.pose && !inv_armor_rows())) return;
     uint64_t keep[19];
     memcpy(keep, c->x, sizeof keep);

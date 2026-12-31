@@ -157,10 +157,18 @@ const pages = {
 
   left: () => [head(say('left_head'), say('left_text'), [])],
 
-  done: () => [
-    head(say('done_head'), say('done_text'), [button('main', 'play', () => act('play'))]),
-    el('dl', '', row('folder', [view.dest, el('br'), el('span', 'dim', say('own_use'))], button('link', 'open', () => act('open'), 'folder')),
-      ...view.warnings.map(w => row('part_' + w.name, (text['bad_' + w.reason] || text.bad_unexpected)[0], button('link', 'again', () => act('install'), 'part_' + w.name), 'warn')))],
+  done: () => {
+    const omitted = view.warnings.some(w => w.reason === 'mod_code');
+    const [title, body] = omitted ? text.bad_mod_code : [say('done_head'), say('done_text')];
+    const play = button(omitted ? '' : 'main', 'play', () => {
+      if (!omitted || window.confirm([title, body, say('play') + '?'].join('\n\n'))) act('play');
+    });
+    return [
+      head(title, body, omitted ? [logButton(), play] : [play]),
+      el('dl', '', row('folder', [view.dest, el('br'), el('span', 'dim', say('own_use'))], button('link', 'open', () => act('open'), 'folder')),
+        ...view.warnings.map(w => row('part_' + w.name, (text['bad_' + w.reason] || text.bad_unexpected)[0], button('link', 'again', () => act('install'), 'part_' + w.name), 'warn'))),
+      omitted ? el('p', 'dim', view.dest + '/logs/setup.log') : null, logBox()];
+  },
 };
 
 function saveStall() {

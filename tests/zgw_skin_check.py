@@ -546,7 +546,10 @@ class FaceModels(unittest.TestCase):
         self.assertEqual(mc[:8], b'MCPK\x01\x01\x00\x00')
         flags = struct.unpack_from('<I', mc, 8)[0]
         self.assertEqual((flags >> 5) << (flags & 15), 0x13000)   # rounded up to 4 KiB
-        self.assertEqual(self.z.mc_decompress(mc), raw)
+        # Arbitrary bytes can round-trip through the container, but are not a model.
+        self.assertEqual(self.z._decode_model_frame(mc), (raw, b''))
+        with self.assertRaisesRegex(ValueError, 'invalid BFRES'):
+            self.z.mc_decompress(mc)
 
     def test_normals_turn_toward_the_mesh_and_keep_their_frame(self):
         raw, p, n, _ = face_bfres()

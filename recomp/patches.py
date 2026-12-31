@@ -85,6 +85,7 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +128..151       the grass map's extent, step and textures (res_grass_range, set grass)
 #   +152..167       the full map's view bounds (res_init, set mapview)
 #   +168..187       the distance factors of grass blades and the far grass ring, not on 1.1.0 (res_grass_range, set grass)
+#   +0x200..0x20f   built-in Descend 1.4.3 private state (recomp/descend/143.pchtxt); do not allocate other uses here.
 #   +0x280..0x2df   host calls of the cheats for Link and enemies (runtime/player_cheats.c, sets player_life, player_stamina,
 #                   player_drop and damage_dealt), and their two floats at +0x2f0..0x2f7
 #   +0x400..0x66f   host calls of the larger Dream Home (runtime/dream_home.c, set dream_home)
@@ -137,7 +138,7 @@ def page_load(text):
     if not m:
         return None
     wide, reg, at = m[1] == 'x', int(m[2]), int(m[3], 16)
-    if reg > 30 or at >= PAGE or at % (8 if wide else 4):
+    if reg > 30 or at >= PAGE or at % (8 if wide else 4) or 0x200 <= at < 0x210:
         return None
     return [('page', reg), (0xF9400000 | at >> 3 << 10 if wide else 0xB9400000 | at >> 2 << 10) | reg << 5 | reg]
 
