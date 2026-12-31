@@ -146,33 +146,59 @@ int main(void) {
 
     // Moving a gamepad button: a swap, and the other layouts follow.
     input_map_reset();
-    CHECK(input_map_set_pad(&input_map, B_X, PAD_LAYOUT_XBOX, PAD_SOUTH) == B_A);
+    CHECK(input_map_set_pad(&input_map, B_X, 0, PAD_LAYOUT_XBOX, PAD_SOUTH) == B_A);
     CHECK(pad(PAD_SOUTH, 1) == BIT(B_X) && pad(PAD_WEST, 1) == BIT(B_A) && pad(PAD_EAST, 0) == BIT(B_X) && pad(PAD_NORTH, 0) == BIT(B_A));
     CHECK(line_is(B_X, "key:default, pad:face_a") && line_is(B_A, "key:default, pad:face_x") && line_is(B_B, ""));
     survives_restart();
-    CHECK(input_map_set_pad(&input_map, B_X, PAD_LAYOUT_XBOX, PAD_WEST) == B_A && line_is(B_X, "") && line_is(B_A, ""));
+    CHECK(input_map_set_pad(&input_map, B_X, 0, PAD_LAYOUT_XBOX, PAD_WEST) == B_A && line_is(B_X, "") && line_is(B_A, ""));
     // Shared buttons: everyone gives the button up for the old one; nobody gets one twice.
     input_map_bind("L", "key:default,pad:south,pad:l");
     input_map_bind("R", "key:default,pad:r,pad:south,pad:west");
-    CHECK(input_map_set_pad(&input_map, B_Y, PAD_LAYOUT_NINTENDO, PAD_SOUTH) == B_R);
+    CHECK(input_map_set_pad(&input_map, B_Y, 0, PAD_LAYOUT_NINTENDO, PAD_SOUTH) == B_R);
     CHECK(pad(PAD_SOUTH, 0) == BIT(B_Y) && pad(PAD_WEST, 0) == (BIT(B_B) | BIT(B_L) | BIT(B_R)) && line_is(B_R, "key:default, pad:r, pad:west"));
     CHECK(line_is(B_L, "key:default, pad:l, pad:face_y"));
     survives_restart();
     // An action without a button has nothing to give back.
     input_map_reset();
-    CHECK(input_map_set_pad(&input_map, B_Y, 0, PAD_NONE) == -1 && !pad(PAD_WEST, 0) && line_is(B_Y, "key:default"));
-    CHECK(input_map_set_pad(&input_map, B_Y, 0, PAD_SOUTH) == B_B && !pad(PAD_WEST, 0) && pad(PAD_SOUTH, 0) == BIT(B_Y));
+    CHECK(input_map_set_pad(&input_map, B_Y, 0, 0, PAD_NONE) == -1 && !pad(PAD_WEST, 0) && line_is(B_Y, "key:default"));
+    CHECK(input_map_set_pad(&input_map, B_Y, 0, 0, PAD_SOUTH) == B_B && !pad(PAD_WEST, 0) && pad(PAD_SOUTH, 0) == BIT(B_Y));
     // A plain button stays where it is in every layout, and choosing it again changes nothing.
     input_map_reset();
-    CHECK(input_map_set_pad(&input_map, B_Y, 1, PAD_RPADDLE1) == -1 && pad(PAD_RPADDLE1, 0) == BIT(B_Y) && !pad(PAD_NORTH, 1));
-    CHECK(input_map_set_pad(&input_map, B_Y, 1, PAD_RPADDLE1) == -1 && line_is(B_Y, "key:default, pad:rpaddle1"));
+    CHECK(input_map_set_pad(&input_map, B_Y, 0, 1, PAD_RPADDLE1) == -1 && pad(PAD_RPADDLE1, 0) == BIT(B_Y) && !pad(PAD_NORTH, 1));
+    CHECK(input_map_set_pad(&input_map, B_Y, 0, 1, PAD_RPADDLE1) == -1 && line_is(B_Y, "key:default, pad:rpaddle1"));
     input_map_bind("Y", "pad:west");
     CHECK(line_is(B_Y, "pad:west") && pad(PAD_WEST, 1) == (BIT(B_X) | BIT(B_Y)));
+
+    // A second button for an action: both press it, nobody else loses one, and the first is as before.
+    input_map_reset();
+    CHECK(input_map_set_pad(&input_map, B_X, 1, PAD_LAYOUT_XBOX, PAD_RPADDLE1) == -1);
+    for (int l = 0; l < PAD_LAYOUT_COUNT; l++) CHECK(pad(PAD_RPADDLE1, l) == BIT(B_X));
+    CHECK(pad(PAD_WEST, 1) == BIT(B_X) && pad(PAD_NORTH, 0) == BIT(B_X) && line_is(B_X, "key:default, pad:face_x, pad:rpaddle1"));
+    for (int a = 0; a < ACTION_COUNT; a++) CHECK(a == B_X || line_is(a, ""));
+    survives_restart();
+    // A taken button put over the second one trades places with it, and the first stays.
+    CHECK(input_map_set_pad(&input_map, B_X, 1, PAD_LAYOUT_XBOX, PAD_L) == B_L);
+    CHECK(pad(PAD_L, 1) == BIT(B_X) && pad(PAD_WEST, 1) == BIT(B_X) && pad(PAD_RPADDLE1, 1) == BIT(B_L));
+    survives_restart();
+    // Into an empty place it moves, as there is nothing to give back.
+    input_map_reset();
+    CHECK(input_map_set_pad(&input_map, B_X, 1, PAD_LAYOUT_XBOX, PAD_L) == B_L);
+    CHECK(pad(PAD_L, 1) == BIT(B_X) && pad(PAD_WEST, 1) == BIT(B_X) && line_is(B_L, "key:default"));
+    survives_restart();
+    // The action's own button in its other place: there once. Emptying a place leaves the other button.
+    input_map_reset();
+    input_map_bind("X", "key:default, pad:north, pad:rpaddle1");
+    CHECK(input_map_set_pad(&input_map, B_X, 1, PAD_LAYOUT_NINTENDO, PAD_NORTH) == -1 && line_is(B_X, ""));
+    input_map_set_pad(&input_map, B_X, 1, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);
+    CHECK(input_map_set_pad(&input_map, B_X, 2, PAD_LAYOUT_NINTENDO, PAD_NONE) == -1 && line_is(B_X, "key:default, pad:face_x, pad:rpaddle1"));
+    CHECK(input_map_set_pad(&input_map, B_X, 0, PAD_LAYOUT_NINTENDO, PAD_NONE) == -1 && line_is(B_X, "key:default, pad:rpaddle1"));
+    CHECK(!pad(PAD_NORTH, 0) && pad(PAD_RPADDLE1, 0) == BIT(B_X));
+    CHECK(input_map_set_pad(&input_map, B_X, 0, PAD_LAYOUT_NINTENDO, PAD_NORTH) == -1 && line_is(B_X, ""));
 
     // Everything at its default in the layout shown: the entries that differ only in another layout go too.
     input_map_reset();
     input_map_bind("A", "key:default, pad:east");
-    CHECK(!pad(PAD_SOUTH, 1) && input_map_set_pad(&input_map, B_B, 0, PAD_SOUTH) == -1);
+    CHECK(!pad(PAD_SOUTH, 1) && input_map_set_pad(&input_map, B_B, 0, 0, PAD_SOUTH) == -1);
     CHECK(pad(PAD_SOUTH, 1) == BIT(B_A) && line_is(B_A, ""));
     input_map_bind("Y", "pad:west");
 
@@ -296,7 +322,7 @@ int main(void) {
                     for (int i = 0, n = input_map_keys_of(&input_map, o, l, INPUT_BINDING_MAX); i < n; i++) sharers += o != a && l[i] == k;
                 who = input_map_set_key(&input_map, a, (int)rnd(3), k);
                 if (sharers > 1) who = 99;   // which of several the old map named went by when each was last changed
-            } else who = input_map_set_pad(&input_map, (int)rnd(B_SL_LEFT), y, rnd(6) ? 1 + (int)rnd(PAD_COUNT - 1) : PAD_NONE);
+            } else who = input_map_set_pad(&input_map, (int)rnd(B_SL_LEFT), 0, y, rnd(6) ? 1 + (int)rnd(PAD_COUNT - 1) : PAD_NONE);
             printf("lost %d\n", who);
             show(&input_map), press();
         }
@@ -362,6 +388,10 @@ FAULTS = [   # what is broken, the text, its replacement
     ('text is read past the limit', 'INPUT_BINDING_TEXT_MAX - 1); at', 'INPUT_BINDING_TEXT_MAX + 9); at'),
     ('the key stays with its old action', 'list_drop(m->of[a].keys, &m->of[a].nkeys, key);', ''),
     ('the slot is ignored', 'i == slot ? key : old.keys[i]', 'old.keys[i]'),
+    ('a new button replaces all of the action', 'b->npads = 0;\n        for (int i = 0; i < old.npads; i++)', 'b->npads = 0;\n        for (int i = 0; i < 0; i++)'),
+    ('the place of a button is ignored', 'i == slot || entry_pad(old', 'i == 0 || entry_pad(old'),
+    ('the first button is given away', 'given = had ? old.pads[slot]', 'given = had ? old.pads[0]'),
+    ('emptying one place empties both', 'if (had) list_drop(b->pads, &b->npads, given);', 'b->npads = 0;'),
     ('the swap gives nothing back', 'if (had && !has_given', 'if (0 && !has_given'),
     ('an edited face button is stored as itself', 'return (uint8_t)(PAD_LETTER | letter);', 'return (uint8_t)pad;'),
     ('the defaults do not return', 'a < BUTTONS && all_default', 'a < 0 && all_default'),

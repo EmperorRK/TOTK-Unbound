@@ -121,6 +121,8 @@ The latest setup includes the features below. Each dated entry records what chan
   defense and flame guard. A piece whose data stands under another name is now read from there (#549).
 - In online co-op, changing your outfit or its dye no longer changes what the other players wear on your screen, and
   ZGW's colors no longer mix between you (#553).
+- Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
+  controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 
 ## 2.0.1 — 2026-12-29
 
