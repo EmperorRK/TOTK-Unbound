@@ -1675,9 +1675,15 @@
 # gerudo_desert, gerudo_highlands, gerudo_snow, eldin, death_mountain, akkala, lanayru, hateno, faron, south_necluda,
 # dark_woods (the sky turns black, day and night), lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky,
 # depths. Cloud pattern: 0 the game's own, 1-20 another one.
+# weather_rain_freq and weather_thunder_freq (runtime/weather_freq.c): how often it rains and how often thunderstorms come:
+# normal, less (a third), more (three times), never or always. The forecast still changes as usual, and regions without
+# rain or storms stay that way. weather_rain_intensity: normal, light or heavy rain.
 # world_time = game
 # world_time_min = 0
 # world_weather = game
+# weather_rain_freq = normal
+# weather_thunder_freq = normal
+# weather_rain_intensity = normal
 # world_climate = game
 # world_clouds = 0
 # world_blood_sky = 0

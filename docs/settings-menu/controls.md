@@ -121,22 +121,22 @@
 | Next armor set | [`armor_next_key`](../../totk.ini.example#L1337) | key | f4 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit (controller) | [`armor_back_pad`](../../totk.ini.example#L1340) | choice | none | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
 | Previous outfit | [`armor_back_key`](../../totk.ini.example#L1338) | key | f2 | Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change (pressed again, it swaps back). |
-| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1774) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
-| First-person camera key | [`first_person_key`](../../totk.ini.example#L1773) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
-| Ragdoll button | [`ragdoll_pad`](../../totk.ini.example#L1781) | choice | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
-| Ragdoll key | [`ragdoll_key`](../../totk.ini.example#L1780) | key | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
+| First-person camera button | [`first_person_pad`](../../totk.ini.example#L1780) | choice | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| First-person camera key | [`first_person_key`](../../totk.ini.example#L1779) | key | none | Turn the first-person camera on or off with a key or a gamepad combo, in play (the setting above flips and is saved, with a short note at the top of the picture). |
+| Ragdoll button | [`ragdoll_pad`](../../totk.ini.example#L1787) | choice | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
+| Ragdoll key | [`ragdoll_key`](../../totk.ini.example#L1786) | key | none | Ragdoll button (game 1.2.1 and 1.4.3): makes Link go limp and tumble the way he was moving, with a key or a gamepad combo. |
 | Type a message | [`coop_chat_key`](../settings.md#online-co-op) | key | enter | See the linked settings reference. |
 | Local chat on/off | [`coop_local_key`](../settings.md#online-co-op) | key | k | See the linked settings reference. |
 | Private chat on/off | [`coop_private_key`](../settings.md#online-co-op) | key | p | See the linked settings reference. |
 | Team chat on/off | [`coop_team_key`](../settings.md#online-co-op) | key | o | See the linked settings reference. |
-| Hood up / down button | [`hood_pad`](../../totk.ini.example#L1824) | choice | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
-| Hood up / down key | [`hood_key`](../../totk.ini.example#L1823) | key | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
+| Hood up / down button | [`hood_pad`](../../totk.ini.example#L1830) | choice | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
+| Hood up / down key | [`hood_key`](../../totk.ini.example#L1829) | key | none | Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as Cece in Hateno Village does. |
 | Pause the world button | [`pause_pad`](../../totk.ini.example#L1307) | choice | none | True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and the next press lets them go on. |
 | Pause the world key | [`pause_key`](../../totk.ini.example#L1308) | key | none | True pause: a press of this combo or key stops Link, enemies, physics, weather, effects and sound where they are, and the next press lets them go on. |
 | Favorite animation button | [`anim_pad`](../settings.md#native-cheats) | choice | none | A key or a gamepad combo that plays the favorite, or stops the animation that plays. |
 | Favorite animation key | [`anim_key`](../settings.md#native-cheats) | key | none | A key or a gamepad combo that plays the favorite, or stops the animation that plays. |
-| Next ZGW pose button | [`zgw_pose_pad`](../../totk.ini.example#L1805) | choice | none | ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. |
-| Next ZGW pose key | [`zgw_pose_key`](../../totk.ini.example#L1804) | key | none | ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. |
+| Next ZGW pose button | [`zgw_pose_pad`](../../totk.ini.example#L1811) | choice | none | ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. |
+| Next ZGW pose key | [`zgw_pose_key`](../../totk.ini.example#L1810) | key | none | ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. |
 | Spawn again | [`spawn_again_pad`](../settings.md#native-cheats) | choice | none | See the linked settings reference. |
 | Spawn again | [`spawn_again_key`](../settings.md#native-cheats) | key | insert | See the linked settings reference. |
 | Bypass grade button | [`color_bypass_pad`](../../totk.ini.example#L431) | choice | none | Gamepad button or + combo that toggles color_bypass live (buttons by position plus guide, as freecam_pad), or none. |

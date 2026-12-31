@@ -128,6 +128,9 @@ The latest setup includes the features below. Each dated entry records what chan
   whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Rain and thunderstorm frequency:** choose how often each comes (less, more, never, always) and whether rain is light
+  or heavy. The weather still changes as usual, and dry regions stay dry. All three start on Normal. *F1 › Cheats › World*
+  (`weather_rain_freq`, `weather_thunder_freq`, `weather_rain_intensity`)
 - New saves reach `profile/save` again when another program, such as an open Explorer window, keeps a save folder busy.
   They stayed in `profile/save-tx` until a later save or start, so the Companion showed old progress.
 - **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
