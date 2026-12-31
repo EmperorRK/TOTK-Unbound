@@ -92,9 +92,12 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Zelda's own right arm for ZGW:** with `zgw_arm = on` in `totk.ini`, Setup gives ZGW's Zelda a right arm like her left
   one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings`, `tattoos` or `rings+tattoos` keep the Zonai rings or ZGW's markings.
   It works with cel shading on and off. Off by default.
+- One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
+  to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
   gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
-  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get. In online co-op everyone
+  in the room sees the same show (`coop_fireworks = 0` keeps yours to yourself and hides theirs).
 - **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
   materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
   (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
