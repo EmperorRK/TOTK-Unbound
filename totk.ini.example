@@ -1879,6 +1879,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Master Sword recharge: the seconds the Master Sword needs to get its energy back after it runs out (5 to 600; the menu
+# slider moves in steps of 5, and takes any whole number typed). 600 is the game's ten minutes. A shorter time also
+# applies to a recharge that is already running; a longer one starts with the next. Changes while the game runs take
+# effect at once. Game versions 1.2.1 and 1.4.3.
+# sword_recharge = 600
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
 # material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)

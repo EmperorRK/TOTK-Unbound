@@ -87,6 +87,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/nvn_*.c`, `nvn_*.h` (graphics front end) | `totk.exe --probe-nvn`, `--probe-nvn-tex`; `python tests\nvn_maps_check.py --clang <clang>` |
 | `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
+| `runtime/sword_recharge.c` (Master Sword recharge) | `python tests\sword_recharge_check.py --cc <clang>` |
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
 | `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
