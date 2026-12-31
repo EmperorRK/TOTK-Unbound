@@ -6,8 +6,8 @@
 //   the rest of the process and the system.
 // - Half of the PC's RAM: Windows lets the graphics driver share about that much of it.
 //
-// Only the player's own extra (tex_heap_extra_mb) is cut. What an enabled pack or a mod patch asks for in its own files
-// stays whole: without that room the panic Blood Moon loops for certain, while a system short of memory often still
+// The player's extra and optional room for scenery or friends can be cut. What an enabled pack or a mod patch
+// asks for stays whole. Without that room the panic Blood Moon loops, while a system short of memory often still
 // copes by paging. The menu and the log then only warn.
 #include <stdio.h>
 #include <stdlib.h>

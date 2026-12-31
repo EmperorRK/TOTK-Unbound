@@ -375,8 +375,8 @@ class Ground(_ModPatch):
 class Coop(_Build):
     """The mod with the other players for online co-op, made from the player's own game files and ZGW's, and the server program.
 
-    Only for the game version online co-op is written for, and only in a Setup that has the server program: the Linux one
-    has neither it nor tools/coop."""
+    Only for the game version online co-op is written for, and only in a Setup that has tools/coop, as every release does
+    (tools/release_common.py, Package.check_coop)."""
     name, needs, after, optional, heavy = 'coop', ('data',), ('kit', 'mods', 'settings'), True, True
     TOOL, VERSION = 'tools/coop/build_mod.py', '1.4.3'
     MOD, MARK = 'CoopPeer', '.coop-peer.stamp'      # MARK: in the mod Setup made; a folder without it is the player's own

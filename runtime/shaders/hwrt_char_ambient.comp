@@ -1,4 +1,5 @@
 #version 450
+#include "character.glsl"
 // The ambient light of characters from the world light probes (rt_ambient; vk_hwrt.c char_ambient).
 //
 // The game lights the scenery's ambient light in its half-size lighting pass (hwrt_skylight.frag), but not a
@@ -47,9 +48,9 @@ void main() {
     vec3 game = mix(pc.top.rgb, pc.bot.rgb, uv.y);
     vec2 m = pc.q.w > 0.5 ? clamp(textureLod(u_interior, uv, 0.0).gb, 0.0, 1.0) : vec2(0.0);
     game *= mix(vec3(1.0), pc.tint.rgb, m.y * pc.tint.w);
-    int cls = int(texelFetch(u_class, px, 0).g * 255.0 + 0.5);
+    ivec3 cls = ivec3(texelFetch(u_class, px, 0).rgb * 255.0 + 0.5);
     float d = texelFetch(u_depth, px, 0).x;
-    if ((cls != 125 && cls != 253) || d <= 0.0 || d >= 0.999) {
+    if (!is_character(cls) || d <= 0.0 || d >= 0.999) {
         imageStore(u_out, px, vec4(game, 1.0));
         return;
     }

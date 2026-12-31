@@ -75,7 +75,7 @@ static uint64_t pool_bytes(uint64_t kib) { return (kib + 2 * MIB - 1) / (2 * MIB
 
 // ---- what each part wants
 static struct {
-    uint64_t targets, grass, slider;
+    uint64_t targets, grass, slider, mod_textures;
     int grass_percent;
     uint64_t textures_most;   // UINT64_MAX: what is asked fits
     int textures_settled;
@@ -163,12 +163,21 @@ unsigned heap_growth_settle(ResSize out, ResSize scene, unsigned shadow) {
     G.slider = slider_kib();
     shadow = fit_shadow(out, scene, shadow, most.boot);
     G.targets = targets_growth(out, scene, shadow);
-    uint64_t used = G.targets + res_actor_heap_extra_kib() + mod_heaps_extra_kib();
+    uint64_t mods = mod_heaps_extra_kib();
+    uint64_t used = G.targets + res_actor_heap_extra_kib() + mods;
     int percent = cfg_int("TOTK_GRASS_RANGE");
     percent = percent < 50 ? 50 : percent > 400 ? 400 : percent;
     G.grass_percent = fit_grass(percent, left_of(most.boot, used), most.boot);
     G.grass = grass_growth(G.grass_percent);
-    G.textures_most = fit_textures(G.slider, left_of(most.textures, used + G.grass), most.textures);
+    uint64_t room = left_of(most.textures, used + G.grass);
+    G.textures_most = fit_textures(G.slider, room, most.textures);
+
+    // Extended loads more scenery at once. With content mods on 1.4.3 the texture pool was already at 537 of
+    // 559 MiB before a panic Blood Moon loop. Allow one slider step if both the heap and its parent fit.
+    const uint64_t extra = 128 * MIB;
+    const char *distance = cfg_value("TOTK_DRAW_DISTANCE");
+    if (RT_V143 && mods && distance && !strcmp(distance, "extended") && !cfg_get("TOTK_APP_POOL") && room >= 2 * extra)
+        G.mod_textures = extra;
     return shadow;
 }
 
@@ -208,9 +217,17 @@ static void settle_textures(void) {
     if (G.textures_settled) return;
     res_heap_extra_kib();   // the sizes, and with them the budget
     G.textures_settled = 1;
-    uint64_t pack = heap_table_mods_kib(), patches = mods_patch_tex_kib();
+    int stock;
+    uint64_t pack = heap_table_mods_kib(&stock), patches = mods_patch_tex_kib();
     uint64_t kib = (G.slider > pack ? G.slider : pack) + patches;
     kib += coop_tex_heap_kib(kib, HEAP_TEXTURE_KIB);
+    // Only fill the gap when a mod supplies a HeapDef without budgeting for textures. Keep this optional
+    // for the low-memory guard and leave explicit sizes, patches and co-op reservations alone.
+    if (!kib && stock && G.mod_textures) {
+        kib = G.mod_textures;
+        rt_log("resolution: extended draw distance with a mod's stock TextureHeap requests %llu MiB extra",
+               (unsigned long long)(kib / MIB));
+    }
     G.textures_asked = kib;
     G.textures_why = RES_TEX_FULL;
     if (kib > G.textures_most) {
@@ -304,14 +321,15 @@ static int can_grow(Size s, uint64_t kib) { return s.at && s.was > 0 && kib <= (
 
 static int grow_textures(const HeapTable *t) {
     Size heap = size_of(t, "TextureHeap"), parent = size_of(t, NAME_WORLD);
-    if (!heap.at || !parent.at) {
-        rt_log("resolution: the HeapDef table has no TextureHeap sizes; TOTK_TEX_HEAP_EXTRA_MB left out");
+    uint64_t parent_growth = G.textures + (heap_texture_far() ? FAR_ROOM_KIB : 0);
+    if (!can_grow(heap, G.textures) || !can_grow(parent, parent_growth)) {
+        rt_log("resolution: the HeapDef table has no usable TextureHeap or parent size, skipping texture growth");
         return 0;
     }
     *heap.at += (int32_t)G.textures;
     // The set texplace makes the heap inside larger than the table says; without room for that in the parent its other
     // children (CreateModelScene) would come up short.
-    *parent.at += (int32_t)(G.textures + (heap_texture_far() ? FAR_ROOM_KIB : 0));
+    *parent.at += (int32_t)parent_growth;
     return 1;
 }
 
@@ -398,8 +416,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
             rt_log("resolution: HeapDef DynamicTextureAllocatorMem %d -> %d KiB, Graphics %d -> %d KiB", targets.was,
                    *targets.at, graphics.was, *graphics.at);
         if (textures)
-            rt_log("resolution: HeapDef TextureHeap %d -> %d KiB and its parent %d -> %d KiB (TOTK_TEX_HEAP_EXTRA_MB or a "
-                   "mod's HeapDef)", heap.was, *heap.at, parent.was, *parent.at);
+            rt_log("resolution: HeapDef TextureHeap %d -> %d KiB and its parent %d -> %d KiB", heap.was, *heap.at, parent.was, *parent.at);
     }
     heap_table_close(&t);
     return *out != NULL;

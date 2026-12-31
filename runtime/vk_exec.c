@@ -298,8 +298,9 @@ int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t 
     ex->part_t0 = kern_now_ns();
     ex->fr.submits++;
     if (n > 0 && !chunks_record(ex, handles, n, since)) {
+        vk_usnap_begin_async(handles, n, fence);
         vk_mem_mirror_begin();
-        vk_usnap_begin(handles, n, fence);
+        vk_usnap_begin_wait();
         OpCursor c = ops_of(handles, n);
         exec_ops(ex, &c, UINT32_MAX);
     }

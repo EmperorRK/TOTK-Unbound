@@ -172,6 +172,7 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
+    {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
@@ -1097,6 +1098,7 @@ const CfgName cfg_names[] = {
     {"UBO_SNAPSHOT", NULL},
     {"UB_OVERLAY", NULL},
     {"UB_OVERLAY_OUT", NULL},
+    {"USNAP_WORKER", NULL},
     {"VK_NO_FLOAT64", NULL},
     {"VK_NO_HOST_IMPORT", NULL},
     {"VK_RECORDER", NULL},

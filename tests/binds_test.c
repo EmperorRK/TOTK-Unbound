@@ -36,7 +36,8 @@ static uint32_t base_instance;
 static uint64_t alias, loose, makes;
 static int restless;            // making a descriptor moves the stamps this often, in 1000
 static int moves;               // in this draw
-static uint64_t renamed;        // in a chunk a texture handle may name something else at any draw
+static uint64_t renamed;        // in a chunk some texture handles may name something else at any draw
+static int may_move(uint64_t handle) { return ex->chunked && handle % 5 == 1; }
 static int wrote[64];           // the step a written storage buffer was last made in, by binding
 typedef struct { uint64_t d[3]; int step; } Once;
 static Once once[6][8][256];    // what a slot's last short-lived descriptor was
@@ -72,7 +73,7 @@ static VkDescSlot right(const VkbItem *it) {
         h = mix(mix(h, it->res->type), it->res->format + it->res->separate * 256u);
         if (it->kind == VKB_TEXTURE && it->stage == NVN_STAGE_FS && !fixed && bound(it) % 3 == 0) h = mix(h, alias);
     }
-    if (it->kind == VKB_TEXTURE && !fixed) h = mix(h, renamed);
+    if ((it->kind == VKB_TEXTURE || it->kind == VKB_IMAGE) && !fixed && may_move(bound(it))) h = mix(h, renamed);
     if (it->kind == VKB_TEXELS) return (VkDescSlot){.w = {h, mix(h, 1), mix(h, 2)}};
     VkDescSlot d = {.w = {7, 8, 9}};     // the change is in one word only
     d.w[it->slot < 0 ? 0 : it->slot % 3] = h;
@@ -85,7 +86,7 @@ static int make(VkExec *e, const VkbItem *it, VkDescSlot *out) {
     if (it->kind == VKB_STORAGE && it->res->flags & 1) wrote[it->res->slot] = step;
     if (it->when == VKB_FIRST && rnd(2)) world.buf[rnd(4)]++;
     *out = right(it);
-    int good = 1;
+    int good = (it->kind != VKB_TEXTURE && it->kind != VKB_IMAGE) || !may_move(bound(it));
     if (short_lived(it)) {
         out->w[1] = makes, good = 0;
         Once *o = &once[it->stage][it->kind][(uint8_t)it->slot];
@@ -303,7 +304,7 @@ static void bind_something(void) {
 static void run(const char *setting, int steps) {
     fast = setting;
     VkBinds *b = vkb_new(&ops);
-    uint64_t idle = 0;
+    uint64_t idle = 0, in_chunks = 0, made_in_chunks = 0;
     int last = 0, forgot = 1;
     memset(&cb, 0, sizeof cb), cb_no++;
     for (int end = step + steps; step < end; step++) {
@@ -315,7 +316,7 @@ static void run(const char *setting, int steps) {
                 for (int i = 0; i < 40; i++) bind_something();
                 memset(&ex->dirt, 0, sizeof ex->dirt);
             }
-            ex->chunked = rnd(8) == 0, renamed = 0;
+            ex->chunked = rnd(3) == 0, renamed = 0;
         }
         if (rnd(40000) == 0) { vkb_forget_pipelines(b), forgot = 1; }
         vk_mem_counting = step % 30000 > 29000;
@@ -343,6 +344,7 @@ static void run(const char *setting, int steps) {
             continue;
         }
         vkb_draw(b, ex, p, base_instance, alias);
+        if (ex->chunked) in_chunks += count_of(p, 0) + (p->n_sets == 2 ? count_of(p, 1) : 0), made_in_chunks += makes - m0;
         if (vk_mem_counting) {          // every use is counted
             uint64_t uses = 0;
             for (uint32_t i = 0; i < p->n_bindings; i++) uses += p->bindings[i].kind == GFX_RES_SSBO || (p->bindings[i].kind == GFX_RES_UBO && p->bindings[i].res->slot < 2);
@@ -377,6 +379,8 @@ static void run(const char *setting, int steps) {
     CHECK(!c.wrong);
     if (!strcmp(setting, "1")) CHECK(idle > (uint64_t)steps / 60);
     if (!strcmp(setting, "check")) CHECK(c.checked > 1000);
+    // A chunk keeps them as well; most of what the random steps change is not theirs to keep
+    if (!strcmp(setting, "1")) CHECK(in_chunks && made_in_chunks < in_chunks * 3 / 4);
     vkb_forget_pipelines(b);
 }
 

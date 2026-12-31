@@ -119,7 +119,6 @@ RADV or NVIDIA) and the same disk space as on Windows.
 
 - **In-game updates.** *F1 › System › General* says updates are not supported. To update, download the new AppImage
   and run it on your existing install folder. Saves, settings and mods are kept.
-- **[Online co-op](docs/online.md).** It is Windows only for now.
 - **FSR 4.** AMD ships its FSR 4 library for Windows only, so the upscaler turns itself off. FSR 3 is unaffected.
 - **DLSS download.** The setup does not fetch NVIDIA DLSS on Linux. DLSS works only if you place
   `libnvidia-ngx-dlss.so.<version>` beside `totk` yourself.

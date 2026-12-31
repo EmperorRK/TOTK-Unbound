@@ -18,6 +18,9 @@
 static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GAMEPAD_ONLY] = "Gamepad only",
     [UI_MENU_GAMEPAD_ONLY_DESC] = "Ignore keyboard and mouse input in the game while a controller is connected. F1 and F10 still work.",
+    [UI_MENU_TAP_SPRINT] = "Tap to sprint",
+    [UI_MENU_TAP_SPRINT_DESC] = "Tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again. "
+                                "Holding the button still works.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).

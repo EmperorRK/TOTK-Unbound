@@ -100,13 +100,25 @@ def probe_server(host, port, timeout=1.0):
     return out
 
 
+def _way_out(target):
+    """The address this PC would send from to reach target, or None. Asks the system's routes; nothing is sent."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((target, 9))
+            return ipaddress.ip_address(s.getsockname()[0])
+    except (OSError, ValueError):
+        return None
+
+
 def my_address():
     """The address friends use for this PC: Tailscale's (100.64.0.0/10) when it has one, else the home network's."""
     try:
         found = [ipaddress.ip_address(a[4][0]) for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
     except (OSError, ValueError):
         found = []
-    found = [a for a in found if not a.is_loopback and not a.is_link_local]
+    # Many Linux systems know their own name only as 127.0.1.1. The first is Tailscale's own service, the second any address outside
+    found += [a for a in map(_way_out, ('100.100.100.100', '192.0.2.1')) if a]
+    found = [a for a in found if not a.is_loopback and not a.is_link_local and not a.is_unspecified]
     tailscale = [a for a in found if a in ipaddress.ip_network('100.64.0.0/10')]
     return str((tailscale or found or [ipaddress.ip_address('127.0.0.1')])[0])
 

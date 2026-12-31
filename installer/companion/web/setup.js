@@ -2,7 +2,7 @@
 'use strict';
 const token = new URLSearchParams(location.search).get('t') || '';
 const page = document.getElementById('page');
-let events = null, text = {}, view = null, typing = null, log = null, note = '', opening = false, stopping = false, drawn = '';
+let events = null, text = {}, view = null, typing = null, log = null, note = '', opening = false, stopping = false, noGame = false, drawn = '';
 
 async function call(path, body) {
   const options = { headers: { 'X-Companion-Token': token } };
@@ -51,8 +51,9 @@ function head(title, words, buttons, dim = true) {
 async function pick(what) {
   if (opening) return;
   opening = true; note = ''; draw();
-  const answer = await call('/pick', { what, title: say({ dest: 'dest', folder: 'choose_folder', firmware: 'choose_firmware' }[what] || 'choose_files') });
+  const answer = await call('/pick', { what, title: say({ dest: 'dest', game: 'game_there', folder: 'choose_folder', firmware: 'choose_firmware' }[what] || 'choose_files') });
   opening = false;
+  noGame = Boolean(answer.no_game);
   if (answer.none) { typing = what; note = say('no_picker'); }
   draw();
 }
@@ -68,7 +69,7 @@ function pathForm() {
     event.preventDefault();
     const answer = await call('/path', { what: typing, path: field.value });
     if (answer.missing) { label.textContent = say('path_missing'); label.className = 'warn'; field.focus(); return; }
-    typing = null; note = ''; draw();
+    typing = null; note = ''; noGame = Boolean(answer.no_game); draw();
   };
   return form;
 }
@@ -109,23 +110,28 @@ const rebuildWords = {
 
 const pages = {
   start: () => [
-    head(say('start_head'), view.busy ? say('looking') : say('start_text'),
-      [button('main', 'choose_folder', () => pick('folder')), button('link', 'choose_files', () => pick('files'))]),
+    head(say('start_head'), view.busy ? say('looking') : say(view.needs.length < 3 ? 'start_part' : 'start_text', { version: view.home }),
+      [button('main', 'choose_folder', () => pick('folder')), button('link', 'choose_files', () => pick('files')),
+        view.updating ? button('link', 'back', () => act('files')) : null].filter(Boolean)),
     typing ? pathForm() : null,
-    el('dl', '', row('base', say('base_what')), row('update', say('update_what')), row('keys', say('keys_what')))],
+    el('dl', '', ...view.needs.map(k => row(k, say(k + '_what'))),
+      view.updating ? null : row('game_there', noGame ? text.bad_no_install[0] : view.home ? view.dest : say('game_there_text'),
+        button('link', 'choose_game', () => pick('game')), noGame ? 'warn' : ''))],
 
   files: () => [
-    head(say('files_head', { version: view.version }), view.busy ? say('looking') : say('files_text'),
-      [['missing', 'wrong'].includes(view.fonts) ? button('main', 'choose_firmware', () => pick('firmware')) : button('main', 'install', () => act('install'))]),
+    head(say('files_head', { version: view.version }), view.busy ? say('looking') : say(view.updating ? 'home_text' : 'files_text'),
+      [['missing', 'wrong'].includes(view.fonts) ? button('main', 'choose_firmware', () => pick('firmware'))
+        : view.fonts === 'keys' ? button('main', 'choose_keys', () => pick('files'))
+          : button('main', view.updating ? 'do_update' : 'install', () => act('install'))]),
     typing ? pathForm() : null,
     el('dl', '',
-      row('files', view.places.join('\n'), button('link', 'change', () => act('start'), 'files')),
+      row('files', view.updating ? say('files_home') : view.places.join('\n'), button('link', 'change', () => act('start'), 'files')),
       view.versions.length > 1 ? row('version', choice('version', view.versions.map(v => [v, v]), view.version)) : null,
       row('dest', view.dest, button('link', 'change', () => pick('dest'), 'dest')),
       row('language', choice('language', Object.entries(view.languages), view.language)),
       view.thread_choices && view.thread_choices.length > 1
         ? row('threads', choice('threads', view.thread_choices.map(o => [String(o.jobs), threadLabel(o)]), String(view.threads))) : null,
-      ['missing', 'wrong'].includes(view.fonts) ? row('fonts', say('fonts_' + view.fonts), null, 'warn')
+      ['missing', 'wrong', 'keys'].includes(view.fonts) ? row('fonts', say('fonts_' + view.fonts), null, 'warn')
         : view.fonts === 'firmware' ? row('fonts', view.firmware, button('link', 'change', () => pick('firmware'), 'fonts')) : null,
       row('extras', Object.entries(view.extras).map(extra)))],
 
@@ -143,6 +149,10 @@ const pages = {
       view.playable ? button('', 'play_before', () => act('play')) : null, logButton()].filter(Boolean), false),
       el('dl', '', file ? row('file', file, null, 'warn') : null, detail ? row('detail', detail) : null), logBox()];
     const fromFiles = !at_work;      // before the work the files are the trouble, later mostly the PC
+    if (at_work && reason === 'files_needed') return [head(title, say(view.needs.length < 3 ? 'start_part' : 'start_text', { version: view.version }),
+      [button('main', 'choose_folder', () => pick('folder')), button('', 'choose_files', () => pick('files')), logButton()], false),
+    typing ? pathForm() : null,
+    el('dl', '', ...view.needs.map(k => row(k, say(k + '_what')))), logBox()];
     const fromPlace = ['little_room', 'disk_full', 'folder_refused', 'folder_busy'].includes(reason);
     return [head(title, words, fromFiles
       ? [button('main', 'choose_other', () => pick('files')), button('', 'choose_folder', () => pick('folder')), button('', 'again', () => act('again'))]
@@ -152,7 +162,7 @@ const pages = {
     el('dl', '',
       file ? row('file', file, null, 'warn') : null,
       detail ? row('detail', detail) : null,
-      ...(fromFiles ? ['base', 'update', 'keys'].map(k => row(k, view.files[k] ? say('good') : say('missing'))) : [])), logBox()];
+      ...(fromFiles ? view.needs.map(k => row(k, view.files[k] ? say('good') : say('missing'))) : [])), logBox()];
   },
 
   left: () => [head(say('left_head'), say('left_text'), [])],
@@ -267,9 +277,24 @@ function listen() {
   };
 }
 
-(async () => {
+async function readTexts() {
   text = await call('/text?lang=' + encodeURIComponent(navigator.language));
   document.documentElement.lang = text.lang;
   document.title = say('title');
+  const select = document.getElementById('window-language');
+  select.setAttribute('aria-label', say('window_language'));
+  select.title = say('window_language');
+  // Each language by its own name, so a player who cannot read the window still finds theirs
+  select.replaceChildren(...Object.entries(text.readable).map(([code, name]) => new Option(name, code, false, code === text.lang)));
+  select.hidden = false;
+}
+
+(async () => {
+  await readTexts();
+  document.getElementById('window-language').onchange = async event => {
+    await call('/do', { what: 'read', language: event.target.value });
+    await readTexts();
+    draw();
+  };
   listen();
 })();
