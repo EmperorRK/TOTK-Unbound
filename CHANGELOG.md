@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
+  you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
+  active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
+
 ## 2.0.2 — 2026-12-31
 
 In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.
@@ -152,9 +156,6 @@ Highlights:
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
 - Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
-- **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
-  you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
-  active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
 - **People notice the Princess' New Clothes:** with ZGW, villagers, travellers and other people can react to this set as if
   Link wore nothing, in the world and in conversations. The set keeps its defense and its bonus. Off by default
   (*F1 › Mods*, under ZGW), on 1.2.1 and 1.4.3. Suggested by shadowstar765.
