@@ -113,16 +113,16 @@ static void look_at_mod(const char *name, const char *romfs, void *most) {
     snprintf(follows, sizeof follows, "mod %s: its texture heap growth is left out", name);
     int32_t kib = texture_kib_under(romfs, follows);
     if (!kib) return;
-    uint64_t grow = growth_of(kib), top = (uint64_t)HEAP_TEXTURE_SLIDER_MB << 10;
     rt_log("resolution: mod %s ships a HeapDef with TextureHeap %d KiB (the game's %d KiB)%s", name, kib, HEAP_TEXTURE_KIB,
-           grow ? ": the port grows the texture heap by the difference (res_tex_heap_pool_bytes)" : "");
-    if (grow > top) grow = top;
-    if (grow > *(uint64_t *)most) *(uint64_t *)most = grow;
+           growth_of(kib) ? ": the port grows the texture heap by the difference (res_tex_heap_pool_bytes)" : "");
+    if (kib > *(int32_t *)most) *(int32_t *)most = kib;
 }
 
 // mem_init asks before the mods are scanned, so this goes over the mods folder itself (mods_peek_romfs).
-uint64_t heap_table_mods_kib(void) {
-    uint64_t most = 0;
+uint64_t heap_table_mods_kib(int *stock) {
+    int32_t most = 0;
     mods_peek_romfs(look_at_mod, &most);
-    return most;
+    *stock = most == HEAP_TEXTURE_KIB;
+    uint64_t grow = growth_of(most), top = (uint64_t)HEAP_TEXTURE_SLIDER_MB << 10;
+    return grow > top ? top : grow;
 }

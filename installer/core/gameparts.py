@@ -1,4 +1,5 @@
 """The parts of a game folder that come straight out of the player's files: the game's code and its data."""
+import contextlib
 import hashlib
 import os
 import shutil
@@ -18,6 +19,8 @@ def stamp(path):
 
 
 class _FromGame(Part):
+    uses = ('base', 'update')       # the player's packages it reads
+
     def __init__(self, source):
         """source: find.find()'s answer with base, update, keys and version set."""
         self.source, self.expected = source, expected(source['version'])
@@ -30,19 +33,20 @@ class _FromGame(Part):
         if self.good(job):          # from an earlier Setup, or a record that was lost
             job.log('kept what is there')
             return
-        if not self.source.get('keys'):
-            raise Failed('files_needed')        # a rebuild has only what is in the folder
+        if not all(self.source.get(kind) for kind in (*self.uses, 'keys')):
+            raise Failed('files_needed', self.name)     # an update has only what is in the folder
         try:
             keys = Keys(self.source['keys'])
             here = job.folder / 'build-cache'       # a compressed file may need room to unpack: on the game's own disk
             here.mkdir(parents=True, exist_ok=True)
-            with Package(self.source['base'], keys, here) as base, Package(self.source['update'], keys, here) as update:
-                self.take(job, base, update)
+            with contextlib.ExitStack() as opened:
+                self.take(job, *(opened.enter_context(Package(self.source[kind], keys, here)) for kind in self.uses))
         except Trouble as error:
             raise Failed(error.reason, error.detail) from error
 
 
 class Code(_FromGame):
+    uses = ('update',)
     name, outputs = 'code-files', ('exefs/main', 'exefs/main.npdm', 'exefs/rtld', 'exefs/sdk', 'exefs/subsdk0')
 
     def wanted(self):
@@ -56,7 +60,7 @@ class Code(_FromGame):
         except OSError:
             return False
 
-    def take(self, job, base, update):
+    def take(self, job, update):
         files, want = dict(code_files(update.program())), self.wanted()
         for name, digest in want.items():
             if name not in files:
@@ -133,6 +137,14 @@ def data_there(folder, version):
         return (Path(folder) / 'romfs/romfs.bin').stat().st_size == expected(version)['romfs']['size']
     except OSError:
         return False
+
+
+def needed(folder, version):
+    """Which of the player's files Setup needs for what this game folder lacks, () when it has all. Looks at what is
+    there and how large the data is; what is damaged shows when the parts are made."""
+    if not data_there(folder, version):
+        return 'base', 'update', 'keys'
+    return () if all((Path(folder) / name).is_file() for name in Code.outputs) else ('update', 'keys')
 
 
 def index_of(image, want):
