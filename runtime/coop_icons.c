@@ -11,12 +11,13 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_hooked.h"
 #include "cpu.h"
 #include "host.h"
 
-#define GET_TEXT 0x70006e76d0ull      // (data, out: the text, struct, member)
-#define GET_STRUCT 0x700016fac0ull    // (data, out, struct, member)
+#define GET_TEXT MAIN_AT(0x6e76d0, 0x935be0)     // (data, out: the text, struct, member)
+#define GET_STRUCT MAIN_AT(0x16fac0, 0x80e6c4)   // (data, out, struct, member)
 #define NAME 0x25efa387u
 #define FUSED 0x42a18401u             // Combined
 enum { HANDS = 9, GEARS = 4, TOLD = 20, LOOK_AGAIN = 0x1fd45 };   // the picture manager's: search all slots for outdated ones

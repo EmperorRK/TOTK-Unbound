@@ -16,6 +16,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_game.h"
 #include "game_flags.h"
 #include "host.h"
@@ -23,9 +24,9 @@
 // The clock object is [[[main+0x395dc20]]+0x98]. The time of day is a float; the game moves the block fields on by itself, so
 // only the time is ever written. The flags are the Blood Moon's: it comes at the next midnight, plays now, or was put off
 // because something was going on at midnight.
-#define CLOCK_ROOT 0x700395dc20ull
-#define SET_TIME 0x7000b6bff8ull     // setTime(clock, 1: forward, day or -1, s0 the time)
-#define CLOCK_STEP 0x700068c098ull   // the clock's own update (clock, context, commands)
+#define CLOCK_ROOT MAIN_AT(0x395dc20, 0x462e148)
+#define SET_TIME MAIN_AT(0xb6bff8, 0x110f958)    // setTime(clock, 1: forward, day or -1, s0 the time)
+#define CLOCK_STEP MAIN_AT(0x68c098, 0xb39154)   // the clock's own update (clock, context, commands)
 enum { AT_FLAGS = 0x08, AT_TIME = 0x28, AT_BLOCK = 0x40, AT_IN_BLOCK = 0x44 };
 enum { MOON_NOW = 0x200, MOON_LATE = 0x400, MOON_TONIGHT = 0x800 };
 #define DAY 86400.0
@@ -231,7 +232,7 @@ void coop_clock_tick(double now) {
 // ---- rests
 
 uint64_t coop_event_running(void) {
-    return coop_get64(coop_get64(coop_get64(0x700395dff8ull)) + 0x58);
+    return coop_get64(coop_get64(coop_get64(MAIN_AT(0x395dff8, 0x462e3e8))) + 0x58);
 }
 
 // A name in an event file: its length, then its letters.
@@ -247,7 +248,7 @@ static int event_text(uint64_t at, char *out, size_t cap) {
 // (type 0) named EventTrigger_SetTime. The innkeeper's talk runs the inn's sleep as a file inside its own, so the name on the
 // stack would not do.
 static void setter_file(uint64_t ev, char *out, size_t cap) {
-    enum { PLAYS_FILE = 0x394cde8 };
+    const uint64_t plays_file = MAIN_AT(0x394cde8, 0x4604a68);
     struct { uint64_t file; uint8_t pad[12]; uint16_t event; uint8_t pad2[4]; uint8_t state, pad3[5]; } at[64];
     struct { uint8_t pad[8]; uint8_t type, pad2[3]; uint16_t actor, action; } e;
     _Static_assert(sizeof at[0] == 0x20 && offsetof(typeof(at[0]), state) == 0x1a && offsetof(typeof(e), actor) == 12, "");
@@ -256,7 +257,7 @@ static void setter_file(uint64_t ev, char *out, size_t cap) {
     int32_t depth = (int32_t)coop_get32(ev + 0xeb0);
     uint32_t top = coop_get32(ev + 0xf18);
     uint64_t player = depth > 0 && top < (uint32_t)depth ? coop_get64(coop_get64(ev + 0xeb8) + 8ull * top) : 0;
-    if (coop_get64(player) != 0x7000000000ull + PLAYS_FILE) return;
+    if (coop_get64(player) != plays_file) return;
     uint32_t n = coop_get32(player + 0x418);
     if (n > 64) n = 64;
     if (!n || !coop_get(coop_get64(player + 0x410), at, n * sizeof *at)) return;
