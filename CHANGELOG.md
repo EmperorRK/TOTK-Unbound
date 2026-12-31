@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
+  one, for as long as it shakes (#551).
 
 ## 2.0.1 — 2026-12-29
 
