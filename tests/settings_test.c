@@ -356,7 +356,9 @@ static void order(void) {
     IS(cfg_scene_upscaler(), "off");
     plat_setenv("TOTK_COOP", "host:1");
     IS(cfg_get("TOTK_COOP"), "host:1");
-    version = 121;      // online co-op is written for 1.4.3
+    version = 121;
+    IS(cfg_get("TOTK_COOP"), "host:1");
+    version = 110;      // online co-op is not written for 1.1.0
     IS(cfg_get("TOTK_COOP"), NULL);
     version = 143;
     plat_setenv("TOTK_COOP", NULL);
