@@ -104,7 +104,7 @@ int cfg_recommended_preset(const char *gpu_name, int mon_w, int mon_h, char *lab
 int cfg_recommended_preview(const char *gpu_name, int mon_w, int mon_h, char *out, size_t cap);
 
 // ---- the 3D scene's upscaler (vk_dlaa.c). The engine is the one that scene_upscaler named as the game started.
-enum { UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4, UPSCALER_TAA };   // TAA is the port's own, for every GPU
+enum { UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4, UPSCALER_XESS, UPSCALER_TAA };   // TAA is the port's own, for every GPU
 enum { UPSCALER_MISSING_GPU = 1, UPSCALER_MISSING_DLL, UPSCALER_MISSING_OS };       // FSR 4 (vk_ffx.c) is for Windows only
 int vk_upscaler_engine(void);
 int vk_upscaler_on(void);               // 1: the settings still ask for it; the menu can switch it off at once

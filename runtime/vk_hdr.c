@@ -13,6 +13,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cfg.h"
 #include "gfx.h"
@@ -56,6 +57,176 @@ HdrNits vk_hdr_nits(void) {
 void vk_hdr_support(float out[4]) {   // 1.0 in the picture is the HUD's white, as the HUD is drawn over it with values up to 1
     const HdrNits n = vk_hdr_nits();
     out[0] = n.game / n.ui, out[1] = fmaxf(n.peak / n.game, 1.0f), out[2] = n.hue, out[3] = 0;
+}
+
+static float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+// Lock-free cache of RenoDX / PsychoV parameters, refreshed whenever cfg_version() changes.
+static float reno_cache[16];
+static unsigned reno_of = ~0u;
+static PlatMutex reno_lock = PLAT_MUTEX_INIT;
+
+void vk_hdr_reno_support(float out[16]) {
+    const unsigned now = cfg_version();
+    if (__atomic_load_n(&reno_of, __ATOMIC_ACQUIRE) != now) {
+        plat_mutex_lock(&reno_lock);
+        const char *tm = cfg_value("TOTK_HDR_TONEMAPPER");
+        const char *gm = cfg_value("TOTK_HDR_GAMMA");
+        const char *cl = cfg_value("TOTK_HDR_CLAMP");
+        const float exp_p = clampf((float)cfg_double("TOTK_HDR_EXPOSURE"), 50.0f, 200.0f);
+        const float hl_p = clampf((float)cfg_double("TOTK_HDR_HIGHLIGHTS"), 0.0f, 100.0f);
+        const float sh_p = clampf((float)cfg_double("TOTK_HDR_SHADOWS"), 0.0f, 100.0f);
+        const float ct_p = clampf((float)cfg_double("TOTK_HDR_CONTRAST"), 0.0f, 100.0f);
+        const float sa_p = clampf((float)cfg_double("TOTK_HDR_SATURATION"), 0.0f, 100.0f);
+        const float hs_p = clampf((float)cfg_double("TOTK_HDR_HIGHLIGHT_SATURATION"), 0.0f, 100.0f);
+        const float fl_p = clampf((float)cfg_double("TOTK_HDR_FLARE"), 0.0f, 100.0f);
+        const float bl_p = clampf((float)cfg_double("TOTK_HDR_BLOWOUT"), 0.0f, 100.0f);
+        const float sb_p = clampf((float)cfg_double("TOTK_HDR_SDR_BLEND"), 0.0f, 60.0f);
+        const float vs_p = clampf((float)cfg_double("TOTK_HDR_VANILLA_SATURATION"), 0.0f, 100.0f);
+        const float bm_p = clampf((float)cfg_double("TOTK_HDR_BLOOM"), 0.0f, 200.0f);
+        const float v[16] = {
+            !strcmp(tm, "renodx") ? 1.0f : 0.0f,
+            exp_p / 100.0f,
+            hl_p * 0.02f,
+            sh_p * 0.02f,
+            ct_p * 0.02f,
+            sa_p * 0.02f,
+            1.0f - hs_p * 0.02f,
+            0.10f * powf(fl_p * 0.02f, 10.0f),
+            !strcmp(gm, "2.4") ? 2.0f : !strcmp(gm, "2.2") ? 1.0f : 0.0f,
+            bl_p / 100.0f,
+            sb_p / 100.0f,
+            vs_p / 100.0f,
+            bm_p / 100.0f,
+            !strcmp(cl, "bt2020") ? 1.0f : 0.0f,
+            0.0f,
+            0.0f,
+        };
+        for (int i = 0; i < 16; i++) __atomic_store_n(&reno_cache[i], v[i], __ATOMIC_RELAXED);
+        __atomic_store_n(&reno_of, now, __ATOMIC_RELEASE);
+        plat_mutex_unlock(&reno_lock);
+    }
+    for (int i = 0; i < 16; i++) out[i] = __atomic_load_n(&reno_cache[i], __ATOMIC_RELAXED);
+}
+
+// ---- live HDR presets (hdr_look1..hdr_look3, 18 space-separated ints)
+// Order: tm(0=vanilla,1=renodx) exp hl sh ct sat hsat flare hue blowout sdr_blend van_sat bloom clamp(0=709,1=2020)
+//        peak game ui gamma(0=off,1=2.2,2=2.4). peak/game/ui = 0 means keep current display nits.
+typedef struct { int v[18]; } HdrLook;
+static const HdrLook k_reno_default = {{1, 100, 50, 50, 50, 50, 50, 0, 70, 65, 18, 100, 100, 0, 0, 0, 0, 0}};
+static const HdrLook k_preset_off = {{0, 100, 50, 50, 50, 50, 50, 0, 70, 0, 18, 100, 100, 0, 0, 0, 0, 0}};
+static const char *const k_look_keys[3] = {"TOTK_HDR_LOOK1", "TOTK_HDR_LOOK2", "TOTK_HDR_LOOK3"};
+static int last_preset_slot = 1;
+
+static int parse_look(const char *s, HdrLook *out) {
+    if (!s || !*s) return 0;
+    HdrLook l = k_reno_default;
+    int n = sscanf(s, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                   &l.v[0], &l.v[1], &l.v[2], &l.v[3], &l.v[4], &l.v[5], &l.v[6], &l.v[7], &l.v[8],
+                   &l.v[9], &l.v[10], &l.v[11], &l.v[12], &l.v[13], &l.v[14], &l.v[15], &l.v[16], &l.v[17]);
+    if (n < 14) return 0;
+    *out = l;
+    return 1;
+}
+
+static HdrLook current_look(void) {
+    const char *tm = cfg_value("TOTK_HDR_TONEMAPPER");
+    const char *gm = cfg_value("TOTK_HDR_GAMMA");
+    const char *cl = cfg_value("TOTK_HDR_CLAMP");
+    return (HdrLook){{
+        !strcmp(tm, "renodx") ? 1 : 0,
+        (int)lround(cfg_double("TOTK_HDR_EXPOSURE")),
+        (int)lround(cfg_double("TOTK_HDR_HIGHLIGHTS")),
+        (int)lround(cfg_double("TOTK_HDR_SHADOWS")),
+        (int)lround(cfg_double("TOTK_HDR_CONTRAST")),
+        (int)lround(cfg_double("TOTK_HDR_SATURATION")),
+        (int)lround(cfg_double("TOTK_HDR_HIGHLIGHT_SATURATION")),
+        (int)lround(cfg_double("TOTK_HDR_FLARE")),
+        (int)lround(cfg_double("TOTK_HDR_HUE")),
+        (int)lround(cfg_double("TOTK_HDR_BLOWOUT")),
+        (int)lround(cfg_double("TOTK_HDR_SDR_BLEND")),
+        (int)lround(cfg_double("TOTK_HDR_VANILLA_SATURATION")),
+        (int)lround(cfg_double("TOTK_HDR_BLOOM")),
+        !strcmp(cl, "bt2020") ? 1 : 0,
+        (int)lround(cfg_double("TOTK_HDR_PEAK_NITS")),
+        (int)lround(cfg_double("TOTK_HDR_GAME_NITS")),
+        (int)lround(cfg_double("TOTK_HDR_UI_NITS")),
+        !strcmp(gm, "2.4") ? 2 : !strcmp(gm, "2.2") ? 1 : 0,
+    }};
+}
+
+static int look_matches(const HdrLook *cur, const HdrLook *ref, int off_mode) {
+    for (int i = 0; i < 18; i++) {
+        if (off_mode && (i == 10 || i == 11 || i == 13)) continue;   // Off leaves sdr_blend, vanilla_sat, clamp alone
+        if ((i == 14 || i == 15 || i == 16) && ref->v[i] == 0) continue;   // 0 = keep current display nits
+        if (cur->v[i] != ref->v[i]) return 0;
+    }
+    return 1;
+}
+
+static void set_int_cfg(const char *key, int val) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%d", val);
+    cfg_set(key, buf);
+}
+
+int vk_hdr_preset_last_slot(void) { return last_preset_slot >= 1 && last_preset_slot <= 3 ? last_preset_slot : 1; }
+
+int vk_hdr_preset_current(void) {
+    const HdrLook cur = current_look();
+    if (look_matches(&cur, &k_preset_off, 1)) return 0;
+    for (int i = 0; i < 3; i++) {
+        HdrLook slot = k_reno_default;
+        parse_look(cfg_value(k_look_keys[i]), &slot);
+        if (look_matches(&cur, &slot, 0)) return i + 1;
+    }
+    return 4;   // Custom
+}
+
+void vk_hdr_preset_apply(int slot) {
+    HdrLook l = k_preset_off;
+    const int off_mode = slot <= 0 || slot > 3;
+    if (!off_mode) {
+        last_preset_slot = slot;
+        l = k_reno_default;
+        parse_look(cfg_value(k_look_keys[slot - 1]), &l);
+    }
+    cfg_set("TOTK_HDR_TONEMAPPER", l.v[0] ? "renodx" : "vanilla");
+    set_int_cfg("TOTK_HDR_EXPOSURE", l.v[1]);
+    set_int_cfg("TOTK_HDR_HIGHLIGHTS", l.v[2]);
+    set_int_cfg("TOTK_HDR_SHADOWS", l.v[3]);
+    set_int_cfg("TOTK_HDR_CONTRAST", l.v[4]);
+    set_int_cfg("TOTK_HDR_SATURATION", l.v[5]);
+    set_int_cfg("TOTK_HDR_HIGHLIGHT_SATURATION", l.v[6]);
+    set_int_cfg("TOTK_HDR_FLARE", l.v[7]);
+    set_int_cfg("TOTK_HDR_HUE", l.v[8]);
+    set_int_cfg("TOTK_HDR_BLOWOUT", l.v[9]);
+    if (!off_mode) {
+        set_int_cfg("TOTK_HDR_SDR_BLEND", l.v[10]);
+        set_int_cfg("TOTK_HDR_VANILLA_SATURATION", l.v[11]);
+        cfg_set("TOTK_HDR_CLAMP", l.v[13] ? "bt2020" : "bt709");
+    }
+    set_int_cfg("TOTK_HDR_BLOOM", l.v[12]);
+    if (l.v[14] >= 400) set_int_cfg("TOTK_HDR_PEAK_NITS", l.v[14]);
+    if (l.v[15] >= 80) set_int_cfg("TOTK_HDR_GAME_NITS", l.v[15]);
+    if (l.v[16] >= 80) set_int_cfg("TOTK_HDR_UI_NITS", l.v[16]);
+    cfg_set("TOTK_HDR_GAMMA", l.v[17] == 2 ? "2.4" : l.v[17] == 1 ? "2.2" : "off");
+    cfg_save();
+    rt_log("hdr: applied live HDR preset %s", off_mode ? "off (Vanilla)" : slot == 1 ? "1" : slot == 2 ? "2" : "3");
+}
+
+int vk_hdr_preset_save(int slot) {
+    if (slot < 1 || slot > 3) slot = vk_hdr_preset_last_slot();
+    last_preset_slot = slot;
+    const HdrLook cur = current_look();
+    char buf[256];
+    snprintf(buf, sizeof buf, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+             cur.v[0], cur.v[1], cur.v[2], cur.v[3], cur.v[4], cur.v[5], cur.v[6], cur.v[7], cur.v[8],
+             cur.v[9], cur.v[10], cur.v[11], cur.v[12], cur.v[13], cur.v[14], cur.v[15], cur.v[16], cur.v[17]);
+    cfg_set(k_look_keys[slot - 1], buf);
+    cfg_save();
+    rt_log("hdr: saved current HDR look to preset %d", slot);
+    return slot;
 }
 
 // ---- the display

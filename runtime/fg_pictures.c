@@ -20,11 +20,11 @@
 #include "vk_cfx.h"
 #include "vk_rec.h"
 
-typedef struct { VkImage img; VmaAllocation mem; } Image;
+typedef struct { VkImage img; VmaAllocation mem; VkImageView view; } Image;
 static struct {
-    Image before[2], made[2], copy;   // copy: of the finished HDR picture, where AMD's code cannot read it
-    VkImageView encode[2];            // before[] as sRGB targets
-    FgPictures is;                    // what they are, but for the images
+    Image before[2], made[2][FG_MAX_GEN], copy;   // copy: of the finished HDR picture, where FG cannot read it directly
+    VkImageView encode[2];                        // before[] as sRGB targets
+    FgPictures is;                                // what they are, but for the images
     int copies, now;
 } room;
 
@@ -56,17 +56,27 @@ static VkImageView view_of(VkImage img, VkFormat format, uint32_t level, uint32_
     return vkCreateImageView(vk_ctx()->device, &ci, NULL, &v) == VK_SUCCESS ? v : VK_NULL_HANDLE;
 }
 
+static void free_image(Image *i) {
+    if (i->view) vkDestroyImageView(vk_ctx()->device, i->view, NULL);
+    if (i->img) vmaDestroyImage(vk_ctx()->vma, i->img, i->mem);
+    memset(i, 0, sizeof *i);
+}
+
 static void empty(void) {             // nothing on the GPU uses them
-    Image *const all[] = {&room.before[0], &room.before[1], &room.made[0], &room.made[1], &room.copy};
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 2; i++) {
         if (room.encode[i]) vkDestroyImageView(vk_ctx()->device, room.encode[i], NULL);
-    for (int i = 0; i < 5; i++)
-        if (all[i]->img) vmaDestroyImage(vk_ctx()->vma, all[i]->img, all[i]->mem);
+        free_image(&room.before[i]);
+        for (int k = 0; k < FG_MAX_GEN; k++) free_image(&room.made[i][k]);
+    }
+    free_image(&room.copy);
     memset(&room, 0, sizeof room);
 }
 
-static int make_room(VkCommandBuffer cb, uint32_t w, uint32_t h, VkFormat format, int copies) {
-    if (room.is.w == w && room.is.h == h && room.is.before_format == format && room.copies == copies) return 1;
+static int make_room(VkCommandBuffer cb, uint32_t w, uint32_t h, VkFormat format, int copies, int count) {
+    if (count < 1) count = 1;
+    if (count > FG_MAX_GEN) count = FG_MAX_GEN;
+    if (room.is.w == w && room.is.h == h && room.is.before_format == format && room.copies == copies && room.is.count >= count)
+        return 1;
     if (room.is.w) {                  // the size of the window texture hardly ever changes
         vk_present_drain();
         vk_queue_lock();
@@ -76,15 +86,23 @@ static int make_room(VkCommandBuffer cb, uint32_t w, uint32_t h, VkFormat format
     }
     const int bytes = format == VK_FORMAT_R8G8B8A8_UNORM;
     // AMD's code keeps a weight in the alpha of what it makes, which the small float format has not got
-    room.is = (FgPictures){.before_format = format, .made_format = bytes ? format : VK_FORMAT_R16G16B16A16_SFLOAT, .w = w, .h = h};
+    room.is = (FgPictures){.before_format = format, .made_format = bytes ? format : VK_FORMAT_R16G16B16A16_SFLOAT, .w = w, .h = h, .count = count};
     room.copies = copies;
     int ok = 1;
     for (int i = 0; i < 2 && ok; i++) {
-        ok = image(cb, &room.before[i], format, bytes ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0, bytes ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_UNDEFINED) &&
-             image(cb, &room.made[i], room.is.made_format, VK_IMAGE_USAGE_STORAGE_BIT, VK_FORMAT_UNDEFINED);
+        ok = image(cb, &room.before[i], format, bytes ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0, bytes ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_UNDEFINED);
+        if (ok) ok = (room.before[i].view = view_of(room.before[i].img, format, 0, 0, VK_IMAGE_USAGE_SAMPLED_BIT)) != VK_NULL_HANDLE;
         if (ok && bytes) ok = (room.encode[i] = view_of(room.before[i].img, VK_FORMAT_R8G8B8A8_SRGB, 0, 0, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) != VK_NULL_HANDLE;
+        for (int k = 0; k < count && ok; k++) {
+            ok = image(cb, &room.made[i][k], room.is.made_format, VK_IMAGE_USAGE_STORAGE_BIT, VK_FORMAT_UNDEFINED);
+            if (ok) ok = (room.made[i][k].view = view_of(room.made[i][k].img, room.is.made_format, 0, 0,
+                                                         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) != VK_NULL_HANDLE;
+        }
     }
-    if (ok && copies) ok = image(cb, &room.copy, format, 0, VK_FORMAT_UNDEFINED);
+    if (ok && copies) {
+        ok = image(cb, &room.copy, format, 0, VK_FORMAT_UNDEFINED);
+        if (ok) ok = (room.copy.view = view_of(room.copy.img, format, 0, 0, VK_IMAGE_USAGE_SAMPLED_BIT)) != VK_NULL_HANDLE;
+    }
     if (!ok) rt_log("fg: no memory for pictures of %ux%u: no frame generation until the next start", w, h);
     return ok;
 }
@@ -189,21 +207,30 @@ static VkFormat readable(VkFormat f) {
     return answer = can ? f : VK_FORMAT_R16G16B16A16_SFLOAT;
 }
 
-int fg_pictures_take(VkCommandBuffer cb, VkImage src, VkFormat format, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int hdr, FgPictures *p) {
+int fg_pictures_take(VkCommandBuffer cb, VkImage src, VkFormat format, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int hdr, int count, FgPictures *p) {
+    if (count < 1) count = 1;
+    if (count > FG_MAX_GEN) count = FG_MAX_GEN;
     const VkFormat as = hdr ? readable(format) : VK_FORMAT_R8G8B8A8_UNORM;
-    if (!make_room(cb, w, h, as, hdr && as != format)) return 0;
+    if (!make_room(cb, w, h, as, hdr && as != format, count)) return 0;
     const Image *to = &room.before[room.now];
     if (hdr) copy(cb, src, format, level, layer, to->img, as);
     else if (!draw_encoded(cb, src, format, level, layer)) return 0;
     vk_cfx_barrier(cb);
-    *p = room.is, p->before_hud = to->img, p->made = room.made[room.now].img;
+    *p = room.is;
+    p->count = count;
+    p->before_hud = to->img, p->before_view = to->view;
+    for (int k = 0; k < count; k++) p->made[k] = room.made[room.now][k].img, p->made_view[k] = room.made[room.now][k].view;
     return 1;
 }
 
-VkImage fg_pictures_finished(VkCommandBuffer cb, const FgPictures *p, VkImage win, VkFormat format) {
-    if (!room.copies) return win;
+VkImage fg_pictures_finished(VkCommandBuffer cb, const FgPictures *p, VkImage win, VkFormat format, VkImageView *view_out) {
+    if (!room.copies) {
+        if (view_out) *view_out = VK_NULL_HANDLE;
+        return win;
+    }
     copy(cb, win, format, 0, 0, room.copy.img, p->before_format);
     vk_cfx_barrier(cb);
+    if (view_out) *view_out = room.copy.view;
     return room.copy.img;
 }
 
@@ -269,6 +296,6 @@ void fg_pictures_shoot(VkCommandBuffer cb, uint64_t fence, uint64_t frame, const
     if (!first || frame < first || frame > first + 2) return;
     vk_cfx_barrier(cb);
     shoot(cb, fence, win, format, p->w, p->h, frame, "real");
-    shoot(cb, fence, p->made, p->made_format, p->w, p->h, frame, "gen");
+    shoot(cb, fence, p->made[0], p->made_format, p->w, p->h, frame, "gen");
     shoot(cb, fence, p->before_hud, p->before_format, p->w, p->h, frame, "hudless");
 }

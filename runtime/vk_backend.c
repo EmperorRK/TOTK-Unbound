@@ -133,7 +133,7 @@ static void present(const tex_t *window, Picture p) {
     p.image = img->image, p.format = img->format, p.w = (int)img->width, p.h = (int)img->height;
     vk_hdr_present_source(img, &p.image, &p.format);   // with HDR output the float picture it was made from
     vk_fg_present_swap(&p.image, &p.format);           // TOTK_FG_TEST
-    p.generated = vk_fg_present_gen(p.image, &p.generated_format);
+    p.generated_count = vk_fg_present_gens(p.image, p.generated, &p.generated_format);
     vk_upload_flush(0);   // what vk_texture_get may have uploaded comes before the blit
     vkp_show(&p);
     if (rdoc_active()) vk_present_drain(), rdoc_after_present(p.frame);

@@ -13,8 +13,9 @@ typedef struct VkExecJob VkExecJob;
 // ---- start (vk_device.c)
 int vk_dlaa_wanted(void);            // DLSS is the upscaler picked at start
 int vk_dlaa_available(void);         // and came up, once vk_dlaa_init ran
-void vk_dlaa_instance_exts(const char **ext, uint32_t *n, uint32_t max);   // what DLSS or FSR 4 need, added to the lists
-void vk_dlaa_device_exts(const VkExtensionProperties *have, uint32_t nhave, const char **ext, uint32_t *n, uint32_t max);
+void vk_dlaa_instance_exts(const char **ext, uint32_t *n, uint32_t max);   // what DLSS, FSR 4 or XeSS need, added to the lists
+void vk_dlaa_device_exts(VkInstance inst, VkPhysicalDevice phys, const VkExtensionProperties *have, uint32_t nhave,
+                         const char **ext, uint32_t *n, uint32_t max);
 void vk_dlaa_init(void);             // the device exists
 
 // ---- the replay

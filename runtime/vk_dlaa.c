@@ -32,6 +32,7 @@
 #include "vk_post.h"
 #include "vk_prof.h"
 #include "vk_rain_lens.h"
+#include "vk_xess.h"
 
 const VkTexImage *vk_dlaa_swap_img;
 VkImageView vk_dlaa_swap_view;
@@ -137,10 +138,12 @@ static int generator_takes(const VkExecTarget *z, uint32_t w, uint32_t h) {
     return 0;
 }
 
-static void generator_gets(VkExec *ex, VkFgScene camera, const SceneSize *s, const VkExecTarget *depth, const float shift[2], int fresh) {
+static void generator_gets(VkExec *ex, VkFgScene camera, const SceneSize *s, const VkExecTarget *depth, VkImageView depth_view,
+                           const float shift[2], int fresh) {
     unsigned out[2], scene[2];
     res_sizes(out, scene);
-    camera.depth = depth->image, camera.mv = s->motion.img, camera.w = s->w, camera.h = s->h, camera.ow = out[0], camera.oh = out[1];
+    camera.depth = depth->image, camera.mv = s->motion.img, camera.depth_view = depth_view, camera.mv_view = s->motion.view;
+    camera.w = s->w, camera.h = s->h, camera.ow = out[0], camera.oh = out[1];
     camera.jx = shift[0], camera.jy = shift[1], camera.reset = fresh;
     gen.ready = vk_fg_prepare(ex->cb, &camera);
 }
@@ -171,7 +174,7 @@ static void scene_for_generator(VkExec *ex, const SceneTargets *t) {
     vk_fg_mark(ex->cb, FG_T_MV0);
     const int moves = scene_motion(ex, s, &a);
     vk_fg_mark(ex->cb, FG_T_MV1);
-    generator_gets(ex, camera, s, depth, a.shift, !moves || cut);
+    generator_gets(ex, camera, s, depth, view, a.shift, !moves || cut);
     ex->recorded += 6;
     vk_exec_draw_new_cb(ex);
     vk_fg_cpu(kern_now_ns() - t0);
@@ -222,7 +225,7 @@ static void picture(VkExec *ex, const SceneTargets *t, const VkExecTarget *to) {
     vk_prof_end(cb, &span, 1);
     if (scene_use.generated && generator_takes(depth, s->w, s->h)) {
         const uint64_t t0 = kern_now_ns();
-        generator_gets(ex, camera, s, depth, a.shift, up.fresh || cut);
+        generator_gets(ex, camera, s, depth, view, a.shift, up.fresh || cut);
         ex->recorded += 2;
         vk_fg_cpu(kern_now_ns() - t0);
     }
@@ -408,19 +411,17 @@ void vk_dlaa_frame(void) {
     const int engine = vk_upscaler_engine();
     const SceneUse was = scene_use;
     SceneUse is = {.upscaled = upscaler_can_run() && vk_upscaler_on() && !up.broken};
-    // DLSS beside frame generation has never been tried on a GPU
-    const int apart = is.upscaled && engine == UPSCALER_DLSS;
-    if (apart && vk_fg_engine() != VK_FG_OFF) {
-        static int told;
-        if (!told) told = 1, rt_log("fg: no frame generation while DLSS runs");
-    }
-    is.generated = !apart && vk_fg_wanted();
+    is.generated = vk_fg_wanted();
     is.blurred = vk_mblur_objects_wanted();
     is.late_effects = is.upscaled && before_particles();
     upscaler_follow_settings(is.upscaled);
 
-    if (is.upscaled != was.upscaled)
-        rt_log("upscaler: %s %s", engine == UPSCALER_FSR4 && vk_ffx_version()[0] ? vk_ffx_version() : upscaler_name(engine), is.upscaled ? "on" : "off");
+    if (is.upscaled != was.upscaled) {
+        const char *ver = engine == UPSCALER_FSR4 && vk_ffx_version()[0]   ? vk_ffx_version()
+                          : engine == UPSCALER_XESS && vk_xess_version()[0] ? vk_xess_version()
+                                                                            : upscaler_name(engine);
+        rt_log("upscaler: %s %s", ver, is.upscaled ? "on" : "off");
+    }
     if (is.generated != was.generated) rt_log("fg: the scene is %s", is.generated ? "followed" : "no longer followed");
 
     const int handled = scene_handled(), followed = scene_followed();

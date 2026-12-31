@@ -39,32 +39,41 @@ static void wait_until(uint64_t at) {
         else plat_yield();
 }
 
-// Shows a generated picture and the game's. The display shows a picture when the GPU has drawn it, and both come off the
-// GPU together: only a wait for the GPU before each puts the time between them on the screen.
-static void show_pair(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done) {
+// Shows 1..3 generated pictures and the game's. The display shows a picture when the GPU has drawn it, and all come
+// off the GPU together: spacing them evenly across the frame interval puts the time between them on the screen.
+static void show_batch(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done, int n_gens) {
     uint64_t t0 = kern_now_ns();
     drawn(frame_done);
     uint64_t waited = kern_now_ns() - t0;
     wait_until(slot);
-    uint64_t now = kern_now_ns(), second = pair_second_at(pace, now);
+    uint64_t now = kern_now_ns();
+    uint64_t half = pair_second_at(pace, now);   // now + half_interval (for 2x)
+    uint64_t full = half > now ? (half - now) * 2 : 0;
+    uint64_t step = full ? full / (uint64_t)(n_gens + 1) : 0;
     shown_picture(SHOWN_GENERATED, now);
     vk_present_flip();
     drawn(all_done);
-    wait_until(second);
-    now = kern_now_ns();
-    shown_picture(SHOWN_SECOND, now);
+    for (int i = 1; i < n_gens; i++) {
+        if (step) wait_until(now + step * (uint64_t)i);
+        shown_picture(SHOWN_GENERATED, kern_now_ns());
+        vk_present_flip();
+    }
+    uint64_t real_at = step ? now + step * (uint64_t)n_gens : half;
+    wait_until(real_at);
+    uint64_t end = kern_now_ns();
+    shown_picture(SHOWN_SECOND, end);
     vk_present_flip();
-    shown_pair_waited((double)waited / 1e6, second && now > second ? (double)(now - second) / 1e6 : 0);
+    shown_pair_waited((double)waited / 1e6, real_at && end > real_at ? (double)(end - real_at) / 1e6 : 0);
 }
 
 static void show(const Picture *p, PairPace *pace, int wait_ready) {
     const int *crop = p->cropped ? p->crop : NULL;
     if (flight_on) vk_thumbs_frame(p->frame);
     vk_reflex_present_frame(p->id), vk_reflex_submit_frame(p->id);   // the blit and the value after it are the frame's
-    // The newest submission is the frame's last, its generated picture included: others wait until `queued` counts it.
-    uint64_t frame_done = p->generated ? vk_sync_issued() : 0;
-    int pair = p->generated && vk_present_blit_pair(p->generated, p->generated_format, p->image, p->format, p->w, p->h, crop);
-    if (!p->generated) vk_present_blit(p->image, VK_IMAGE_LAYOUT_GENERAL, p->format, p->w, p->h, crop);
+    // The newest submission is the frame's last, its generated pictures included: others wait until `queued` counts it.
+    uint64_t frame_done = p->generated_count ? vk_sync_issued() : 0;
+    int batch = p->generated_count ? vk_present_blit_batch(p->generated, p->generated_count, p->generated_format, p->image, p->format, p->w, p->h, crop) : 0;
+    if (!p->generated_count) vk_present_blit(p->image, VK_IMAGE_LAYOUT_GENERAL, p->format, p->w, p->h, crop);
     uint64_t done = vk_sync_submit(NULL, 0);   // a value of the blit's own: what it reads is freed after it
     if (p->value && done != p->value)
         rt_fatal("vk: the present of frame %llu signalled %llu, queued as %llu", (unsigned long long)p->frame,
@@ -76,8 +85,8 @@ static void show(const Picture *p, PairPace *pace, int wait_ready) {
     }
     count(&queued);
     uint64_t t0 = kern_now_ns(), ready = t0;
-    if (pair) {
-        show_pair(pace, p->slot, frame_done, done);
+    if (batch) {
+        show_batch(pace, p->slot, frame_done, done, batch);
     } else {
         pace->last = 0;   // the next pair is no neighbour of the one before
         // With FIFO and mailbox the window system waits for the blit. A late frame keeps its slot, so the next is on time.
@@ -108,7 +117,7 @@ static void present_thread(void *arg) {
 
 void vkp_show(const Picture *p) {
     static int started;
-    __atomic_store_n(&pairs, p->generated != VK_NULL_HANDLE, __ATOMIC_RELAXED);
+    __atomic_store_n(&pairs, p->generated_count > 0, __ATOMIC_RELAXED);
     plat_mutex_lock(&lock);
     if (!started && !plat_thread_spawn(present_thread, NULL, "vk present", 0)) rt_fatal("vk: cannot start the present thread");
     started = 1;

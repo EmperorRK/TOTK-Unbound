@@ -14,15 +14,16 @@
 #include "vk_mblur.h"
 #include "vk_rec.h"
 #include "vk_taa.h"
+#include "vk_xess.h"
 
 // ---- which one
 static const struct { const char *setting, *name; } ENGINES[] = {
-    [UPSCALER_OFF] = {"off", "none"},        [UPSCALER_DLSS] = {"dlss", "DLSS"}, [UPSCALER_FSR3] = {"fsr3", "FSR 3.1"},
-    [UPSCALER_FSR4] = {"fsr4", "FSR 4"}, [UPSCALER_TAA] = {"taa", "TAA"}};
+    [UPSCALER_OFF] = {"off", "none"},   [UPSCALER_DLSS] = {"dlss", "DLSS"}, [UPSCALER_FSR3] = {"fsr3", "FSR 3.1"},
+    [UPSCALER_FSR4] = {"fsr4", "FSR 4"}, [UPSCALER_XESS] = {"xess", "XeSS"}, [UPSCALER_TAA] = {"taa", "TAA"}};
 const char *upscaler_name(int engine) { return ENGINES[engine].name; }
 
-// The one the settings name when the game starts stays the engine of the run: DLSS and FSR 4 need extensions a device
-// only gets when it is made, and nobody else should pay for loading them.
+// The one the settings name when the game starts stays the engine of the run: DLSS, FSR 4 and XeSS need extensions a
+// device only gets when it is made, and nobody else should pay for loading them.
 int vk_upscaler_engine(void) {
     static int picked = -1;
     if (picked >= 0) return picked;
@@ -30,8 +31,8 @@ int vk_upscaler_engine(void) {
     int e = UPSCALER_TAA;
     while (e > UPSCALER_OFF && strcmp(ENGINES[e].setting, wanted)) e--;
 #ifndef _WIN32
-    if (e == UPSCALER_FSR4) {
-        rt_log("upscaler: AMD has FSR 4 for Windows only: off");
+    if (e == UPSCALER_FSR4 || e == UPSCALER_XESS) {
+        rt_log("upscaler: %s is for Windows only: off", ENGINES[e].name);
         e = UPSCALER_OFF;
     }
 #endif
@@ -58,23 +59,28 @@ int upscaler_can_run(void) {
     switch (vk_upscaler_engine()) {
     case UPSCALER_DLSS: return ngx_ready();
     case UPSCALER_FSR4: return vk_ffx_available();
+    case UPSCALER_XESS: return vk_xess_available();
     case UPSCALER_FSR3: case UPSCALER_TAA: return 1;
     default: return 0;
     }
 }
 
 void vk_dlaa_instance_exts(const char **ext, uint32_t *n, uint32_t max) {
-    if (vk_dlaa_wanted()) ngx_instance_exts(ext, n, max);
+    if (vk_dlaa_wanted() || vk_fg_wants_dlss()) ngx_instance_exts(ext, n, max);
+    if (vk_xess_wanted()) vk_xess_instance_exts(ext, n, max);
 }
-void vk_dlaa_device_exts(const VkExtensionProperties *have, uint32_t nhave, const char **ext, uint32_t *n, uint32_t max) {
+void vk_dlaa_device_exts(VkInstance inst, VkPhysicalDevice phys, const VkExtensionProperties *have, uint32_t nhave,
+                         const char **ext, uint32_t *n, uint32_t max) {
     vk_ffx_device_exts(have, nhave, ext, n, max);   // asks for itself whether FSR 4 is the engine
-    if (vk_dlaa_wanted()) ngx_device_exts(have, nhave, ext, n, max);
+    if (vk_dlaa_wanted() || vk_fg_wants_dlss()) ngx_device_exts(have, nhave, ext, n, max);
+    if (vk_xess_wanted()) vk_xess_device_exts(inst, phys, have, nhave, ext, n, max);
 }
 
 static int engine_moves;         // the engine reads the objects' motion. Set once, before the first frame
 void vk_dlaa_init(void) {
-    if (vk_upscaler_engine() == UPSCALER_DLSS) ngx_start();
+    if (vk_upscaler_engine() == UPSCALER_DLSS || vk_fg_wants_dlss()) ngx_start();
     if (vk_upscaler_engine() == UPSCALER_FSR4) vk_ffx_init();
+    if (vk_upscaler_engine() == UPSCALER_XESS) vk_xess_init();
     engine_moves = upscaler_can_run();
 }
 
@@ -98,6 +104,14 @@ int vk_upscaler_missing(int engine) {
         return UPSCALER_MISSING_OS;
 #endif
         files = res_ffx_dlls(), asked = vk_ffx_tried(), there = vk_ffx_available(), maker = AMD;
+    } else if (engine == UPSCALER_XESS) {
+#ifndef _WIN32
+        return UPSCALER_MISSING_OS;
+#endif
+        files = res_xess_dll(), asked = vk_xess_tried(), there = vk_xess_available();
+        if (!files) return UPSCALER_MISSING_DLL;
+        // XeSS runs on any DP4a-capable GPU once libxess.dll is dropped beside totk.exe.
+        return !asked || there ? 0 : UPSCALER_MISSING_GPU;
     } else {
         return 0;
     }
@@ -124,7 +138,8 @@ void upscaler_follow_settings(int runs) {
 }
 
 float upscaler_bias(void) {
-    if (vk_upscaler_engine() != UPSCALER_DLSS) return 0;
+    const int e = vk_upscaler_engine();
+    if (e != UPSCALER_DLSS && e != UPSCALER_XESS) return 0;
     const char *v = cfg_get("TOTK_DLSS_CHAR_MASK");
     const long percent = v && *v ? strtol(v, NULL, 10) : 65;
     return percent <= 0 ? 0 : percent >= 100 ? 1 : (float)percent / 100;
@@ -205,8 +220,29 @@ static int fsr(VkExec *ex, const UpscalerFrame *f, int four) {
     return fsr3_dispatch(ex->cb, &d);
 }
 
+static int xess(VkExec *ex, const UpscalerFrame *f) {
+    const SceneSize *s = f->size;
+    const VkExecTarget *c = f->color, *z = f->depth;
+    if (c->level || c->base_layer || z->level || z->base_layer || z->format != VK_FORMAT_D32_SFLOAT)
+        return rt_log("upscaler: the scene is not in images of its own"), 0;
+    const VkXessDispatch d = {
+        .color = {c->image, f->color_view, c->format, s->w, s->h},
+        .depth = {z->image, f->depth_view, z->format, s->w, s->h},
+        .mv = {s->motion.img, s->motion.view, s->motion.fmt, s->w, s->h},
+        .reactive = {s->biased ? s->bias.img : VK_NULL_HANDLE, s->bias.view, s->bias.fmt, s->w, s->h},
+        .out = {s->out.img, s->out.view, s->out.fmt, s->out_w, s->out_h},
+        .jx = f->shift[0], .jy = f->shift[1], .reset = f->reset,
+    };
+    return vk_xess_dispatch(ex->cb, &d);
+}
+
 int upscaler_run(VkExec *ex, const UpscalerFrame *f) {
     const int e = vk_upscaler_engine();
+    if (e == UPSCALER_XESS) {
+        if (xess(ex, f)) return 1;
+        rt_log("upscaler: %s failed: off until the next start", ENGINES[e].name);
+        return 0;
+    }
     rec_drain();                 // the libraries record into the command buffer themselves
     if (e == UPSCALER_DLSS) return dlss(ex, f);
     if (e == UPSCALER_TAA ? taa(ex, f) : fsr(ex, f, e == UPSCALER_FSR4)) return 1;

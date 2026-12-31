@@ -16,6 +16,7 @@
 #include "vk_fg.h"
 #include "vk_ffx.h"
 #include "vk_fsr3.h"
+#include "vk_xess.h"
 
 static VkCtx gpu;
 static int ready;
@@ -440,9 +441,9 @@ static void want_libraries(Request *q) {
     link_in(&q->f, &q->f.libraries, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT);
 }
 
-// What the upscalers' libraries ask for: NVIDIA's NGX, AMD's FSR 4. The latter's shader extensions have features.
+// What the upscalers' libraries ask for: NVIDIA's NGX, AMD's FSR 4, Intel's XeSS. The latter two have feature chains.
 static void want_upscalers(Request *q) {
-    vk_dlaa_device_exts(q->offer.all, q->offer.n, q->names.name, &q->names.n, NAMES);
+    vk_dlaa_device_exts(gpu.instance, gpu.phys, q->offer.all, q->offer.n, q->names.name, &q->names.n, NAMES);
     for (uint32_t i = 0; i < q->names.n; i++) {
         if (strcmp(q->names.name[i], VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME) == 0)
             link_in(&q->f, &q->f.matrix, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR);
@@ -525,6 +526,7 @@ static int ask_and_make_device(void) {
     want_libraries(q);
     want_upscalers(q);
     vkGetPhysicalDeviceFeatures2(gpu.phys, &q->f.base);
+    vk_xess_device_features(gpu.instance, gpu.phys, &q->f.base);
     vk_caps_features(&q->f.base.features);
     note_features(q);
     const int made = make_queues_and_device(q);
@@ -610,6 +612,7 @@ static void destroy_all(void) {   // also what a start that failed has left
         vk_fg_release();
         fsr3_release();
         vk_ffx_release();
+        vk_xess_release();
         vk_astc_release();
         vk_deswz_release();
         vk_crumbs_release();

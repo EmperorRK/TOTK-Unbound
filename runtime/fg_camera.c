@@ -34,6 +34,8 @@ int vk_fg_camera(const float *rows, int minus_w, const float dr[2], VkFgScene *s
         s->right[i] = right[i], s->up[i] = up[i], s->fwd[i] = -back[i];
         s->pos[i] = -(right[i] * right[3] + up[i] * up[3] + back[i] * back[3]);
     }
+    memcpy(s->vp, rows + 12, sizeof s->vp);
+    memcpy(s->proj, rows + 28, sizeof s->proj);
     s->fov_y = 2 * atanf(1 / (y[1] > 1e-3f ? y[1] : 1));
 
     // t metres ahead, clip z is z3 - z2 t and clip w is w3 - w2 t. Their quotient goes one way with t, up if this holds:

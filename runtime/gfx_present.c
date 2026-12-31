@@ -64,8 +64,8 @@ static PlatRMutex present_mutex;
 void vk_present_lock(void) { plat_rmutex_lock(&present_mutex); }
 void vk_present_unlock(void) { plat_rmutex_unlock(&present_mutex); }
 
-// The presents on their way to the GPU, used in turn.
-enum { SLOTS = 2 };
+// The presents on their way to the GPU, used in turn (4 slots for up to 4x MFG: 3 generated + 1 real).
+enum { SLOTS = 4 };
 static struct {
     VkCommandBuffer cb;
     VkFence done;
@@ -78,9 +78,8 @@ static struct {
 static uint64_t presents;                    // their number so far: the next one uses slot presents % SLOTS
 static VkCommandPool pool;
 
-// Images that are drawn but not presented, oldest first. Two only with frame generation: the generated picture, then
-// the game's.
-static struct Waiting { uint32_t image; int generated; uint64_t frame; } waiting[2];
+// Images that are drawn but not presented, oldest first (up to 3 generated + 1 real for 4x MFG).
+static struct Waiting { uint32_t image; int generated; uint64_t frame; } waiting[4];
 static int n_waiting;
 static uint64_t shown;                       // atomic
 static int held;                             // atomic: the window keeps its picture
@@ -528,13 +527,24 @@ void vk_present_image(VkImage src, VkImageLayout layout, VkFormat format, int w,
     vk_present_unlock();
 }
 
-int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]) {
+int vk_present_blit_batch(const VkImage *gens, int n_gens, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]) {
+    if (n_gens < 0) n_gens = 0;
+    if (n_gens > 3) n_gens = 3;
     gfx_window_start();
     vk_present_lock();
-    const int both = present(gen, VK_IMAGE_LAYOUT_GENERAL, gen_format, w, h, crop, GENERATED);
-    present(src, VK_IMAGE_LAYOUT_GENERAL, format, w, h, crop, both ? AFTER_GENERATED : ALONE);
+    int done = 0;
+    for (int i = 0; i < n_gens; i++) {
+        if (!present(gens[i], VK_IMAGE_LAYOUT_GENERAL, gen_format, w, h, crop, i ? AFTER_GENERATED : GENERATED)) break;
+        waiting[n_waiting - 1].generated = 1;
+        done++;
+    }
+    present(src, VK_IMAGE_LAYOUT_GENERAL, format, w, h, crop, done ? AFTER_GENERATED : ALONE);
     vk_present_unlock();
-    return both;
+    return done;
+}
+
+int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]) {
+    return vk_present_blit_batch(&gen, 1, gen_format, src, format, w, h, crop) > 0;
 }
 
 int vk_present_reads(VkImage img, uint64_t *frame) {

@@ -17,23 +17,52 @@ extern "C" {
 #include "cfg.h"
 #include "fg_times.h"
 #include "host.h"
+#include "ngx.h"
 #include "vk_cfx.h"
 #include "vk_rec.h"
 }
 
 // ---- the setting
-extern "C" VkFgEngine vk_fg_engine(void) {
-    static uint64_t known;       // the settings' version + 1, and the answer in bit 0
+// Packed into 4 bits of `known`: bits 0..1 = VkFgEngine, bits 2..3 = mult - 2 (0=2x, 1=3x, 2=4x).
+static uint64_t read_fg_setting(void) {
+    static uint64_t known;
     const uint64_t version = (uint64_t)cfg_version() + 1;
     uint64_t k = __atomic_load_n(&known, __ATOMIC_RELAXED);
-    if (k >> 1 != version) {
+    if (k >> 4 != version) {
         const char *v = cfg_value("TOTK_FRAME_GEN");
-        const int on = !strcmp(v, "fsr3");
-        if ((int)(k & 1) != on || (!k && strcmp(v, "off"))) rt_log("fg: frame_gen = %s%s", v, on || !strcmp(v, "off") ? "" : ", which nothing here answers to: off");
-        k = version << 1 | on;
+        int eng = VK_FG_OFF, mult = 2;
+        if (!strcmp(v, "fsr3")) eng = VK_FG_FSR3, mult = 2;
+        else if (!strcmp(v, "dlss")) eng = VK_FG_DLSS, mult = 2;
+        else if (!strcmp(v, "dlss_3x")) eng = VK_FG_DLSS, mult = 3;
+        else if (!strcmp(v, "dlss_4x")) eng = VK_FG_DLSS, mult = 4;
+        const uint64_t packed = (uint64_t)(eng & 3) | ((uint64_t)((mult - 2) & 3) << 2);
+        if ((k & 15) != packed || (!k && strcmp(v, "off")))
+            rt_log("fg: frame_gen = %s%s", v, eng != VK_FG_OFF || !strcmp(v, "off") ? "" : ", which nothing here answers to: off");
+        k = (version << 4) | packed;
         __atomic_store_n(&known, k, __ATOMIC_RELAXED);
     }
-    return k & 1 ? VK_FG_FSR3 : VK_FG_OFF;
+    return k & 15;
+}
+
+extern "C" VkFgEngine vk_fg_engine(void) { return (VkFgEngine)(read_fg_setting() & 3); }
+
+extern "C" int vk_fg_wants_dlss(void) {
+    static int wanted = -1;
+    if (wanted < 0) wanted = vk_fg_engine() == VK_FG_DLSS;
+    return wanted;
+}
+
+extern "C" int vk_fg_mult(void) {
+    const uint64_t s = read_fg_setting();
+    const VkFgEngine eng = (VkFgEngine)(s & 3);
+    int mult = (int)((s >> 2) & 3) + 2;
+    if (eng == VK_FG_FSR3) return 2;
+    if (eng == VK_FG_DLSS) {
+        const int cap = ngx_dlssg_max_mult();
+        if (mult > cap) mult = cap;
+        return mult < 2 ? 2 : mult;
+    }
+    return 1;
 }
 
 // ---- AMD's part
@@ -69,14 +98,25 @@ static struct {
     float luminance;             // the last HDR picture's largest, in AMD's nits
     // this frame
     int prepared, reset;
-    float ms, near_m, far_m, fov_y;
+    VkFgEngine engine;           // engine picked for this frame
+    int gen_count;               // 1..FG_MAX_GEN
+    float ms, near_m, far_m, fov_y, jx, jy;
+    float cam_pos[3], cam_up[3], cam_right[3], cam_fwd[3];
+    float vp[16], prev_vp[16], proj[16];
+    int has_prev_vp;
+    VkImage depth_img, mv_img;
+    VkImageView depth_view, mv_view;
     int has_picture, hdr;
     FgPictures picture;
     VkFormat hdr_format;
     VkImage made_for;            // the window's texture whose frame has one in between
 } now = {.window = VK_FORMAT_R8G8B8A8_UNORM};
 
-static struct { VkImage made, made_for, before; VkFormat made_format, before_format; } shown;   // the last frame's, for the present
+static struct {
+    VkImage made[FG_MAX_GEN], made_for, before;
+    int made_count;
+    VkFormat made_format, before_format;
+} shown;   // the last frame's, for the present
 static struct { uint64_t made, afresh, resized, without, logged; } count;
 static int menu_open;
 
@@ -149,29 +189,60 @@ static bool room_for(const VkFgScene *s) {
 }
 
 // ---- when
-extern "C" int vk_fg_active(void) { return vk_fg_engine() != VK_FG_OFF && !__atomic_load_n(&amd.failed, __ATOMIC_RELAXED); }
+static int dlss_failed;
+extern "C" int vk_fg_active(void) {
+    const VkFgEngine e = vk_fg_engine();
+    if (e == VK_FG_FSR3) return !__atomic_load_n(&amd.failed, __ATOMIC_RELAXED);
+    if (e == VK_FG_DLSS) return ngx_dlssg_available() && !__atomic_load_n(&dlss_failed, __ATOMIC_RELAXED);
+    return 0;
+}
 extern "C" void vk_fg_menu(int open) { __atomic_store_n(&menu_open, open, __ATOMIC_RELAXED); }
 
+// HDR10 output is preserved when either FSR 3 or DLSS Frame Generation is active: both operate on the game's
+// RGBA16F linear HDR picture and the present thread PQ-encodes both generated and real frames.
 extern "C" int vk_fg_wanted(void) {
     if (!vk_fg_active()) return 0;
-    if (vk_hdr_wanted()) {
-        static int told;
-        if (!told) told = 1, rt_log("fg: no frame generation with HDR output (hdr = 1)");
-        return 0;
-    }
     return !__atomic_load_n(&menu_open, __ATOMIC_RELAXED);
 }
 
-static int fail(void) { return __atomic_store_n(&amd.failed, 1, __ATOMIC_RELAXED), 0; }
+static int fail(void) {
+    if (now.engine == VK_FG_DLSS) return __atomic_store_n(&dlss_failed, 1, __ATOMIC_RELAXED), 0;
+    return __atomic_store_n(&amd.failed, 1, __ATOMIC_RELAXED), 0;
+}
 
 // ---- the end of the scene
 extern "C" int vk_fg_prepare(VkCommandBuffer cb, const VkFgScene *s) {
-    if (amd.failed) return 0;
-    if (!room_for(s)) return fail();
+    const VkFgEngine eng = vk_fg_engine();
+    if (eng == VK_FG_OFF) return 0;
+    now.engine = eng;
+    now.gen_count = vk_fg_mult() - 1;
+    if (now.gen_count < 1) now.gen_count = 1;
+    if (now.gen_count > FG_MAX_GEN) now.gen_count = FG_MAX_GEN;
+
     const uint64_t t = kern_now_ns(), took = now.at ? t - now.at : 0;
     now.at = t, now.ms = took && took < 100000000 ? (float)(took / 1e6) : 16.67f;   // after a pause as at 60 fps
     const bool resized = s->w != now.w || s->h != now.h;   // what is kept of the last frame has its size
     now.w = s->w, now.h = s->h, now.near_m = s->near_m, now.far_m = s->far_m, now.fov_y = s->fov_y;
+    now.jx = s->jx, now.jy = s->jy;
+    memcpy(now.cam_pos, s->pos, sizeof s->pos), memcpy(now.cam_up, s->up, sizeof s->up);
+    memcpy(now.cam_right, s->right, sizeof s->right), memcpy(now.cam_fwd, s->fwd, sizeof s->fwd);
+    if (now.has_prev_vp) memcpy(now.prev_vp, now.vp, sizeof now.prev_vp);
+    else memcpy(now.prev_vp, s->vp, sizeof now.prev_vp);
+    memcpy(now.vp, s->vp, sizeof now.vp);
+    memcpy(now.proj, s->proj, sizeof now.proj);
+    now.depth_img = s->depth, now.mv_img = s->mv;
+    now.depth_view = s->depth_view, now.mv_view = s->mv_view;
+
+    if (eng == VK_FG_DLSS) {
+        if (!ngx_dlssg_available() || __atomic_load_n(&dlss_failed, __ATOMIC_RELAXED)) return 0;
+        if (resized && now.past) count.resized++;
+        now.reset = s->reset || resized || !now.past || !now.has_prev_vp;
+        now.has_prev_vp = 1;
+        return now.prepared = 1;
+    }
+
+    if (amd.failed) return 0;
+    if (!room_for(s)) return fail();
     now.side ^= 1;
 
     FfxFrameInterpolationPrepareDescription d = {};
@@ -192,14 +263,17 @@ extern "C" int vk_fg_prepare(VkCommandBuffer cb, const VkFgScene *s) {
     if (says(e, "preparation")) return fail();
     if (resized && now.past) count.resized++;
     now.reset = s->reset || resized || !now.past;
+    now.has_prev_vp = 1;
     return now.prepared = 1;
 }
 
 // ---- before the HUD
 extern "C" int vk_fg_hudless(VkCommandBuffer cb, VkImage src, VkFormat fmt, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int hdr) {
-    if (!now.prepared || amd.failed) return 0;
+    if (!now.prepared) return 0;
+    if (now.engine == VK_FG_FSR3 && amd.failed) return 0;
+    if (now.engine == VK_FG_DLSS && __atomic_load_n(&dlss_failed, __ATOMIC_RELAXED)) return 0;
     vk_fg_mark(cb, FG_T_HL0);
-    if (!fg_pictures_take(cb, src, fmt, level, layer, w, h, hdr, &now.picture)) return fail();
+    if (!fg_pictures_take(cb, src, fmt, level, layer, w, h, hdr, now.gen_count, &now.picture)) return fail();
     vk_fg_mark(cb, FG_T_HL1);
     now.hdr = hdr, now.hdr_format = fmt;
     return now.has_picture = 1;
@@ -249,7 +323,7 @@ static FfxErrorCode make(VkCommandBuffer cb, VkImage finished, float top) {
     if (debug) d.flags = FFX_FRAMEINTERPOLATION_DISPATCH_DRAW_DEBUG_VIEW;
     d.displaySize = {p.w, p.h}, d.renderSize = {now.w, now.h}, d.interpolationRect = {0, 0, (int)p.w, (int)p.h};
     d.currentBackBuffer = ffx_host_image(finished, amd.is.format, p.w, p.h, FFX_HOST_READS), d.currentBackBuffer_HUDLess = before;
-    d.output = ffx_host_image(p.made, p.made_format, p.w, p.h, FFX_HOST_WRITES);
+    d.output = ffx_host_image(p.made[0], p.made_format, p.w, p.h, FFX_HOST_WRITES);
     d.backBufferTransferFunction = coded, d.minMaxLuminance[1] = top;
     d.opticalFlowVector = f.opticalFlowVector, d.opticalFlowSceneChangeDetection = f.opticalFlowSCD;
     d.opticalFlowBlockSize = 8, d.opticalFlowBufferSize = {p.w / 8, p.h / 8}, d.opticalFlowScale = {1.0f / p.w, 1.0f / p.h};
@@ -260,15 +334,61 @@ static FfxErrorCode make(VkCommandBuffer cb, VkImage finished, float top) {
     return ffxFrameInterpolationDispatch(&amd.frames, &d);
 }
 
+static VkImageView temp_view(VkImage img, VkFormat fmt) {
+    const VkImageViewCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = img, .viewType = VK_IMAGE_VIEW_TYPE_2D,
+                                      .format = fmt, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VkImageView v = VK_NULL_HANDLE;
+    return vkCreateImageView(vk_ctx()->device, &ci, NULL, &v) == VK_SUCCESS ? v : VK_NULL_HANDLE;
+}
+
 extern "C" int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage win, VkFormat fmt, uint32_t w, uint32_t h) {
-    if (!now.has_picture || amd.failed || !window_fits(fmt, w, h)) return 0;
+    if (!now.has_picture) return 0;
+    if (now.engine == VK_FG_DLSS) {
+        if (__atomic_load_n(&dlss_failed, __ATOMIC_RELAXED) || w != now.picture.w || h != now.picture.h) return 0;
+        VkImageView fin_view = VK_NULL_HANDLE;
+        const VkFormat fin_fmt = now.hdr ? now.picture.before_format : bytes_of(fmt);
+        VkImage finished = now.hdr ? fg_pictures_finished(cb, &now.picture, win, fmt, &fin_view) : win;
+        int owned_view = 0;
+        if (!fin_view) {
+            fin_view = temp_view(finished, fin_fmt);
+            if (!fin_view) return fail();
+            owned_view = 1;
+        }
+        NgxDlssgFrame df = {};
+        df.color = {finished, fin_view, fin_fmt};
+        df.hudless = {now.picture.before_hud, now.picture.before_view, now.picture.before_format};
+        df.depth = {now.depth_img, now.depth_view, VK_FORMAT_D32_SFLOAT};
+        df.motion = {now.mv_img, now.mv_view, VK_FORMAT_R16G16_SFLOAT};
+        df.count = now.picture.count;
+        for (int k = 0; k < df.count; k++) df.out[k] = {now.picture.made[k], now.picture.made_view[k], now.picture.made_format};
+        df.w = w, df.h = h, df.rw = now.w, df.rh = now.h;
+        df.hdr = now.hdr, df.reset = now.reset;
+        memcpy(df.vp, now.vp, sizeof df.vp), memcpy(df.prev_vp, now.prev_vp, sizeof df.prev_vp), memcpy(df.proj, now.proj, sizeof df.proj);
+        memcpy(df.cam_pos, now.cam_pos, sizeof df.cam_pos), memcpy(df.cam_up, now.cam_up, sizeof df.cam_up);
+        memcpy(df.cam_right, now.cam_right, sizeof df.cam_right), memcpy(df.cam_fwd, now.cam_fwd, sizeof df.cam_fwd);
+        df.near_m = now.near_m, df.far_m = now.far_m, df.fov_y = now.fov_y, df.jx = now.jx, df.jy = now.jy;
+        vk_fg_mark(cb, FG_T_FI0);
+        rec_drain();
+        const int ok = ngx_dlssg_dispatch(cb, &df);
+        vk_cfx_barrier(cb);
+        vk_fg_mark(cb, FG_T_FI1);
+        if (owned_view) vk_defer_view(fin_view);
+        if (!ok) return fail();
+        if (!count.made) rt_log("fg: DLSS-FG (%dx%s) first frame: %ux%u, from a scene of %ux%u", df.count + 1, now.hdr ? ", HDR" : "", w, h, now.w, now.h);
+        count.made++, count.afresh += now.reset;
+        fg_pictures_shoot(cb, fence, frame, &now.picture, win, fmt);
+        now.made_for = win;
+        return 1;
+    }
+
+    if (amd.failed || !window_fits(fmt, w, h)) return 0;
     if (!ffx_host_turn(&amd.turns, fence, "fg")) return fail();
     float top = 1;
     VkImage finished = win;
     if (now.hdr) {
         top = hdr_top();
         if (top != now.luminance) now.luminance = top, now.reset = 1;   // the last frame's numbers mean another light
-        finished = fg_pictures_finished(cb, &now.picture, win, fmt);
+        finished = fg_pictures_finished(cb, &now.picture, win, fmt, NULL);
     }
     vk_fg_mark(cb, FG_T_FI0);
     rec_drain();
@@ -276,7 +396,7 @@ extern "C" int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame
     vk_cfx_barrier(cb);
     vk_fg_mark(cb, FG_T_FI1);
     if (says(e, "frame interpolation")) return fail();
-    if (!count.made) rt_log("fg: the first frame in between: %ux%u, from a scene of %ux%u", w, h, now.w, now.h);
+    if (!count.made) rt_log("fg: FSR 3 (%s) first frame in between: %ux%u, from a scene of %ux%u", now.hdr ? "HDR" : "SDR", w, h, now.w, now.h);
     count.made++, count.afresh += now.reset;
     fg_pictures_shoot(cb, fence, frame, &now.picture, win, fmt);
     now.made_for = win;
@@ -295,7 +415,11 @@ extern "C" void vk_fg_frame(void) {
     if (now.prepared && !made) count.without++;
     fg_times_frame();
     shown = {};
-    if (made) shown.made = now.picture.made, shown.made_format = now.picture.made_format, shown.made_for = now.made_for;
+    if (made) {
+        shown.made_count = now.picture.count;
+        for (int k = 0; k < shown.made_count; k++) shown.made[k] = now.picture.made[k];
+        shown.made_format = now.picture.made_format, shown.made_for = now.made_for;
+    }
     if (now.has_picture) shown.before = now.picture.before_hud, shown.before_format = now.picture.before_format, fg_pictures_turn();
     now.past = made;
     now.prepared = now.has_picture = 0, now.made_for = VK_NULL_HANDLE;
@@ -308,13 +432,20 @@ static int test(void) {
     return t;
 }
 
+extern "C" int vk_fg_present_gens(VkImage presented, VkImage out[3], VkFormat *fmt) {
+    if (test() || !shown.made_count || presented != shown.made_for) return 0;
+    for (int k = 0; k < shown.made_count; k++) out[k] = shown.made[k];
+    if (fmt) *fmt = shown.made_format;
+    return shown.made_count;
+}
+
 extern "C" VkImage vk_fg_present_gen(VkImage presented, VkFormat *fmt) {
-    if (test() || !shown.made || presented != shown.made_for) return VK_NULL_HANDLE;
-    return *fmt = shown.made_format, shown.made;
+    VkImage out[3] = {};
+    return vk_fg_present_gens(presented, out, fmt) ? out[0] : VK_NULL_HANDLE;
 }
 
 extern "C" int vk_fg_present_swap(VkImage *img, VkFormat *fmt) {
-    const VkImage i = test() == 1 ? shown.made : test() == 2 ? shown.before : VK_NULL_HANDLE;
+    const VkImage i = test() == 1 ? shown.made[0] : test() == 2 ? shown.before : VK_NULL_HANDLE;
     if (!i) return 0;
     *img = i, *fmt = test() == 1 ? shown.made_format : shown.before_format;
     return 1;
@@ -329,6 +460,7 @@ extern "C" void vk_fg_release(void) {
     vkDeviceWaitIdle(vk_ctx()->device);
     vk_fg_exit_log();
     take_down();
+    ngx_dlssg_release();
     fg_pictures_release();
     fg_times_release();
     now = {.window = now.window}, shown = {};

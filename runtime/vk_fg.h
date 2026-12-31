@@ -14,8 +14,10 @@ extern "C" {
 #endif
 
 // ---- the setting (frame_gen; live)
-typedef enum { VK_FG_OFF, VK_FG_FSR3 } VkFgEngine;
+typedef enum { VK_FG_OFF, VK_FG_FSR3, VK_FG_DLSS } VkFgEngine;
 VkFgEngine vk_fg_engine(void);    // any thread
+int vk_fg_wants_dlss(void);       // frame_gen asked for DLSS at start (for NGX extensions/init)
+int vk_fg_mult(void);             // 2, 3 or 4 (total frames per game frame; 2 for FSR3 or DLSS 2x, 3/4 for RTX 50 MFG)
 int vk_fg_active(void);           // it is set and has not failed; any thread
 int vk_fg_wanted(void);           // and the coming frame is to have one in between
 void vk_fg_menu(int open);        // the game's thread: the map, a menu or a fade is open, so there is nothing to make
@@ -24,12 +26,14 @@ void vk_fg_release(void);         // the device is about to go
 // ---- the frame
 typedef struct {
     VkImage depth, mv;            // the scene's D32F depth and R16G16F motion (SceneSize.motion), w x h, level 0, layer 0
+    VkImageView depth_view, mv_view;
     uint32_t w, h, ow, oh;        // the scene; the window's texture
     float jx, jy;                 // the scene's shift in its pixels, which the depth has and the motion has not
     // the camera, of vk_fg_camera
     float near_m, far_m, fov_y;   // metres; radians from top to bottom
     int inverted, infinite;       // the near plane has depth 1; far_m stands for no end
     float pos[3], up[3], right[3], fwd[3];
+    float vp[16], proj[16];       // row-major view-projection and projection matrices
     int reset;                    // the last frame showed something else
 } VkFgScene;
 // Fills in the camera from rows 0 .. 10 of the game's camera block (cam_jitter.h). minus_w: clip space goes from -w, as NVN can be
@@ -45,8 +49,8 @@ int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage w
 void vk_fg_frame(void);           // the frame is over
 
 // ---- the present (vk_backend.c), after vk_fg_frame
-// The frame between the last one and `presented`, in GENERAL and as large; none: VK_NULL_HANDLE. It stays as it is until the
-// replay of the frame after the next.
+// The frame(s) between the last one and `presented`, in GENERAL and as large; returns count (0..3).
+int vk_fg_present_gens(VkImage presented, VkImage out[3], VkFormat *fmt);
 VkImage vk_fg_present_gen(VkImage presented, VkFormat *fmt);
 // TOTK_FG_TEST=1 shows the frames in between alone, =2 the pictures before the HUD: 1, and the picture to show
 int vk_fg_present_swap(VkImage *img, VkFormat *fmt);
