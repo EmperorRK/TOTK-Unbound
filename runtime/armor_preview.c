@@ -20,6 +20,7 @@
 // Two threads leave wishes here (the camera hook in the UI update, the menu's draw); the main thread applies them
 // between frames. A wish has to stand for SETTLE_NS first, so running over the grid does not load every piece on the way.
 #include "armor_preview.h"
+#include "armor_look.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -164,6 +165,7 @@ int armor_preview_look(char actor[ARMOR_PARTS][ARMOR_ACTOR], int dye[ARMOR_PARTS
             continue;
         }
         memcpy(actor[p], wish.shown[p].actor, ARMOR_ACTOR), dye[p] = wish.shown[p].dye + 1;
+        if (!strcmp(actor[p], ARMOR_LOOK_BARE)) memset(actor[p], 0, ARMOR_ACTOR), dye[p] = 0;
     }
     plat_mutex_unlock(&lock);
     return any;
@@ -336,15 +338,20 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
     for (int k = 0; k < ARMOR_PARTS; k++) {
         int p = now_on.last < 0 ? k : (now_on.last + 1 + k) % ARMOR_PARTS;   // the piece under the cursor last
         if (!want[p].actor[0] || same(&want[p], &now_on.shown[p])) continue;
+        const int bare = !strcmp(want[p].actor, ARMOR_LOOK_BARE);   // a slot a saved outfit leaves empty
+        if (bare && now_on.costume) {   // the costume dresses it
+            now_on.shown[p] = want[p];
+            continue;
+        }
         // the game takes the name as a SafeString: a pointer to the text's pointer. Guest addresses are host addresses.
         static char name[ARMOR_ACTOR];
         static _Alignas(16) uint64_t text;
-        memcpy(name, want[p].actor, sizeof name);
+        snprintf(name, sizeof name, "%s", bare ? armor_bare_actor(p) : want[p].actor);
         text = (uint64_t)(uintptr_t)name;
         atomic_fetch_and(flags, ~EU_COSTUME);
         uint64_t ok = rt_call(c, g->equip, 6, eu, (uint64_t)(SLOT_HEAD + p), (uint64_t)(uintptr_t)&text,
                               (uint64_t)(uint32_t)want[p].dye,
-                              (uint64_t)0, (uint64_t)1);
+                              (uint64_t)bare, (uint64_t)1);
         rt_log("armor preview: %s (dye %d) %s", name, want[p].dye, ok & 1 ? "shown" : "refused by the game");
         now_on.shown[p] = want[p];
         if (atomic_load(flags) & EU_COSTUME) {

@@ -135,7 +135,7 @@ void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_S
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
 void armor_sets_clear(int set);
 void armor_sets_move(int set, int step);         // the menu: swap set with set + step (-1 up, +1 down)
-// Set `set` becomes these pieces ("" leaves that part as it is) with that name; when it goes on by itself is kept.
+// Set `set` becomes these pieces ("" a part the set takes off) with that name; when it goes on by itself is kept.
 void armor_sets_put(int set, const char actor[ARMOR_PARTS][ARMOR_ACTOR], const char *utf8);
 int armor_sets_free(void);                       // the first empty set, -1 when all are used
 void armor_sets_name(int set, const char *utf8); // "" back to the name the pieces give

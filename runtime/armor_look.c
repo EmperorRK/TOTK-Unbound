@@ -254,15 +254,13 @@ static void take_off(Cpu *c, const ArmorLookGame *g) {
 }
 
 static void put_on(Cpu *c, const ArmorLookGame *g, const ArmorLook *want) {
-    // what the game itself dresses an empty slot in
-    static const char *const bare[ARMOR_PARTS] = {"Armor_999_Head", "Armor_Default_Upper", "Armor_Default_Lower"};
     totals_read(g->eu, &now_on.own);
     now_on.shown = *want, now_on.on_for = 0;
     caller = A_LOOK;
     for (int p = 0; p < ARMOR_PARTS; p++) {
         if (!want->actor[p][0] || keeps_own(p)) continue;
         const int none = !strcmp(want->actor[p], ARMOR_LOOK_BARE), dye = none ? -1 : want->dye[p];
-        const char *actor = none ? bare[p] : want->actor[p];
+        const char *actor = none ? armor_bare_actor(p) : want->actor[p];
         const uint64_t ok = equip(c, g, p, actor, (uint64_t)(uint32_t)dye, (uint64_t)none, 1);
         rt_log("armor look: %s shows %s (dye %d)%s", part_word[p], actor, dye, ok & 1 ? "" : ": refused by the game");
         if (atomic_load(flags_of(g->eu)) & EU_COSTUME) {   // it dresses all three parts: no other look goes over it

@@ -16,6 +16,11 @@ typedef struct {
     int dye[ARMOR_PARTS];                   // the game's dye number, -1 undyed
 } ArmorLook;
 
+// What the game itself dresses an empty part in
+static inline const char *armor_bare_actor(int part) {
+    return part == ARMOR_HEAD ? "Armor_999_Head" : part == ARMOR_UPPER ? "Armor_Default_Upper" : "Armor_Default_Lower";
+}
+
 int armor_look_available(void);   // this build and game version have the patch set
 void armor_look_get(ArmorLook *out);
 void armor_look_set(int part, const char *actor, int dye);   // kept in <profile>/armor-look.txt

@@ -43,7 +43,7 @@ uint64_t rt_call(Cpu *c, uint64_t fn, int n, ...) {
     if (fn == EQUIP && costume_read == now) fails++, puts("FAIL a piece overtakes the costume being read");
     if (fn == EQUIP) {
         const char *name = *(const char **)(uintptr_t)v[2];
-        snprintf(calls + at, sizeof calls - at, "+%d:%s/%d ", (int)v[1], name, (int32_t)v[3]);
+        snprintf(calls + at, sizeof calls - at, "+%d:%s/%d%s ", (int)v[1], name, (int32_t)v[3], v[4] ? "/bare" : "");
         if (strstr(name, "Costume")) atomic_fetch_or(flags(), EU_COSTUME);
     } else {
         snprintf(calls + at, sizeof calls - at, "-%d ", (int)v[1]);
@@ -95,6 +95,17 @@ int main(void) {
     entry = 1;
     frames(1000, -1, "", NULL, "-9 ", "leaving the tab restores");
     frames(1000, 1, "A_Upper", set, "+9:A_Head/-1 +10:A_Upper/-1 ", "a set shows the parts that differ from the worn ones");
+    const Names no_hat = {ARMOR_LOOK_BARE, "A_Upper", ""};
+    frames(1000, 1, "A_Upper", no_hat, "+9:Armor_999_Head/-1/bare ", "a saved outfit without a hat takes the hat off");
+    Names told = {"Hat_Head", "Shirt_Upper", "Boots_Lower"};
+    int told_dye[ARMOR_PARTS] = {9, 9, 4};
+    checks++;
+    if (!armor_preview_look(told, told_dye) || told[0][0] || told_dye[0] || strcmp(told[1], "A_Upper")) fails++, puts("FAIL the empty part is told as empty");
+    else puts("PASS the empty part is told as empty");
+    frames(1000, 1, "A_Upper", set, "+9:A_Head/-1 ", "and another outfit puts one on again");
+    const Names alone = {ARMOR_LOOK_BARE, "Costume_Upper", ARMOR_LOOK_BARE};
+    frames(1000, 1, "A_Upper", alone, "+9:Armor_999_Head/-1/bare +10:Costume_Upper/-1 ", "a saved costume keeps its legs");
+    frames(1000, 1, "A_Upper", set, "-9 -10 -11 +9:A_Head/-1 +10:A_Upper/-1 ", "the outfit after it");
     frames(1000, 1, "A_Upper", none, "-9 -10 ", "rows without a pick show the worn outfit, not the grid's piece");
     frames(1000, 1, "A_Upper", NULL, "+10:A_Upper/-1 ", "back in the grid the cursor counts again");
     frames(1000, -1, NULL, NULL, "-10 ", "closing restores a doll that is still there");

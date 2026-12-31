@@ -6,16 +6,18 @@
 #include <string>
 #include <vector>
 
+#include "armor_look.h"
 #include "armor_sets.h"
 
 namespace armor_rows {
 
-struct Names { char actor[ARMOR_PARTS][ARMOR_ACTOR] = {}; };   // "" leaves a part as worn
+struct Names { char actor[ARMOR_PARTS][ARMOR_ACTOR] = {}; };   // "" leaves a part as worn, ARMOR_LOOK_BARE takes it off
 
 struct Outfit {
     std::string title, search;
     Names wear;
     int set = -1;   // the number of the saved set, -1: a series
+    bool bare[ARMOR_PARTS] = {};   // a part the saved set leaves empty
     std::string series;   // empty for saved sets
 };
 
@@ -88,7 +90,8 @@ inline bool settled(uint64_t wear_ns, uint64_t now) { return !wear_ns || now - w
 inline Names shown(const Names &worn, const Names &pick) {
     Names out = worn;
     for (int p = 0; p < ARMOR_PARTS; p++)
-        if (pick.actor[p][0]) memcpy(out.actor[p], pick.actor[p], ARMOR_ACTOR);
+        if (!strcmp(pick.actor[p], ARMOR_LOOK_BARE)) memset(out.actor[p], 0, ARMOR_ACTOR);
+        else if (pick.actor[p][0]) memcpy(out.actor[p], pick.actor[p], ARMOR_ACTOR);
     return out;
 }
 
@@ -100,11 +103,13 @@ template <class Costume> void choose(Names &pick, const Names &worn, int part, c
     if (strcmp(actor, worn.actor[part])) strncpy(pick.actor[part], actor, ARMOR_ACTOR - 1);
 }
 
-// The picks of an outfit: its pieces, without those Link has on already.
+// The picks of an outfit: its pieces, without those Link has on already. A saved outfit is worn as it was saved, so what
+// Link has on in a part it leaves empty comes off. A part whose piece is gone, or that a series lacks, stays as worn.
 inline Names picks_of(const Outfit &o, const Names &worn) {
     Names pick = o.wear;
     for (int p = 0; p < ARMOR_PARTS; p++)
         if (!strcmp(pick.actor[p], worn.actor[p])) pick.actor[p][0] = 0;
+        else if (!pick.actor[p][0] && o.bare[p]) strcpy(pick.actor[p], ARMOR_LOOK_BARE);
     return pick;
 }
 
