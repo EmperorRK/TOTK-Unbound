@@ -122,6 +122,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},
+    {"COOP_FIREWORKS", "1", "0|1", LIVE, NULL},   // coop_fireworks.c
     {"COOP_ARROWS", "1", "0|1", LIVE, NULL},
     {"COOP_PROGRESS", "0", "0|1", RESTART, NULL},
     {"COOP_PING_HUD", "always", "off|problems|always", LIVE, NULL},
@@ -1128,6 +1129,7 @@ const CfgName cfg_names[] = {
     {"XLATE_ID", NULL},
     {"XLATE_KEEP", NULL},
     {"XLATE_PROCS", NULL},
+    {"ZGW_ARM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
 };
 const int cfg_name_count = sizeof cfg_names / sizeof *cfg_names;
