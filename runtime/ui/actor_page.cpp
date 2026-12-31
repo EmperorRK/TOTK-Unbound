@@ -145,7 +145,7 @@ static void life_rows(void) {
     static int value;
     const int can = actor_tools_life(&g_pick);
     if (can == ACTOR_LIFE_STAGED) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_LIFE_STAGED));
-    if (can != ACTOR_LIFE_CAN) return;
+    if (can != ACTOR_LIFE_CAN && can != ACTOR_LIFE_NO_KILL) return;
     int asked = 0;
     const int waits = player_cheats_actor_waits(g_pick.ref, &asked);
     if (held.slot != g_pick.ref.slot || held.id != g_pick.ref.id)
@@ -160,8 +160,11 @@ static void life_rows(void) {
         actor_tools_do(ACTOR_DO_LIFE, g_pick.ref, to);
     }
     if (ImGui::Button(menu_text(UI_MENU_ACTORS_LIFE_FULL), ImVec2(-FLT_MIN, 0))) actor_tools_do(ACTOR_DO_HEAL, g_pick.ref, nullptr);
-    if (ImGui::Button(menu_text(UI_MENU_ACTORS_KILL), ImVec2(-FLT_MIN, 0))) actor_tools_do(ACTOR_DO_KILL, g_pick.ref, nullptr);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", menu_text(UI_MENU_ACTORS_KILL_NOTE));
+    if (can == ACTOR_LIFE_NO_KILL) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_KILL_EYE));
+    else {
+        if (ImGui::Button(menu_text(UI_MENU_ACTORS_KILL), ImVec2(-FLT_MIN, 0))) actor_tools_do(ACTOR_DO_KILL, g_pick.ref, nullptr);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", menu_text(UI_MENU_ACTORS_KILL_NOTE));
+    }
     if (waits) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_LIFE_WAITS));
     ImGui::Separator();
 }

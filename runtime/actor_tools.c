@@ -216,6 +216,7 @@ static void say(const char *did, uint64_t actor, ActorRef r) {
 int actor_tools_life(const ActorInfo *e) {
     if ((e->kind != ACTOR_ENEMY && e->kind != ACTOR_ANIMAL) || e->hp_max <= 0 || e->hp <= 0 || !player_cheats_supported())
         return ACTOR_LIFE_NONE;
+    if (!strncmp(e->name, "Enemy_Giant_Bone", 16)) return strstr(e->name, "_Eye") ? ACTOR_LIFE_NONE : ACTOR_LIFE_NO_KILL;
     return player_cheats_staged(e->name) ? ACTOR_LIFE_STAGED : ACTOR_LIFE_CAN;
 }
 
@@ -274,7 +275,8 @@ static void carry_out(Cpu *c, const Game *g, const Request *q) {
         ActorInfo e;
         int value = (int)q->pos[0];
         if (!actors_find(q->ref, &e)) return;
-        if (actor_tools_life(&e) != ACTOR_LIFE_CAN) {
+        const int can = actor_tools_life(&e);
+        if (can != ACTOR_LIFE_CAN && (can != ACTOR_LIFE_NO_KILL || q->what == ACTOR_DO_KILL)) {
             say("left the health alone of", actor, q->ref);
             return;
         }
