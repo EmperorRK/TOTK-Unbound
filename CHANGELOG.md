@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- Models added by mods now get enough memory for their materials. A small model with several materials could crash the
+  game when it first loaded, for example when the inventory showed a modded weapon (game 1.4.3). If a model still runs
+  out, 1.4.3 now names it in the crash report and gives it more room at the next start, as 1.2.1 already did.
 - **New inventory screens, Zonai Devices:** the first device you take out shows its icon instead of a white dot, the
   counts in the grid are right, and the selected device stays in view while you pick more.
 - **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.

@@ -182,6 +182,9 @@ static void entries(void) {
         {"A/x.byml", 1000, 12288}, {"A/x.byml", 4096, 12288}, {"A/x.byml", 4097, 16384}, {"A/x.bgyml", 10000, 49152},
         {"A/x.bwav", 1000, 0},     {"A/x.webm", 1000, 0},     {"A/x.odd", 8000, 20480},  {"A.byml/noext", 8000, 20480},
         {"A/x.by", 8000, 20480},   {"A/x.bfres", 1ull << 40, 0xFFFFFFF0u}, {"A/x.asb", 10000, 24576},
+        // models of the game and at least the entry the game gives each: many small parts, many materials, a boss, a large one
+        {"A/x.bfres", 45056, 225280}, {"A/x.bfres", 188416, 724992}, {"A/x.bfres", 1449984, 2850816},
+        {"A/x.bfres", 92106752, 138170368},
         {"A/x.", 8000, 20480},     {"A/x.wbr", 8000, 16384},  {"A/x.ainb", 8000, 16384}, {"A/x.bkres", 10000, 32768}};
     for (size_t i = 0; i < sizeof est / sizeof *est; i++)
         CHECK(restbl_estimate(est[i].key, est[i].size) == est[i].want, "%s %llu: %u", est[i].key,
@@ -287,8 +290,8 @@ static void packs(void) {
     static const struct { const char *key; uint32_t game, want; } rows[] = {
         {"AI/Grow.ainb", 13512, 13824}, {"AI/Same.ainb", 5000, 5000}, {"AI/Less.ainb", 6000, 6000}, {"AI/NoEntry.ainb", 0, 0},
         {"AI/Zs.ainb", 4400, 4928}, {"New/A.bgyml", 9000, 16384}, {"New/S.bwav", 0, 0},
-        // models: the growth of the unpacked size, 0x5e000 * 1.5; a new one its estimate, 0x90000 * 1.5 + 8 KiB
-        {"Model/M.bfres", 300000, 877536}, {"New/M.bfres", 0, 892928}};
+        // models: both the estimate of a new one, 0x90000 * 1.4 + 800 KiB, which is more than the first one's growth
+        {"Model/M.bfres", 300000, 1646592}, {"New/M.bfres", 0, 1646592}};
     size_t gn, mn;
     uint8_t *g = archive(game, 6, &gn), *m = archive(mod, 10, &mn), head[22] = "RESTBL";
     t_le(head + 6, 1, 4), t_le(head + 10, 160, 4);
@@ -343,7 +346,10 @@ static void models_and_lists(void) {
     t_le(h + 8, 0x22ac, 4);
     CHECK(restbl_mc_size(h, 12) == 0x115000 && !restbl_mc_size(h, 11) && !restbl_mc_size((const uint8_t *)"FRES12345678", 12),
           "the size a model states");
-    CHECK(restbl_grow_mc("M.bfres", 238544, 9, 212992, 1720320) == restbl_grow("M.bfres", 238544, 212992, 1720320, 0) &&
+    CHECK(restbl_grow_mc("M.bfres", 238544, 9, 212992, 1720320) == restbl_estimate("M.bfres", 1720320) &&
+              restbl_grow_mc("M.bfres", 9000000, 9, 212992, 1720320) == restbl_grow("M.bfres", 9000000, 212992, 1720320, 0) &&
+              restbl_grow_mc("M.bfres", 30000, 30000, 49152, 45056) == 225280 &&   // smaller, perhaps with more materials
+              restbl_grow_mc("M.bfres", 30000, 30000, 45056, 45056) == 30000 &&
               restbl_grow_mc("M.bfres", 1, 5000000, 212992, 1720320) == 5000000 && restbl_grow_mc("M.bfres", 1, 9, 5, 0) == 9 &&
               restbl_grow_mc("M.bfres", 0, 9, 0, 4096) == restbl_estimate("M.bfres", 4096), "a model's entry");
 }
