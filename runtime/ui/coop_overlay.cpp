@@ -435,7 +435,7 @@ extern "C" int coop_menu_overlay_begin(void) {
     now.net = coop_net_own();
     now.net_trouble = coop_netstat_grade(&now.net) >= COOP_NET_FAIR;   // with nobody about, only this is worth a panel
     int talk = coop_chat_frame(&now.chat);
-    now.may_lose = now.players && cfg_bool("TOTK_COOP_DUEL") && !strcmp(cfg_get("TOTK_COOP_DUEL_END"), "respawn");
+    now.may_lose = now.players && cfg_bool("TOTK_COOP_DUEL") && coop_lost_respawns();
     return talk || now.players || now.labels || now.travelling || now.net_trouble || now.lost > 0;
 }
 

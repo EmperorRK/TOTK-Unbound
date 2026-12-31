@@ -7,7 +7,7 @@
 #include "../runtime/coop_lost.c"
 
 static uint64_t clock_ms = 100000;
-static const char *setting = "hearts", *said = "YOU LOST";
+static const char *setting, *said = "YOU LOST";
 static int life = 8, screen_there = 1, dying;
 static unsigned fell, died;
 static struct { uint8_t bytes[0x180]; uint16_t text[20]; } pane[2];
@@ -54,11 +54,13 @@ static void step(int ms) { clock_ms += (uint64_t)ms, coop_lost_tick(1); }
 int main(void) {
     game_writes(u"Game Over");
 
-    step(16), assert(coop_lost_blow()), life = 1;   // hearts: he stays, nothing is shown, and they are back
+    step(16), assert(!coop_lost_respawns());        // never set: as hearts
+    assert(coop_lost_blow()), life = 1;             // hearts: he stays, nothing is shown, and they are back
     step(1000), assert(life == 1 && !coop_lost_down() && !coop_lost_safe() && coop_lost_words() == 0);
     step(300), assert(life == 40 && says(u"Game Over"));
 
-    setting = "respawn", step(16), assert(coop_lost_blow()), life = 1;   // down, under the words, and up again
+    setting = "hearts", step(16), assert(!coop_lost_respawns());
+    setting = "respawn", step(16), assert(coop_lost_respawns() && coop_lost_blow()), life = 1;   // down, under the words, and up again
     assert(coop_lost_down() && coop_lost_safe());
     step(2000), assert(coop_lost_words() == 1 && life == 1);
     assert(coop_lost_blow());                                            // one more blow does not keep him down longer
@@ -68,7 +70,7 @@ int main(void) {
     assert(coop_lost_blow()), life = 0, died++, step(16);                // something else kills him while he is down
     assert(!coop_lost_down()), step(5000), assert(life == 0 && says(u"Game Over"));
 
-    setting = "gameover", life = 8, step(16);
+    setting = "gameover", life = 8, step(16), assert(!coop_lost_respawns());
     assert(!coop_lost_blow()), step(16), assert(says(u"YOU LOST"));      // he dies, and the screen says so
     assert(pane[0].bytes[TEXT_STATE] == TEXT_NEW && pane[0].bytes[PANE_STATE] == 0xef);
     life = 0, died++, dying = 1, step(3000), game_writes(u"Game Over"), step(16), assert(says(u"YOU LOST"));

@@ -39,6 +39,7 @@ int coop_lost_blow(void) {
     default: set(&heal_at, now + HEAL_MS); return 1;
     }
 }
+int coop_lost_respawns(void) { return __atomic_load_n(&ending, __ATOMIC_ACQUIRE) == RESPAWN; }
 int coop_lost_down(void) { return now_is(&down_at) != 0; }
 int coop_lost_safe(void) { return coop_lost_down() || plat_now_ms() < now_is(&safe_until); }
 float coop_lost_words(void) {
