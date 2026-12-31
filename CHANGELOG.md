@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
 
 ## 2.0.1 — 2026-12-29
 
