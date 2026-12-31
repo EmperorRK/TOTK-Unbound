@@ -66,6 +66,36 @@ int vk_pass_is_interior_mask(const VkExec *ex, const VkExecTarget *scene) {
            ex->pass_h == scene->height / 2 / 2 / 2;
 }
 
+int vk_pass_composite_textures(const GfxShader *s, int character) {
+    // Must bind UBO slots 4, 9, 13
+    const GfxShaderRes *ubos = NULL;
+    int nubos = gfx_shader_resources(s, GFX_RES_UBO, &ubos);
+    uint32_t cb_bits = 0;
+    for (int i = 0; i < nubos; i++)
+        if (ubos[i].slot >= 0 && ubos[i].slot < 32) cb_bits |= 1u << ubos[i].slot;
+    if ((cb_bits & ((1u << 4) | (1u << 9) | (1u << 13))) != ((1u << 4) | (1u << 9) | (1u << 13))) return 0;
+
+    // Both families bind eight PBR textures. Only characters also bind the environment mask at 0x1e.
+    const GfxShaderRes *texs = NULL;
+    int ntexs = gfx_shader_resources(s, GFX_RES_TEX, &texs);
+    uint32_t req = 0;
+    for (int i = 0; i < ntexs; i++) {
+        if (texs[i].cbuf_slot != -1 || texs[i].separate) continue;
+        switch (texs[i].handle) {
+        case 8:  req |= 1u << 0; break;  // tcb_8  (albedo)
+        case 10: req |= 1u << 1; break;  // tcb_A  (normal)
+        case 16: req |= 1u << 2; break;  // tcb_10 (linear depth)
+        case 18: req |= 1u << 3; break;  // tcb_12 (half linear depth)
+        case 30: req |= 1u << 4; break;  // tcb_1E (cel env/skin tint)
+        case 40: req |= 1u << 5; break;  // tcb_28 (shadow/AO)
+        case 42: req |= 1u << 6; break;  // tcb_2A (fog inscatter)
+        case 44: req |= 1u << 7; break;  // tcb_2C (fog trans/SSAO)
+        case 64: if (texs[i].type == 259) req |= 1u << 8; break; // tcb_40 (2DArray light prepass)
+        }
+    }
+    return req == (character ? 0x1ffu : 0x1efu);
+}
+
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene) {
     return scene->image && ex->pass_ncolor >= 1 && ex->color[0].image == scene->image && !ex->color[0].level &&
            ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_w == scene->width && ex->pass_h == scene->height;
@@ -198,13 +228,13 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_WATER] = {.name = "realistic water", .plan = vk_water_plan, .exec = vk_water_exec, .revive = 1},
     // A copy of the normals before the composite, for the wet surfaces among the scene effects after it
     [VK_FX_HOOK_WET] = {.name = "wet surfaces' normals", .plan = vk_wet_plan, .exec = vk_wet_keep, .revive = 1},
-    // The game's own ambient occlusion scaled in its lighting target before the composite reads it
-    [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
-                            .revive = 1},
     [VK_FX_HOOK_CONTACT] = {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1,
                             .revive = 1},
     [VK_FX_HOOK_SCENE] = {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec,
                           .flush_prep = vk_msaa_flush, .at_flush = 1, .revive = 1},
+    // After scene effects so VK_JOB_SCENE_SUN writes ray-traced sun shadows into lighting target 0 before we copy it
+    [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
+                            .draw = vk_game_ao_draw, .revive = 1},
     [VK_FX_HOOK_DLSS] = {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep,
                          .draw = dlaa_draw, .scan_draw = dlaa_scan_draw},
     [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},

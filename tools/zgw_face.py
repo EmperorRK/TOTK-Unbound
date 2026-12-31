@@ -62,16 +62,56 @@ except ImportError:                          # older Pythons with the zstandard 
 
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 FACE = "ZGW_Face"
+FACE_TAG = FACE.encode("ascii")
 F32X3, F32X2 = 0x1805, 0x1705
 SHARE = 0.60      # picked by the user from fixed-light shots at noon and in evening light (2026-12-19)
 WELD = 1e-5       # metres: vertices this close count as one point
 UV_FIX = 0.01     # u1 farther than this from the mirror is laid out apart on purpose (an island near the mouth: 0.017)
 
 
-def mc_decompress(data: bytes) -> bytes:
-    if data[:4] != b"MCPK":
+def _decode_model_frame(data: bytes) -> tuple[bytes, bytes]:
+    """Read the first MCPK Zstd frame and return the body and any trailing section."""
+    if len(data) <= 12 or data[:4] != b"MCPK":
         raise ValueError("not an MCPK file")
-    return _unzstd(ZSTD_MAGIC + data[12:])
+    frame = ZSTD_MAGIC + data[12:]
+    if hasattr(_zstd, "ZstdDecompressor") and hasattr(_zstd, "CompressionParameter"):
+        decoder = _zstd.ZstdDecompressor()  # Python 3.14 stdlib
+    else:
+        decoder = _zstd.ZstdDecompressor().decompressobj()
+    body = decoder.decompress(frame)
+    if not decoder.eof:
+        raise ValueError("incomplete MCPK Zstandard frame")
+    return body, decoder.unused_data
+
+
+def _has_split_geometry(data: bytes, body: bytes, tail: bytes) -> bool:
+    """Validate the geometry layout of a model selected for face processing."""
+    if len(body) <= 0xEE or body[:4] != b"FRES":
+        raise ValueError("invalid BFRES model body")
+
+    split = bool(body[0xEE] & 8)
+    if not split:
+        if tail:
+            raise ValueError("unexpected bytes after standalone MCPK model")
+        return False
+
+    end = len(data) - len(tail)
+    aligned = (end + 3) & ~3
+    if any(data[end:aligned]) or len(data) <= aligned + 0x22 or data[aligned:aligned + 4] != b"FMSH":
+        raise ValueError("BFRES declares external geometry but its FMSH section is missing or invalid")
+    return True
+
+
+def _model_body(data: bytes) -> tuple[bytes, bool]:
+    body, tail = _decode_model_frame(data)
+    return body, _has_split_geometry(data, body, tail)
+
+
+def mc_decompress(data: bytes) -> bytes:
+    body, split = _model_body(data)
+    if split:
+        raise ValueError("FMSH geometry needs a MeshCodec decoder before face editing")
+    return body
 
 
 def mc_compress(raw: bytes) -> bytes:
@@ -216,8 +256,12 @@ def refit(face: Face, share: float) -> tuple[np.ndarray, dict]:
 
 def patch_model(data: bytes, share: float) -> tuple[bytes | None, list[str]]:
     """The .bfres.mc with its ZGW face shapes refitted, or None when it has none. Also one note per face."""
-    raw = bytearray(mc_decompress(data))
-    b = Bfres(bytes(raw))
+    return _patch_face_body(mc_decompress(data), share)
+
+
+def _patch_face_body(body: bytes, share: float) -> tuple[bytes | None, list[str]]:
+    raw = bytearray(body)
+    b = Bfres(body)
     notes = []
     for name, o in b.shapes():
         if not name.startswith(FACE):
@@ -283,9 +327,19 @@ def write_faces(src: Path, out: Path, share: float, log=print, jobs: int = 1, pr
 
     def process(item):
         f, data, src_sha = item
-        if FACE.encode() not in mc_decompress(data):
-            return f.name, src_sha, None, []
-        new, notes = patch_model(data, share)
+        try:
+            body, tail = _decode_model_frame(data)
+            # Non-face meshes may have an appended FMSH section; they need no geometry decoding.
+            if FACE_TAG not in body:
+                return f.name, src_sha, None, []
+            if _has_split_geometry(data, body, tail):
+                b = Bfres(body)
+                if not any(name.startswith(FACE) for name, _ in b.shapes()):
+                    return f.name, src_sha, None, []
+                raise ValueError("a ZGW face uses FMSH geometry; refusing to write incomplete geometry")
+            new, notes = _patch_face_body(body, share)
+        except (OSError, ValueError, struct.error, _zstd.ZstdError) as e:
+            raise ValueError(f"{f.name}: {e}") from e
         return f.name, src_sha, new, notes
 
     if todo:

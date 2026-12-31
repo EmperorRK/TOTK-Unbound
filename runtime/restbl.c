@@ -111,7 +111,8 @@ static int named_append(Restbl *t, const uint8_t *row) {
 Restbl *restbl_parse(const uint8_t *data, size_t n) {
     if (n < HEAD || memcmp(data, "RESTBL", 6)) return NULL;
     uint32_t name_len = rd32(data + 10), nhashed = rd32(data + 14), nnamed = rd32(data + 18);
-    if (!name_len || name_len > NAME_MAX_LEN) return NULL;
+    // Hash-only texture packs can leave the unused name width at zero.
+    if ((!name_len && nnamed) || name_len > NAME_MAX_LEN) return NULL;
     uint64_t hashed_bytes = (uint64_t)nhashed * HASHED, named_bytes = (uint64_t)nnamed * (name_len + 4);
     if (hashed_bytes + named_bytes != n - HEAD) return NULL;
     Restbl *t = calloc(1, sizeof *t);

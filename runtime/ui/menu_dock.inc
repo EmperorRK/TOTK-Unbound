@@ -142,7 +142,7 @@ static std::vector<DockPage> kDock = {
         {kNoText, "COOP_PING_HUD ##coop_report", false},
         {kNoText, "", false, TAB_CONNECTION}}, 760},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
-        {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
+        {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY TAP_SPRINT", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
         {UI_MENU_GROUP_DUALSENSE, "##dualsense_battery DUALSENSE_TRIGGERS DUALSENSE_TRIGGER_STRENGTH DUALSENSE_LED", false}}},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_MOTION, {
@@ -179,9 +179,10 @@ static std::vector<DockPage> kDock = {
         {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_CLIPS SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN PAD_PHOTO_FULL FREECAM_PHOTO_BUTTONS ##shots_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_POSES, {
-        {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite", false},
+        {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite ##anim_clear_favorite", false},
         {kNoText, "##anim_face", false},
-        {kNoText, "ANIM_NO_IDLE", false}}},
+        {kNoText, "ANIM_NO_IDLE", false},
+        {UI_MENU_GRP_ZGW_POSES, "##zgw_pose_manage", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},

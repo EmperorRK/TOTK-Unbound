@@ -189,6 +189,7 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
+    {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
@@ -304,6 +305,11 @@ const CfgMeta cfg_rows[] = {
     {"ZGW_POSE_KEY", "none", NULL, LIVE, "input"},
     {"ZGW_POSE_PAD", "none", NULL, LIVE, "input"},
     {"ZGW_POSES", "", NULL, LIVE, "input"},
+    {"ZGW_INVENTORY_POSES", "", NULL, LIVE, "input"},
+    {"ZGW_POSE_ORDER", "", NULL, LIVE, "input"},
+    {"ZGW_INVENTORY_POSE_ORDER", "", NULL, LIVE, "input"},
+    {"INV_POSE_IGNORE_VANILLA", "0", "0|1", LIVE, "input"},
+    {"INV_POSE_IGNORE_NEUTRAL", "0", "0|1", LIVE, "input"},
     {"ZGW_MIMICS", "normal", "normal|fewer|more|off", RESTART, "mods"},
     {"DOF_MEASURE_KEY", "f5", NULL, LIVE, "input"},
     {"DOF_MEASURE_PAD", "none", NULL, LIVE, "input"},
@@ -1047,6 +1053,7 @@ const CfgName cfg_names[] = {
     {"PCORE", NULL},
     {"PCSS_K", NULL},
     {"PERF_SLOW_MS", NULL},
+    {"PHYS_RESERVE_MIB", "mods"},   // bounded physical mapping reserve, read only at start
     {"PIPELINE_CACHE", NULL},
     {"PIPE_CACHE_LOCK", NULL},
     {"PIPE_SAVE_QUIET", NULL},

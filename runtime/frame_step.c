@@ -86,6 +86,13 @@ static struct { double took[AVERAGED]; uint64_t count; } recent;
 // that follow, so the last step stays until there are two again.
 static double next_step(double took) {
     const double pause = 0.25, twice_at_once = 0.001;
+    // A long frame while leaving Descend's preview can double the next movement step
+    // and carry Link through a thin floor. Keep the drop at the native step, respecting
+    // slow motion, and leave those frame times out of the average after landing.
+    if (frame_descend_active()) {
+        recent.count = 0;
+        return fmax(fmin(frame_speed(), 1.0) / 30.0, SHORTEST);
+    }
     if (took > pause || took < twice_at_once) {
         recent.count = 0;
         return 0;

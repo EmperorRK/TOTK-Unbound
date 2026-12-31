@@ -121,10 +121,23 @@ static char sets_path[1024];
 static ArmorPouch pouch;
 static char selected[ARMOR_PARTS][ARMOR_ACTOR];
 static _Atomic int pending_row;
+static unsigned selected_remove;
 
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) {
     plat_mutex_lock(&lock);
     memcpy(selected, names, sizeof selected);
+    selected_remove = 0;
+    atomic_store(&pending_row, 1);
+    plat_mutex_unlock(&lock);
+}
+
+// Queue a single explicit removal, guarded by the actual actor when applied.
+void armor_pouch_remove(int part, const char *expected) {
+    if (part < 0 || part >= ARMOR_PARTS || !expected || !*expected) return;
+    plat_mutex_lock(&lock);
+    memset(selected, 0, sizeof selected);
+    strncpy(selected[part], expected, ARMOR_ACTOR - 1);
+    selected_remove = 1u << part;
     atomic_store(&pending_row, 1);
     plat_mutex_unlock(&lock);
 }
@@ -583,8 +596,8 @@ static int reread(Cpu *c, const Ctx *x, int part) {
 // Puts the named pieces on; the outfit before becomes the one "back" returns to. A part named "" stays as it is, or is
 // taken off when the names are a whole outfit to return to (whole). 1 when anything changed.
 static int wear_missing;   // pieces the last wear() did not find in the inventory
-static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
-                const char *what) {
+static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
+                       const char *what, unsigned remove_mask) {
     char before[ARMOR_PARTS][ARMOR_ACTOR];
     look(c, x, 1);
     plat_mutex_lock(&lock);
@@ -599,7 +612,9 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
         if (!worn_index(c, x, p, &cur)) continue;
         at[p] = cur;
         int want = -1;
-        if (!names[p][0]) {
+        if (remove_mask & (1u << p)) {
+            if (cur < 0 || !names[p][0] || strcmp(before[p], names[p])) continue;
+        } else if (!names[p][0]) {
             if (!whole) continue;
         } else {
             want = entry && entry[p] >= 0 && entry[p] < list_len && !strcmp(list[entry[p]], names[p]) ? entry[p] : list_find(names[p]);
@@ -619,7 +634,7 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
     // written is no longer told from another piece. Every worn part is asked: a save made with 1.7.3 can hold a costume
     // next to other pieces.
     for (int p = 0; p < ARMOR_PARTS && change && needs < ARMOR_PARTS && costume < 0; p++)
-        if (at[p] >= 0 && reread(c, x, p)) costume = p;
+        if (at[p] >= 0 && (!remove_mask || (remove_mask & (1u << p))) && reread(c, x, p)) costume = p;
     if (costume >= 0) {
         rt_log("armor sets: %s is a costume and comes off", before[costume]);
         if (!job.need[costume]) at[costume] = -1;
@@ -635,9 +650,15 @@ static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], cons
         have_back = 1;
         input_rumble(0, 0x5000, 90);
     }
-    rt_log("armor sets: %s %s", what, change ? "put on" : "already worn (or not in the inventory)");
+    rt_log("armor sets: %s %s", what,
+           change ? (remove_mask ? "removed" : "put on") : (remove_mask ? "no longer wearing selected piece" : "already worn (or not in the inventory)"));
     atomic_store(&shown_ns, plat_now_ns());
     return change;
+}
+
+static int wear(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
+                const char *what) {
+    return wear_masked(c, x, names, entry, whole, what, 0);
 }
 
 // What Link wears now is what the situation's set left on (place_step compares with it when the situation ends).
@@ -1138,7 +1159,7 @@ static void host_frame(Cpu *c) {
     c->x[0] = c->x[19];   // the replaced instruction
     static unsigned frame;
     frame++;
-    fuse_hide_step();
+    fuse_hide_step(c);
     spawner_frame(c);
     hood_step(c);
     if (hood.to) return;   // the other changes of clothes wait until the hood has moved
@@ -1152,10 +1173,12 @@ static void host_frame(Cpu *c) {
     int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0, shared = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];
     int apply_row = 0;
+    unsigned remove_row = 0;
     if (!job.active) {
         if (atomic_load(&pending_row)) {
             plat_mutex_lock(&lock);
             memcpy(row, selected, sizeof row);
+            remove_row = selected_remove;
             atomic_store(&pending_row, 0);
             plat_mutex_unlock(&lock);
             apply_row = inv_armor_rows();
@@ -1181,7 +1204,8 @@ static void host_frame(Cpu *c) {
             // GameData answers on the title screen too, with no outfit: the inventory is read once a save is loaded
             if (refresh && frame_step_world_us() < 0) atomic_store(&want_refresh, 1);
             else if (refresh) look(c, &x, 1);
-            if (apply_row && frame_step_world_us() >= 0) wear(c, &x, row, NULL, 0, "inventory row");
+            if (apply_row && frame_step_world_us() >= 0)
+                wear_masked(c, &x, row, NULL, 0, remove_row ? "inventory removal" : "inventory row", remove_row);
             else if (shared && frame_step_world_us() >= 0) wear_outfit(c, &x);
             else if (pins_save && frame_step_world_us() >= 0) save_pins(c, &x);
             else if (pins && frame_step_world_us() >= 0) wear_pins(c, &x);
@@ -1278,6 +1302,7 @@ __attribute__((constructor)) static void armor_sets_register(void) {
 #else
 
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]) { (void)names; }
+void armor_pouch_remove(int part, const char *expected) { (void)part; (void)expected; }
 const char *armor_profile(void) { return ""; }
 int armor_pouch_snapshot(ArmorPouch *out) { (void)out; return 0; }
 int armor_sets_live(void) { return 0; }

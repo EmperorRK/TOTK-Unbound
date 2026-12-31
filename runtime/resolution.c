@@ -458,7 +458,7 @@ void res_init(void) {
     tell_sizes(output, scene);
     tell_shape();
     tell_shadow_size();
-    rt_log("resolution: output %ux%u, scene %ux%u%s; texture heap +%llu KiB", S.out.w, S.out.h, S.scene.w, S.scene.h,
+    rt_log("resolution: output %ux%u, scene %ux%u%s; render target heap +%llu KiB", S.out.w, S.out.h, S.scene.w, S.scene.h,
            rt_patch_enabled(scene) ? "" : " (the game's own 5/6 of the output)", (unsigned long long)res_heap_extra_kib());
 }
 

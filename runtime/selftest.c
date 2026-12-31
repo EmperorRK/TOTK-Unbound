@@ -128,12 +128,13 @@ static void memory(void) {
 
     CHECK(!mem_unmap_physical(wide, 128 * K) && region(a, g->alias.base, g->alias.size, FREE, NOTHING), "UnmapPhysicalMemory");
     CHECK(!mem_map_physical(a, 4 * K) && !LD64(a + 16) && !mem_unmap_physical(a, 4 * K), "memory mapped again is not empty");
-    // The pool's size depends on settings (TOTK_APP_POOL, TOTK_TEX_HEAP_EXTRA_MB)
+    // Before the game heap exists the ordinary pool is a hard limit. Exercise that
+    // boundary without opening the gameplay reserve or committing several GiB.
+    CHECK(!mem_set_heap_size(0, &heap), "SetHeapSize 0");
     CHECK(mem_map_physical(a, (g->pool + M) & ~(uint64_t)(M - 1)) == LIMIT_REACHED, "MapPhysicalMemory gives more than there is");
     CHECK(region(RT_HOSTFN_BASE + 0x40, RT_HOSTFN_BASE, 0, RESERVED, ANY), "QueryMemory on the functions of ours");
     const uint64_t behind = g->alias.base + g->alias.size;
     CHECK(region(behind + 4 * K, behind, 0, MODULE, ANY), "QueryMemory behind the alias region");
-    CHECK(!mem_set_heap_size(0, &heap), "SetHeapSize 0");
     printf("memory: heap, physical memory, stack move, QueryMemory, GetInfo: %s\n", since(before));
 }
 

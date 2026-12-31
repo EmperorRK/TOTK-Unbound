@@ -205,7 +205,7 @@ static void raise_learned(const char *key, int crashes, void *ctx) {
 // game's table in it, every shipped table, every served file with its place in the order, and the few settings
 // that take part. Files count by size and times, as romfs_open checks them; a texture pack takes longer to hash than the
 // table to build.
-enum { KEY_VERSION = 4, FITS = 1, TABLE = 2 };   // what the last build gave: nothing to serve, or a table
+enum { KEY_VERSION = 5, FITS = 1, TABLE = 2 };   // what the last build gave: nothing to serve, or a table
 typedef struct { char magic[8]; uint32_t version, gave; uint8_t input[32], table[32]; } Key;
 static const char MAGIC[8] = {'T', 'O', 'T', 'K', 'R', 'S', 'Z', 'C'};
 

@@ -49,7 +49,7 @@
 # Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the
 # Switch 2 version. Hair and ZGW's body stay as they are. Applies at once. Not with garment_motion = 1.
 # cloth_loose = 0
-# Fix for physics that bounce at high frame rates.
+# Fix high-fps physics bounce. Built-in Descend uses 30 fps for 2.5 seconds of game time after you confirm a drop.
 # highfps_fix = 1
 
 # Correct Colgera's turn rate above 30 FPS on game 1.2.1 (already corrected in 1.4.3).
@@ -1063,6 +1063,10 @@
 # Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
 # Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
 # gamepad_only = 0
+# Tap to sprint (1 = on): a short press of the sprint button keeps Link sprinting until the left stick is let go. Pressing
+# it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
+# Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_sprint = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -1415,6 +1419,10 @@
 # mods_order =
 # Mods switched off, names separated by |.
 # mods_disabled =
+# Extra physical mapping reserve in MiB granted on demand in 512 MiB steps (0..2048; 0 disables) when heavy mods
+# outgrow the guest's default physical pool, provided the host still has at least 1536 MiB of RAM and commit headroom.
+# Read at start.
+# phys_reserve_mib = 2048
 # Selected option IDs from each prepared archive's options.tsv. Omit an archive to use its defaults.
 # mods_options = A.tkcl=id1,id2|B.tkcl=id3
 # auto: the setup merges the enabled .tkcl mod archives into build-cache/mods-merged at start (a minute or two) and
@@ -1798,6 +1806,15 @@
 # The favorites among them, by number: 001|014. The key and the poses when left alone (a switch under ZGW on the Mods
 # tab) use only these; empty: all of ZGW's poses. The Poses page (Camera) sets it. Default: empty.
 # zgw_poses = 001|014
+# Independent favorites for inventory poses, plus custom cycling orders for exploration and inventory (pipe-separated
+# pose IDs). Empty uses Pose Wheel order. Managed from the Poses page (Camera). Default: empty.
+# zgw_inventory_poses = 001|014
+# zgw_pose_order = 014|001
+# zgw_inventory_pose_order = 014|001
+# Inventory pose cycling filters (only active when at least one inventory favorite is selected): omit vanilla selfie
+# poses, or use the first available inventory favorite instead of neutral as the default/reset pose.
+# inv_pose_ignore_vanilla = 0
+# inv_pose_ignore_neutral = 0
 
 # Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as
 # Cece in Hateno Village does. The key is a key name of the bind_ lines; none by default. The combo is none, l+r+east or

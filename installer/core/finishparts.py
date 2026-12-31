@@ -84,6 +84,19 @@ class KitCopy(Part):
         for left in (new, old):
             if left.exists():
                 shutil.rmtree(left)
+        try:
+            self.stage(job, new, target, old)
+        finally:
+            # Only the incomplete copy is disposable. The old kit may still hold profiles.
+            if new.is_dir():
+                try:
+                    shutil.rmtree(new)
+                except OSError as error:
+                    job.log(f'could not remove incomplete kit {new}: {error}')
+        self.keep_profiles(job, old)
+        shutil.rmtree(old, ignore_errors=True)          # what is held open goes with the next run
+
+    def stage(self, job, new, target, old):
         files = list(self.files(self.source))
         for n, name in enumerate(files, 1):
             source, here = self.source / name, target / name
@@ -96,6 +109,7 @@ class KitCopy(Part):
             else:
                 shutil.copy2(source, new / name)
             job.progress(n, len(files), 'files')
+        job.check()
         if target.is_dir():
             replace(target, old)
         try:
@@ -104,8 +118,6 @@ class KitCopy(Part):
             if old.is_dir():
                 replace(old, target)
             raise Failed('folder_refused', KIT) from None
-        self.keep_profiles(job, old)
-        shutil.rmtree(old, ignore_errors=True)          # what is held open goes with the next run
 
 
 def _sha(path):
@@ -219,6 +231,8 @@ class Finish(_Build):
                  for name, entry in record.items() if name in OLD_NAMES}
         inputs = dict(self.source.get('inputs') or {})      # a rebuild knows them from the install before
         for kind in () if inputs else ('base', 'update'):
+            if not self.source.get(kind):
+                continue            # an update of a game whose record was lost
             path = Path(self.source[kind])
             info = path.stat()
             inputs[kind] = {'name': path.name, 'size': info.st_size, 'mtime_ns': info.st_mtime_ns}

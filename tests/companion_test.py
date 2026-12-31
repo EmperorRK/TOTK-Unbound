@@ -63,6 +63,17 @@ class ServerTest(Served):
         self.assertEqual(request(self.app, 'GET', f'/api/ping?t={self.app.token}')[0], 200)
         self.assertEqual(request(self.app, 'GET', '/api/ping', self.app.token, host=f'localhost:{self.app.port}')[0], 200)
 
+    def test_invalid_post_lengths(self):
+        for length in ('-1', 'abc', '1, 2', '9' * 40):
+            with self.subTest(length=length):
+                conn = http.client.HTTPConnection('127.0.0.1', self.app.port, timeout=5)
+                try:
+                    conn.request('POST', '/api/show', headers={'X-Companion-Token': self.app.token,
+                                 'Content-Type': 'application/json', 'Content-Length': length})
+                    self.assertEqual(conn.getresponse().status, 400)
+                finally:
+                    conn.close()
+
     def test_post_needs_json(self):
         st, _ = request(self.app, 'POST', '/api/show', self.app.token, body=b'page=home', ctype='text/plain')
         self.assertEqual(st, 415)

@@ -16,6 +16,7 @@
 // very next frame without touching the disk shader cache or requiring a restart.
 #include "vk.h"
 #include "vk_matlayer.h"
+#include "vk_pass.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -146,33 +147,7 @@ static int has_deferred_cel_resources(const GfxShader *s) {
     uint32_t want_in = (1u << 0) | (1u << 2) | (1u << 4) | (1u << 5);
     if ((in_mask & want_in) != want_in) return 0;
 
-    // Must bind UBO slots 4, 9, 13
-    const GfxShaderRes *ubos = NULL;
-    int nubos = gfx_shader_resources(s, GFX_RES_UBO, &ubos);
-    uint32_t cb_bits = 0;
-    for (int i = 0; i < nubos; i++)
-        if (ubos[i].slot >= 0 && ubos[i].slot < 32) cb_bits |= 1u << ubos[i].slot;
-    if ((cb_bits & ((1u << 4) | (1u << 9) | (1u << 13))) != ((1u << 4) | (1u << 9) | (1u << 13))) return 0;
-
-    // Must bind all 8 PBR composite textures + fp_t_tcb_1E (handle 30, unique to cel-shaded deferred shaders)
-    const GfxShaderRes *texs = NULL;
-    int ntexs = gfx_shader_resources(s, GFX_RES_TEX, &texs);
-    uint32_t req = 0;
-    for (int i = 0; i < ntexs; i++) {
-        if (texs[i].cbuf_slot != -1 || texs[i].separate) continue;
-        switch (texs[i].handle) {
-        case 8:  req |= 1u << 0; break;  // tcb_8  (albedo)
-        case 10: req |= 1u << 1; break;  // tcb_A  (normal)
-        case 16: req |= 1u << 2; break;  // tcb_10 (linear depth)
-        case 18: req |= 1u << 3; break;  // tcb_12 (half linear depth)
-        case 30: req |= 1u << 4; break;  // tcb_1E (cel env/skin tint)
-        case 40: req |= 1u << 5; break;  // tcb_28 (shadow/AO)
-        case 42: req |= 1u << 6; break;  // tcb_2A (fog inscatter)
-        case 44: req |= 1u << 7; break;  // tcb_2C (fog trans/SSAO)
-        case 64: if (texs[i].type == 259) req |= 1u << 8; break; // tcb_40 (2DArray light prepass)
-        }
-    }
-    return req == 0x1ffu;
+    return vk_pass_composite_textures(s, 1);
 }
 
 static uint32_t f32_bits(float v) {

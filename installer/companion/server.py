@@ -185,6 +185,9 @@ def _handler(app):
             self._dispatch('POST')
 
         def _dispatch(self, method):
+            # A rejected POST may leave unread bytes on the connection.
+            if method == 'POST':
+                self.close_connection = True
             if not self._host_ok():
                 return self._json(403, {'error': 'host'})
             parts = urlsplit(self.path)
@@ -197,9 +200,13 @@ def _handler(app):
                 return self._events()
             body = None
             if method == 'POST':
-                if not self.headers.get('Content-Type', '').startswith('application/json'):
+                if self.headers.get_content_type() != 'application/json':
                     return self._json(415, {'error': 'json only'})
-                n = int(self.headers.get('Content-Length') or 0)
+                lengths = self.headers.get_all('Content-Length', [])
+                if ('Transfer-Encoding' in self.headers or len(lengths) != 1 or
+                        not lengths[0].isascii() or not lengths[0].isdecimal() or len(lengths[0]) > 20):
+                    return self._json(400, {'error': 'bad length'})
+                n = int(lengths[0])
                 if n > MAX_BODY:
                     return self._json(413, {'error': 'too large'})
                 try:
