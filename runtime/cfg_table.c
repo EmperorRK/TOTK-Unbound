@@ -788,6 +788,13 @@ const CfgMeta cfg_rows[] = {
     {"MAP_TRAVEL", "0", "0|1", LIVE, "cheats"},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE, NULL},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
+    // map_hints.c: places not found yet, shown on the game's map while D-pad Down is held; each kind has its switch
+    {"MAP_HINTS", "off", "off|fuzzy|exact", LIVE, "cheats"},
+    {"MAP_HINTS_KOROKS", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_SHRINES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_CAVES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_BOSSES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_CHESTS", "0", "0|1", LIVE, "cheats"},   // thousands: off until asked for
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},

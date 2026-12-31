@@ -105,6 +105,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
 - Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
+- **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
+  you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
+  active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
 
 ## 2.0.1 — 2026-12-29
 

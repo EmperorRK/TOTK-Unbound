@@ -1035,6 +1035,7 @@ def load_places(app, atlas):
             atlas.book = stored['book']
             atlas.temples = stored['temples']
             atlas.places = stored['places']
+            write_game_hints(app.install, atlas.view.get('markers') or [], atlas.places)
             if atlas.zgw:
                 write_game_chests(app.install, atlas.places)
     return atlas.places
@@ -1045,6 +1046,81 @@ def load_places(app, atlas):
 # U Depths). Temple interiors have maps of their own and stay out. Written into the install whenever the companion's
 # map opens with the player's ZGW, so the game shows nothing until the player has given the companion their ZGW.
 GAME_CHESTS = 'map-chests.txt'
+GAME_HINTS = 'map-hints.txt'
+
+_HINT_CATS = {
+    'Korok Seed': 'K',
+    'Shrine of Light': 'S',
+    'Cave': 'C',
+    'Well': 'C',
+    'Hinox': 'B',
+    'Stone Talus': 'B',
+    'Molduga': 'B',
+    'Flux Construct': 'B',
+    'Frox': 'B',
+    'Gleeok': 'B',
+    'Treasure Chest': 'T',
+    'ZGW Custom Chest': 'T',
+}
+
+
+def _track_hash(key):
+    if isinstance(key, int):
+        return key & 0xFFFFFFFFFFFFFFFF
+    s = str(key)
+    if s.isdigit():
+        return int(s) & 0xFFFFFFFFFFFFFFFF
+    return saves.murmur3(s) & 0xFFFFFFFF
+
+
+def write_game_hints(install, markers, places):
+    """build-cache/map-hints.txt for the in-game Purah Pad map hints overlay (runtime/map_hints.c)."""
+    folder = Path(install) / 'build-cache' if install else None
+    if not folder or not folder.is_dir():
+        return False
+    towers = []
+    for m in markers or ():
+        if m.get('cat') == 'Skyview Tower' and m.get('track'):
+            towers.append((len(towers), float(m['x']), float(m['z']), _track_hash(m['track'][1]),
+                           str(m.get('name') or f'Region {len(towers) + 1}').replace('\n', ' ').strip()))
+    lines = ['# Collectible hints for the in-game Purah Pad map: kind layer region x z rule hash name']
+    for rid, tx, tz, thash, tname in towers:
+        lines.append(f"# REGION {rid} {tx:.2f} {tz:.2f} {thash} {tname}")
+    for p in list(markers or ()) + list(places or ()):
+        kind = _HINT_CATS.get(p.get('cat'))
+        layer = p.get('layer')
+        track = p.get('track')
+        if not kind or layer not in ('G', 'S', 'U') or not track or len(track) < 2:
+            continue
+        rule = track[0]
+        if rule in ('guid', 'armor'):
+            rcode, hval = 'G', _track_hash(track[1])
+        elif rule == 'nz':
+            rcode, hval = 'B', _track_hash(track[1])
+        elif rule in ('shrine', 'clear'):
+            rcode, hval = 'C', _track_hash(track[1])
+        elif rule == 'open':
+            rcode, hval = 'O', _track_hash(track[1])
+        else:
+            continue
+        px, pz = float(p['x']), float(p['z'])
+        rid = min(towers, key=lambda t: (t[1] - px) ** 2 + (t[2] - pz) ** 2)[0] if towers else 0
+        name = str(p.get('name') or p.get('cat') or '').replace('\n', ' ').replace('\t', ' ').strip()[:64]
+        lines.append(f"{kind} {layer} {rid} {px:.2f} {pz:.2f} {rcode} {hval} {name}")
+    text = '\n'.join(lines) + '\n'
+    path = folder / GAME_HINTS
+    try:
+        if path.read_text(encoding='utf-8') == text:
+            return True
+    except OSError:
+        pass
+    tmp = path.with_name(path.name + '.tmp')
+    try:
+        tmp.write_text(text, encoding='utf-8', newline='\n')
+        os.replace(tmp, path)
+    except OSError:
+        return False
+    return True
 
 
 def write_game_chests(install, places):
