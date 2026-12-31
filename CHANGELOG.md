@@ -230,6 +230,10 @@ The latest setup includes the features below. Each dated entry records what chan
   Zonaite keep their own colors instead of turning green; the glue between them stays green. They still vanish like
   Zonaite copies, so you can no longer tell them from real parts by looking. It applies to the next thing you build.
   Off by default (`autobuild_normal_look`).
+- **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
+  build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
+  you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
+  grayson_07962.
 - **Start the game from the Companion, with profiles:** the Companion's first page has a **Play** button and your
   profiles, each with its own saves and mod list. Make one for a second playthrough, or copy your save into one with
   all mods off to see whether a mod causes a problem. Each profile keeps its own marks on the Compendium map.

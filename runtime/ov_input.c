@@ -15,6 +15,7 @@
 #include "actors.h"
 #include "cfg.h"
 #include "gfx.h"
+#include "glue_hide.h"
 #include "host.h"
 #include "input.h"
 #include "ov.h"
@@ -115,6 +116,7 @@ static void npad_states(Cpu *c, uint32_t want) {
         actor_path_guest(c);      // and the actors that travel along a path (actor_path.c)
         actors_guest(c);          // and the reading of the loaded actors, while something shows them (actors.c)
         actor_tools_guest(c);     // and what the actor watcher does to one (actor_tools.c)
+        glue_hide_guest();        // and the glue of builds that is not drawn (glue_hide.c)
         vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
     }
     *out = s;

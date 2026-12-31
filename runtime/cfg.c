@@ -495,6 +495,8 @@ static const char *const known[] = {
     "GAMEPLAY_WEAPON_SENSITIVITY",
     "GAMEPLAY_WEAPON_WHEEL",
     "GARMENT_MOTION",
+    "GLUE_HIDE",
+    "GLUE_IN_ULTRAHAND",
     "GPL",
     "GPL_DRAW_BUILD",
     "GPU",
@@ -1498,7 +1500,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"CHEAT_HEALTH", "cheats"}, {"CHEAT_HORSE_STAMINA", "cheats"}, {"CHEAT_JUMP_HIGHER", "cheats"}, {"CHEAT_MASK", "cheats"}, {"CHEAT_NO_SLIP", "cheats"}, {"CHEAT_PICKUP", "cheats"},
     {"CHEAT_QUICKFIRE", "cheats"}, {"CHEAT_SAGE_CD", "cheats"}, {"CHEAT_SHIELD_SURF", "cheats"}, {"CHEAT_SHOW_KOROKS", "cheats"}, {"CHEAT_SHOW_SHRINES", "cheats"}, {"CHEAT_STAMINA", "cheats"},
     {"CHEAT_STEALTH", "cheats"}, {"CHEAT_SWIM_SPEED", "cheats"}, {"CHEAT_SWORD_BEAM", "cheats"}, {"CHEAT_TEMPERATURE", "cheats"}, {"CHEAT_TIMESTOP", "cheats"},
-    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"DURABILITY_HUD", "cheats"}, {"STAMINA_BAR", "cheats"}, {"DAMAGE_METER", "cheats"}, {"ENEMY_HEALTH", "cheats"}, {"ENEMY_HEALTH_RANGE", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"RANDOM_ENEMIES", "cheats"}, {"RANDOM_BOSSES", "cheats"}, {"RANDOM_ITEMS", "cheats"}, {"RANDOM_WEAPONS", "cheats"}, {"RANDOM_SIZES", "cheats"}, {"RANDOM_SEED", "cheats"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"}, {"SPAWN_HEALTH", "cheats"}, {"SPAWN_PLACE", "cheats"}, {"SPAWN_SIZE", "cheats"}, {"SPAWN_SPOT", "cheats"}, {"SPAWN_OFFSET_RIGHT", "cheats"}, {"SPAWN_OFFSET_UP", "cheats"}, {"SPAWN_OFFSET_FORWARD", "cheats"}, {"CHEAT_FAIRIES", "cheats"}, {"CHEAT_NO_FAIRY", "cheats"}, {"CHEAT_ARROW_MATERIALS", "cheats"},
+    {"CHEAT_WEAPON_CHARGE", "cheats"}, {"CHEAT_ZONAI", "cheats"}, {"CHEAT_ZONAI_DURATION", "cheats"}, {"CHEAT_ZONAI_LIMIT", "cheats"}, {"DREAM_HOME", "cheats"}, {"ULTRAHAND_PARTS", "cheats"}, {"FREE_AUTOBUILD", "cheats"}, {"AUTOBUILD_NORMAL_LOOK", "cheats"}, {"GLUE_HIDE", "cheats"}, {"GLUE_IN_ULTRAHAND", "cheats"}, {"DURABILITY_NUMBERS", "cheats"}, {"DURABILITY_MULT", "cheats"}, {"AUTO_ATTACH", "cheats"}, {"FUSE_HIDE_WEAPON", "cheats"}, {"FUSE_HIDE_SHIELD", "cheats"}, {"DURABILITY_HUD", "cheats"}, {"STAMINA_BAR", "cheats"}, {"DAMAGE_METER", "cheats"}, {"ENEMY_HEALTH", "cheats"}, {"ENEMY_HEALTH_RANGE", "cheats"}, {"ACTOR_WATCHER", "cheats"}, {"ARMOR_SETS", "cheats"}, {"FULL_SET_BONUS", "cheats"}, {"MAP_TRAVEL", "cheats"}, {"MAP_ZGW_CHESTS", "cheats"}, {"QUICK_TRAVEL", "cheats"}, {"DESCEND", "cheats"}, {"DESCEND_OWN", "cheats"}, {"FAST_QUICK_MENU", "cheats"}, {"HIDE_ITEM_SPARKLE", "cheats"}, {"HIDE_DIALOGUE_HINT", "cheats"}, {"WORLD_TIME", "cheats"}, {"WORLD_WEATHER", "cheats"}, {"WORLD_BLOOD_SKY", "cheats"}, {"COORDS", "display"}, {"COORDS_FEED", "display"}, {"LOD_BIAS", "display"}, {"RANDOM_ENEMIES", "cheats"}, {"RANDOM_BOSSES", "cheats"}, {"RANDOM_ITEMS", "cheats"}, {"RANDOM_WEAPONS", "cheats"}, {"RANDOM_SIZES", "cheats"}, {"RANDOM_SEED", "cheats"}, {"SPAWN_COUNT", "cheats"}, {"SPAWN_DISTANCE", "cheats"}, {"SPAWN_HEALTH", "cheats"}, {"SPAWN_PLACE", "cheats"}, {"SPAWN_SIZE", "cheats"}, {"SPAWN_SPOT", "cheats"}, {"SPAWN_OFFSET_RIGHT", "cheats"}, {"SPAWN_OFFSET_UP", "cheats"}, {"SPAWN_OFFSET_FORWARD", "cheats"}, {"CHEAT_FAIRIES", "cheats"}, {"CHEAT_NO_FAIRY", "cheats"}, {"CHEAT_ARROW_MATERIALS", "cheats"},
     {"DAMAGE_TAKEN", "cheats"}, {"HEALTH_REGEN", "cheats"}, {"HEALTH_REGEN_DELAY", "cheats"}, {"DROP_COPIES", "cheats"},
     {"SAVE_BACKUPS", "files"}, {"SAVE_BOOT_BACKUPS", "files"},
     {"AUTOBUILD_DIR", "files"}, {"AUTOBUILD_ANY_PARTS", "files"},
@@ -2250,6 +2252,8 @@ static const CfgMeta metas[] = {
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE},
     {"FREE_AUTOBUILD", "0", "0|1", LIVE},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE},   // parts made from Zonaite without the green look
+    {"GLUE_HIDE", "0", "0|1", LIVE},   // glue_hide.c: the glue between the parts of a build is not drawn
+    {"GLUE_IN_ULTRAHAND", "1", "0|1", LIVE},
     // Inventory+ (INVENTORY_MEMBERS below): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE},
