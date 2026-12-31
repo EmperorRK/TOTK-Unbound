@@ -115,6 +115,8 @@ The latest setup includes the features below. Each dated entry records what chan
   build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
   you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
   grayson_07962.
+- The new inventory shows the Flamebreaker armor without stars with its set again, in Whole outfits and in Find, with its
+  defense and flame guard. A piece whose data stands under another name is now read from there (#549).
 
 ## 2.0.1 — 2026-12-29
 
