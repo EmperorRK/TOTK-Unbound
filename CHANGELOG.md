@@ -95,6 +95,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
   one, for as long as it shakes (#551).
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
+- Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
+  another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 
 ## 2.0.1 — 2026-12-29
 

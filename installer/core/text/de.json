@@ -1,5 +1,7 @@
 {
  "title": "TOTK: Unbound Setup",
+ "name": "Deutsch",
+ "window_language": "Sprache dieses Fensters",
  "start_head": "Wähle deine Spieldateien",
  "start_text": "Lege diese drei in einen Ordner. Setup prüft den Inhalt jeder Datei, die Namen sind also egal.",
  "choose_folder": "Ordner wählen",
@@ -16,7 +18,7 @@
  "install": "Installieren",
  "files": "Dateien",
  "dest": "Installieren in",
- "language": "Sprache",
+ "language": "Sprache des Spiels",
  "fonts": "Schriften",
  "choose_firmware": "Firmware-Ordner wählen",
  "fonts_missing": "Chinesischer und koreanischer Text braucht Schriften von deiner Konsole. Sie sind in der Firmware: einem Ordner mit vielen .nca-Dateien.",

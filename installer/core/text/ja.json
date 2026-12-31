@@ -1,5 +1,7 @@
 {
  "title": "TOTK: Unbound Setup",
+ "name": "日本語",
+ "window_language": "このウィンドウの言語",
  "start_head": "ゲームファイルを選んでください",
  "start_text": "次の3つを1つのフォルダーに入れてください。Setupはファイルの中身を見るので、名前は何でもかまいません。",
  "choose_folder": "フォルダーを選ぶ",
@@ -16,7 +18,7 @@
  "install": "インストール",
  "files": "ファイル",
  "dest": "インストール先",
- "language": "言語",
+ "language": "ゲームの言語",
  "fonts": "フォント",
  "choose_firmware": "ファームウェアのフォルダーを選ぶ",
  "fonts_missing": "中国語と韓国語の表示には、本体のフォントが必要です。フォントはファームウェア（.ncaファイルがたくさん入ったフォルダー）の中にあります。",

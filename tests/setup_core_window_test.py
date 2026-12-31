@@ -311,6 +311,41 @@ class WindowTest(unittest.TestCase):
             self.assertEqual(window.words(asked)['lang'], got, asked)
         self.assertEqual(window.words('xx', 'nl-NL')['lang'], 'nl')
 
+    def test_the_window_speaks_the_systems_language_or_the_chosen_one(self):
+        lang = lambda: self.call('/text?lang=zh-CN')['lang']        # a Chinese browser
+        with mock.patch.object(window, 'system_locale', lambda: 'en-US'):
+            self.assertEqual(lang(), 'en')
+            game = self.app.setup.language
+            self.part.gate = threading.Event()
+            self.look()
+            self.until('files')
+            self.call('/do', {'what': 'install'})
+            self.until('work')
+            self.call('/do', {'what': 'read', 'language': 'nl'})        # also while it works
+            self.assertEqual(lang(), 'nl')
+            self.call('/do', {'what': 'read', 'language': '../en'})
+            self.assertEqual((lang(), self.app.setup.language), ('nl', game))
+            self.part.gate.set()
+            self.until('done')
+            self.assertEqual(window.Setup(self.tmp / 'state').reading, 'nl')
+            window.Setup(self.tmp / 'setup-window').read_in('fr')
+            self.assertEqual(window.Rebuild(self.tmp / 'rebuild-window', self.tmp / 'game').reading, 'fr')
+        with mock.patch.object(window, 'system_locale', lambda: ''):
+            self.app.setup.reading = None
+            self.assertEqual(lang(), 'zh-Hans')
+        self.assertEqual(self.call('/text')['readable']['de'], 'Deutsch')
+
+    def test_the_display_language_counts_and_not_the_region(self):
+        for (shown, region), locale, game in ((('en-US', 'zh-CN'), 'en-US', 'en-US'), (('en-US', 'en-GB'), 'en-GB', 'en-GB'),
+                                              (('zh-CN', 'zh-TW'), 'zh-CN', 'zh-Hans'), (('nl-NL', 'en-US'), 'nl-NL', 'nl'),
+                                              (('', 'de-DE'), 'de-DE', 'de')):
+            with mock.patch.object(window, '_windows_languages', lambda: (shown, region)), mock.patch.object(sys, 'platform', 'win32'):
+                self.assertEqual((window.system_locale(), window.default_language()), (locale, game))
+        with mock.patch.object(sys, 'platform', 'linux'), mock.patch.dict(os.environ, {'LC_ALL': 'C.UTF-8'}):
+            self.assertEqual(window.system_locale(), '')
+        if sys.platform == 'win32':
+            self.assertRegex(window.system_locale(), r'^[a-z]{2,3}(-\w+)*$')
+
 
 if __name__ == '__main__':
     unittest.main()

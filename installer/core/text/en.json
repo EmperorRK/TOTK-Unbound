@@ -1,5 +1,7 @@
 {
  "title": "TOTK: Unbound Setup",
+ "name": "English",
+ "window_language": "Language of this window",
  "start_head": "Choose your game files",
  "start_text": "Put these three in one folder. Setup looks at what is in each file, so names do not matter.",
  "choose_folder": "Choose the folder",
@@ -16,7 +18,7 @@
  "install": "Install",
  "files": "Files",
  "dest": "Install in",
- "language": "Language",
+ "language": "Game language",
  "fonts": "Fonts",
  "choose_firmware": "Choose the firmware folder",
  "fonts_missing": "Chinese and Korean text needs fonts from your console. They are in its firmware: a folder with many .nca files.",
