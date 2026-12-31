@@ -213,9 +213,9 @@
 | Dripping edges | [`rain_drips`](../../totk.ini.example#L725) | slider | 0 | Rain, amounts in percent as above: drops on the camera lens, and water dripping from edges (roofs, rocks, branches, characters) while it rains and for a while after. | GPU cost: none at 0 or in dry weather, else tiny (up to ~0.2 ms on a fast GPU). |
 | **Placed particles** | | | | | |
 | Placed particles | [`emitters`](../../totk.ini.example#L730) | on/off | 0 | Placed particles: up to 32 spots in the world that give off particles, set down with emitter_key, emitter_pad or the menu's button at Link's feet (at the free camera while that is on). | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
-| ↳ New spot: particles | [`emitter_kind`](../../totk.ini.example#L731) | choice | fireflies | fireflies, butterflies, leaves, embers, snow or sparkles | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
+| ↳ New spot: particles | [`emitter_kind`](../../totk.ini.example#L731) | choice | fireflies | fireflies, butterflies, leaves, embers, snow, sparkles or fireworks | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
 | ↳ New spot: amount | [`emitter_amount`](../../totk.ini.example#L732) | slider | 100 | percent, 10 to 300 | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
-| ↳ New spot: reach | [`emitter_radius`](../../totk.ini.example#L733) | slider | 4 | how far the particles spread, in metres, 1 to 20 | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
+| ↳ New spot: reach | [`emitter_radius`](../../totk.ini.example#L733) | slider | 4 | how far the particles spread, in metres, 1 to 20 (fireworks: about four times that) | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
 
 ## Effects
 

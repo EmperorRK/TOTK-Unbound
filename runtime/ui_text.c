@@ -3443,6 +3443,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_EMITTER_KIND_DESC] = "What the next spot you place gives off. Spots already placed keep theirs.",
     [UI_MENU_EMITTER_EMBERS] = "Embers",
     [UI_MENU_EMITTER_SPARKLES] = "Sparkles",
+    [UI_MENU_EMITTER_FIREWORKS] = "Fireworks",
     [UI_MENU_EMITTER_AMOUNT] = "New spot: amount",
     [UI_MENU_EMITTER_AMOUNT_DESC] = 
         "How many particles the next spot you place gives off. Spots already placed keep theirs.",

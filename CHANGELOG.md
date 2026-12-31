@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
+  gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
 - **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
   materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
   (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
