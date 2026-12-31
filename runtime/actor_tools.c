@@ -311,9 +311,10 @@ static void run_command(Cpu *c, const Game *g) {
     enum { VERBS = sizeof verbs / sizeof *verbs, DUMP = VERBS - 1 };
     char verb[16] = "", name[64] = "";
     float d[3] = {0}, link[3] = {0};
+    uint64_t read = actors_list_ns();
     actors_want(ACTORS_LIST);
+    if (!read || plat_now_ns() - read > 500000000ull) return;   // no list, or one from an earlier line: wait for a new one
     int n = actors_list(all, 8192), best = -1, what = -1;
-    if (n < 0) return;   // no list yet: the line waits for it
     int got = sscanf(command, "%15s %63s %f %f %f", verb, name, &d[0], &d[1], &d[2]);
     for (int i = 0; i < VERBS; i++)
         if (!strcmp(verb, verbs[i])) what = i;

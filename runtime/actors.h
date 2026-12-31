@@ -34,6 +34,7 @@ int actors_supported(void);        // 1 on game versions 1.2.1 and 1.4.3
 enum { ACTORS_LIST = 1, ACTORS_ENEMIES = 2, ACTORS_LINK = 4 };
 void actors_want(int what);
 int actors_list(ActorInfo *out, int max);      // every loaded actor, up to ten times a second; -1 when none was read yet
+uint64_t actors_list_ns(void);                 // when that list was read, 0 before the first
 #define ACTORS_NEAR 64
 int actors_enemies(ActorInfo out[ACTORS_NEAR], double *seconds);   // enemies with life within 150 m, each frame.
                                                // seconds: the world clock at that read

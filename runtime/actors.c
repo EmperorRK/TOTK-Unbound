@@ -171,6 +171,7 @@ static PlatMutex out_lock = PLAT_MUTEX_INIT;    // the answers
 static ActorInfo scan[MAX_ACTORS], list[MAX_ACTORS];   // scan under read_lock, list under out_lock
 static ActorInfo near_out[ACTORS_NEAR];
 static int list_n = -1, near_n, link_ok;
+static uint64_t list_ns;                  // when the list was read; atomic
 static double near_s;
 static ActorLink link_out;
 
@@ -187,6 +188,8 @@ int actors_list(ActorInfo *out, int max) {
     plat_mutex_unlock(&out_lock);
     return n;
 }
+
+uint64_t actors_list_ns(void) { return __atomic_load_n(&list_ns, __ATOMIC_ACQUIRE); }
 
 int actors_enemies(ActorInfo out[ACTORS_NEAR], double *seconds) {
     plat_mutex_lock(&out_lock);
@@ -354,6 +357,7 @@ void actors_guest(Cpu *c) {
             plat_mutex_lock(&out_lock);
             memcpy(list, scan, (size_t)n * sizeof *list);
             list_n = n;
+            __atomic_store_n(&list_ns, now, __ATOMIC_RELEASE);
             plat_mutex_unlock(&out_lock);
         }
     }
