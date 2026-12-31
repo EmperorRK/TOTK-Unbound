@@ -6,6 +6,7 @@
 #include "cfg.h"
 #include "crash.h"
 #include "platform/platform.h"
+#include "save_profile.h"
 #include "selftest.h"
 
 static int crash_in_library(void) { return probe_crash(CRASH_IN_LIBRARY); }
@@ -50,7 +51,7 @@ enum { MODES = sizeof modes / sizeof *modes };
 
 static const Mode *usage(const char *exe, const char *why, const char *what) {
     if (why) fprintf(stderr, "%s: %s %s\n", exe, what, why);
-    fprintf(stderr, "usage: %s [--exefs DIR] [--romfs DIR] [--profile DIR] [--seconds S [--shot PNG] | <one of these>]\n"
+    fprintf(stderr, "usage: %s [--exefs DIR] [--romfs DIR] [--profile DIR] [--save-profile NAME] [--seconds S [--shot PNG] | <one of these>]\n"
                     "  %-22s play until the world's clock has run S seconds, then stop; --shot saves the last picture\n", exe, "--seconds S");
     for (const Mode *m = modes + 1; m < modes + MODES; m++) fprintf(stderr, "  %-22s %s\n", m->name, m->does);
     return NULL;
@@ -59,10 +60,13 @@ static const Mode *usage(const char *exe, const char *why, const char *what) {
 const Mode *cmdline_read(int argc, char **argv, RtConfig *c) {
     const Mode *mode = modes;
     const char *seconds = NULL;
-    const struct { const char *name, **to; } values[] = {{"--exefs", &c->exefs}, {"--romfs", &c->romfs}, {"--profile", &c->profile}, {"--seconds", &seconds}, {"--shot", &c->shot}};
+    const struct { const char *name, **to; } values[] = {
+        {"--exefs", &c->exefs}, {"--romfs", &c->romfs}, {"--profile", &c->profile},
+        {"--save-profile", &c->save_profile}, {"--seconds", &seconds}, {"--shot", &c->shot},
+    };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], **to = NULL;
-        for (int k = 0; k < 5; k++) if (!strcmp(a, values[k].name)) to = values[k].to;
+        for (int k = 0; k < 6; k++) if (!strcmp(a, values[k].name)) to = values[k].to;
         if (!to) {
             const Mode *m = modes + 1;
             while (m < modes + MODES && strcmp(a, m->name)) m++;
@@ -116,4 +120,23 @@ void cmdline_folders(const char *exe, RtConfig *c) {
     int installed = folder(exe, n, "TOTK_EXEFS", "exefs", "main.npdm", 0, &exefs, &c->exefs);
     installed &= folder(exe, n, "TOTK_ROMFS", "romfs", "romfs.bin", 0, &romfs, &c->romfs);
     folder(exe, n, "TOTK_PROFILE_DIR", "profile", NULL, installed, &profile, &c->profile);
+}
+
+void cmdline_apply_save_profile(const char *exe, RtConfig *c, int explicit_profile) {
+    static Folder resolved;
+    if (explicit_profile) return;
+    const char *env_profile = cfg_get("TOTK_PROFILE_DIR");
+    if (env_profile && *env_profile) return;
+    const char *sep = exe ? plat_last_sep(exe) : NULL;
+    if (!sep) return;
+    char base[PLAT_PATH_MAX * 2];
+    int n = (int)(sep - exe);
+    if (n <= 0 || n >= (int)sizeof base) return;
+    memcpy(base, exe, (size_t)n);
+    base[n] = 0;
+    char active[64] = "";
+    if (save_profile_resolve(base, c->save_profile, resolved.path, sizeof resolved.path, active, sizeof active)) {
+        c->profile = resolved.path;
+        rt_log("save_profile: using profile '%s' (%s)", active, resolved.path);
+    }
 }

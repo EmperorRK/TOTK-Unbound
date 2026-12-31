@@ -327,12 +327,12 @@ With `highfps_fix` on, confirming a drop temporarily limits the game to 30 fps f
 
 ## Online co-op
 
-A beta, for game version 1.4.3 only; on 1.2.1 and 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
+A beta, for game versions 1.2.1 and 1.4.3; on 1.1.0 none of the settings below do anything. Copy your save before you use it. How to play, what each option does to a save and the known problems: [online.md](online.md).
 
 | Setting | What it does | Effect of changing it | Safety |
 |---|---|---|---|
-| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
-| `coop_mode` (default `off`) | Online co-op mode (1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port or look up coop_room_code through coop_broker). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
+| `online_tab` (default `0`) | `1` shows the Online tab and online chat's keys, on 1.2.1 and 1.4.3. Setup turns it on once it has made the mod with the other players. Takes effect at the next start. | Other players' games can change this one while a session runs. | Save risk |
+| `coop_mode` (default `off`) | Online co-op mode (1.2.1 and 1.4.3): off (single player), host (this game hosts, for as many as coop_player_limit says, on coop_port), or join (connect to coop_host:coop_port or look up coop_room_code through coop_broker). An explicit TOTK_COOP environment variable overrides this. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_broker` (default empty) | Optional room-code discovery and relay broker (`host` or `host:port`, default port `5580`). When set, hosting registers a `WORD-NNNN` room code (with `coop_local_only = 0`) and joining with `coop_room_code` connects directly via STUN/UDP hole punching or falls back to an end-to-end encrypted blind TCP relay. Leave empty for direct IP / LAN / Tailscale play. Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_room_code` (default empty) | Room code such as `HYRULE-4829`. When `coop_mode = join`, looks up the room through `coop_broker` instead of connecting to `coop_host:coop_port`. When `coop_mode = host` with `coop_broker` set, requests that code if available (leave empty to have the broker generate one). Takes effect at the next start. | Online co-op only. | Caution |
 | `coop_host` (default `127.0.0.1`) | Server or host IPv4 address / hostname when coop_mode = join (used when `coop_room_code` is empty). Takes effect at the next start. | Online co-op only. | Caution |
@@ -358,6 +358,7 @@ A beta, for game version 1.4.3 only; on 1.2.1 and 1.1.0 none of the settings bel
 | `coop_private_pad` (default `none`) | Goes with `coop_local_pad`. | Online co-op only. | Caution |
 | `coop_team_pad` (default `none`) | Goes with `coop_private_pad`. | Online co-op only. | Caution |
 | `coop_party_hud` (default `1`) | Show teammate health, distance and activity during co-op. | Online co-op only. | Caution |
+| `coop_fireworks` (default `1`) | Share the fireworks you place with everyone in the session and show theirs. | Online co-op only. | Safe |
 | `coop_arrows` (default `1`) | Point to teammates who are out of view, with their name and distance. | Online co-op only. | Caution |
 | `coop_ping_hud` (default `always`) | Show every player's ping to the room during play, with a warning for connection problems: off, problems (only while something is wrong) or always. | Online co-op only. | Caution |
 | `coop_progress` (default `0`) | Shared progress (experimental): quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good, so back it up first. Everyone must enable it. | Online co-op only. | Caution |
@@ -413,6 +414,7 @@ Remaps one Switch button or stick direction to `pad:<name>` or `key:<name>` entr
 | `mods_disabled` | Names of mods that are switched off, separated by `\|`. | Listed mods are not applied; the Mods tab writes this line. | Safe |
 | `mods_merge` (default `auto`) | `off` stops the setup from merging enabled `.tkcl` mod archives and stops the game from using `build-cache/mods-merged`. | The Mods tab shows each `.tkcl` as not merged and its files do not load; set it back to `auto` and restart through the setup to merge again. | Safe |
 | `mod_patches_off` | Names of mod patches (folders in `mod-patches`) that are switched off, separated by `\|`; the Mods tab writes it. | A listed patch is not used and its mod runs with its own files. | Safe |
+| `zgw_arm` (default `off`) | With ZGW installed, `on` makes the mod patch `mod-patches/zgw-arm`: Zelda's own right arm in place of the Zonai arm, with ZGW's nails and dyes; `rings` keeps the Zonai rings on her fingers, `tattoos` ZGW's markings on the arm, `rings+tattoos` both. Read by the setup. [More](mods.md#zeldas-own-right-arm-for-zgw) | The setup makes or removes the patch at its next run; it loads with cel shading on and off. A ZGW version the setup does not know leaves ZGW's arm, with a note in the setup log. | Safe |
 | `mod_patches_on` | Names of mod patches that are off by default and switched on, separated by `\|`; the Mods tab writes it. | A listed patch replaces some of its mod's files. | Safe |
 | `mods_no_code` | Names of mods used without their code part, separated by `\|`; the Mods tab's switch "Use ... without its code" writes it. | A listed mod's code modules and the ExeFS patch files the port cannot apply are left out and the rest of the mod loads, where otherwise the whole mod stays off. Its files may expect the missing code. | Caution |
 | `mods_order` | Mod names, top first, separated by `\|`; the top mod wins a file, a byte of game data or an instruction of game code that two mods change. | Changes which mod's file, data or code the game gets, at the next start; unlisted mods go below the listed ones, by name. | Safe |

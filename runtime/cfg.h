@@ -92,7 +92,7 @@ int cfg_online(void);   // 1: the menu shows it: on 1.4.3, with online_tab = 1 (
 
 const char *cfg_device_profile(void);   // "deck", "ally", "legion_go", "claw" or "desktop"
 // The size that names the UI layout folder for a w x h picture (romfs-patches-<w>x<h>): the first listed size of that
-// shape, or w x h itself between 4:3 and 32:9. 0: 16:9, which needs none, or a shape that has no layout.
+// shape, or w x h itself between 4:3 and 48:9. 0: 16:9, which needs none, or a shape that has no layout.
 int cfg_shape_size(unsigned w, unsigned h, unsigned out[2]);
 // The size this screen's shape asks for while output_res is not set, also when it is not used yet because the button
 // prompts lack that shape: rom_folders.c has them made for it. 0: 16:9, a handheld, or output_res is set.
