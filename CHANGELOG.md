@@ -128,6 +128,8 @@ The latest setup includes the features below. Each dated entry records what chan
   ZGW's colors no longer mix between you (#553).
 - Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
+- **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
+  **A** takes off the piece Link wears. Both suggested by xthik806.
 
 ## 2.0.1 — 2026-12-29
 
