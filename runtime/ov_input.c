@@ -15,6 +15,7 @@
 #include "cfg.h"
 #include "fps_scene.h"
 #include "gfx.h"
+#include "glue_hide.h"
 #include "host.h"
 #include "input.h"
 #include "look_presets.h"
@@ -103,6 +104,7 @@ static void read_and_work(Cpu *c, PadState *s) {
     actor_path_guest(c);        // actors that travel along a path
     actors_guest(c);            // the list of loaded actors, while something shows it
     animals_calm_guest();       // animals that do not notice Link
+    glue_hide_guest();          // the green glue of Ultrahand builds, drawn or not
     actor_tools_guest(c);       // what the actor watcher does to one
     vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
 }

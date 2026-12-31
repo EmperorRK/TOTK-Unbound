@@ -14,6 +14,7 @@
 #include "coop_devices.h"
 #include "coop_effects.h"
 #include "coop_figures.h"
+#include "coop_fireworks.h"
 #include "coop_foes.h"
 #include "coop_game.h"
 #include "coop_glue.h"
@@ -61,6 +62,7 @@ void coop_line(char *line) {
     case 'a': coop_solo_line(line); break;
     case 'f': coop_places_line(line); break;
     case 'x': case 'h': coop_effects_line(line); break;
+    case 'k': coop_fireworks_line(line); break;
     case 'C': case 'r': coop_clock_line(line); break;
     case 'K': if (!coop_travelers_line(line)) coop_weather_line(line); break;
     case 'G': case 'S': case 'A': case 'M': case 'Q': case 'N': case 'q': coop_progress_line(line); break;
@@ -127,6 +129,7 @@ static void frame(Cpu *c) {
     COOP_LOAD(LOAD_MOVES, (coop_moves_tick(c, wall), coop_made_tick(c, wall), coop_glue_tick(c, wall)));
     COOP_LOAD(LOAD_DEVICES, coop_devices_tick(c, wall));
     COOP_LOAD(LOAD_TRIGGERS, coop_trg_tick());
+    coop_fireworks_tick(wall);
     coop_trade_tick(c);
     coop_clock_tick(t);
     coop_keys_tick(c);
