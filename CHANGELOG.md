@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- Ray tracing costs the graphics card less, and its shadow edges no longer show a fine dot grid. While it can build on the
+  frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 
 ## 2.0.1 — 2026-12-29
 
