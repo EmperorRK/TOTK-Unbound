@@ -91,6 +91,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 - Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
   asks only for what the game folder really lacks. A first install checks everything as before.
+- **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
+  (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.

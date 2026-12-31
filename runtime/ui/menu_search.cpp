@@ -360,6 +360,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_WORLD_CLOUDS", "clouds cloud type pattern shape sky"},
         {"TOTK_CHEAT_DAY_LENGTH", "time speed faster slower day length clock time lapse timelapse"},
         {"TOTK_GAMEPAD_ONLY", "controller only gamepad"},
+        {"TOTK_TAP_SPRINT", "tap toggle hold sprint run dash accessibility auto b button"},
         {"TOTK_DESCEND", "descend ascend reverse"},
         {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
         {"TOTK_MAP_ZGW_CHESTS", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},
