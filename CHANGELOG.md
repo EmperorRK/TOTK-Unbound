@@ -133,6 +133,18 @@ The latest setup includes the features below. Each dated entry records what chan
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
   **A** takes off the piece Link wears. Both suggested by xthik806.
+- **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
+  load the list as a file (*F1 › Camera*, Poses).
+- **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
+  fixes on the game runs at 30 fps for 2.5 seconds after you confirm a drop. The target below no longer jumps around, and on
+  1.4.3 it no longer clashes with the Fieldworks and MCZ mods.
+- **More memory for heavy mods:** when mods outgrow the game's own memory, it can get up to 2 GB more in steps, as long as
+  the PC has room. On by default (`phys_reserve_mib`, 0 turns it off).
+- *Animals ignore Link* now covers more animals. Dogs and bees behave as in the game.
+- More items show their own picture in the inventory, and the light stays on Link while you turn him.
+- Resource size tables without file names, which some texture packs have, are no longer skipped.
+- Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
+  more of ZGW's face models and does not repeat its work for ZGW files that did not change.
 
 ## 2.0.1 — 2026-12-29
 
