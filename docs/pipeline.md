@@ -43,7 +43,7 @@ world's tonemap from those.
 | Linear depth | R32F | (view depth − near plane) / (far plane − near plane): 0 at the near plane (1 m in the open world), 1.0 at the far plane (25000 m) and for the sky. The view depth is `d * (zfar - znear) + znear` |
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
-| Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility; blue: the game's own screen-space occlusion (1 open, lower occluded), copied from the quarter-size SSAO. The composite reads it as texture 0x28 and scales the ambient light of surfaces with material flag `& 1` by about 0.1 + 0.9 x it; `game_ao` (`vk_game_ao.c`) pulls it toward 1 right before the composite (frame dump of 1.2.1 at Hateno, 2026-12-25) |
+| Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility; blue: the game's own screen-space occlusion (1 open, lower occluded), copied from the quarter-size SSAO. The composite reads it as texture 0x28 and scales the ambient light of surfaces with material flag `& 1` by about 0.1 + 0.9 x it; `game_ao` (`vk_game_ao.c`) pulls it toward 1 only for environment draws (frame dump of 1.2.1 at Hateno, 2026-12-25) |
 | Lighting target 1 | B10G11R11, half size | the light the fog adds (texture 0x2a of the composite). The composite writes surface light x target 4's alpha + this, so the scene colour after it already holds the fog (frame dump, 2026-12-25) |
 | Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 times row 37 of the environment block (c13) near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here: their ambient light is one colour blended down the screen between rows 40 and 41 of the same block, made by the vertex shader of their composite draws (output 5) and tinted by row 81 of the light block where the environment mask marks a cave. The environment block is 0x3a0 bytes on 1.2.1 and 0x370 on 1.4.3, which lacks three rows between 42 and 49: the curve for the baked occlusion is row 49 on 1.2.1 and row 46 on 1.4.3 |
 | Lighting target 4 | RGBA8, half size | alpha: the share of the surface's light the fog lets through, 1 near the camera (texture 0x2c of the composite); blue: a term the lighting pass takes from the game's 500x400 world map (light-block rows 44 to 46), 1.0 everywhere in the Hateno dump; not the screen-space occlusion (frame dump, 2026-12-25) |
@@ -54,6 +54,12 @@ world's tonemap from those.
 | Lighting target 5 | B10G11R11, half size | the lit scene: the first lighting pass's is the picture of the bed the water's shader reads |
 | Lighting target 7 | R32F, half size | the linear depth, with the water's surface only after the second lighting pass |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
+
+The composite shares texture 0x28 between scenery and characters. In the prepared shaders for 1.2.1 and 1.4.3,
+six environment variants use blue for ambient occlusion and six character variants multiply a shading term by it.
+The latter also bind the environment mask at 0x1e (see `vk_pass.c` `vk_pass_composite_textures`). Changing blue in
+place washed out self-shadows on faces and clothes at Hateno (#499). The draw hook gives only scenery the adjusted
+view and keeps the original sampler. At 100% the hook schedules no work. XeGTAO runs separately.
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
 the water classes.
@@ -242,7 +248,7 @@ chunked replay's scan and the job runner.
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Water (`VK_JOB_WATER`) | between the water's G-buffer pass and the second lighting pass; without water in view, right before the composite | the bed seen through the water | `vk_water.c` |
-| Game's occlusion (`VK_JOB_GAME_AO`) | right before the composite, with `game_ao` below 100 | the bed seen through the water | `vk_game_ao.c`: one half-size draw that pulls lighting target 0's blue toward 1 |
+| Game's occlusion (`VK_JOB_GAME_AO`) | right before the composite, with `game_ao` below 100 | the bed seen through the water | `vk_game_ao.c`: environment draws read a view with blue fixed at 1 at 0%, or a half-size copy with blue blended toward 1 at 1–99% |
 | Normals kept (`VK_JOB_WET_KEEP`) | right before the composite, while surfaces are wet | the bed seen through the water | the copy of the normals `vk_wet.c` reads at the scene stage |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, wet surfaces, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, adaptive exposure, light beams, sun rays, motion blur (with moving objects it asks `vk_dlaa.c` for the frame's motion vectors, which are then made here) |

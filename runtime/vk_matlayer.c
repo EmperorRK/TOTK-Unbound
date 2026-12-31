@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_game_ao.h"
 #include "vk_hwrt.h"
 #include "vk_itempick.h"
 #include "vk_itemtype.h"
@@ -572,6 +573,7 @@ int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image) {
         plat_mutex_unlock(&LUT.lock);
         return ok;
     }
+    if (id == VK_MATL_AO_ID) return vk_game_ao_view(view, image);
     if (id == VK_MATL_SUN_ID) return vk_hwrt_char_view(view, image);
     if (id == VK_MATL_AMB_ID) return vk_hwrt_char_amb_view(view, image);
     if (id < VK_MATL_TYPE_ID) return vk_itemtype_own_view(VK_ITEM_TYPES + id - VK_MATL_PICK_ID, view, image);
