@@ -110,7 +110,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / ('schema.dll' if sys.platform == 'win32' else 'schema.so')
         subprocess.run([sys.argv[1], '-O1', '-Wall', '-Wextra', '-Werror', '-shared', '-o', str(lib),
-                        str(ROOT / 'runtime/house_schema.c')], check=True)
+                        str(ROOT / 'runtime/house_schema.c'), str(ROOT / 'runtime/list_grow.c')], check=True)
         dll = ctypes.CDLL(str(lib))
         for folder in sys.argv[2:]:
             check(dll, folder)
