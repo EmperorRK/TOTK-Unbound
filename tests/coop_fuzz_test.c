@@ -1,7 +1,8 @@
 // Fuzz test for co-op wire readers: datagrams (coop_fast.h), outbound queue (coop_outq.h),
 // pose/looks parser (coop_pose.c), and server world state (coop_world.c).
 //   clang -std=gnu2x -Wall -Wextra -O1 -fsanitize=undefined -fsanitize-trap=undefined -Iruntime \
-//     tests/coop_fuzz_test.c runtime/coop_pose.c runtime/coop_world.c -lbcrypt -o fuzz && ./fuzz
+//     tests/coop_fuzz_test.c runtime/coop_{pose,world,crypto}.c runtime/sha256.c \
+//     runtime/third_party/monocypher/monocypher.c -lbcrypt -o fuzz && ./fuzz      (on Linux without -lbcrypt)
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,28 +27,36 @@ static void quiet_log(const char *fmt, ...) { (void)fmt; }
 static void fuzz_fast(void) {
     CoopFast f;
     uint64_t key = 0x1122334455667788ull;
-    coop_fast_open(&f, key, 2, 1.0);
+    static const uint8_t lock[32] = {7};
+    coop_fast_open(&f, key, 2, lock, lock, 1.0);
+    int read = 0;
     char pkt[COOP_FAST_MOST + 16];
     char out[COOP_FAST_LINE + 1];
     for (int i = 0; i < 40000; i++) {
         size_t n = rnd32() % (COOP_FAST_MOST + 8);
         for (size_t j = 0; j < n; j++) pkt[j] = (char)(rnd32() & 0xff);
-        if (i % 3 == 0 && n >= COOP_FAST_HEAD) {
-            memcpy(pkt, "tkf1", 4);
+        if (i % 3 == 0 && n >= COOP_FAST_HEAD + COOP_FAST_TAG && n <= COOP_FAST_MOST) {
+            memcpy(pkt, "tkf2", 4);
             pkt[4] = (char)(rnd32() % 4);
-            pkt[5] = (char)(rnd32() % 12);
+            pkt[5] = (char)(rnd32() % 8 ? 2 : rnd32() % 12);
             pkt[6] = (char)((rnd32() % 5) << 4 | (rnd32() % 5));
-            coop_fast_u32_(pkt + 8, rnd32());
+            coop_fast_u32_(pkt + 8, rnd32() % 8 ? f.replay_max + 1 : rnd32() % 100000);
             coop_fast_u32_(pkt + 12, (uint32_t)key);
             coop_fast_u32_(pkt + 16, (uint32_t)(key >> 32));
             if (n > COOP_FAST_HEAD && (i & 1)) pkt[COOP_FAST_HEAD] = (i & 2) ? '@' : 'P';
             if (n > COOP_FAST_HEAD + 2 && (i & 1)) pkt[COOP_FAST_HEAD + 1] = (i & 2) ? '2' : '\t', pkt[COOP_FAST_HEAD + 2] = '2';
-            if (n > COOP_FAST_HEAD) pkt[n - 1] = '\n';
+            size_t m = n - COOP_FAST_HEAD - COOP_FAST_TAG;   // locked as a player would: else nothing gets past the lock
+            if (m) pkt[COOP_FAST_HEAD + m - 1] = '\n';
+            uint8_t nonce[12], body[COOP_FAST_BODY];
+            memcpy(body, pkt + COOP_FAST_HEAD, m), coop_fast_nonce_(pkt, nonce);
+            coop_aead_seal(lock, nonce, pkt, COOP_FAST_HEAD, body, m, (uint8_t *)pkt + COOP_FAST_HEAD, (uint8_t *)pkt + COOP_FAST_HEAD + m);
         }
         int ours = 0;
         size_t got = coop_fast_take(&f, pkt, n, 1.0 + i * 0.001, out, &ours);
         if (got > COOP_FAST_LINE) abort();
+        read += ours;
     }
+    if (read < 5000) abort();
 }
 
 static void fuzz_outq(void) {

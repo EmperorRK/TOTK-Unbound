@@ -36,6 +36,7 @@ uint32_t fs_save_load_count(void);
 
 // ---- between two frames, on the game's thread that presents them
 void movie_tick(Cpu *c);
+void movie_opened(const char *name);   // romfs.c: the game opens this file; the name stays valid
 void coop_tick(Cpu *c);
 
 // ---- on the screen
