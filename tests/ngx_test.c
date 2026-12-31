@@ -139,7 +139,7 @@ static void frames(void) {
                        .count = 1, .w = 2560, .h = 1440, .rw = 1280, .rh = 720, .near_m = 0.5f, .far_m = 900, .fov_y = 0.75f, .cam_pos = {1, 2, 3}, .cam_fwd = {0, 0, 1}, .inverted = 1};
     memcpy(f.vp, proj, 64), memcpy(f.proj, proj, 64), memcpy(f.prev_vp, before, 64);
     const VkCommandBuffer cb = (VkCommandBuffer)9;
-    CHECK(ngx_dlssg_dispatch(cb, &f) && makes == 1 && runs == 1 && !barriers && !waits);
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && runs == 1 && !barriers && !waits);
     CHECK(U("DLSSG.BackbufferFormat") == VK_FORMAT_R8G8B8A8_UNORM && U("DLSSG.Width") == 2560 && U("DLSSG.Height") == 1440);
     CHECK(U("DLSSG.Reset") == 1 && U("DLSSG.MultiFrameCount") == 1 && U("DLSSG.MultiFrameIndex") == 1 && U("DLSSG.DepthInverted") == 1 && !U("DLSSG.ColorBuffersHDR") && U("DLSSG.CameraMotionIncluded") == 1);
     CHECK(F("DLSSG.MvecScaleX") == 1 && F("DLSSG.JitterOffsetX") == 0 && F("DLSSG.CameraNear") == 0.5f && F("DLSSG.CameraPosY") == 2 && F("DLSSG.CameraFwdZ") == 1 && !U("DLSSG.OutputRealSubrectHeight"));
@@ -155,22 +155,26 @@ static void frames(void) {
     CHECK(near(clip[0], 3) && near(clip[1], 2) && near(clip[2], 3) && near(clip[3], 4));
     for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) last[c] += clip[k] * to_prev[k * 4 + c];
     CHECK(near(last[0], 4) && near(last[1], 2) && near(last[2], 3) && near(last[3], 4));
-    CHECK(ngx_dlssg_dispatch(cb, &f) && makes == 1 && !U("DLSSG.Reset"));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && !U("DLSSG.Reset"));
     f.count = 3, runs = 0;
-    CHECK(ngx_dlssg_dispatch(cb, &f) && makes == 1 && runs == 3 && order[1] == 1 && order[2] == 2 && order[3] == 3 && barriers == 2 && drains == 2 && U("DLSSG.Reset") == 1);
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && runs == 3 && order[1] == 1 && order[2] == 2 && order[3] == 3 && barriers == 2 && drains == 2 && U("DLSSG.Reset") == 1);
     image("DLSSG.OutputInterpolated", 7, 17, VK_FORMAT_R8G8B8A8_UNORM, 2560, 1440, VK_IMAGE_ASPECT_COLOR_BIT, true);
     f.color.format = VK_FORMAT_A2B10G10R10_UNORM_PACK32, f.hdr = 1;
-    CHECK(ngx_dlssg_dispatch(cb, &f) && makes == 2 && waits == 1 && frees == 1 && U("DLSSG.ColorBuffersHDR") == 1 && U("DLSSG.BackbufferFormat") == VK_FORMAT_A2B10G10R10_UNORM_PACK32);
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 2 && waits == 1 && frees == 1 && U("DLSSG.ColorBuffersHDR") == 1 && U("DLSSG.BackbufferFormat") == VK_FORMAT_A2B10G10R10_UNORM_PACK32);
     memset(f.proj, 0, 64), runs = 0;
-    CHECK(!ngx_dlssg_dispatch(cb, &f) && !runs);   // no camera: only that frame is without
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 0 && !runs);   // no camera: only that frame is without
     memcpy(f.proj, proj, 64);
-    CHECK(ngx_dlssg_dispatch(cb, &f));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1);
+    memset(f.prev_vp, 0, 64), f.reset = 1;         // the first frame: nothing before it, so it counts as its own last one
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && U("DLSSG.Reset") == 1);
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) CHECK(near(to_prev[r * 4 + c], r == c));
+    memcpy(f.prev_vp, before, 64), f.reset = 0;
     f.count = 4;
-    CHECK(!ngx_dlssg_dispatch(cb, &f));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
     f.count = 1, failing = 1;
-    CHECK(!ngx_dlssg_dispatch(cb, &f));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
     failing = 0;
-    CHECK(!ngx_dlssg_dispatch(cb, &f));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
     ngx_dlssg_release();
     CHECK(frees == 2 && !live);
     puts("ngx: frame generation passed");
@@ -205,7 +209,7 @@ int main(int argc, char **argv) {
     CHECK(!!strstr(said, "update") == is("driver") && inits == 1);
 
     if (is("frames")) return frames(), 0;
-    CHECK(!ngx_dlssg_available() && ngx_dlssg_max_mult() == 2 && !ngx_dlssg_dispatch((VkCommandBuffer)9, &(NgxDlssgFrame){.count = 1}));
+    CHECK(!ngx_dlssg_available() && ngx_dlssg_max_mult() == 2 && ngx_dlssg_dispatch((VkCommandBuffer)9, &(NgxDlssgFrame){.count = 1}) == -1);
 
     // the modes by their shares: 1440p from 1707, 1485, 1280 and 853
     CHECK(ngx_dlss_mode(2560, 2560) == 5 && ngx_dlss_mode(1707, 2560) == 2 && ngx_dlss_mode(1485, 2560) == 1 && ngx_dlss_mode(1280, 2560) == 0 && ngx_dlss_mode(853, 2560) == 3);

@@ -99,11 +99,11 @@ VkImage fg_pictures_finished(VkCommandBuffer, const FgPictures *, VkImage win, V
 void fg_pictures_turn(void) { side ^= 1; }
 void fg_pictures_release(void) { did("pictures-gone "); }
 // ---- ngx.c and fg_pq.c
-static int nvidia, most = 2, refuses, no_codes, views;
+static int nvidia, most = 2, refuses, no_camera, no_codes, views;
 static NgxDlssgFrame asked;
 int ngx_dlssg_available(void) { return nvidia; }
 int ngx_dlssg_max_mult(void) { return most; }
-int ngx_dlssg_dispatch(VkCommandBuffer, const NgxDlssgFrame *f) { return asked = *f, did("nvidia%d ", f->count), !refuses; }
+int ngx_dlssg_dispatch(VkCommandBuffer, const NgxDlssgFrame *f) { return asked = *f, did("nvidia%d ", f->count), refuses ? -1 : !no_camera; }
 void ngx_dlssg_release(void) { did("nvidia-gone "); }
 int fg_pq_encode(VkCommandBuffer, VkImageView finished, VkImageView before, uint32_t w, uint32_t h, int count, FgPq *o) {
     CHECK(w == 1920 && h == 1080), did("codes%d.%d ", NUMBER(finished), NUMBER(before));
@@ -342,6 +342,7 @@ static void by_dlss(void) {
     // the other engine starts from nothing, and this one after it
     is_frame.hdr = float_copy = 0, gen = "fsr3", version++, CHECK(frame() && interpolated.reset && frame() && !interpolated.reset);
     gen = "dlss", version++, CHECK(frame() && asked.reset && frame() && !asked.reset);
+    no_camera = 1, CHECK(!frame() && vk_fg_active()), no_camera = 0, CHECK(frame() && asked.reset && frame() && !asked.reset);
     refuses = 1, CHECK(!frame() && !vk_fg_active() && !vk_fg_wanted()), refuses = 0, QUIET(), CHECK(!frame()), EXPECT("");
     gen = "fsr3", version++, CHECK(vk_fg_active() && frame());                       // whose failure is not the other's
     idle = 1, vk_fg_release(), CHECK(!live && !views);

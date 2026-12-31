@@ -360,9 +360,9 @@ static int dlss_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkI
     rec_drain();                 // NVIDIA's code records into cb by itself
     const int ok = ngx_dlssg_dispatch(cb, &f);
     vk_cfx_barrier(cb);
-    if (ok && now.hdr) fg_pq_decode(cb, p.made_view, f.count);
+    if (ok > 0 && now.hdr) fg_pq_decode(cb, p.made_view, f.count);
     vk_fg_mark(cb, FG_T_FI1);
-    return ok ? made_one(cb, fence, frame, win, fmt, "DLSS") : fail();
+    return ok > 0 ? made_one(cb, fence, frame, win, fmt, "DLSS") : ok ? fail() : 0;
 }
 
 extern "C" int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage win, VkFormat fmt, uint32_t w, uint32_t h) {

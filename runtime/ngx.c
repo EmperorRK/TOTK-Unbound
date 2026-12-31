@@ -305,7 +305,7 @@ void ngx_dlssg_release(void) {
 }
 
 int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
-    if (!fg_ready || fg_failed || !cb || f->count < 1 || f->count > 3) return 0;
+    if (!fg_ready || fg_failed || !cb || f->count < 1 || f->count > 3) return -1;
     if (!fg_handle || fg_w != f->w || fg_h != f->h || fg_rw != f->rw || fg_rh != f->rh || fg_fmt != f->color.format) {
         if (fg_handle) {
             vk_queue_lock();
@@ -315,7 +315,7 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
         }
         if (!fg_params && (!good(ngx.params_make(&fg_params)) || !fg_params)) {
             rt_log("ngx: DLSS-FG parameter allocation failed");
-            return fg_failed = 1, 0;
+            return fg_failed = 1, -1;
         }
         set_u(fg_params, "CreationNodeMask", 1);
         set_u(fg_params, "VisibilityNodeMask", 1);
@@ -328,7 +328,7 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
         if (!good(cr) || !fg_handle) {
             rt_log("ngx: DLSS-FG feature creation %ux%u (format %d) failed (%08x)", f->w, f->h, (int)f->color.format, (unsigned)cr);
             fg_handle = NULL;
-            return fg_failed = 1, 0;
+            return fg_failed = 1, -1;
         }
         fg_w = f->w, fg_h = f->h, fg_rw = f->rw, fg_rh = f->rh, fg_fmt = f->color.format;
         rt_log("ngx: DLSS-FG ready %ux%u (scene %ux%u, format %d, %dx)", f->w, f->h, f->rw, f->rh, (int)f->color.format, f->count + 1);
@@ -337,7 +337,8 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
     // NGX counts depth from 0 to 1, as the depth image does, where the game's clip space goes from -w. In both the top row
     // of the picture is y = 1 (shaders/scene_motion.comp).
     double vp[16], prev_vp[16], proj[16], vpi[16], pvpi[16], pi[16], t1[16], t2[16];
-    for (int i = 0; i < 16; i++) vp[i] = f->vp[i], prev_vp[i] = f->prev_vp[i], proj[i] = f->proj[i];
+    const float *const last = f->reset ? f->vp : f->prev_vp;   // the first frame has no last camera
+    for (int i = 0; i < 16; i++) vp[i] = f->vp[i], prev_vp[i] = last[i], proj[i] = f->proj[i];
     static const double id[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     static const double s[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1};
     double si[16];
@@ -422,7 +423,7 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
         const Result er = ngx.run(cb, fg_handle, p, NULL);
         if (!good(er)) {
             rt_log("ngx: DLSS-FG evaluate %d of %d failed (%08x)", k + 1, f->count, (unsigned)er);
-            return fg_failed = 1, 0;
+            return fg_failed = 1, -1;
         }
     }
     return 1;

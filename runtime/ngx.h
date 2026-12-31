@@ -51,4 +51,4 @@ typedef struct {
     float near_m, far_m, fov_y;
     int inverted;                    // the near plane has depth 1
 } NgxDlssgFrame;
-int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f);   // 1: recorded; 0: failed
+int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f);   // 1: recorded; 0: this frame has no camera; -1: failed for good
