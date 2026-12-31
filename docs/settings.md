@@ -215,7 +215,7 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 
 #### `sword_recharge`
 
-The seconds the Master Sword needs to get its energy back after it runs out, `5` to `600`. `600` is the game's ten minutes. The menu's slider moves in steps of 5; type a number for any whole second. A value below `600` switches the `sword_recharge` patch set. The game keeps the frames left, 30 a second at any frame rate, in the save and takes each frame's length from them (`fsub s0, s0, s8` at main+0x198c3b4 on 1.2.1, main+0x5b9058 on 1.4.3). That becomes a call to `runtime/sword_recharge.c` host_sword_recharge, which first lowers a wait longer than the setting to the setting. So a shorter time also applies to a recharge that is already running, and a mod's own shorter wait stays. A longer time starts with the next recharge. Game versions 1.2.1 and 1.4.3.
+The seconds the Master Sword needs to get its energy back after it runs out, `5` to `600`. `600` is the game's ten minutes. The menu's slider moves in steps of 5; type a number for any whole second. A value below `600` switches the `sword_recharge` patch set. The game keeps the frames left, 30 a second at any frame rate, in the save and takes each frame's length from them (`fsub s0, s0, s8` at main+0x198c3b4 on 1.2.1, main+0x5b9220 on 1.4.3). That becomes a call to `runtime/sword_recharge.c` host_sword_recharge, which first lowers a wait longer than the setting to the setting. So a shorter time also applies to a recharge that is already running, and a mod's own shorter wait stays. A longer time starts with the next recharge. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** `600`: the game's wait. A change takes effect at once.
 
