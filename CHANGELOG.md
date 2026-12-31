@@ -157,6 +157,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - Resource size tables without file names, which some texture packs have, are no longer skipped.
 - Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
   more of ZGW's face models and does not repeat its work for ZGW files that did not change.
+- Models added by mods now get enough memory for their materials. A small model with several materials could crash the
+  game when it first loaded, for example when the inventory showed a modded weapon (game 1.4.3). If a model still runs
+  out, 1.4.3 now names it in the crash report and gives it more room at the next start, as 1.2.1 already did.
 
 ## 2.0.1 — 2026-12-29
 
