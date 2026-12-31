@@ -54,7 +54,7 @@ def main():
             shutil.rmtree(profile, ignore_errors=True)
             return job, good, got, first, said
 
-        plain = [case((how, 0, 0)) for how in ('none', 'save', 'commit')]
+        plain = [case((how, 0, 0)) for how in ('none', 'save', 'commit', 'dir')]
         jobs = []
         for (how, _, _), good, got, _, said in plain:
             print(f'{how}: the next start loads {got}: {"ok" if good else "WRONG"}')

@@ -21,5 +21,6 @@ int quickload_running(void);             // it presses the buttons
 int quickload_reading(void);             // the game's reads of a save slot go to the quick save
 uint64_t quickload_held(uint64_t now);   // the buttons it holds down at that time (plat_now_ms)
 void quickload_start(uint64_t now);
+void quickload_start_dir(uint64_t now, const char *slot_dir);   // load a specific archived checkpoint folder
 void quickload_step(uint64_t now);       // once per pad read while running
 void quickload_watch(uint64_t now);      // once per pad read while reading and not running

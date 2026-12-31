@@ -36,6 +36,7 @@ float shape(out float shade) {
         return smoothstep(w, -w, d) * step(abs(p.y), 0.99);
     }
     float r = length(i_uv);
+    if (kind == KIND_FIREWORK) return exp(-r * r * 5.0) * smoothstep(1.0, 0.6, r);
     if (kind == KIND_FIREFLY || kind == KIND_SPARKLE || i_a.x == float(KIND_ASH) + 0.5) {
         // a bright core in a faint glow
         float core = exp(-r * r * 40.0), glow = exp(-r * r * 5.0) * smoothstep(1.0, 0.5, r);
