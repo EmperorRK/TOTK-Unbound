@@ -43,6 +43,7 @@ HOST = r'''
 #include "input_wsys.h"
 #include "inv_cam.h"
 #include "map_chests.h"
+#include "map_fog.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -171,6 +172,7 @@ uint64_t tap_sprint_input(uint64_t b, const int32_t l[2], int ok) { act("sprint 
 void zgw_play_step(int b) { act("play %d;", b); }
 void anim_live(void) {}
 void map_chests_poll(void) { act("chests;"); }
+void map_fog_poll(void) { act("fog;"); }
 void ui_layout_frame(void) {}
 void menu_ui_over_poll(void) {}
 void descend_input(uint64_t *b) { act("descend %llx;", (unsigned long long)*b); }

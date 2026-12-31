@@ -13,6 +13,7 @@
 #include "vk_hwrt.h"
 #include "vk_msaa.h"
 #include "vk_particles.h"
+#include "vk_map_fog.h"
 #include "vk_rain_lens.h"
 #include "vk_scene.h"
 #include "vk_water.h"
@@ -255,6 +256,8 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     // Drops on the lens over the graded picture, before the HUD.
     [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_rain_lens_pass_end},
     [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_pad_photo_pass_end},
+    // The Purah Pad's map: over its tiles once their pass ends, before the game's pass that adds the icons.
+    [VK_FX_HOOK_MAP_FOG] = {.name = "map fog", .draw = vk_map_fog_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_map_fog_pass_end},
     [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;

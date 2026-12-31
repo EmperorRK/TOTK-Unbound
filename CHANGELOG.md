@@ -115,6 +115,9 @@ The latest setup includes the features below. Each dated entry records what chan
   room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
 - Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
   asks only for what the game folder really lacks. A first install checks everything as before.
+- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
+  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
+  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
 - **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
   (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).

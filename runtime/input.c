@@ -33,6 +33,7 @@
 #include "input_wsys.h"
 #include "inv_cam.h"
 #include "map_chests.h"
+#include "map_fog.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -382,6 +383,7 @@ static void give(const Mix *m, uint64_t *buttons, int32_t *lx, int32_t *ly, int3
 void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     Mix m = poll();
     map_chests_poll();
+    map_fog_poll();
     int loading = quicksave_busy();   // quick load goes through the game's menus with presses of its own
     if (!is_set(&only_gamepad) && !input_off_limits() && !loading) menu_cursor_poll(&m.buttons);
     ui_layout_frame();
