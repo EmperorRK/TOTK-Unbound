@@ -3747,6 +3747,28 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                    "equip it. The new armor screen does this by itself. ZL pins the piece, so it "
                                    "stays on while you try others; hold ZL to unpin all. ZR equips all pinned pieces; hold ZR to save them as an armor set. "
                                    "Moving on or closing the inventory brings your own outfit back. Nothing is equipped until you choose it.",
+    [UI_MENU_GRP_ARMOR_LOOK] = "Armor look",
+    [UI_MENU_ARMOR_LOOK] = "Show other armor",
+    [UI_MENU_ARMOR_LOOK_DESC] = "Link shows the pieces you pick here and keeps the defense, effects and set bonus of the "
+                                "armor he wears. The inventory still shows the armor he wears, and your save is not "
+                                "changed. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_LOOK_PICK_DESC] = "The piece Link shows here, from the armor you own. A costume that covers the whole body "
+                                     "hides the other two picks.",
+    [UI_MENU_ARMOR_LOOK_WORN] = "What Link wears",
+    [UI_MENU_ARMOR_LOOK_BARE] = "Nothing",
+    [UI_MENU_ARMOR_LOOK_DYE_HEAD] = "Head dye",
+    [UI_MENU_ARMOR_LOOK_DYE_BODY] = "Body dye",
+    [UI_MENU_ARMOR_LOOK_DYE_LEGS] = "Legs dye",
+    [UI_MENU_ARMOR_LOOK_DYE_DESC] = "The color of the piece shown. It costs nothing, and the piece in your inventory keeps its own.",
+    [UI_MENU_ARMOR_DELETE] = "Allow removing armor",
+    [UI_MENU_ARMOR_DELETE_DESC] = "Adds a Remove choice to each piece in the armor list below, for armor you do not want to "
+                                  "keep. A removed piece is gone for good, and the game may not offer it again. Off by "
+                                  "default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_ARMOR_DELETE_ROW] = "Remove",
+    [UI_MENU_ARMOR_DELETE_ROW_DESC] = "Takes this one piece out of your inventory for good. Choose it twice to confirm. "
+                                      "Load an earlier save to get it back.",
+    [UI_MENU_ARMOR_DELETE_SURE] = "Remove for good?",
+    [UI_MENU_ARMOR_DELETE_WORN] = "Link wears this piece",
     [UI_MENU_GRP_DYE] = "Dye outfit",
     [UI_MENU_DYE_ALL] = "Whole outfit",
     [UI_MENU_DYE_HEAD] = "Head",

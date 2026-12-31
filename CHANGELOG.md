@@ -90,6 +90,8 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
+- **Armor look:** Link can show other armor than he wears, piece by piece and with its own dye, and keeps the defense, effects and set bonus of what he wears (*F1 › Game › Gear › Armor look*, `armor_look`, off by default).
+- **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
 
 ## 2.0.1 — 2026-12-29
 

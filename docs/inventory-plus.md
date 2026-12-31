@@ -112,6 +112,21 @@ With ZGW, **ZGW colors** below it changes skin, hair, eyes and nails. These are 
 - **This outfit only** gives the pieces worn now a colour of their own. ZGW keeps one per piece for all its upgrade levels.
 - **Use the shared colors** takes the own colours of the worn pieces off again.
 
+## Show other armor
+
+Load a save, open **F1 → Game → Gear** and turn on **Show other armor** under **Armor look**, then pick a piece for **Head**, **Body** and **Legs**. Link shows the pieces you picked and keeps the defense, effects and set bonus of the armor he wears.
+
+- The lists have the armor in your inventory. **What Link wears** leaves a part as it is, and **Nothing** shows it bare.
+- A piece the game can dye has a dye row of its own. The color belongs to the look; the piece in your inventory keeps its own.
+- Change your armor as always. The new pieces show for a moment, then the look goes on again. The same happens after loading a save.
+- A costume that covers the whole body hides the other two picks.
+- The inventory still shows the armor Link wears, so you can see what you change.
+- Your save is not touched. The picks are kept in `armor-look.txt` in your save profile.
+
+## Remove armor you do not want
+
+With **New inventory screens** on, turn on **Allow removing armor** in **F1 → Game → Inventory**, under **Find armor**. Open a row of the list and choose **Remove** at a piece, then choose it again within five seconds. That copy is gone for good, and the game may not offer it again, so save first. A piece Link wears cannot be removed.
+
 ## Browse your armour
 
 Load a save, then open **F1 → Game → Inventory** and turn on **New inventory screens**. The list of your armor is below it and works independently of **Armor sets**. If the game is paused before the first read, resume play briefly and reopen the menu.
@@ -128,7 +143,7 @@ The browser and saved outfits read the active GameData armour list, up to 600 en
 1. **Armour storage and layout.** Verify the GameData arrays, game-side bounds, save round trips and behaviour when disabling expanded storage on both supported versions. Add mod filters, collection totals, missing-piece icons, dye-aware stacking and selectable classic, set, compact and wardrobe views.
 2. **Equipment.** Remember each quick-select position. Add durability bars, damage and fuse breakdowns, comparisons, sorting, favourites, locks, junk marking and optional replacement on breakage.
 3. **Camera.** Armour shots by the size of the piece, Look mode and poses are done. Add frame freeze, lighting, backgrounds, blur, grid and icon sizes and transparent capture.
-4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces and equipping all pins is done, and so is the new armor screen. Save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets, transmog and per-item visibility.
+4. **Wardrobe.** Trying a piece or a set on is done. Pinning pieces and equipping all pins is done, and so are the new armor screen and showing other armor than Link wears. Save trial outfits, preview dyes and add random outfits, thumbnails, cosmetic presets and per-item visibility.
 5. **Automatic outfits.** Add priorities, delays and manual overrides for weather, temperature, movement, combat, riding and towns. Restore previous equipment when conditions end.
 6. **Materials and cooking.** Add favourites, recent items, recipe repetition and counts, meal sorting, upgrade reservations and bulk selling.
 
