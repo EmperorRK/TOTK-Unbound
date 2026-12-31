@@ -6,11 +6,10 @@ plat_profile_lock): Windows LockFileEx on one byte at offset 0x7ffffffffffffffe,
 very same lock, so the game and a companion write can never run together: a busy lock means the game (or another
 companion write) runs. Only whether the lock is free is a fact; whether the file exists says nothing.
 
-A consistent copy while the game runs (PLAN-companion 3b item 3): the game swaps a finished commit in with renames
-(runtime/save_store.h), so save/<uid> is always one whole commit, but a copy could straddle a swap.
+A consistent copy while the game runs (PLAN-companion 3b item 3): the game normally swaps a finished commit in
+with renames (runtime/save_store.h). During an in-place update, save-tx/inplace marks a potentially mixed save.
 snapshot() records every file's identity (file id, size, modification time) and the folder's, copies, and checks them
-again; any change, or a file that vanished, means a commit landed: it tries again. save-tx/ (the working copy and
-staging) is never read.
+again. It retries on changes or an unfinished update and never copies working or staging files.
 
 progress.sav (TotK's game data): a 0x20-byte header (magic 0x01020304, a layout version, the offset where the value
 data starts), then 8-byte entries (murmur3 hash of the key, value or offset into the data) in 33 type sections, each
@@ -196,24 +195,25 @@ def snapshot(profile, user, dest, tries=6, wait=0.25, only=None):
     while commits land; Unavailable when it never settles or there is no save. only(relative posix path) limits the
     copy to some files; the identity check still covers the whole save."""
     src = save_dir(profile, user)
+    inplace = Path(profile) / 'save-tx' / 'inplace'
     dest = Path(dest)
     for attempt in range(tries):
         if dest.exists():
             shutil.rmtree(dest)
         try:
+            if inplace.exists():
+                time.sleep(wait * (attempt + 1))
+                continue
             before = _identity(src)
             if only:
                 dest.mkdir(parents=True)
                 _copy_some(src, dest, only)
             else:
                 shutil.copytree(src, dest, copy_function=lambda a, b: _copy_file(a, b))
-            after = _identity(src)
-        except (FileNotFoundError, NotADirectoryError):
-            before, after = None, 1   # swapped away mid-copy: try again
+            if before == _identity(src) and not inplace.exists():
+                return dest
         except OSError:
-            before, after = None, 2
-        if before is not None and before == after:
-            return dest
+            pass   # a swap can take the source away mid-copy
         time.sleep(wait * (attempt + 1))
     if dest.exists():
         shutil.rmtree(dest, ignore_errors=True)

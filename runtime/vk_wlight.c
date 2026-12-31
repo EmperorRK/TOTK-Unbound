@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "fireworks.h"
 #include "host.h"
 #include "input.h"
 #include "platform/platform.h"
@@ -257,7 +258,7 @@ int vk_wlight_wanted(void) {
     read_cfg();
     if (!__atomic_load_n(&P.on, __ATOMIC_RELAXED)) return 0;
     if (!__atomic_load_n(&L.loaded, __ATOMIC_ACQUIRE)) vk_wlight_count();
-    return __atomic_load_n(&L.count, __ATOMIC_ACQUIRE) > 0;
+    return __atomic_load_n(&L.count, __ATOMIC_ACQUIRE) > 0 || fireworks_on();
 }
 
 void vk_wlight_clear(void) {
@@ -653,6 +654,17 @@ void vk_wlight_exec(VkExec *ex, const VkExecJob *j) {
         n++;
     }
     plat_mutex_unlock(&L.lock);
+    // the bursts of the placed fireworks light the ground too, in the places the player's lights leave
+    FwLight fw_l[FW_LIGHTS];
+    int bursts = fireworks_lights(fw_l);
+    for (int i = 0; i < bursts && n < WLIGHT_MAX; i++, n++) {
+        for (int r = 0; r < 3; r++)
+            u.pos[n][r] = j->fr.view[r * 4] * fw_l[i].pos[0] + j->fr.view[r * 4 + 1] * fw_l[i].pos[1] +
+                          j->fr.view[r * 4 + 2] * fw_l[i].pos[2] + j->fr.view[r * 4 + 3];
+        u.pos[n][3] = fw_l[i].reach;
+        memcpy(u.col[n], fw_l[i].rgb, sizeof fw_l[i].rgb);
+        u.dir[n][2] = 1.0f, u.dir[n][3] = -2.0f, u.ext[n][0] = 1.0f;   // all around
+    }
     if (!n) return;
     if (n_rt) u.rt[0] = (float)rt_w - 1.0f, u.rt[1] = (float)rt_h - 1.0f, u.rt[2] = 1.0f;
 

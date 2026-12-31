@@ -91,6 +91,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 - One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
   to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
+- **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
+  gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
 - **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
   materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
   (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
@@ -107,6 +110,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- Ray tracing costs the graphics card less, and its shadow edges no longer show a fine dot grid. While it can build on the
+  frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
 - **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
@@ -123,6 +128,8 @@ The latest setup includes the features below. Each dated entry records what chan
   whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- New saves reach `profile/save` again when another program, such as an open Explorer window, keeps a save folder busy.
+  They stayed in `profile/save-tx` until a later save or start, so the Companion showed old progress.
 - **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
   build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
   you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
