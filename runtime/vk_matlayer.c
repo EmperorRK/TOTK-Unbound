@@ -23,6 +23,7 @@
 #include "vk_itempick.h"
 #include "vk_itemtype.h"
 #include "vk_pass.h"
+#include "vk_shader_sel.h"
 
 enum { TAB = 16384 };   // slots, a power of two; fits thousands of outfit dye variants plus user overrides
 static struct {
@@ -920,6 +921,14 @@ static void bind_marks(VkExec *ex, VkFxDraw *d) {
     vk_texture_unlock();
 }
 
+typedef struct {
+    // The first lookup each submission refreshes texels even when the slot token is unchanged.
+    uint32_t epoch;
+    uint64_t handle, token;
+    uint32_t gen;
+    uint8_t mark, map, valid;
+} MatlSlotCache;
+
 int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
     draw_marked = 0;
     if (!vk_matlayer_on()) return 0;
@@ -929,18 +938,38 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
         if (ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_ncolor == 1) bind_marks(ex, d);
         return 0;
     }
+    if (!L.n && !M.n && !survey_min) return 0;
     const Slots *m = slots_of(d->fs);
     if (!m->n) return 0;
+    static _Thread_local MatlSlotCache cache[4096];
+    uint32_t epoch = vk_texture_epoch();
+    uint32_t gen = vk_texture_slots_gen();
     uint8_t mark = 0, map = 0;
-    int at = -1;
-    vk_texture_lock();
+    int at = -1, locked = 0;
     for (int i = 0; i < m->n && at < 0; i++) {
         uint64_t h = ex->tex[1][m->slot[i]];   // 1: NVN's fragment stage (vk_exec_draw.c NVN_STAGE_FS)
-        const VkTexImage *img = h ? vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL) : NULL;
-        if (img) mark = survey_min ? survey_mark(img) : img->matl_mark, map = survey_min ? 0 : img->matl_map;
+        if (!h) continue;
+        int id = (int)(h & 0xfffff);
+        if (id >= VK_MATL_OWN_ID) continue;
+        if (!survey_min) {
+            MatlSlotCache *c = &cache[id & 4095];
+            if (c->valid && c->epoch == epoch && c->handle == h && !vks_moves(ex, h) && vks_still(&c->gen, c->token, h, gen)) {
+                mark = c->mark, map = c->map;
+            } else {
+                uint64_t token = vks_moves(ex, h) ? 0 : vks_token(h);
+                if (!locked) vk_texture_lock(), locked = 1;
+                const VkTexImage *img = vk_texture_by_id_locked(id, NULL, NULL);
+                mark = img ? img->matl_mark : 0, map = img ? img->matl_map : 0;
+                if (img && token) *c = (MatlSlotCache){epoch, h, token, gen, mark, map, 1};
+            }
+        } else {
+            if (!locked) vk_texture_lock(), locked = 1;
+            const VkTexImage *img = vk_texture_by_id_locked(id, NULL, NULL);
+            mark = img ? survey_mark(img) : 0, map = 0;
+        }
         if (mark || map) at = m->slot[i];
     }
-    vk_texture_unlock();
+    if (locked) vk_texture_unlock();
     if (at < 0) return 0;
     // A map is sampled through the texture it belongs to: its binding in the shader, and fragment slot 31 for the map
     // (free in the game's material shaders; a shader that uses it keeps the whole-texture mark).
