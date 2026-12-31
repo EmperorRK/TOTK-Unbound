@@ -12,6 +12,7 @@
 #include "cfg.h"
 #include "host.h"
 #include "hwrt_added_spv.h"
+#include "hwrt_bilat_spv.h"
 #include "hwrt_char_ambient_spv.h"
 #include "hwrt_char_filter_spv.h"
 #include "hwrt_char_trace_spv.h"
@@ -53,6 +54,7 @@
 #define HWRT_XFB_STRIDE_MAX 32u
 #define HWRT_RT_UV_BYTES    ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 48ull)  // 3 x vec4: UV0 + packed normal
 #define HWRT_MAX_BLAS_TRIS  HWRT_MAX_XFB_TRIS                          // every captured triangle is a BLAS primitive
+#define HWRT_SPLIT_ALPHA_TRIS (HWRT_MAX_BLAS_TRIS / 4u)               // use a single mixed geometry above this count
 #define HWRT_RT_VERT_BYTES  ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 36ull) // 36 bytes/tri (3 * vec3)
 #define HWRT_TRI_META_BYTES ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 4ull)  // per-tri flags + mat_id
 // How far a sky ray looks for something between a surface and the sky, in metres (hwrt_trace.comp sky_visibility)
@@ -328,9 +330,9 @@ static struct {
     PFN_vkCmdEndTransformFeedbackEXT cmd_end_xfb;
 
     // Pipelines & descriptor layouts
-    VkDescriptorSetLayout dsl_comp, dsl_trace0, dsl_den;
-    VkPipelineLayout l_comp, l_trace, l_den;
-    VkPipeline p_comp, p_trace, p_den;
+    VkDescriptorSetLayout dsl_comp, dsl_trace0, dsl_den, dsl_bilat;
+    VkPipelineLayout l_comp, l_trace, l_den, l_bilat;
+    VkPipeline p_comp, p_trace, p_den, p_bilat;
     VkSampler lin_samp, near_samp;
     // Shadows in the sunlight term (vk_hwrt_sunlight): the alpha-only MIN-blend pass over the game's lighting target,
     // made on first use for that target's format. traced: this frame's rays are done and res_view holds the signal
@@ -409,6 +411,7 @@ static struct {
     uint64_t ca_frame;
     uint32_t ca_frames, ca_draws;   // since the last log line
     VkImageView res_view;
+    int filt_ready;
     uint32_t sun_applied, sun_missed;   // since the last log line: frames in the sunlight term, frames that fell back
 
     // Geometry capture & live dynamic BLAS buffers (static cache & multi-instance TLAS live in vk_rt_scene)
@@ -422,7 +425,7 @@ static struct {
     VkAccelerationStructureKHR blas;
     uint64_t blas_addr, scratch_addr;
 
-    // Half-res raw RT output image (RG16F: r = sun_vis, g = rtao_vis)
+    // Half-size trace output. Once the temporal pass has read it, the spatial filter can reuse it.
     VkImage raw_img;
     // Placed lights: the half-size RGBA8 image the trace writes each traced light's visibility into, a channel a light
     // (hwrt_trace.comp u_lvis), the serials of the lights of this frame's trace by channel, and how many (0: none traced
@@ -497,6 +500,7 @@ static VkPipeline make_cs(VkCtx *c, VkPipelineLayout lay, const uint32_t *code, 
 
 static void free_raw_img(VkCtx *c) {
     if (H.raw_view) vkDestroyImageView(c->device, H.raw_view, NULL);
+    H.filt_ready = 0;
     if (H.lvis_view) vkDestroyImageView(c->device, H.lvis_view, NULL), H.lvis_view = VK_NULL_HANDLE;
     if (H.lvis_img) vmaDestroyImage(c->vma, H.lvis_img, H.lvis_alloc), H.lvis_img = VK_NULL_HANDLE;
     H.lvis_n = 0;
@@ -601,6 +605,22 @@ static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
 
 static void hwrt_free(VkCtx *c);
 
+// The size query and the per-frame build use the same vertex format and offsets. The second
+// range starts on a triangle boundary in the same buffer and always allows shader cutouts.
+static VkAccelerationStructureGeometryKHR live_geometry(uint32_t first, uint32_t count, int opaque) {
+    return (VkAccelerationStructureGeometryKHR){
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
+        .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
+        .flags = opaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0,
+        .geometry.triangles = {
+            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
+            .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
+            .vertexData.deviceAddress = H.rt_vert_addr + (VkDeviceSize)first * 36u,
+            .vertexStride = 12,
+            .maxVertex = count ? count * 3u - 1u : 0u,
+            .indexType = VK_INDEX_TYPE_NONE_KHR}};
+}
+
 static int init_hwrt(VkCtx *c, int small) {
     H.tried = 1;
     H.max_tris = small ? HWRT_SMALL_TRIS : HWRT_FULL_TRIS;
@@ -670,32 +690,39 @@ static int init_hwrt(VkCtx *c, int small) {
         return 0;
     }
 
-    // 3. Query dynamic live BLAS size and allocate BLAS + shared aligned scratch buffer
-    // Phase 10B: not OPAQUE. The trace shader confirms opaque triangles at once and alpha-tests the rest against the
-    // bindless material heap; VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR keeps the persistent static cells out of that path.
-    VkAccelerationStructureGeometryKHR blas_geom = {
-        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
-        .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-        .flags = 0,
-        .geometry.triangles = {
-            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
-            .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
-            .vertexData.deviceAddress = H.rt_vert_addr,
-            .vertexStride = 12,
-            .maxVertex = HWRT_MAX_BLAS_TRIS * 3u - 1u,
-            .indexType = VK_INDEX_TYPE_NONE_KHR}};
+    // 3. Query dynamic live BLAS size and allocate BLAS + shared aligned scratch buffer.
+    // Keep the combined primitive budget unchanged. A solid tail can spill into the cutout
+    // range because alpha_keeps accepts solid triangles there without sampling a texture.
+    const uint32_t max_solid = HWRT_MAX_BLAS_TRIS - HWRT_SPLIT_ALPHA_TRIS;
+    VkAccelerationStructureGeometryKHR blas_geom[2] = {
+        live_geometry(0, max_solid, 1),
+        live_geometry(max_solid, HWRT_SPLIT_ALPHA_TRIS, 0)};
     VkAccelerationStructureBuildGeometryInfoKHR blas_bgi = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
         .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
         .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR,
         .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
-        .geometryCount = 1,
-        .pGeometries = &blas_geom};
-    uint32_t max_blas_prim = HWRT_MAX_BLAS_TRIS;
+        .geometryCount = 2,
+        .pGeometries = blas_geom};
+    uint32_t max_blas_prim[2] = {max_solid, HWRT_SPLIT_ALPHA_TRIS};
     VkAccelerationStructureBuildSizesInfoKHR blas_sz = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
     c->vkGetAccelerationStructureBuildSizesKHR(c->device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-                                               &blas_bgi, &max_blas_prim, &blas_sz);
+                                               &blas_bgi, max_blas_prim, &blas_sz);
+
+    // Dense foliage can fill more than the second range. Size the same buffers for the original
+    // single non-opaque geometry too, so that switching layouts never costs a triangle.
+    blas_bgi.geometryCount = 1;
+    max_blas_prim[0] = HWRT_MAX_BLAS_TRIS;
+    blas_geom[0] = live_geometry(0, HWRT_MAX_BLAS_TRIS, 0);
+    VkAccelerationStructureBuildSizesInfoKHR mixed_sz = {
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
+    c->vkGetAccelerationStructureBuildSizesKHR(c->device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+                                               &blas_bgi, max_blas_prim, &mixed_sz);
+    if (mixed_sz.accelerationStructureSize > blas_sz.accelerationStructureSize)
+        blas_sz.accelerationStructureSize = mixed_sz.accelerationStructureSize;
+    if (mixed_sz.buildScratchSize > blas_sz.buildScratchSize)
+        blas_sz.buildScratchSize = mixed_sz.buildScratchSize;
 
     uint64_t align = c->rt_scratch_align ? (uint64_t)c->rt_scratch_align : 256ull;
     VkDeviceSize rs_scratch = vk_rt_scene_min_scratch();
@@ -784,7 +811,7 @@ static int init_hwrt(VkCtx *c, int small) {
         return 0;
     }
 
-    VkPushConstantRange pr_comp = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 80};
+    VkPushConstantRange pr_comp = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 96};
     VkPushConstantRange pr_tr   = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 208};   // hwrt_trace.comp HwrtTracePC
     VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkDescriptorSetLayout tr_sets[3] = {H.dsl_trace0, vk_rt_scene_tlas_dsl(), vk_rt_mat_dsl()};
@@ -803,6 +830,22 @@ static int init_hwrt(VkCtx *c, int small) {
 
     H.p_comp  = make_cs(c, H.l_comp,  hwrt_compact_spv, sizeof hwrt_compact_spv);
     H.p_trace = make_cs(c, H.l_trace, hwrt_trace_spv,   sizeof hwrt_trace_spv);
+    {
+        VkDescriptorSetLayoutBinding b_bil[3] = {
+            {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
+            {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
+            {2, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
+        VkDescriptorSetLayoutCreateInfo d_bil = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+                                                 .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
+                                                 .bindingCount = 3, .pBindings = b_bil};
+        VkPushConstantRange pr_bil = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
+        if (vkCreateDescriptorSetLayout(c->device, &d_bil, NULL, &H.dsl_bilat) == VK_SUCCESS) {
+            VkPipelineLayoutCreateInfo lb = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
+                                             .pSetLayouts = &H.dsl_bilat, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr_bil};
+            if (vkCreatePipelineLayout(c->device, &lb, NULL, &H.l_bilat) == VK_SUCCESS)
+                H.p_bilat = make_cs(c, H.l_bilat, hwrt_bilat_spv, sizeof hwrt_bilat_spv);
+        }
+    }
     // Phase 10C: the temporal pass. Four sampled inputs, one storage target, and the camera block.
     VkDescriptorSetLayoutBinding b_tmp[8] = {
         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
@@ -1329,6 +1372,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
                     m->tex_slot = (uint32_t)slot;
                     m->flags = (uint32_t)(sn.alpha_test ? RT_MAT_META_ALPHA : 0u);
                     m->alpha_cut = sn.alpha_cut;
+                    if (m->flags & RT_MAT_META_ALPHA) flags |= RT_DRAW_CUTOUT;
                     H.draws_alpha_slot++;
                 }
             }
@@ -1501,8 +1545,15 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     // 1. Pass 1: Compact & unproject XFB clip-space triangles into camera-centered world space + per-tri metadata
     VkBuffer sl_buf = VK_NULL_HANDLE;
     VkDeviceSize sl_off = 0, sl_sz = 0;
-    uint32_t n_slices = 0;
-    vk_rt_scene_upload_slices(c, cam, &sl_buf, &sl_off, &sl_sz, &n_slices);
+    uint32_t n_slices = 0, raw_opaque = 0, raw_alpha = 0;
+    const int split_alpha = s.alpha_test || s.debug == 9;
+    vk_rt_scene_upload_slices(c, cam, &sl_buf, &sl_off, &sl_sz, &n_slices, split_alpha, &raw_opaque, &raw_alpha);
+    // If the whole capture needs sampling, sample both kinds together. A mixed geometry also
+    // preserves all cutouts when their share exceeds the space reserved for the split layout.
+    const int mixed = raw_alpha > HWRT_SPLIT_ALPHA_TRIS || raw_opaque + raw_alpha > HWRT_MAX_BLAS_TRIS;
+    const uint32_t max_solid = HWRT_MAX_BLAS_TRIS - HWRT_SPLIT_ALPHA_TRIS;
+    const uint32_t first_tris = mixed ? build_tris : (raw_opaque < max_solid ? raw_opaque : max_solid);
+    const uint32_t second_tris = build_tris - first_tris;
 
     VkProfSpan p_comp = vk_prof_begin(cb, PROF_RT_COMPACT);
     mem_barrier(cb,
@@ -1526,48 +1577,43 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
                                            .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                                            .pBufferInfo = &bi_comp[i]};
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_comp, 0, 6, w_comp);
-    float comp_pc[20] = {
-        j->pc[0], j->pc[1], j->pc[2], (float)raw_tris,
+    float comp_pc[24] = {
+        j->pc[0], j->pc[1], j->pc[2], (float)(raw_opaque + raw_alpha),
         (float)build_tris, 180.0f, 160.0f, (float)n_slices,
         cam->view[0], cam->view[1], cam->view[2],  cam->view[3],
         cam->view[4], cam->view[5], cam->view[6],  cam->view[7],
-        cam->view[8], cam->view[9], cam->view[10], cam->view[11]};
+        cam->view[8], cam->view[9], cam->view[10], cam->view[11],
+        (float)first_tris, (!s.cover_casts && s.debug != 7) ? 1.0f : 0.0f, 0.0f, 0.0f};
     vkCmdPushConstants(cb, H.l_comp, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof comp_pc, comp_pc);
     vkCmdDispatch(cb, (build_tris + 127u) / 128u, 1, 1);
     vk_prof_end(cb, &p_comp, H.frame_draws);
 
     // 2. Copy valid/static/dynamic triangle telemetry + build live dynamic BLAS
     mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
-                ASB | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                ASB | VK_PIPELINE_STAGE_2_TRANSFER_BIT | CS,
                 VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
                 VK_ACCESS_2_TRANSFER_READ_BIT);
     VkProfSpan p_blas = vk_prof_begin(cb, PROF_RT_BLAS);
     if (rec_owns(cb)) rec_drain();
 
-    // Phase 10B: not OPAQUE — this is the per-frame build, not only the size query above. The trace shader confirms
-    // opaque triangles at once and alpha-tests the rest against the bindless material heap.
-    VkAccelerationStructureGeometryKHR blas_geom = {
-        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
-        .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-        .flags = 0,
-        .geometry.triangles = {
-            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
-            .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
-            .vertexData.deviceAddress = H.rt_vert_addr,
-            .vertexStride = 12,
-            .maxVertex = build_tris * 3u - 1u,
-            .indexType = VK_INDEX_TYPE_NONE_KHR}};
+    // Geometry indices are local to the BLAS. The compactor publishes the second range's
+    // starting triangle so every ray query can recover the matching material and UVs.
+    VkAccelerationStructureGeometryKHR blas_geom[2] = {
+        live_geometry(0, first_tris, !mixed),
+        live_geometry(first_tris, second_tris, 0)};
     VkAccelerationStructureBuildGeometryInfoKHR blas_bgi = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
         .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
         .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR,
         .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
         .dstAccelerationStructure = H.blas,
-        .geometryCount = 1,
-        .pGeometries = &blas_geom,
+        .geometryCount = second_tris ? 2u : 1u,
+        .pGeometries = blas_geom,
         .scratchData.deviceAddress = H.scratch_addr};
-    VkAccelerationStructureBuildRangeInfoKHR blas_rng = {.primitiveCount = build_tris};
-    const VkAccelerationStructureBuildRangeInfoKHR *p_blas_rng = &blas_rng;
+    VkAccelerationStructureBuildRangeInfoKHR blas_rng[2] = {
+        {.primitiveCount = first_tris},
+        {.primitiveCount = second_tris}};
+    const VkAccelerationStructureBuildRangeInfoKHR *p_blas_rng = blas_rng;
     c->vkCmdBuildAccelerationStructuresKHR(cb, 1, &blas_bgi, &p_blas_rng);
     vk_prof_end(cb, &p_blas, build_tris);
 
@@ -1688,9 +1734,13 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 8, w_tr);
     float cone_tan = 0.006f + s.softness * 0.052f;
     const int sky_trace = sky_traced_for(&s);
+    // Use full samples until a previous image and camera are available for reprojection.
+    const int temporal_on = cfg_bool("TOTK_HWRT_TEMPORAL") ? 1 : 0;
+    const int reuse_samples = temporal_on && H.p_temporal && H.hist_ready && H.cam_ptr && H.have_prev_cam &&
+                              H.hist_valid_frame && s.debug == 0;
     H.sky_traced = sky_trace;
     float tr_pc[52] = {
-        j->pc[0], j->pc[1], j->pc[2], (float)(s.mode | (class_view ? 4 : 0)),
+        j->pc[0], j->pc[1], j->pc[2], (float)(s.mode | (class_view ? 4 : 0) | (reuse_samples ? 8 : 0)),
         cam->sun_world[0], cam->sun_world[1], cam->sun_world[2], cone_tan,
         (float)H.hw, (float)H.hh, (float)W, (float)Hh,
         2.2f, s.shadow_dist, (float)(H.frame_idx & 63u), (float)s.debug,
@@ -1748,7 +1798,6 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     // hwrt_temporal is live: read every frame, logged when it changes. The pipeline exists either way, so "ready"
     // above says nothing about whether the pass runs; this line does.
     static int temporal_logged = -1;
-    const int temporal_on = cfg_bool("TOTK_HWRT_TEMPORAL") ? 1 : 0;
     if (temporal_logged != temporal_on) {
         rt_log("vk_hwrt: temporal accumulation %s", temporal_on ? "on" : "off (hwrt_temporal = 0)");
         temporal_logged = temporal_on;
@@ -1903,6 +1952,38 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         H.gi_applied = 0;
     }
     H.res_view = temporal_run ? H.hist_view[H.hist_parity] : H.raw_view;
+    H.filt_ready = 0;
+    // The temporal pass has finished reading the raw image. Reuse it for one spatial filter shared by
+    // sunlight, skylight and the composite. Without history, each consumer still filters the raw signal.
+    if (temporal_run && H.p_bilat && (s.debug == 0 || s.debug >= 22)) {
+        img_barrier(cb, H.raw_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        VkProfSpan p_bil = vk_prof_begin(cb, PROF_RT_DENOISE);
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_bilat);
+        VkDescriptorImageInfo ii_bil[3] = {
+            {H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
+            {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
+            {VK_NULL_HANDLE, H.raw_view, VK_IMAGE_LAYOUT_GENERAL}};
+        VkWriteDescriptorSet w_bil[3] = {
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1,
+             .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_bil[0]},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1,
+             .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_bil[1]},
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1,
+             .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &ii_bil[2]}};
+        rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_bilat, 0, 3, w_bil);
+        float bil_pc[8] = {(float)H.hw - 1.0f, (float)H.hh - 1.0f, (float)W - 1.0f, (float)Hh - 1.0f,
+                           j->pc[2], j->fr.znear, 0.0f, 0.0f};
+        vkCmdPushConstants(cb, H.l_bilat, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof bil_pc, bil_pc);
+        vkCmdDispatch(cb, (H.hw + 7u) / 8u, (H.hh + 7u) / 8u, 1);
+        vk_prof_end(cb, &p_bil, 1);
+        img_barrier(cb, H.raw_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                    CS | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        H.res_view = H.raw_view;
+        H.filt_ready = 1;
+    }
     H.traced = 1;
     ex->recorded += 14;
     return 1;
@@ -2087,12 +2168,12 @@ static int sunlight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
                                       .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                       .pImageInfo = &ii[i]};
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sun, 0, 2, w);
-    // hwrt_sunlight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth,
-    // near plane.
+    // hwrt_sunlight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth
+    // (negative q.y tells the shader u_rt is pre-filtered by hwrt_bilat.comp), near plane.
     // Views 26 to 28 show the ambient target's light alone: the sun goes as in view 22
     float pc[8] = {s->strength > 1.0f ? 1.0f : s->strength, (float)(s->debug >= 26 ? 22 : s->debug),
                    (float)H.hw - 1.0f, (float)H.hh - 1.0f,
-                   j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear};
+                   j->pc[2], H.filt_ready ? -1.0f : (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear};
     vkCmdPushConstants(cb, H.l_sun, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
     vkCmdEndRendering(cb);
@@ -2199,7 +2280,7 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
     // with the light volumes' light bound.
     float pc[20] = {sky ? s->sky : 0.0f, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
                     j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear,
-                    lamp_view ? 1.0f : 0.0f, norm_view ? 1.0f : 0.0f, class_view ? (H.ca_ready ? 2.0f : 1.0f) : 0.0f,
+                    (float)((lamp_view ? 1 : 0) | (H.filt_ready ? 2 : 0)), norm_view ? 1.0f : 0.0f, class_view ? (H.ca_ready ? 2.0f : 1.0f) : 0.0f,
                     H.cam_sky_ok ? H.cam_sky : 1.0f,
                     j->fr.occ_curve[0], j->fr.occ_curve[1], j->fr.occ_curve[2], j->fr.occ_curve[3],
                     // View 25 shows the bounce light at full strength whatever the setting
@@ -2637,9 +2718,7 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_den);
     const int ch = H.ch_ready && H.ch_w == W && H.ch_h == Hh;
     VkDescriptorImageInfo ii_den[7] = {
-        // Sample the accumulated signal when the temporal pass ran this frame, the raw one otherwise. This is the binding
-        // that makes the temporal pass visible at all: while it pointed at the raw image, the pass could smooth perfectly and
-        // the composite would never see it.
+        // Sample the pre-filtered half-res signal when available (2x2 upsample), or raw/accumulated for debug views.
         {H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.lin_samp, sun_view ? sun_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
@@ -2668,7 +2747,7 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
         // Mode bit 4: the signal's blue channel is the sky visibility, not the GI probe. 22 and 24 are the views of
         // the passes before the composite.
         // 8: the characters' own image is bound, 16: show it.
-        (float)(s.mode | (H.sky_traced ? 4 : 0) | (ch ? 8 : 0) | (ch && s.char_view ? 16 : 0)), s.strength, j->pc[2],
+        (float)(s.mode | (H.sky_traced ? 4 : 0) | (ch ? 8 : 0) | (ch && s.char_view ? 16 : 0) | (H.filt_ready ? 32 : 0)), s.strength, j->pc[2],
         (float)(s.debug == 22 || s.debug >= 24 ? 0 : s.debug),
         sun_view ? 1.0f : 0.0f, alb_view ? 1.0f : 0.0f, j->fr.znear, in_light ? 1.0f : 0.0f};
     vkCmdPushConstants(cb, H.l_den, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof den_pc, den_pc);
@@ -2930,6 +3009,9 @@ static void hwrt_free(VkCtx *c) {
     if (H.p_comp) vkDestroyPipeline(c->device, H.p_comp, NULL);
     if (H.p_trace) vkDestroyPipeline(c->device, H.p_trace, NULL);
     if (H.p_den) vkDestroyPipeline(c->device, H.p_den, NULL);
+    if (H.p_bilat) vkDestroyPipeline(c->device, H.p_bilat, NULL);
+    if (H.l_bilat) vkDestroyPipelineLayout(c->device, H.l_bilat, NULL);
+    if (H.dsl_bilat) vkDestroyDescriptorSetLayout(c->device, H.dsl_bilat, NULL);
     if (H.p_sun) vkDestroyPipeline(c->device, H.p_sun, NULL);
     if (H.l_sun) vkDestroyPipelineLayout(c->device, H.l_sun, NULL);
     if (H.dsl_sun) vkDestroyDescriptorSetLayout(c->device, H.dsl_sun, NULL);

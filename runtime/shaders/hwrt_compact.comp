@@ -55,6 +55,10 @@ layout(std430, binding = 1) buffer RtStats {
     uint t_hista;
     uint t_depthok;
     uint t_rejected;
+    uint cam_sky;
+    uint t_hits;
+    uint t_far;
+    uint alpha_base;
 } stats;
 
 layout(std430, binding = 2) writeonly buffer RtVerts {
@@ -79,6 +83,7 @@ layout(push_constant) uniform CompactPC {
     vec4 vrow0;  // c4 View row 0: (R00, R01, R02, tx)
     vec4 vrow1;  // c4 View row 1: (R10, R11, R12, ty)
     vec4 vrow2;  // c4 View row 2: (R20, R21, R22, tz)
+    vec4 part;   // x: triangles in geometry 0, y: mark ground cover inactive
 } pc;
 
 float f_at(uint i) { return uintBitsToFloat(xfb.raw[i]); }
@@ -143,13 +148,10 @@ void main() {
     uint build_tris = uint(pc.cfg.x + 0.5);
     if (tid >= build_tris) return;
 
-    uint raw_tris = uint(pc.proj.w + 0.5);
-    if (raw_tris == 0u || tid >= raw_tris) {
-        mark_inactive(tid);
-        return;
-    }
+    if (tid == 0u) stats.alpha_base = uint(pc.part.x + 0.5);
 
-    // If raw_tris exceeds the BLAS budget, sample uniformly across the whole G-buffer draw stream
+    // An over-budget capture uses one mixed geometry, so sample the full stream uniformly.
+    uint raw_tris = uint(pc.proj.w + 0.5);
     uint src_tri = raw_tris > build_tris
         ? min(uint(floor(float(tid) * (float(raw_tris) / float(build_tris)))), raw_tris - 1u)
         : tid;
@@ -250,6 +252,10 @@ void main() {
     // the area over the longest edge). The trace and the cell bake leave such triangles out as casters.
     float long_e = sqrt(max(l0, max(l1, l2)));
     uint cover = (flags & 16u) != 0u && area2 < 2.0 * COVER_AREA && area2 < COVER_WIDTH * long_e ? 32u : 0u;
+    if (cover != 0u && pc.part.y > 0.5) {
+        mark_inactive(tid);
+        return;
+    }
     tri_meta.m[tid] = 1u | ((flags & 15u) << 1u) | cover | ((mat_id & 0xFFFFu) << 8u);
     atomicAdd(stats.valid_tris, 1u);
     if ((flags & 1u) != 0u) atomicAdd(stats.static_tris, 1u);
