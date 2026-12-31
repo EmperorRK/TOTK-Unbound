@@ -794,7 +794,7 @@ const CfgMeta cfg_rows[] = {
     {"MAP_HINTS_SHRINES", "1", "0|1", LIVE, "cheats"},
     {"MAP_HINTS_CAVES", "1", "0|1", LIVE, "cheats"},
     {"MAP_HINTS_BOSSES", "1", "0|1", LIVE, "cheats"},
-    {"MAP_HINTS_CHESTS", "0", "0|1", LIVE, "cheats"},   // thousands: off until asked for
+    {"MAP_HINTS_CHESTS", "0", "0|1", LIVE, "cheats"},   // about 1,300, more than all the rest: off until asked for
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},

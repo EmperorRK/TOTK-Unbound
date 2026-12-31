@@ -8,12 +8,13 @@
 //   +0x2BC f32  zoom
 //   +0x2C0 u32  layer: 0 Sky, 1 Surface, 2 Depths
 //   +0x2C8 f32  cx, cy (x and negated z of the world point at the map's centre)
+//   +0x308 u32  1 on the plain map; 0 in Hero's Path and while a list closes, 12 in the stamp list
 //
 // GameData completion checks (1.2.1 and 1.4.3, same as runtime/map_chests.c and runtime/armor_sets.c):
 //   - rule 'G': 64-bit actor hash in GameDataMgr's sorted key table (+0xC58 count, +0xC60 ptr, +12 used byte)
-//   - rule 'B': 32-bit bool flag via get_bool(mgr, &out, 0, hash)
-//   - rule 'C': 32-bit enum flag == CLEAR (1654019904) via get_enum(mgr, &out, 0, hash)
-//   - rule 'O': 32-bit enum flag == OPEN  (404286466)  via get_enum(mgr, &out, 0, hash)
+//   - rule 'B': 32-bit hash of a bool flag
+//   - rule 'C': 32-bit hash of an enum flag that is CLEAR (1654019904)
+//   - rule 'O': 32-bit hash of an enum flag that is OPEN (404286466)
 #include "map_hints.h"
 
 #include <math.h>
@@ -24,7 +25,6 @@
 
 #include "cfg.h"
 #include "cpu.h"
-#include "dispatch.h"
 #include "host.h"
 #include "input.h"
 #include "input_map.h"
@@ -35,10 +35,18 @@
 #define MAP_ZOOM 0x2BC
 #define MAP_LAYER 0x2C0
 #define MAP_CENTRE 0x2C8
+#define MAP_STATE 0x308
+#define MAP_STATE_PLAIN 1
 
 #define GMD_KEYS_COUNT 0xC58
 #define GMD_KEYS 0xC60
 #define KEY_USED 12
+#define GMD_BOOLS 0x10      // see flag_table; the last step of the game's bool and enum getters
+#define BOOL_STRIDE 0x18
+#define BOOL_VALUE 0x16
+#define GMD_ENUMS 0x250
+#define ENUM_STRIDE 0x38
+#define ENUM_VALUE 0x1C
 
 #define ENUM_CLEAR 1654019904u
 #define ENUM_OPEN 404286466u
@@ -64,9 +72,8 @@ typedef struct {
 } HintRegion;
 
 static const struct Game {
-    uint64_t gmd_slot, get_bool, get_enum;
-} g121 = {0x462E3D8, 0x092A3E4, 0x0BAD788},
-  g143 = {0x395DFF0, 0x01B02F8, 0x0735698};
+    uint64_t gmd_slot;
+} g121 = {0x462E3D8}, g143 = {0x395DFF0};
 
 static const struct Game *game(void) {
     return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : NULL;
@@ -229,47 +236,66 @@ static int key_used(uint64_t table, uint64_t count, uint64_t key) {
     return 0;
 }
 
-static int gmd_get_bool(Cpu *c, const struct Game *g, uint64_t mgr, uint64_t scratch, uint32_t hash) {
-    *(uint8_t *)(uintptr_t)scratch = 0;
-    c->sp = scratch;
-    uint64_t ok = rt_call(c, MOD_MAIN_BASE + g->get_bool, 4, mgr, scratch, (uint64_t)0, (uint64_t)hash);
-    return (ok & 1) ? (*(uint8_t *)(uintptr_t)scratch != 0) : 0;
+// One of the manager's own tables: a count and a list of values, and an open-addressed table of (flag hash, index)
+// pairs that starts at hash % capacity and ends at an empty key. The game's getters take a flag inside a struct; a
+// flag of its own is found here directly, as their last step does.
+typedef struct {
+    uint64_t values, keys;
+    uint32_t count, capacity, stride, at;
+} FlagTable;
+
+static FlagTable flag_table(uint64_t mgr, uint32_t base, uint32_t stride, uint32_t at) {
+    FlagTable t = {.stride = stride, .at = at};
+    if (!mem_guest_readable(mgr + base, 0x20)) return t;
+    memcpy(&t.count, (const void *)(uintptr_t)(mgr + base), 4);
+    memcpy(&t.values, (const void *)(uintptr_t)(mgr + base + 8), 8);
+    memcpy(&t.keys, (const void *)(uintptr_t)(mgr + base + 0x10), 8);
+    memcpy(&t.capacity, (const void *)(uintptr_t)(mgr + base + 0x1C), 4);
+    if (!t.count || t.count > (1u << 22) || t.capacity > (1u << 23) || !t.values || !t.keys ||
+        !mem_guest_readable(t.values, (uint64_t)t.count * stride) || !mem_guest_readable(t.keys, (uint64_t)t.capacity * 8))
+        t.capacity = 0;
+    return t;
 }
 
-static uint32_t gmd_get_enum(Cpu *c, const struct Game *g, uint64_t mgr, uint64_t scratch, uint32_t hash) {
-    *(uint32_t *)(uintptr_t)scratch = 0;
-    c->sp = scratch;
-    uint64_t ok = rt_call(c, MOD_MAIN_BASE + g->get_enum, 4, mgr, scratch, (uint64_t)0, (uint64_t)hash);
-    return (ok & 1) ? *(uint32_t *)(uintptr_t)scratch : 0;
+// The value of a flag, or NULL when the game has none of that name.
+static const uint8_t *flag_value(const FlagTable *t, uint32_t hash) {
+    if (!t->capacity || !hash) return NULL;
+    const uint32_t *keys = (const uint32_t *)(uintptr_t)t->keys;
+    uint32_t i = hash % t->capacity;
+    for (uint32_t n = 0; n < t->capacity && keys[i * 2]; n++) {
+        if (keys[i * 2] == hash)
+            return keys[i * 2 + 1] < t->count
+                ? (const uint8_t *)(uintptr_t)(t->values + (uint64_t)keys[i * 2 + 1] * t->stride + t->at) : NULL;
+        if (++i == t->capacity) i = 0;
+    }
+    return NULL;
 }
 
-static void refresh_states(Cpu *c) {
-    const struct Game *g = game();
-    uint64_t mgr = get_gmd_mgr(g);
+static void refresh_states(void) {
+    uint64_t mgr = get_gmd_mgr(game());
     if (!mgr) return;
     uint64_t kcount = 0, ktable = key_table(mgr, &kcount);
+    FlagTable bools = flag_table(mgr, GMD_BOOLS, BOOL_STRIDE, BOOL_VALUE);
+    FlagTable enums = flag_table(mgr, GMD_ENUMS, ENUM_STRIDE, ENUM_VALUE);
 
-    Cpu keep = *c;
-    uint64_t scratch = (keep.sp - 0x80) & ~15ull;
-
-    int found = 0;
+    int found = 0, missing = 0;
     plat_mutex_lock(&lock);
     for (int r = 0; r < nregions; r++) {
-        regions[r].unlocked = regions[r].tower_hash
-            ? (uint8_t)gmd_get_bool(c, g, mgr, scratch, regions[r].tower_hash)
-            : 1;
+        const uint8_t *v = flag_value(&bools, regions[r].tower_hash);
+        regions[r].unlocked = regions[r].tower_hash ? v && *v : 1;
+        missing += regions[r].tower_hash && !v;
     }
     for (int i = 0; i < nitems; i++) {
         const HintItem *it = &items[i];
         int done = 0;
         if (it->rule == 'G') {
             done = ktable ? key_used(ktable, kcount, it->hash) : 0;
-        } else if (it->rule == 'B') {
-            done = gmd_get_bool(c, g, mgr, scratch, (uint32_t)it->hash);
-        } else if (it->rule == 'C') {
-            done = gmd_get_enum(c, g, mgr, scratch, (uint32_t)it->hash) == ENUM_CLEAR;
-        } else if (it->rule == 'O') {
-            done = gmd_get_enum(c, g, mgr, scratch, (uint32_t)it->hash) == ENUM_OPEN;
+        } else {
+            const uint8_t *v = flag_value(it->rule == 'B' ? &bools : &enums, (uint32_t)it->hash);
+            uint32_t e = 0;
+            if (!v) missing++;
+            else if (it->rule == 'B') done = *v != 0;
+            else memcpy(&e, v, 4), done = e == (it->rule == 'C' ? ENUM_CLEAR : ENUM_OPEN);
         }
         done_flags[i] = (uint8_t)done;
         found += done;
@@ -277,18 +303,24 @@ static void refresh_states(Cpu *c) {
     int open = 0, total = nitems;
     for (int k = 0; k < nregions; k++) open += regions[k].unlocked;
     plat_mutex_unlock(&lock);
-    *c = keep;
     static int logged = -1;
-    if (found != logged) rt_log("map hints: %d of %d places found, %d regions open", found, total, open), logged = found;
+    if (found != logged)
+        rt_log("map hints: %d of %d places found, %d regions open, %d flags unknown to the game", found, total, open, missing), logged = found;
 }
 
-// Whether one of the map's own lists or views has the D-pad: the stamp list, the sensor's settings, Hero's Path.
+// Whether one of the map's own lists or views has the D-pad. Hero's Path and the stamp list change the screen's state;
+// the sensor's list leaves it and takes the focus, which the plain map never has.
 static int map_busy(uint64_t scr) {
-    (void)scr;
-    return 0;
+    uint32_t state = 0;
+    if (!mem_guest_readable(scr + MAP_STATE, 4)) return 1;
+    memcpy(&state, (const void *)(uintptr_t)(scr + MAP_STATE), 4);
+    char name[48];
+    uint64_t node = 0;
+    return state != MAP_STATE_PLAIN || (menu_ui_focus(name, sizeof name, &node) && node);
 }
 
 void map_hints_guest(Cpu *c) {
+    (void)c;
     static uint64_t last_poll_ms, last_mark_ms;
     static int was_open;
     if (parse_mode() == MH_MODE_OFF) {
@@ -310,7 +342,7 @@ void map_hints_guest(Cpu *c) {
     }
     was_open = scr != 0;
     if (scr && nitems > 0 && now - last_mark_ms > 1000) {
-        refresh_states(c);
+        refresh_states();
         last_mark_ms = now;
     }
     map_screen = scr;
