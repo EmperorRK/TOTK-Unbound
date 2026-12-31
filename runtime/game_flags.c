@@ -23,7 +23,7 @@
 #include "platform/platform.h"
 
 #define MANAGER_AT MAIN_AT(0x3ad66b0, 0x4721b98)     // the main module's pointer to the manager
-#define BOOL_VTABLE MAIN_AT(0x39403d0, 0x45f8150)   // proves that the pointer leads to one
+#define BOOL_VTABLE MAIN_AT(0x39403d0, 0x45f8148)   // proves that the pointer leads to one
 enum { TABLES = 8, TABLE_STEP = 0x60, MOST = 200000 };
 
 typedef enum { F_BOOL, F_INT, F_FLOAT, F_ENUM, F_VEC3, F_STR64, F_INTS, F_ENUMS, F_VEC2S, F_VEC3S, F_STRS, KINDS } Kind;

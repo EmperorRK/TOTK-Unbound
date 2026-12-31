@@ -51,7 +51,7 @@ _Static_assert(sizeof(Part) == 0x98 && offsetof(Part, pane) == 0x18, "the game's
 #define LAYER_AT MAIN_AT(0x401ad0, 0xd23780)            // (place, 0) -> the map layer it belongs to
 #define SET_MESSAGE MAIN_AT(0x74a328, 0x1afebf8)        // (text pane, message, 0)
 #define SET_STRING MAIN_AT(0x74a390, 0x22acbe0)         // at vtable+0x1a0 of the text pane this was written for
-#define GRAPHICS_DEVICE MAIN_AT(0x395ec38, 0x462ef88)   // [[[here]]+0x170]
+#define GRAPHICS_DEVICE MAIN_AT(0x395ec38, 0x462ef88)   // [[[here]]+0x170], on 1.2.1 +0x48
 
 static int is_ptr(uint64_t p) { return p >= 0x10000000ull && p < RT_ADDRESS_LIMIT && !(p & 7); }
 static uint64_t at(uint64_t p) { return is_ptr(p) ? LD64(p) : 0; }
@@ -170,7 +170,7 @@ static int make_state(Cpu *c, uint64_t icons, uint64_t heap, uint64_t screen) {
     for (int up = 0; cut && up < 2; up++) cut = pane(cut->parent);   // Pa_MapIcon_00 > N_MapIcon_00 > N_Cut_02
     if (!is_ptr(layout) || !cut || strncmp(cut->name, "N_Cut_02", sizeof cut->name)) return 0;
     Pane *p = copy_part(c, layout, heap, "Pa_Time_00", "Pa_CoopNet_00", cut), *text = p ? named(p, "T_Time_00", 8) : NULL;
-    uint64_t device = at(at(at(GRAPHICS_DEVICE)) + 0x170);
+    uint64_t device = at(at(at(GRAPHICS_DEVICE)) + VER(0x170, 0x48));
     if (!text || !is_ptr(text->vtable) || at(text->vtable + 0x1a0) != SET_STRING || !is_ptr(device)) return 0;
     // room for the text: the readout's holds 8 characters
     rt_call(c, at(text->vtable + 0x138), 4, addr(text), device, (uint64_t)TEXT_CHARS, (uint64_t)TEXT_CHARS);
