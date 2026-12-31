@@ -32,14 +32,17 @@
 #include "ui/menu.h"
 #include "ui_text.h"
 
-#define KEEP_S 20                                    // seconds of video, frame times and input a report holds
+#define KEEP_S 20                                    // seconds of video, frame times and input a problem report holds
 #define KEEP_NS ((uint64_t)KEEP_S * 1000000000ull)
-#define VID_PERIOD_NS (1000000000ull / PROBLEM_VID_FPS)
-#define VID_MAX (KEEP_S * PROBLEM_VID_FPS + 64)      // frames in the ring
+#define CLIP_MAX_S 60                                // maximum configurable clip length (seconds)
+#define CLIP_MAX_FPS 60                              // maximum configurable clip frame rate
+#define REPORT_VID_W 854
+#define REPORT_VID_H 480
+#define VID_MAX (CLIP_MAX_S * CLIP_MAX_FPS + 64)     // frames in the ring
 #define ZIP_LIMIT ((9u << 20) + (512u << 10))        // 9.5 MiB: under Discord's 10 MiB with room to spare
-#define VIDEO_BUDGET (7u << 20)                      // what the quality control aims the video at (leaving ~1 MiB for audio)
-#define AUD_RING_SAMPLES (24000u * (KEEP_S + 4u))    // 24 s of 24 kHz mono int16 (~1.1 MiB, allocated while recording)
-#define AUD_MAX_CHUNKS 5120                          // 5 ms audio frames over 24 s
+#define VIDEO_BUDGET (7u << 20)                      // what the quality control aims a problem report's video at
+#define AUD_RING_SAMPLES (24000u * (CLIP_MAX_S + 4u))   // up to 64 s of 24 kHz mono int16 (~3.0 MiB, allocated while recording)
+#define AUD_MAX_CHUNKS ((CLIP_MAX_S + 4u) * 200u + 256u) // 5 ms audio frames over 64 s
 #define FT_MAX 16384                                 // frame-time records: 20 s up to 800 fps
 #define IN_MAX 8192                                  // input changes
 #define SHOT_WAIT_MS 2000
@@ -47,6 +50,13 @@
 
 // ---------------------------------------------------------------- the setting (present thread)
 static volatile int g_rec_on;
+static volatile int g_rec_fps = PROBLEM_VID_FPS;
+static volatile int g_rec_max_w = REPORT_VID_W, g_rec_max_h = REPORT_VID_H;
+static volatile int g_rec_keep_s = KEEP_S;
+static volatile int g_clip_keep_s = KEEP_S;
+static volatile int g_clip_quality;     // 0: adaptive 7 MiB budget for problem reports; >0: fixed clip JPEG quality
+static volatile int g_rec_audio = 1;
+static volatile int g_clip_audio = 1;
 // Each opt-in starts its own window, even while the other one keeps the encoder running.
 static uint64_t g_report_since, g_clip_since;
 static unsigned g_cfg_seen = ~0u;
@@ -57,17 +67,72 @@ static void enc_main(void *arg);
 
 int problem_rec_active(void) { return __atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE) != 0; }
 
+void problem_rec_size(int *max_w, int *max_h) {
+    *max_w = __atomic_load_n(&g_rec_max_w, __ATOMIC_ACQUIRE);
+    *max_h = __atomic_load_n(&g_rec_max_h, __ATOMIC_ACQUIRE);
+}
+
+static void clip_parse_res(const char *s, int *w, int *h) {
+    if (s && !strcasecmp(s, "1080p")) *w = 1920, *h = 1080;
+    else if (s && !strcasecmp(s, "480p")) *w = 854, *h = 480;
+    else *w = 1280, *h = 720;
+}
+
+static int clip_parse_fps(int v) { return v >= 60 ? 60 : v <= 15 && v > 0 ? 15 : 30; }
+
+static int clip_parse_time(int v) {
+    if (v <= 0) return KEEP_S;
+    if (v < 5) return 5;
+    if (v > CLIP_MAX_S) return CLIP_MAX_S;
+    return v;
+}
+
+static int clip_parse_quality(const char *s) {
+    if (s && !strcasecmp(s, "low")) return 55;
+    if (s && !strcasecmp(s, "high")) return 88;
+    return 72;
+}
+
 int problem_rec_due(uint64_t now_ns) {
     unsigned v = cfg_version();
     if (v != g_cfg_seen) {
         g_cfg_seen = v;
         int reports = cfg_bool("TOTK_PROBLEM_REC"), clips = cfg_bool("TOTK_SCREENSHOT_CLIPS");
         int on = reports || clips;
+        int max_w = REPORT_VID_W, max_h = REPORT_VID_H;
+        int fps = PROBLEM_VID_FPS, clip_s = KEEP_S, keep_s = KEEP_S, qual = 0, clip_aud = 1;
+        if (clips) {
+            clip_parse_res(cfg_value("TOTK_SCREENSHOT_CLIP_RES"), &max_w, &max_h);
+            fps = clip_parse_fps(cfg_int("TOTK_SCREENSHOT_CLIP_FPS"));
+            clip_s = clip_parse_time(cfg_int("TOTK_SCREENSHOT_CLIP_TIME"));
+            keep_s = reports && clip_s < KEEP_S ? KEEP_S : clip_s;
+            qual = clip_parse_quality(cfg_value("TOTK_SCREENSHOT_CLIP_QUALITY"));
+            clip_aud = cfg_bool("TOTK_SCREENSHOT_CLIP_AUDIO");
+        }
+        int rec_aud = reports || (clips && clip_aud);
+        int prev_w = __atomic_load_n(&g_rec_max_w, __ATOMIC_RELAXED);
+        int prev_h = __atomic_load_n(&g_rec_max_h, __ATOMIC_RELAXED);
+        int prev_fps = __atomic_load_n(&g_rec_fps, __ATOMIC_RELAXED);
+        int prev_keep = __atomic_load_n(&g_rec_keep_s, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_rec_max_w, max_w, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rec_max_h, max_h, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rec_fps, fps, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_clip_keep_s, clip_s, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rec_keep_s, keep_s, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_clip_quality, qual, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_clip_audio, clip_aud, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rec_audio, rec_aud, __ATOMIC_RELEASE);
         if (reports != !!__atomic_load_n(&g_report_since, __ATOMIC_RELAXED))
             __atomic_store_n(&g_report_since, reports ? now_ns : 0, __ATOMIC_RELEASE);
         if (clips != !!__atomic_load_n(&g_clip_since, __ATOMIC_RELAXED))
             __atomic_store_n(&g_clip_since, clips ? now_ns : 0, __ATOMIC_RELEASE);
-        if (on != g_rec_on) rt_log("recorder: %s", on ? "on (last 20 s of video and audio kept)" : "off");
+        if (on != g_rec_on || (on && (max_w != prev_w || max_h != prev_h || fps != prev_fps || keep_s != prev_keep))) {
+            if (on)
+                rt_log("recorder: on (up to %dx%d at %d fps, last %d s%s)", max_w, max_h, fps, keep_s,
+                       rec_aud ? " with audio" : ", video only");
+            else
+                rt_log("recorder: off");
+        }
         __atomic_store_n(&g_rec_on, on, __ATOMIC_RELEASE);
         if (on && !g_enc_started) {
             g_enc_started = 1;
@@ -78,8 +143,9 @@ int problem_rec_due(uint64_t now_ns) {
         }
     }
     if (!g_rec_on || now_ns < g_next_ns) return 0;
+    uint64_t period_ns = 1000000000ull / (uint64_t)__atomic_load_n(&g_rec_fps, __ATOMIC_RELAXED);
     // the next frame one period on, or a period from now after a gap (a pause, a loading screen)
-    g_next_ns = now_ns - g_next_ns > VID_PERIOD_NS ? now_ns + VID_PERIOD_NS : g_next_ns + VID_PERIOD_NS;
+    g_next_ns = now_ns - g_next_ns > period_ns ? now_ns + period_ns : g_next_ns + period_ns;
     return 1;
 }
 
@@ -106,8 +172,9 @@ static void vid_drop_oldest_locked(void) {
 }
 
 static void vid_push(const VidFrame *f) {
+    uint64_t keep_ns = (uint64_t)__atomic_load_n(&g_rec_keep_s, __ATOMIC_ACQUIRE) * 1000000000ull;
     plat_mutex_lock(&g_vid_lock);
-    while (g_vid_n && (g_vid_n == VID_MAX || f->t_ns - g_vid[g_vid_head].t_ns > KEEP_NS)) vid_drop_oldest_locked();
+    while (g_vid_n && (g_vid_n == VID_MAX || f->t_ns - g_vid[g_vid_head].t_ns > keep_ns)) vid_drop_oldest_locked();
     g_vid[(g_vid_head + g_vid_n) % VID_MAX] = *f;
     g_vid_n++;
     g_vid_bytes += f->n;
@@ -116,7 +183,7 @@ static void vid_push(const VidFrame *f) {
 
 // Copy a window in one allocation. The encoder can evict frames while either writer packs
 // its AVI, and neither a clip nor a report consumes the history needed by the next request.
-static int vid_snapshot(VidFrame **out, uint64_t since, uint64_t end) {
+static int vid_snapshot(VidFrame **out, uint64_t since, uint64_t end, uint64_t keep_ns) {
     *out = NULL;
     if (!since) return 0;
     plat_mutex_lock(&g_vid_lock);
@@ -126,7 +193,7 @@ static int vid_snapshot(VidFrame **out, uint64_t since, uint64_t end) {
         uint8_t *p = (uint8_t *)(v + g_vid_n);
         for (int i = 0; i < g_vid_n; i++) {
             VidFrame f = g_vid[(g_vid_head + i) % VID_MAX];
-            if (f.t_ns < since || f.t_ns > end || end - f.t_ns > KEEP_NS) continue;
+            if (f.t_ns < since || f.t_ns > end || end - f.t_ns > keep_ns) continue;
             memcpy(p, f.jpg, f.n);
             f.jpg = p;
             p += f.n;
@@ -166,6 +233,7 @@ static float aud_mono_sample(const float *s, int channels) {
 }
 
 void problem_report_audio(const float *samples, int frames, int channels, int sample_rate, uint64_t now_ns) {
+    if (!__atomic_load_n(&g_rec_audio, __ATOMIC_ACQUIRE)) return;
     if (!samples || frames < 2 || channels <= 0 || sample_rate < 2) return;
     int out_rate = sample_rate / 2;
     int16_t mono[512];
@@ -214,7 +282,7 @@ void problem_report_audio(const float *samples, int frames, int channels, int sa
     }
 }
 
-static void aud_snapshot(uint64_t t0, AudSnap *out) {
+static void aud_snapshot(uint64_t t0, uint64_t keep_ns, AudSnap *out) {
     memset(out, 0, sizeof *out);
     plat_mutex_lock(&g_aud_lock);
     if (!g_aud_pcm || !g_aud_chunks || !g_aud_chunk_wr || g_aud_rate <= 0) {
@@ -225,7 +293,7 @@ static void aud_snapshot(uint64_t t0, AudSnap *out) {
     uint64_t oldest_sample = g_aud_wr > AUD_RING_SAMPLES ? g_aud_wr - AUD_RING_SAMPLES : 0;
     while (oldest_chunk < g_aud_chunk_wr) {
         const AudChunk *c = &g_aud_chunks[oldest_chunk % AUD_MAX_CHUNKS];
-        if (c->pos >= oldest_sample && (t0 <= c->t_ns || t0 - c->t_ns <= KEEP_NS + 2000000000ull)) break;
+        if (c->pos >= oldest_sample && (t0 <= c->t_ns || t0 - c->t_ns <= keep_ns + 2000000000ull)) break;
         oldest_chunk++;
     }
     if (oldest_chunk < g_aud_chunk_wr) {
@@ -286,7 +354,8 @@ static void enc_main(void *arg) {
     uint32_t done = vk_recvid_newest();
     uint64_t enc_ns = 0, encoded = 0, lost = 0;
     for (;;) {
-        plat_sleep_ms(15);
+        int fps = __atomic_load_n(&g_rec_fps, __ATOMIC_ACQUIRE);
+        plat_sleep_ms(fps >= 60 ? 5 : fps >= 30 ? 8 : 15);
         if (!__atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE)) {   // off: the memory goes back, the next report has no video
             plat_mutex_lock(&g_vid_lock);
             while (g_vid_n) vid_drop_oldest_locked();
@@ -295,24 +364,29 @@ static void enc_main(void *arg) {
             done = vk_recvid_newest();
             continue;
         }
+        if (!__atomic_load_n(&g_rec_audio, __ATOMIC_ACQUIRE) && g_aud_pcm) aud_clear();
         uint32_t newest = vk_recvid_newest();
         if (newest - done > PROBLEM_VID_SLOTS) lost += newest - done - PROBLEM_VID_SLOTS, done = newest - PROBLEM_VID_SLOTS;
         while (done != newest) {
             uint32_t seq = ++done;
             VidFrame f = {0};
             if (!vk_recvid_read(seq, rgba, &f.w, &f.h, &f.t_ns, &f.frame)) { lost++; continue; }
+            int fixed_q = __atomic_load_n(&g_clip_quality, __ATOMIC_ACQUIRE);
+            int q = fixed_q ? fixed_q : quality;
             uint64_t t0 = kern_now_ns();
-            f.n = jpeg_encode_rgba(rgba, f.w, f.h, (size_t)f.w * 4, quality, &f.jpg);
+            f.n = jpeg_encode_rgba(rgba, f.w, f.h, (size_t)f.w * 4, q, &f.jpg);
             enc_ns += kern_now_ns() - t0;
             if (!f.n) continue;
             vid_push(&f);
-            // quality follows the sizes: a 5-step move once the running average is 15% off the target
-            avg += ((double)f.n - avg) * 0.1;
-            if (avg > target * 1.15 && quality > 30) quality -= 5, avg = (double)target;
-            else if (avg < target * 0.85 && quality < 85) quality += 5, avg = (double)target;
+            if (!fixed_q) {
+                // quality follows the sizes: a 5-step move once the running average is 15% off the target
+                avg += ((double)f.n - avg) * 0.1;
+                if (avg > target * 1.15 && quality > 30) quality -= 5, avg = (double)target;
+                else if (avg < target * 0.85 && quality < 85) quality += 5, avg = (double)target;
+            }
             if (++encoded == 300)
                 rt_log("report: recorder: %.1f ms per frame encoded, quality %d, %llu frames lost to a busy CPU",
-                       enc_ns / 1e6 / (double)encoded, quality, (unsigned long long)lost);
+                       enc_ns / 1e6 / (double)encoded, q, (unsigned long long)lost);
         }
     }
 }
@@ -507,6 +581,13 @@ static void capture_folder(char *out, size_t cap, const char *name) {
 
 void problem_report_folder(char *out, size_t cap) { capture_folder(out, cap, "reports"); }
 
+int gameplay_clip_open_folder(void) {
+    char dir[PLAT_PATH_MAX];
+    capture_folder(dir, sizeof dir, "clips");
+    plat_file_mkdir_p(dir);
+    return plat_open_folder(dir);
+}
+
 // Both writers use the same local timestamp and leave earlier files from the same second intact.
 static int save_capture(const char *dir, const char *prefix, const char *ext, const struct tm *now,
                         const void *data, size_t size, char *path, size_t cap) {
@@ -524,47 +605,58 @@ static int save_capture(const char *dir, const char *prefix, const char *ext, co
 
 // AVI uses a constant frame rate. Hold the last picture over missed presents and fill
 // gaps in the game audio with silence so a pause does not move the rest of the sound.
-static uint8_t *clip_avi(const VidFrame *vid, int n, const AudSnap *aud, uint64_t since, uint64_t end, size_t *size) {
+static uint8_t *clip_avi(const VidFrame *vid, int n, const AudSnap *aud, uint64_t since, uint64_t end,
+                         int fps, int keep_s, int with_audio, size_t *size) {
     const VidFrame *last = &vid[n - 1];
-    // A change of aspect ratio can change the encoded size. Keep the newest continuous run.
+    uint64_t period_ns = 1000000000ull / (uint64_t)fps;
+    uint64_t keep_ns = (uint64_t)keep_s * 1000000000ull;
+    // A change of aspect ratio or clip resolution can change the encoded size. Keep the newest continuous run.
     int first = n - 1;
     while (first && vid[first - 1].w == last->w && vid[first - 1].h == last->h) first--;
     uint64_t start = vid[first].t_ns;
-    // The first present can fall just after the window boundary. Keep a full 300 frames
+    // The first present can fall just after the window boundary. Keep a full clip
     // when recording has warmed up, even if the request fell between presents.
-    if (!first && end >= KEEP_NS && start - (end - KEEP_NS) < VID_PERIOD_NS &&
-        since <= end - KEEP_NS) start = end - KEEP_NS;
-    PackBlob frames[KEEP_S * PROBLEM_VID_FPS];
-    int count = (int)(((end - start) * PROBLEM_VID_FPS + 500000000ull) / 1000000000ull);
+    if (!first && end >= keep_ns && start - (end - keep_ns) < period_ns &&
+        since <= end - keep_ns) start = end - keep_ns;
+    int max_frames = keep_s * fps;
+    int count = (int)(((end - start) * (uint64_t)fps + 500000000ull) / 1000000000ull);
     if (!count) count = 1;
-    if (count > KEEP_S * PROBLEM_VID_FPS) count = KEEP_S * PROBLEM_VID_FPS;
+    if (count > max_frames) count = max_frames;
+    PackBlob *frames = malloc(sizeof *frames * (size_t)count);
+    if (!frames) return NULL;
     int at = first;
     for (int i = 0; i < count; i++) {
-        uint64_t t = start + (uint64_t)i * 1000000000ull / PROBLEM_VID_FPS;
-        while (at + 1 < n && vid[at + 1].t_ns <= t + VID_PERIOD_NS / 2) at++;
+        uint64_t t = start + (uint64_t)i * 1000000000ull / (uint64_t)fps;
+        while (at + 1 < n && vid[at + 1].t_ns <= t + period_ns / 2) at++;
         frames[i] = (PackBlob){vid[at].jpg, vid[at].n};
     }
-    size_t samples = (size_t)count * (size_t)aud->rate / PROBLEM_VID_FPS;
+    size_t samples = with_audio ? (size_t)count * (size_t)aud->rate / (size_t)fps : 0;
     int16_t *pcm = samples ? calloc(samples, sizeof *pcm) : NULL;
-    if (samples && !pcm) return NULL;
+    if (samples && !pcm) {
+        free(frames);
+        return NULL;
+    }
     size_t pos = 0;
     int has_audio = 0;
-    for (size_t i = 0; i < aud->nchunks; i++) {
-        const AudChunk *c = &aud->chunks[i];
-        if (c->t_ns < start || c->t_ns >= end) continue;
-        size_t time = (size_t)((c->t_ns - start) * (uint64_t)aud->rate / 1000000000ull);
-        // Keep adjacent 5 ms chunks contiguous despite scheduling jitter.
-        if (!has_audio || time > pos + (size_t)aud->rate / 20) pos = time;
-        if (pos >= samples) break;
-        size_t len = c->n < samples - pos ? c->n : samples - pos;
-        memcpy(pcm + pos, aud->pcm + c->pos, len * sizeof *pcm);
-        pos += len;
-        has_audio = 1;
+    if (pcm) {
+        for (size_t i = 0; i < aud->nchunks; i++) {
+            const AudChunk *c = &aud->chunks[i];
+            if (c->t_ns < start || c->t_ns >= end) continue;
+            size_t time = (size_t)((c->t_ns - start) * (uint64_t)aud->rate / 1000000000ull);
+            // Keep adjacent 5 ms chunks contiguous despite scheduling jitter.
+            if (!has_audio || time > pos + (size_t)aud->rate / 20) pos = time;
+            if (pos >= samples) break;
+            size_t len = c->n < samples - pos ? c->n : samples - pos;
+            memcpy(pcm + pos, aud->pcm + c->pos, len * sizeof *pcm);
+            pos += len;
+            has_audio = 1;
+        }
     }
     PackAudio audio = {pcm, samples, aud->rate, 1};
-    uint8_t *avi = pack_avi_mjpeg(frames, count, last->w, last->h, (uint32_t)((VID_PERIOD_NS + 500) / 1000),
+    uint8_t *avi = pack_avi_mjpeg(frames, count, last->w, last->h, (uint32_t)((period_ns + 500) / 1000),
                                   has_audio ? &audio : NULL, size);
     free(pcm);
+    free(frames);
     return avi;
 }
 
@@ -575,13 +667,17 @@ static void clip_main(void *arg) {
     (void)arg;
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
     uint64_t since = __atomic_load_n(&g_clip_since, __ATOMIC_ACQUIRE);
+    int fps = __atomic_load_n(&g_rec_fps, __ATOMIC_ACQUIRE);
+    int keep_s = __atomic_load_n(&g_clip_keep_s, __ATOMIC_ACQUIRE);
+    int with_audio = __atomic_load_n(&g_clip_audio, __ATOMIC_ACQUIRE);
+    uint64_t keep_ns = (uint64_t)keep_s * 1000000000ull;
     VidFrame *vid;
-    int n = vid_snapshot(&vid, since, g_clip_end);
+    int n = vid_snapshot(&vid, since, g_clip_end, keep_ns);
     if (n) {
-        AudSnap aud;
-        aud_snapshot(g_clip_end, &aud);
+        AudSnap aud = {0};
+        if (with_audio) aud_snapshot(g_clip_end, keep_ns, &aud);
         size_t size = 0;
-        uint8_t *avi = clip_avi(vid, n, &aud, since, g_clip_end, &size);
+        uint8_t *avi = clip_avi(vid, n, &aud, since, g_clip_end, fps, keep_s, with_audio, &size);
         free(aud.pcm);
         free(aud.chunks);
         struct tm now;
@@ -640,9 +736,9 @@ static void report_main(void *arg) {
     int from_menu = g_from_menu, rec_on = since && problem_rec_active() && cfg_bool("TOTK_PROBLEM_REC");
     // the moment of the request: the video, audio, frame times and input up to now
     VidFrame *vid;
-    int nvid = vid_snapshot(&vid, rec_on ? since : 0, t0);
+    int nvid = vid_snapshot(&vid, rec_on ? since : 0, t0, KEEP_NS);
     AudSnap aud = {0};
-    if (nvid) aud_snapshot(t0, &aud);
+    if (nvid) aud_snapshot(t0, KEEP_NS, &aud);
     FtRec *ft = malloc(sizeof *ft * FT_MAX);
     InRec *in = malloc(sizeof *in * IN_MAX);
     int nft = 0, nin = 0;
