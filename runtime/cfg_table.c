@@ -762,6 +762,7 @@ const CfgMeta cfg_rows[] = {
     {"RANDOM_SIZES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_SEED", "1", NULL, RESTART, "cheats"},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
+    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // what Link drops stays up to 63 of a kind, not 21
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
     {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
@@ -782,6 +783,8 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_SETS", "0", "0|1", LIVE, "cheats"},
+    {"ARMOR_LOOK", "0", "0|1", LIVE, "cheats"},   // armor_look.c: Link shows another piece than he wears
+    {"ARMOR_DELETE", "0", "0|1", LIVE, "cheats"},   // ui/menu.cpp: the armor list can take a piece out of the inventory
     // ui/outfits_page.cpp: what an outfit's code or card carries beside the pieces, and the name under it
     {"OUTFIT_DYES", "1", "0|1", LIVE, "cheats"},
     {"OUTFIT_COLORS", "1", "0|1", LIVE, "cheats"},

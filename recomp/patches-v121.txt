@@ -1522,6 +1522,23 @@ site ultrahand main af0dac 7100591f 7102051f   # safety valve
 site ultrahand main 1655a4c 7100591f 7102051f   # bind-point reject
 site ultrahand main 176fe80 7100591f 7102051f   # overflow walk
 
+# More dropped items (TOTK_MORE_DROPPED_ITEMS): what Link drops stays until 63 of a kind lie around. The scene component
+# LimiterActorCountMgr keeps 12 groups of 0x78 bytes from +0x18, each with its number, its count (+0x18) and its limit
+# (+0x68); main+0x2805d7c writes the limits when a scene starts. Its update (main+0x1014454) takes the oldest actors of a
+# group away while the count is over the limit. Group 1 is materials and group 2 weapons, bows and shields that Link let go
+# of, 21 each (main+0x1a5e348 sorts them); enemies' drops and the rest have groups of their own, which stay as they are.
+# Both comparisons of the update get limit | 63 for these two groups, so a mod that stores a higher limit keeps at least
+# its own. The lists are linked through the actors and have no size, but each item also takes one of the 384 places for
+# sensed objects, and from 364 in use (main+0x280a51c) the game reloads the scene with an emergency Blood Moon. 127 of each
+# reached that, 63 of each leaves room. Off by default; the update looks at the limits only after an item came or went, so
+# off takes the surplus away at the next one.
+set dropped_items TOTK_MORE_DROPPED_ITEMS 0
+# x23 is the group's number, w8 the count and w9 the limit. w12 becomes -1 for the groups 1 and 2 and 0 for the others,
+# without the flags, which only one word of a site may use: sub w12, w23, #1; lsr w12, w12, #1; sub w12, w12, #1;
+# asr w12, w12, #31; orr w9, w9, w12, lsr #26; cmp w8, w9
+site dropped_items main 1014700 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # before the first one goes
+site dropped_items main 1014864 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # after each one
+
 # Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD): supplies missing blueprint parts with zero Zonaite cost, even with
 # 0 Zonaite in the pouch. ActorInfo+0x48 is AutoBuilderReplaceConsumption (cost per replaced part). Zeroing it at the
 # two HUD cost loops and the missing-part affordability check (subs w20, w20, w8; b.ge) marks every missing part
@@ -1754,6 +1771,15 @@ site armor_sets main b777bc b90a2688 @host:e80   # str w8, [x20, #0xa24] -> bl p
 # from Rank 2 (star1) or always (any). Host function on the patch page +0xe70.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 14ed0c8 2a1503e0 @host:e70   # mov w0, w21 -> bl page+0xe70
+
+# Armor look (runtime/armor_look.c; TOTK_ARMOR_LOOK, off by default and switched while the game runs): Link shows another
+# piece than he wears. The function that adds up defense, effects and the set bonus of the clothes that are on ends every
+# path at its load of the owner; the host call does that load and puts the worn pieces' values back. The second site is in
+# the equip function, past its prologue, and tells that the game dressed Link itself. ZGW hooks that function's first
+# instruction and the copy of the effects before the first site; both still run. Host functions: patch page +0xda0, +0xdb0.
+set armor_look TOTK_ARMOR_LOOK 0
+site armor_look main 66c1a0 f9400e68 @host:da0   # ldr x8, [x19, #0x18] -> bl page+0xda0
+site armor_look main 67d1e4 aa0003f4 @host:db0   # mov x20, x0 -> bl page+0xdb0
 
 # Zero shield-surf friction (docs/cheats-native.md, "Zero shield-surf friction"). The shield-surf action
 # (ExecutePlayerShieldSurf) asks one function for the friction multiplier of the shield in hand (main+0x15D8838: 1.0

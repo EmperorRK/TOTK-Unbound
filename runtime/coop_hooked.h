@@ -24,6 +24,7 @@ void coop_shot(uint64_t part, uint64_t shot, const float from[3], const float wa
 enum { SHOT_TIMED_OUT = 1, SHOT_TOO_FAR, SHOT_HIT_WALL, SHOT_HIT_FOE };
 void coop_shot_why(uint64_t actor, int why);                           // it is about to end
 void coop_shot_end(uint64_t actor);
+int coop_figure_clothes_refused(uint64_t gear, int slot);              // clothes the co-op itself does not put on such a figure
 int coop_figure_eu(uint64_t gear);                                     // these are the things another player's figure wears
 int coop_hit_refused(uint64_t from, uint64_t target, uint64_t sensor);
 void coop_shots_tick(double t);   // the game thread, every frame: does an arrow of ours pass through a friend?
