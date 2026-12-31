@@ -49,6 +49,6 @@ typedef struct {
     float vp[16], prev_vp[16], proj[16];      // row-major 4x4 camera matrices
     float cam_pos[3], cam_up[3], cam_right[3], cam_fwd[3];
     float near_m, far_m, fov_y;
-    float jx, jy;
+    int inverted;                    // the near plane has depth 1
 } NgxDlssgFrame;
 int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f);   // 1: recorded; 0: failed

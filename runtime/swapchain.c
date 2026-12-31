@@ -23,14 +23,14 @@ static unsigned focus_seen;                  // gfx_window_focus_messages() when
 static int32_t shown_as = -1;                // atomic: GFX_FS_* in effect
 
 // The settings a swapchain is built from; a change of any of them needs a new one.
-typedef struct { char mode[16], depth[16]; int fullscreen, pair; } Settings;
+typedef struct { char mode[16], depth[16]; int fullscreen, each; } Settings;   // each: pictures shown for one of the game's
 static Settings built;
 
 int gfx_window_fullscreen_mode(void) { return __atomic_load_n(&shown_as, __ATOMIC_ACQUIRE); }
 void screen_stale(void) { __atomic_store_n(&stale, 1, __ATOMIC_RELEASE); }
 
 static Settings settings_now(void) {
-    Settings s = {.fullscreen = gfx_cfg_fullscreen(), .pair = vk_fg_engine() != VK_FG_OFF};
+    Settings s = {.fullscreen = gfx_cfg_fullscreen(), .each = vk_fg_mult()};
     strncpy(s.mode, cfg_value("TOTK_VK_PRESENT"), sizeof s.mode - 1);
     strncpy(s.depth, cfg_value("TOTK_COLOR_OUTPUT_DEPTH"), sizeof s.depth - 1);
     return s;
@@ -41,7 +41,7 @@ void screen_settings_changed(void) {
     const int mode_changed = strcmp(now.mode, built.mode);
     if ((now.fullscreen != built.fullscreen || mode_changed) && monitor == REFUSED) monitor = FREE;
     const int depth = !screen.hdr && strcmp(now.depth, built.depth);   // the depth setting is about SDR
-    if (depth || mode_changed || now.fullscreen != built.fullscreen || now.pair != built.pair) screen_stale();
+    if (depth || mode_changed || now.fullscreen != built.fullscreen || now.each != built.each) screen_stale();
 }
 
 // ---- present mode
@@ -164,8 +164,8 @@ static int build(void) {
 
     const Settings s = settings_now();
     const int mode = choose_mode(s.mode);
-    // One more than the driver needs, so an acquire does not wait for the display. Frame generation holds two at once.
-    uint32_t images = can.minImageCount + 1 + (s.pair ? 1 : 0);
+    // One more than the driver needs, so an acquire does not wait for the display. Frame generation holds all of a frame's at once.
+    uint32_t images = can.minImageCount + 1 + (uint32_t)(s.each - 1);
     if (can.maxImageCount && images > can.maxImageCount) images = can.maxImageCount;
     if (gfx_window_focus_messages() != focus_seen && monitor == REFUSED) monitor = FREE;
     focus_seen = gfx_window_focus_messages();
@@ -220,8 +220,8 @@ static int build(void) {
     static int mode_said = -1;
     if (mode_said != mode) rt_log("gfx: present mode %s (TOTK_VK_PRESENT=%s)", modes[mode_said = mode].name, s.mode);
     static uint32_t images_said;
-    if (s.pair && images_said != screen.count)
-        rt_log("gfx: swapchain of %u images (minimum %u; one more for frame generation's pair)", images_said = screen.count, can.minImageCount);
+    if (s.each > 1 && images_said != screen.count)
+        rt_log("gfx: swapchain of %u images (minimum %u; %d more for frame generation)", images_said = screen.count, can.minImageCount, s.each - 1);
     low_latency_swapchain(screen.sc);
     return 1;
 }

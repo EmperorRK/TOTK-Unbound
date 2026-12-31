@@ -416,7 +416,7 @@ void bench_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const ui
 
     if (interval_ns > 0) {
         g_run.game_frames++;
-        if (gfx_frame_gen_live()) g_run.gen_frames++;
+        g_run.gen_frames += (uint64_t)gfx_frame_gen_live();
         g_run.sum_ns += interval_ns;
         if (interval_ns > g_run.max_ns) g_run.max_ns = interval_ns;
         if (interval_ns >= BENCH_SPIKE_NS) g_run.spikes++;

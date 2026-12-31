@@ -59,28 +59,6 @@ void rec_drain(void) { cq_drain(&calls); }
 int rec_owns(VkCommandBuffer cb) { return cb && cb == __atomic_load_n(&S.part, __ATOMIC_RELAXED); }
 int rec_on_recorder(void) { return is_recorder; }
 
-typedef struct { void (*fn)(void *); } CustomCall;
-static void play_custom(void *args) {
-    CustomCall *c = args;
-    c->fn((uint8_t *)args + WORDS(sizeof *c));
-}
-void rec_custom(VkCommandBuffer cb, void (*fn)(void *), const void *arg, size_t bytes) {
-    if (!fn) return;
-    if (cb != __atomic_load_n(&S.part, __ATOMIC_RELAXED)) {
-        fn((void *)arg);
-        return;
-    }
-    CustomCall *c = cq_room(&calls, play_custom, WORDS(sizeof *c) + WORDS(bytes));
-    if (!c) {
-        aside();
-        fn((void *)arg);
-        return;
-    }
-    c->fn = fn;
-    if (bytes) MX_CPY((uint8_t *)c + WORDS(sizeof *c), arg, bytes);
-    cq_done(&calls);
-}
-
 static void *aside(void) {
     rec_drain();
     S.aside++;
@@ -95,6 +73,24 @@ static inline void *room(VkCommandBuffer cb, CqPlay play, size_t bytes) {
 }
 
 static void done(void) { cq_done(&calls); }
+
+typedef struct { void (*fn)(void *); } Custom;   // its argument follows
+
+static void play_custom(void *args) {
+    Custom *a = args;
+    a->fn((uint8_t *)a + WORDS(sizeof *a));
+}
+
+void rec_custom(VkCommandBuffer cb, void (*fn)(void *), const void *arg, size_t bytes) {
+    Custom *a = room(cb, play_custom, WORDS(sizeof *a) + WORDS(bytes));
+    if (!a) {
+        fn((void *)arg);
+        return;
+    }
+    a->fn = fn;
+    MX_CPY((uint8_t *)a + WORDS(sizeof *a), arg, bytes);
+    done();
+}
 
 typedef struct { VkCommandBuffer cb; int crumb; uint64_t n; } Mark;
 

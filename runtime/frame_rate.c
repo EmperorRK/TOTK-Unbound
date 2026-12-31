@@ -165,9 +165,10 @@ uint64_t frame_step_cap_ns(void) {
     // In slow motion a frame's step is only a part of its time, and may not get shorter than the game can take
     double speed = frame_speed();
     if (speed < 1) hz = fmin(hz, fmax(FRAME_LIMIT_HIGH * speed, FRAME_LIMIT_LOW));
-    // With frame generation every second picture is not the game's (vk_presenter.c). In menus and fades it makes none, and the
-    // game draws all of them.
-    if (gfx_frame_gen_live()) hz = hz / 2 < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / 2;
+    // With frame generation only every second, third or fourth picture is the game's (vk_presenter.c). In menus and fades it
+    // makes none, and the game draws all of them.
+    const int made = gfx_frame_gen_live();
+    if (made) hz = hz / (made + 1) < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / (made + 1);
     return (uint64_t)llround(1e9 / hz);
 }
 

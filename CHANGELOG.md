@@ -89,6 +89,14 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Intel XeSS** as a scene upscaler on Windows (*F1 › Graphics › Image quality*, `scene_upscaler = xess`), on Intel and
+  most other newer GPUs. Setup offers the download; `libxess.dll` can also be placed beside `totk.exe` by hand.
+- **NVIDIA DLSS Frame Generation** beside AMD's FSR 3 (*F1 › Graphics › Frame rate*, `frame_gen = dlss`), for RTX 40 and
+  newer, with `dlss_3x` and `dlss_4x` for RTX 50. Setup downloads it with DLSS.
+- **HDR stays on with frame generation,** AMD's and NVIDIA's, and both now work together with every scene upscaler.
+- **RenoDX tone mapping for HDR** (*F1 › Graphics › Screen › HDR*, `hdr_tonemapper = renodx`) with sliders for exposure,
+  highlights, shadows, contrast, saturation and more, and three saved HDR looks to switch between while you play. The
+  game's own curve stays the default.
 - **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
   settings and connection details. Older report ZIPs may still contain them.
 - **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more

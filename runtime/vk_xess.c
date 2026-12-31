@@ -28,11 +28,13 @@ void vk_xess_release(void) {}
 int vk_xess_dispatch(VkCommandBuffer cb, const VkXessDispatch *d) { return (void)cb, (void)d, 0; }
 #else
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
 
 #define XESS_TYPES_ONLY
+#include <stdbool.h>
 #include "third_party/xess/xess.h"
 #include "third_party/xess/xess_vk.h"
 

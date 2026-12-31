@@ -26,7 +26,7 @@ RAY_TRACING = 'ray_tracing'
 SETTINGS = (
     ('Picture', 'output_res', 'Game resolution', 'Higher is sharper and asks more of the graphics card', None,
      tuple((s, s.replace('x', ' × ')) for s in SIZES)),
-    ('Picture', 'scene_upscaler', 'Upscaler', 'DLSS needs an NVIDIA RTX card, FSR 4 a recent Radeon, XeSS libxess.dll on Windows', 'off',
+    ('Picture', 'scene_upscaler', 'Upscaler', 'DLSS needs an NVIDIA RTX card, FSR 4 a recent Radeon, XeSS a newer card and Windows', 'off',
      (('off', 'Off'), ('dlss', 'NVIDIA DLSS'), ('fsr3', 'AMD FSR 3.1'), ('fsr4', 'AMD FSR 4'),
       ('xess', 'Intel XeSS'), ('taa', 'TAA (any graphics card)'))),
     ('Picture', 'dlss', 'Upscaler mode', 'Used when the upscaler is on', 'dlaa',
@@ -34,7 +34,7 @@ SETTINGS = (
       ('performance', 'Performance'), ('ultra_performance', 'Ultra performance'))),
     ('Picture', 'render_scale', '3D render scale', 'Used when the upscaler is off', 'game',
      (('game', "The game's own (83 %)"),) + tuple((str(n), f'{n} %') for n in (50, 67, 75, 100, 125, 150, 200))),
-    ('Picture', 'frame_gen', 'Frame generation', 'For 120 Hz screens and faster. Preserves HDR; DLSS 3x/4x MFG needs RTX 50', 'off',
+    ('Picture', 'frame_gen', 'Frame generation', 'For 120 Hz screens and faster. DLSS needs an RTX 40 card or newer', 'off',
      (('off', 'Off'), ('fsr3', 'AMD FSR 3'), ('dlss', 'NVIDIA DLSS 2x'), ('dlss_3x', 'NVIDIA DLSS 3x (RTX 50)'),
       ('dlss_4x', 'NVIDIA DLSS 4x (RTX 50)'))),
     ('Picture', RAY_TRACING, 'Ray tracing', 'Needs a graphics card with ray tracing', 'off',

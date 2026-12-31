@@ -19,10 +19,11 @@ int cfg_int(const char *k) { return strcmp(k, "TOTK_PCSS") ? (CHECK(!strcmp(k, "
 const char *cfg_get(const char *k) { CHECK(!strcmp(k, "TOTK_PCSS_K")); return factor; }
 int vk_hdr_wanted(void) { return hdr; }
 void vk_hdr_support(float o[4]) { for (int i = 0; i < 4; i++) o[i] = 10.0f + (float)i; }
+void vk_hdr_reno_support(float o[16]) { for (int i = 0; i < 16; i++) o[i] = 200.0f + (float)i; }
 void vk_color_support(float o[16]) { for (int i = 0; i < 16; i++) o[i] = 100.0f + (float)i; }
 VkTransient *vk_exec_transient(VkExec *ex) { return (VkTransient *)ex; }
 uint8_t *vkt_alloc(VkTransient *t, uint64_t size, VkBuffer *b, VkDeviceSize *off) {
-    CHECK(t && size == 1552 && made < 256);
+    CHECK(t && size == 1616 && made < 256);
     *b = (VkBuffer)(uintptr_t)(made + 1), *off = 256u * (unsigned)made;
     return memset(memory[made++], 0xcc, 2048);
 }
@@ -38,7 +39,7 @@ static const float *block(int *fresh) {
     int before = made;
     VkDescriptorBufferInfo i = sup_block(s, &ex);
     *fresh = made - before;
-    CHECK(i.range == 1552 && i.offset == 256 * ((uintptr_t)i.buffer - 1));
+    CHECK(i.range == 1616 && i.offset == 256 * ((uintptr_t)i.buffer - 1));
     return (const float *)memory[(uintptr_t)i.buffer - 1];
 }
 #define AT(b, byte, x) (CHECK((byte) % 4 == 0), fabsf((b)[(byte) / 4] - (float)(x)) <= 1e-5f * fabsf((float)(x)))
@@ -66,12 +67,12 @@ int main(void) {
     for (int i = 0; i < 73; i++) CHECK(b[(192 + 16 * i) / 4] == 1 && !b[(196 + 16 * i) / 4] && !b[(204 + 16 * i) / 4]);
     for (int i = 0; i < 8; i++) CHECK(b[1440 / 4 + i] == 1);
     for (int i = 0; i < 16; i++) CHECK(b[1488 / 4 + i] == 100 + i);
-    for (int i = 0; i < 1552 / 4; i++)
-        if (i < 36 || (i >= 38 && i < 40) || (i >= 42 && i < 48) || (i >= 340 && i != 348 && i < 352) || (i > 356 && i < 360) || (i >= 368 && i < 372)) CHECK(b[i] == 0);
-    CHECK(((const uint8_t *)b)[1552] == 0xcc);
+    for (int i = 0; i < 1616 / 4; i++)
+        if (i < 36 || (i >= 38 && i < 40) || (i >= 42 && i < 48) || (i >= 340 && i != 348 && i < 352) || (i > 356 && i < 360) || (i >= 368 && i < 372) || i >= 388) CHECK(b[i] == 0);
+    CHECK(((const uint8_t *)b)[1616] == 0xcc);
     // A new one only when something moved, or the command buffer is new
     block(&fresh), CHECK(!fresh);
-    sup_forget(s), hdr = 1, b = block(&fresh), CHECK(fresh == 1 && b[1472 / 4] == 10 && b[1484 / 4] == 13), hdr = 0;
+    sup_forget(s), hdr = 1, b = block(&fresh), CHECK(fresh == 1 && b[1472 / 4] == 10 && b[1484 / 4] == 13 && b[1552 / 4] == 200 && b[1612 / 4] == 215), hdr = 0;
     ex.point_size = 3, b = block(&fresh), CHECK(fresh == 1 && AT(b, 1392, 3));
     ex.point_size = -1, b = block(&fresh), CHECK(fresh == 1 && AT(b, 1392, 1));
     // The game's viewport counts only in a pass, times the pass's scale

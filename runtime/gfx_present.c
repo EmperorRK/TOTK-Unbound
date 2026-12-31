@@ -26,6 +26,7 @@
 #include "ui/menu.h"
 #include "vk.h"
 #include "vk_color_grade.h"
+#include "vk_fg.h"
 #include "vk_prof.h"
 #include "vk_scale.h"
 #include "vk_scene.h"
@@ -64,7 +65,8 @@ static PlatRMutex present_mutex;
 void vk_present_lock(void) { plat_rmutex_lock(&present_mutex); }
 void vk_present_unlock(void) { plat_rmutex_unlock(&present_mutex); }
 
-// The presents on their way to the GPU, used in turn (4 slots for up to 4x MFG: 3 generated + 1 real).
+// The presents on their way to the GPU, used in turn: two, so that no frame waits behind more than one other, or as many
+// as frame generation shows pictures for one of the game's.
 enum { SLOTS = 4 };
 static struct {
     VkCommandBuffer cb;
@@ -75,11 +77,12 @@ static struct {
     uint64_t followed_by;                    // the timeline value of the submission after it on the queue
     int busy;                                // until its fence was waited for
 } slots[SLOTS];
-static uint64_t presents;                    // their number so far: the next one uses slot presents % SLOTS
+static uint64_t presents;                    // their number so far
 static VkCommandPool pool;
 
-// Images that are drawn but not presented, oldest first (up to 3 generated + 1 real for 4x MFG).
-static struct Waiting { uint32_t image; int generated; uint64_t frame; } waiting[4];
+// Images that are drawn but not presented, oldest first. More than one only with frame generation: what it made, then the
+// game's.
+static struct Waiting { uint32_t image; int generated; uint64_t frame; } waiting[SLOTS];
 static int n_waiting;
 static uint64_t shown;                       // atomic
 static int held;                             // atomic: the window keeps its picture
@@ -220,8 +223,8 @@ static void settings_follow(void) {
 static void show_one(void) {
     if (!n_waiting) return;
     const struct Waiting w = waiting[0];
-    waiting[0] = waiting[1];
     n_waiting--;
+    memmove(waiting, waiting + 1, (size_t)n_waiting * sizeof *waiting);
     if (!screen.sc) return;
     const uint64_t id = low_latency_present_begin(w.frame, w.generated);
     const VkPresentIdKHR with_id = {.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR, .swapchainCount = 1, .pPresentIds = &id};
@@ -252,7 +255,9 @@ void vk_present_flip(void) {
 }
 
 // ---- one present
-typedef enum { ALONE, GENERATED, AFTER_GENERATED } Role;   // the last two are frame generation's pair
+// With frame generation, in this order: what it made (the first, the others) and then the game's own.
+typedef enum { ALONE, GENERATED, MORE_GENERATED, AFTER_GENERATED } Role;
+static int is_generated(Role r) { return r == GENERATED || r == MORE_GENERATED; }
 typedef struct {
     VkImage image;
     VkFormat format;
@@ -272,12 +277,12 @@ typedef struct {
 } Wishes;
 
 static void wishes_of(Wishes *w, Role role, uint32_t image, const Picture *p) {
-    static int menu_laid_out;                // of a pair, the generated picture lays the menu out and the game's draws it again
+    static int menu_laid_out;                // the first generated picture lays the menu out, those after it draw it again
     *w = (Wishes){0};
-    const int game_frame = role != GENERATED;
+    const int game_frame = !is_generated(role);
     w->shot = game_frame && screenshot_pending(w->path, sizeof w->path);
     w->report = game_frame && problem_report_shot_wanted();
-    if (role != AFTER_GENERATED) {
+    if (role == ALONE || role == GENERATED) {
         const VkCtx *c = vk_ctx();
         const MenuTarget target = {c->instance, c->phys, c->device, c->gfx_family, c->gfx_queue,
                                    screen.hdr ? VK_FORMAT_R8G8B8A8_UNORM : screen.format, screen.size.width, screen.size.height,
@@ -470,9 +475,10 @@ static int clip(const int crop[4], int w, int h, int out[4]) {
 
 // Draws p into the window's next image and lets it wait to be shown. 0: no image was to be had, and nothing happened.
 static int draw(const Picture *p, Role role) {
-    if (role != AFTER_GENERATED) present_waiting_images();
+    if (role == ALONE || role == GENERATED) present_waiting_images();
     if (__atomic_load_n(&held, __ATOMIC_ACQUIRE) || !screen_usable()) return 0;
-    const unsigned slot = (unsigned)(presents % SLOTS);
+    const int shown_each = vk_fg_mult();
+    const unsigned slot = (unsigned)(presents % (unsigned)(shown_each > 2 ? shown_each : 2));
     const VkResult r = vkWaitForFences(vk_ctx()->device, 1, &slots[slot].done, VK_TRUE, PATIENCE_S * 1000000000ull);
     if (r == VK_TIMEOUT) {
         rt_log("gfx: the GPU is still busy with an earlier present after %d s", PATIENCE_S);
@@ -500,7 +506,7 @@ static int draw(const Picture *p, Role role) {
     HostCopy photo = {0};
     record(slot, image, p, &want, to, &photo);
     submit(slot, image, p->image);
-    waiting[n_waiting++] = (struct Waiting){image, role == GENERATED, low_latency_blit_frame()};
+    waiting[n_waiting++] = (struct Waiting){image, is_generated(role), low_latency_blit_frame()};
     presents++;
     save_copies(slot, &want, to, &photo);
     return 1;
@@ -528,23 +534,15 @@ void vk_present_image(VkImage src, VkImageLayout layout, VkFormat format, int w,
 }
 
 int vk_present_blit_batch(const VkImage *gens, int n_gens, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]) {
-    if (n_gens < 0) n_gens = 0;
-    if (n_gens > 3) n_gens = 3;
     gfx_window_start();
     vk_present_lock();
     int done = 0;
-    for (int i = 0; i < n_gens; i++) {
-        if (!present(gens[i], VK_IMAGE_LAYOUT_GENERAL, gen_format, w, h, crop, i ? AFTER_GENERATED : GENERATED)) break;
-        waiting[n_waiting - 1].generated = 1;
+    while (done < n_gens && done < SLOTS - 1 &&
+           present(gens[done], VK_IMAGE_LAYOUT_GENERAL, gen_format, w, h, crop, done ? MORE_GENERATED : GENERATED))
         done++;
-    }
     present(src, VK_IMAGE_LAYOUT_GENERAL, format, w, h, crop, done ? AFTER_GENERATED : ALONE);
     vk_present_unlock();
     return done;
-}
-
-int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]) {
-    return vk_present_blit_batch(&gen, 1, gen_format, src, format, w, h, crop) > 0;
 }
 
 int vk_present_reads(VkImage img, uint64_t *frame) {

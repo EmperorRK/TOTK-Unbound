@@ -14,9 +14,9 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static PlatCond moved = PLAT_COND_INIT;
 static uint64_t given, taken, queued;
 static Picture next;
-static int32_t pairs;   // the last picture came with a generated one
+static int32_t generated;   // pictures that came with the last one
 
-int gfx_frame_gen_live(void) { return __atomic_load_n(&pairs, __ATOMIC_RELAXED); }
+int gfx_frame_gen_live(void) { return __atomic_load_n(&generated, __ATOMIC_RELAXED); }
 
 static void count(uint64_t *n) {
     plat_mutex_lock(&lock);
@@ -39,31 +39,24 @@ static void wait_until(uint64_t at) {
         else plat_yield();
 }
 
-// Shows 1..3 generated pictures and the game's. The display shows a picture when the GPU has drawn it, and all come
-// off the GPU together: spacing them evenly across the frame interval puts the time between them on the screen.
-static void show_batch(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done, int n_gens) {
+// Shows the generated pictures (made: 1 to 3) and then the game's. The display shows a picture when the GPU has drawn it,
+// and all of them come off the GPU together: only a wait for the GPU before each puts the time between them on the screen.
+static void show_batch(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done, int made) {
     uint64_t t0 = kern_now_ns();
     drawn(frame_done);
     uint64_t waited = kern_now_ns() - t0;
     wait_until(slot);
-    uint64_t now = kern_now_ns();
-    uint64_t half = pair_second_at(pace, now);   // now + half_interval (for 2x)
-    uint64_t full = half > now ? (half - now) * 2 : 0;
-    uint64_t step = full ? full / (uint64_t)(n_gens + 1) : 0;
-    shown_picture(SHOWN_GENERATED, now);
+    uint64_t first = kern_now_ns(), now = first, apart = pair_apart(pace, first, made + 1), due = first;
+    shown_picture(SHOWN_GENERATED, first);
     vk_present_flip();
     drawn(all_done);
-    for (int i = 1; i < n_gens; i++) {
-        if (step) wait_until(now + step * (uint64_t)i);
-        shown_picture(SHOWN_GENERATED, kern_now_ns());
+    for (int i = 1; i <= made; i++) {
+        wait_until(due = first + apart * (uint64_t)i);
+        now = kern_now_ns();
+        shown_picture(i < made ? SHOWN_GENERATED : SHOWN_SECOND, now);
         vk_present_flip();
     }
-    uint64_t real_at = step ? now + step * (uint64_t)n_gens : half;
-    wait_until(real_at);
-    uint64_t end = kern_now_ns();
-    shown_picture(SHOWN_SECOND, end);
-    vk_present_flip();
-    shown_pair_waited((double)waited / 1e6, real_at && end > real_at ? (double)(end - real_at) / 1e6 : 0);
+    shown_pair_waited((double)waited / 1e6, apart && now > due ? (double)(now - due) / 1e6 : 0);
 }
 
 static void show(const Picture *p, PairPace *pace, int wait_ready) {
@@ -117,7 +110,7 @@ static void present_thread(void *arg) {
 
 void vkp_show(const Picture *p) {
     static int started;
-    __atomic_store_n(&pairs, p->generated_count > 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&generated, p->generated_count, __ATOMIC_RELAXED);
     plat_mutex_lock(&lock);
     if (!started && !plat_thread_spawn(present_thread, NULL, "vk present", 0)) rt_fatal("vk: cannot start the present thread");
     started = 1;

@@ -12,10 +12,9 @@ void vk_present_image(VkImage src, VkImageLayout layout, VkFormat format, int w,
 // In two steps: the blit goes to the GPU, and the flip shows it. A blit that was not shown yet is shown at the next.
 void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat format, int w, int h, const int crop[4]);
 void vk_present_flip(void);
-// With 1..3 pictures of frame generation in front: all are blitted, and each flip shows one. Each gen has src's size
-// and is in GENERAL, RGBA8 or, for HDR, RGBA16F. Returns how many generated frames were blitted (0: only src was).
+// With 1 to 3 pictures of frame generation in front: all are blitted, and each flip shows one. gens have src's size and
+// are in GENERAL, RGBA8 or, for HDR, RGBA16F. Returns how many of them were blitted; 0: only src was, for one flip.
 int vk_present_blit_batch(const VkImage *gens, int n_gens, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]);
-int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]);
 void vk_present_drain(void);            // until every present asked for so far is on the queue (vk_presenter.c)
 int vk_present_is_immediate(void);      // it may tear: the swapchain's mode, not the setting (swapchain.c)
 int vk_present_reads(VkImage image, uint64_t *frame);   // 1: the blit of this frame may still read it. Takes no lock

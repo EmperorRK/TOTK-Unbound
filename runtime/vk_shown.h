@@ -16,10 +16,10 @@ double series_mean(const Series *s);
 double series_spread(const Series *s);   // the standard deviation
 double series_high(const Series *s);     // 99 % are no longer
 
-// Frame generation: a generated picture and the game's own come off the GPU within a millisecond of each other, so the
-// second one is held back by half the time between generated pictures, smoothed.
+// Frame generation: the generated pictures and the game's own come off the GPU within a millisecond of each other, so each
+// after the first is held back by its share of the time between two frames, smoothed.
 typedef struct { uint64_t last; double apart; } PairPace;   // ns; last 0: no pair right before
-uint64_t pair_second_at(PairPace *p, uint64_t now);         // the first is shown now; 0: show the second at once
+uint64_t pair_apart(PairPace *p, uint64_t now, int pictures);   // the first of that many is shown now; ns to each next, 0: at once
 
 // Pictures shown while frame generation is on, in the world only: a summary line every 2400 and one over the run.
 enum { SHOWN_ALONE, SHOWN_GENERATED, SHOWN_SECOND };   // the game's frame alone; a generated one; the game's after it

@@ -24,12 +24,12 @@ UNITS = {
     'frame_ring':  (['frame_ring', 'present_pixels'], [[], ['buffer'], ['mapping'], ['image']], False),
     'low_latency': (['low_latency'], [['nv'], ['amd'], ['none']], False),
     'swapchain':   (['swapchain'], [[]], True),
-    'ngx':         (['ngx'], [[]] + [[w] for w in ('path', 'open', 'init', 'extensions', 'params', 'order', 'capabilities', 'dlss', 'driver',
+    'ngx':         (['ngx'], [[], ['frames']] + [[w] for w in ('path', 'open', 'init', 'extensions', 'params', 'order', 'capabilities', 'dlss', 'driver',
                                              'folder', 'NVSDK_NGX_VULKAN_CreateFeature', 'NVSDK_NGX_VULKAN_DestroyParameters')], False),
     'scene_follow': (['scene_follow'], [[]], False),
     'cam_jitter:121': (['cam_jitter'], [[]], False),
     'cam_jitter:143': (['cam_jitter'], [[]], False),
-    'upscaler':    (['upscaler'], [[], ['dlss'], ['fsr3'], ['fsr4'], ['taa'], ['nonsense'], ['fsr3', 'camera alone']], False),
+    'upscaler':    (['upscaler'], [[], ['dlss'], ['fsr3'], ['fsr4'], ['xess'], ['taa'], ['nonsense'], ['off', 'dlss frames'], ['fsr3', 'camera alone']], False),
     'scene_motion': (['scene_motion'], [[], ['off']], False),
     'mv_measure':  (['mv_measure'], [[]], False),
     'mvcheck':     (['vk_mvcheck', 'mv_measure', 'texel_image'], [[], ['off'], ['often'], ['memory']], False),
@@ -41,7 +41,7 @@ UNITS = {
     'fg_pictures': (['fg_pictures', 'texel_image'], [[], ['halves'], ['shot', '5'], ['shot', 'w5'], ['noshot']] +
                     [['fault', w] for w in ('0', '1', '3', 'pipe', 'x', 'view')], False),
     'frame_gen':   (['vk_fg.cpp', 'vk_fsr3.cpp', 'ffx_host.cpp'],
-                    [[], ['setting'], ['hdr'], ['test', '1'], ['test', '2'], ['debug'], ['behind'], ['behind', 'stuck'], ['upscaler'], ['lookups'], ['lookups', '1'], ['lookups', '2']] +
+                    [[], ['setting'], ['dlss'], ['hdr'], ['test', '1'], ['test', '2'], ['debug'], ['behind'], ['behind', 'stuck'], ['upscaler'], ['lookups'], ['lookups', '1'], ['lookups', '2']] +
                     [['breaks', w] for w in ('backend', 'owner', 'image', 'flow', 'frames', 'prepare', 'picture', 'dispatch-flow', 'make')] +
                     [['upscaler', w] for w in ('behind', 'backend', 'owner', 'image', 'upscaler', 'upscale')], False),
     'present':     (['gfx_present', 'host_copy', 'frame_ring', 'present_pixels'], [[]], True),

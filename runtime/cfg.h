@@ -83,7 +83,7 @@ void cfg_effects_bypass_set(int on);
 // ---- settings with rules of their own
 
 int cfg_inventory_member(const char *name);   // 1: it reads as "0" while inventory_plus is off
-// "off", "dlss", "fsr3", "fsr4" or "taa": what scene_upscaler names. Without it, dlaa = 1 of older files means "dlss".
+// "off", "dlss", "fsr3", "fsr4", "xess" or "taa": what scene_upscaler names. Without it, dlaa = 1 of older files means "dlss".
 const char *cfg_scene_upscaler(void);
 // Online co-op is written for 1.4.3. For any other version cfg_get("TOTK_COOP") is NULL whatever is set.
 int cfg_online(void);   // 1: the menu shows it: on 1.4.3, with online_tab = 1 (Setup's). TOTK_COOP itself needs no menu

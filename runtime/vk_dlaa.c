@@ -151,7 +151,15 @@ static void generator_gets(VkExec *ex, VkFgScene camera, const SceneSize *s, con
 // The game's camera, into *s; it keeps the last one where there is none. -1: none; 1: it jumped since the last frame
 static int camera_now(VkFgScene *s) {
     const float *rows = cam_block() ? (const float *)vk_usnap_bytes(cam_block(), 11 * 16) : NULL;
-    return rows ? vk_fg_camera(rows, nvn_depth_minus_w(), cam_block_depth_range(), s) : -1;
+    if (!rows) return -1;
+    const int cut = vk_fg_camera(rows, nvn_depth_minus_w(), cam_block_depth_range(), s);
+    float clip[2];
+    if (cam_in_blocks() && cam_block_shift(cam_block(), clip)) {
+        float plain[16];             // the two matrices' first two rows, which are all the shift touches
+        cam_rows_plain(rows, clip, plain);
+        memcpy(s->vp, plain, 32), memcpy(s->proj, plain + 8, 32);
+    }
+    return cut;
 }
 
 static void scene_for_generator(VkExec *ex, const SceneTargets *t) {

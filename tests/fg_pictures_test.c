@@ -60,9 +60,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateImageView(VkDevice d, const VkImageViewCr
     CHECK(i->viewType == VK_IMAGE_VIEW_TYPE_2D && r->aspectMask == VK_IMAGE_ASPECT_COLOR_BIT && r->levelCount == 1 && r->layerCount == 1);
     CHECK(u && u->sType == VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO);
     if (no_view) return *o = (VkImageView)(uintptr_t)666, VK_ERROR_OUT_OF_HOST_MEMORY;
-    if (NUMBER(i->image) >= 1000) {     // of an image of ours: to draw to
+    if (NUMBER(i->image) >= 1000) {     // of an image of ours
         const Made *m = of(i->image);
-        CHECK((i->format == m->format || i->format == m->also) && u->usage == VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT && m->usage & u->usage && i->format == VK_FORMAT_R8G8B8A8_SRGB);
+        CHECK((i->format == m->format || i->format == m->also) && !(u->usage & ~m->usage));
+        // sRGB to draw to, and the image's own format for NVIDIA's code to read or write
+        CHECK(u->usage == VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT ? i->format == VK_FORMAT_R8G8B8A8_SRGB : u->usage & VK_IMAGE_USAGE_SAMPLED_BIT && i->format == m->format);
         own_views++;
     } else {
         CHECK(u->usage == VK_IMAGE_USAGE_SAMPLED_BIT);
@@ -185,28 +187,28 @@ enum { SMALL = VK_FORMAT_B10G11R11_UFLOAT_PACK32, HALVES = VK_FORMAT_R16G16B16A1
 
 static void usual(void) {
     FgPictures p;
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 64, 32, 0, &p));
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 64, 32, 0, 1, &p));
     EXPECT("new1000 new1001 new1002 new1003 draw>1000(P64x32<3 3) | ");
     CHECK(src_view[0] == 3 && src_view[1] == 1 && src_view[2] == 2 && src_view_format == (VkFormat)SMALL && !src_views);
-    CHECK(NUMBER(p.before_hud) == 1000 && NUMBER(p.made) == 1001 && p.before_format == (VkFormat)BYTES && p.made_format == (VkFormat)BYTES && p.w == 64 && p.h == 32);
+    CHECK(NUMBER(p.before_hud) == 1000 && NUMBER(p.made[0]) == 1001 && p.before_format == (VkFormat)BYTES && p.made_format == (VkFormat)BYTES && p.w == 64 && p.h == 32);
     CHECK(made[0].also == VK_FORMAT_R8G8B8A8_SRGB && made[0].usage & VK_IMAGE_USAGE_SAMPLED_BIT && made[1].usage & VK_IMAGE_USAGE_STORAGE_BIT && !(made[0].usage & VK_IMAGE_USAGE_STORAGE_BIT));
-    CHECK(fg_pictures_finished(CB, &p, WIN, VK_FORMAT_R8G8B8A8_SRGB) == WIN);
+    CHECK(fg_pictures_finished(CB, &p, WIN, VK_FORMAT_R8G8B8A8_SRGB, NULL) == WIN);
     EXPECT("");
     fg_pictures_turn();
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, &p) && NUMBER(p.before_hud) == 1002 && NUMBER(p.made) == 1003);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, 1, &p) && NUMBER(p.before_hud) == 1002 && NUMBER(p.made[0]) == 1003);
     EXPECT("draw>1002(P64x32<3 3) | ");
     fg_pictures_turn();
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, &p) && NUMBER(p.before_hud) == 1000 && !idle);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, 1, &p) && NUMBER(p.before_hud) == 1000 && !idle);
     // Another size
     done[0] = 0;
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 80, 32, 0, &p) && idle && live == 4 && own_views == 2);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 80, 32, 0, 1, &p) && idle && live == 4 && own_views == 6);
     EXPECT("new1004 new1005 new1006 new1007 draw>1004(P80x32<3 3) | ");
     CHECK(pipes_asked == 1);
     // An HDR display
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, &p) && p.before_format == (VkFormat)SMALL && p.made_format == (VkFormat)HALVES && live == 4 && own_views == 0);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, 1, &p) && p.before_format == (VkFormat)SMALL && p.made_format == (VkFormat)HALVES && live == 4 && own_views == 4);
     EXPECT("new1008 new1009 new1010 new1011 copy3.1.2>1008:80x32 | ");
-    CHECK(fg_pictures_finished(CB, &p, WIN, SMALL) == WIN);
-    CHECK(fg_pictures_take(CB, SRC, HALVES, 0, 0, 80, 32, 1, &p) && p.before_format == (VkFormat)HALVES);
+    CHECK(fg_pictures_finished(CB, &p, WIN, SMALL, NULL) == WIN);
+    CHECK(fg_pictures_take(CB, SRC, HALVES, 0, 0, 80, 32, 1, 1, &p) && p.before_format == (VkFormat)HALVES);
     EXPECT("new1012 new1013 new1014 new1015 copy3.0.0>1012:80x32 | ");
     fg_pictures_release();
     CHECK(!live && !own_views && !parts);
@@ -215,13 +217,13 @@ static void usual(void) {
 static void hdr_copies(void) {          // a device whose shaders cannot write the small float format
     FgPictures p;
     no_float = 1;
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, &p) && p.before_format == (VkFormat)HALVES && live == 5);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, 1, &p) && p.before_format == (VkFormat)HALVES && live == 5);
     EXPECT("new1000 new1001 new1002 new1003 new1004 blit3.1.2>1000:80x32 | ");
-    CHECK(NUMBER(fg_pictures_finished(CB, &p, WIN, SMALL)) == 1004);
+    CHECK(NUMBER(fg_pictures_finished(CB, &p, WIN, SMALL, NULL)) == 1004);
     EXPECT("blit4.0.0>1004:80x32 | ");
     drained = 0;
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, &p) && !drained);
-    CHECK(fg_pictures_take(CB, SRC, HALVES, 0, 0, 80, 32, 1, &p) && drained && live == 4 && fg_pictures_finished(CB, &p, WIN, HALVES) == WIN);
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 1, 2, 80, 32, 1, 1, &p) && !drained);
+    CHECK(fg_pictures_take(CB, SRC, HALVES, 0, 0, 80, 32, 1, 1, &p) && drained && live == 4 && fg_pictures_finished(CB, &p, WIN, HALVES, NULL) == WIN);
     fg_pictures_release();
     CHECK(!live);
 }
@@ -230,9 +232,9 @@ static void faults(const char *which) {
     FgPictures p;
     const int nth = atoi(which);
     if (*which == 'p') no_pipe = 1; else if (*which == 'x') no_push = 1; else if (*which == 'v') no_view = 1; else no_image = nth;
-    CHECK(!fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, &p) && strstr(logged, "until the next start"));
+    CHECK(!fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, 1, &p) && strstr(logged, "until the next start"));
     CHECK(!strstr(done, "draw"));
-    if (*which == 'p' || *which == 'x') CHECK(!fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, &p) && pipes_asked == (*which == 'p'));
+    if (*which == 'p' || *which == 'x') CHECK(!fg_pictures_take(CB, SRC, SMALL, 0, 0, 64, 32, 0, 1, &p) && pipes_asked == (*which == 'p'));
     idle = 1, fg_pictures_release();
     CHECK(!live && !own_views && !parts);
 }
@@ -241,7 +243,7 @@ static void shots(const char *when) {
     FgPictures p;
     const int timed = *when == 'w' || *when == 'W';
     shot = when, folder = timed ? "" : "out";
-    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 4, 2, 0, &p));
+    CHECK(fg_pictures_take(CB, SRC, SMALL, 0, 0, 4, 2, 0, 1, &p));
     done[0] = 0;
     for (int f = 1; f < 12; f++) {
         world = f * 1000000;            // w5: from the fifth second on, which is frame 5

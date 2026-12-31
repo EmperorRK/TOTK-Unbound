@@ -33,7 +33,7 @@ FAULTS = {   # name: file, its line, the wrong one
     'loading raises it': ('frame_rate.c', ' && cap < hz ?', ' ?'),
     'slow motion everywhere': ('frame_rate.c', 'is.always || freecam_state() != FREECAM_OFF', '1'),
     'slow motion without a limit': ('frame_rate.c', 'if (speed < 1) hz =', 'if (0) hz ='),
-    'generated frames below 30': ('frame_rate.c', 'hz / 2 < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / 2', 'hz / 2'),
+    'generated frames below 30': ('frame_rate.c', 'hz / (made + 1) < FRAME_LIMIT_LOW * 0.995 ? FRAME_LIMIT_LOW : hz / (made + 1)', 'hz / (made + 1)'),
     '60 steps with the clock': ('frame_rate.c', 'frame_step_realtime() ? hz : fmin(hz, USUAL)', 'hz'),
     'in front too': ('frame_rate.c', 'hz && !gfx_window_focused()', 'hz'),
     'long drop steps': ('frame_step.c', 'if (frame_descend_active()) {', 'if (0) {'),

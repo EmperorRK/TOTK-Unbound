@@ -140,10 +140,12 @@ Every guest thread is a host thread. TotK assumes Horizon's scheduler: three app
   swapchain, which FSR 1 or the blit then scale; the in-game menu is drawn into an RGBA8 image and blended on at the
   HUD's white. Without an HDR10 surface format (Windows with "Use HDR" off, a compositor without colour management)
   the swapchain stays SDR. `TOTK_SHOTS` reads the window texture, so its pictures clip highlights in HDR. Frame
-  generation (`frame_gen = fsr3`, `vk_fg.cpp`) stays off with HDR output until it is tested on an HDR display
-  (`vk_fg_wanted`); its HDR path interpolates that float target instead of the window texture: the
+  generation (`frame_gen`, `vk_fg.cpp`) interpolates that float target instead of the window texture: the
   FidelityFX SDK takes it as scRGB, the picture before the HUD is a copy of the same target taken before the HUD's
-  first draw, and the generated frame is an RGBA16F image the same compute pass encodes.
+  first draw, and the generated frame is an RGBA16F image the same compute pass encodes. NVIDIA's DLSS-G takes only
+  display codes, so `fg_pq.c` turns both pictures into PQ for it and its result back into light.
+  `hdr_tonemapper = renodx` picks a second path in the same tonemap shader; its numbers and the three looks they can be
+  saved in are in `vk_hdr.c`.
 - Upscalers (`vk_dlaa.c` puts the parts in order: `scene_follow.c` tells where the game is in its frame, `cam_jitter.c` shifts
   the scene, `scene_motion.c` makes its motion, `upscaler.c` runs the engine, `game_fxaa.c` leaves out the draws the result replaces).
   DLAA (`dlaa`, off by default): NVIDIA DLSS at the scene's own size, through the driver's NGX core loaded
@@ -156,6 +158,12 @@ Every guest thread is a host thread. TotK assumes Horizon's scheduler: three app
   that computes last frame's position from last frame's blocks (the game writes them into two copies that take turns;
   the uniform snapshot keeps both) and writes the difference into the motion image. `TOTK_MV_CHECK` measures the
   vectors against the picture; the profile (`vk_prof.c`) times the passes on the GPU. `fxaa` switches the game's own FXAA pass.
+- Intel XeSS (`scene_upscaler = xess`, `vk_xess.c`, Windows). `libxess.dll` is loaded from the executable's folder; only
+  Intel's MIT headers are compiled in. The same scene, depth, motion, jitter and character mask go to it. It records into
+  the frame's command buffer itself, which `rec_custom` (`vk_rec.c`) does on the recorder thread in its place among our
+  commands.
+- NVIDIA DLSS Frame Generation (`frame_gen = dlss`, `dlss_3x`, `dlss_4x`): feature 11 of the same NGX core as DLSS
+  (`ngx.c`), created and evaluated without Streamline; `vk_shown.c` spaces the pictures.
 - AMD FSR (`scene_upscaler = fsr3` or `fsr4`). The same frame, jitter and motion vectors (with the per-object pass)
   go to AMD's FSR instead of DLSS: `upscaler.c` `upscaler_run` calls it where it would call NGX (`ngx.c`), and everything
   around it is shared, including the texture bias (log2(scene / output) - 1, which AMD's and NVIDIA's guides both ask for, on the repeating linear-mipmapped material samplers), `fsr_sharpness` (FSR's own RCAS in

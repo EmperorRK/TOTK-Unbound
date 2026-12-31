@@ -82,19 +82,21 @@ static void series(void) {
 static void pace(void) {
     PairPace p = {0};
     uint64_t t = 50000000;
-    CHECK(pair_second_at(&p, t) == 0);   // nothing is known yet: at once
+    CHECK(pair_apart(&p, t, 2) == 0);   // nothing is known yet: at once
     t += 16000000;
-    CHECK(pair_second_at(&p, t) == t + 8000000);
+    CHECK(pair_apart(&p, t, 2) == 8000000);
     t += 26000000;                       // one tenth of what changed
-    CHECK(pair_second_at(&p, t) == t + 8500000);
+    CHECK(pair_apart(&p, t, 2) == 8500000);
     t += 100000000;                      // a load says nothing about the pace
-    CHECK(pair_second_at(&p, t) == t + 8500000);
+    CHECK(pair_apart(&p, t, 2) == 8500000);
     p.last = 0;                          // a frame alone came between
     t += 40000000;
-    CHECK(pair_second_at(&p, t) == t + 8500000);
-    for (int i = 0; i < 200; i++) pair_second_at(&p, t += 20000000);
+    CHECK(pair_apart(&p, t, 2) == 8500000);
+    for (int i = 0; i < 200; i++) pair_apart(&p, t += 20000000, 2);
     t += 20000000;
-    NEAR(pair_second_at(&p, t) - t, 10000000, 2);
+    NEAR(pair_apart(&p, t, 2), 10000000, 2);
+    t += 20000000;
+    NEAR(pair_apart(&p, t, 4), 5000000, 2);   // three generated ones
 }
 
 // ---- the pictures shown with frame generation

@@ -1,0 +1,15 @@
+#version 450
+// A picture for DLSS frame generation on an HDR10 display (runtime/fg_pq.c): that library takes the display's own codes,
+// ten bits of PQ, and not the game's linear light. The same numbers as hdr_encode.comp gives the present.
+#extension GL_GOOGLE_include_directive : enable
+#include "hdr_pq.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D picture;                 // 1.0 is the white of the HUD
+layout(binding = 4, rgb10_a2) uniform writeonly image2D codes;
+layout(push_constant) uniform Params { float white, peak; };   // nits: of 1.0, and the most the display shows
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(at, imageSize(codes)))) return;
+    imageStore(codes, at, vec4(pq_of_light(max(texelFetch(picture, at, 0).rgb, 0.0), white, peak), 1.0));
+}

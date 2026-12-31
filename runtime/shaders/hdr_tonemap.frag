@@ -14,8 +14,20 @@
 //     reno[2] = (gamma 0/1/2, blowout 0..1, sdr_blend 0..0.6, vanilla_saturation 0..1)
 //     reno[3] = (bloom 0..2, clamp_bt2020 0/1, 0, 0)
 //
-// MacLeod-Boynton hue/purity transfer and PsychoV test17 + per-channel Neutwo are ported from RenoDX (MIT,
-// ShortFuse & Musa) via SavageWindRecomp (MIT).
+// The Vanilla path, the default:
+// 1. Pre-tonemap exposure and white balance (when HDR colour grading is enabled).
+// 2. Extend TotK's native 1 - e^-x tone curve along its C1 tangent above mid-grey (0.18) while also computing the
+//    bounded SDR curve as a perceptual colour reference.
+// 3. Transfer highlight hue and relative chroma from the SDR reference in OkLab space (scaled by TOTK_HDR_HUE),
+//    preserving linear BT.709 luminance while preventing oversaturated highlights.
+// 4. Apply TotK's native saturation grade inside a bounded [0, 1) rational compression envelope, then restore scale.
+// 5. Apply post-grade HDR colour grading parity.
+// 6. Roll highlights off smoothly to display peak per channel in linear ITU-R BT.2020 using a C1 hyperbolic shoulder
+//    so extreme highlights desaturate naturally toward white, then return linear BT.709 scaled to game/HUD white.
+//
+// The RenoDX path (TOTK_HDR_TONEMAPPER=renodx) starts from the same curve, with a pivot of its own, takes hue and purity
+// from the SDR picture in MacLeod-Boynton space, grades with PsychoV and rolls off per channel with Neutwo. Those three are
+// from RenoDX (MIT, ShortFuse and Musa) by way of SavageWindRecomp (MIT): see THIRD_PARTY_NOTICES.md.
 layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 color;
 
@@ -110,6 +122,7 @@ bool oklab_in_gamut(vec3 c, float top) {
     return all(greaterThanEqual(c, vec3(-1e-4))) && all(lessThanEqual(c, vec3(top * (1.0 + 1e-4))));
 }
 
+// Highlight hue and relative-chroma transfer in OkLab from the bounded SDR reference onto the extended HDR colour.
 vec3 oklab_match_sdr_highlights(vec3 hdr_rgb, vec3 sdr_rgb, float strength) {
     if (strength <= 0.0) return hdr_rgb;
     vec3 hdr_pos = max(hdr_rgb, vec3(0.0));
@@ -122,6 +135,7 @@ vec3 oklab_match_sdr_highlights(vec3 hdr_rgb, vec3 sdr_rgb, float strength) {
     float c_s = length(lab_s.yz);
     if (c_h <= 1e-6) return hdr_pos;
 
+    // Gate hue rotation smoothly near neutrals so greys never pick up noise angles.
     float hue_gate = smoothstep(0.015, 0.08, c_s);
     vec2 dir_h = lab_h.yz / c_h;
     vec2 dir_s = c_s > 1e-6 ? lab_s.yz / c_s : dir_h;
@@ -130,6 +144,7 @@ vec3 oklab_match_sdr_highlights(vec3 hdr_rgb, vec3 sdr_rgb, float strength) {
     float dir_len = length(dir_mix);
     vec2 dir_out = dir_len > 1e-5 ? dir_mix / dir_len : (hue_w >= 0.5 ? dir_s : dir_h);
 
+    // Match the SDR highlight desaturation ratio in perceptual OkLab space without exceeding the HDR carrier chroma.
     float matched_c = lab_s.x > 1e-4 ? c_s * (lab_h.x / lab_s.x) : c_h;
     float target_c = mix(c_h, min(c_h, matched_c), clamp(strength, 0.0, 1.0) * 0.85);
 
@@ -139,6 +154,8 @@ vec3 oklab_match_sdr_highlights(vec3 hdr_rgb, vec3 sdr_rgb, float strength) {
     return out_rgb;
 }
 
+// The Chroma setting: scales the OkLab chroma of linear c by k, at the same lightness and hue, easing raised chroma
+// into the [0, top] gamut along 1 - e^-x past 80% of the gamut edge found by bisection.
 vec3 oklab_chroma(vec3 c, float k, float top) {
     vec3 lab = lin_to_oklab(c);
     float chroma = length(lab.yz);
@@ -166,6 +183,7 @@ vec3 oklab_chroma(vec3 c, float k, float top) {
 
 // ---- Vanilla display peak roll-off in Rec. 2020 ----
 
+// C1-continuous hyperbolic shoulder: identity on [0, knee], asymptotic to peak with unit slope at knee.
 float hyperbolic_shoulder(float x, float knee, float peak) {
     if (x <= knee) return x;
     float head = max(peak - knee, 1e-4);
@@ -443,6 +461,10 @@ vec3 psy_neutwo(vec3 c, float peak) {
 }
 
 float psy_srgb_decode(float x) { return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4); }
+float psy_srgb_encode(float x) { return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }
+// The game's picture was made for a display that shows the code v as v^g. gamma_light is the light such a display gives for a
+// colour that sRGB would decode to x, and gamma_peak its inverse: the peak that comes out as `x`.
+float psy_gamma_light(float x, float g) { return pow(psy_srgb_encode(max(x, 0.0)), g); }
 float psy_gamma_peak(float x, float g) { return psy_srgb_decode(pow(max(x, 0.0), 1.0 / g)); }
 
 // ---- HDR colour grading helpers ----
@@ -461,6 +483,8 @@ vec3 hdr_rotate_hue(vec3 c, float angle) {
     return max(c * co + cross(k, c) * s + k * dot(k, c) * (1.0 - co), vec3(0.0));
 }
 
+// HDR colour grading parity (linear contrast around 0.18 pivot, gamma, saturation/vibrance/OkLab chroma/hue, RGB gain,
+// mono).
 vec3 apply_hdr_cg(vec3 c) {
     float cont = support_buffer.cg[1].x;
     if (cont != 1.0 && cont > 0.0) {
@@ -529,25 +553,28 @@ void main() {
         c = BT2020_TO_BT709 * p2020;
         if (cg_on) c = apply_hdr_cg(c);
 
-        float npeak = peak;
-        float gamma_mode = support_buffer.reno[2].x;
-        if (gamma_mode > 0.5) npeak = psy_gamma_peak(peak, gamma_mode > 1.5 ? 2.4 : 2.2);
-        c = psy_neutwo(max(c, vec3(0.0)), npeak);
+        float gamma_mode = support_buffer.reno[2].x, bend = gamma_mode > 1.5 ? 2.4 : 2.2;
+        c = psy_neutwo(max(c, vec3(0.0)), gamma_mode > 0.5 ? psy_gamma_peak(peak, bend) : peak);
+        if (gamma_mode > 0.5) c = vec3(psy_gamma_light(c.r, bend), psy_gamma_light(c.g, bend), psy_gamma_light(c.b, bend));
         color = vec4(max(c, vec3(0.0)) * game, 0.0);
         return;
     }
 
     // ---- Vanilla HDR path (default) ----
+    // Extended HDR carrier and bounded SDR colour reference, matched in perceptual OkLab space.
     vec3 c = totk_hdr_tonemap(x, DEFAULT_PIVOT);
     vec3 sdr = clamp(totk_sdr_tonemap(x), vec3(0.0), vec3(1.0));
     c = oklab_match_sdr_highlights(c, sdr, hue_amt);
 
+    // Compress the largest channel into [0, 1) with a smooth rational scale while TotK's SDR-authored saturation grade
+    // runs, then expand back out so bright highlights never push the quadratic grade polynomial negative.
     float top = maxc(max(c, vec3(0.0)));
     float grade_scale = 1.0 / (1.0 + top);
     c = saturation_grade(c * grade_scale, w, g, 1.0) / grade_scale;
 
     if (cg_on) c = apply_hdr_cg(c);
 
+    // Clamp to non-negative linear BT.709, apply smooth per-channel Rec. 2020 peak roll-off, and scale to HUD white.
     c = display_rolloff_bt2020(max(c, vec3(0.0)), peak);
     color = vec4(c * game, 0.0);
 }

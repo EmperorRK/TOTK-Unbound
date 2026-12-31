@@ -149,6 +149,7 @@ static std::vector<std::pair<UiTextId, std::string>> perf_picture_lines(const Me
                                                                : UI_MENU_DLSS_DLAA;
         const UiTextId engine_name = engine == UPSCALER_FSR3   ? UI_MENU_SCENE_UPSCALER_FSR3
                                      : engine == UPSCALER_FSR4 ? UI_MENU_SCENE_UPSCALER_FSR4
+                                     : engine == UPSCALER_XESS ? UI_MENU_SCENE_UPSCALER_XESS
                                      : engine == UPSCALER_TAA  ? UI_MENU_SCENE_UPSCALER_TAA
                                                                : UI_MENU_SCENE_UPSCALER_DLSS;
         lines.emplace_back(UI_MENU_OV_UPSCALER, std::string(menu_text(engine_name)) + ", " + menu_text(mode_name));

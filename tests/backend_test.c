@@ -200,8 +200,8 @@ void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int
     blit(src, fmt, w, h, crop);
 }
 static int pair_refused;   // the window takes no two pictures
-int vk_present_blit_pair(VkImage gen, VkFormat gen_fmt, VkImage src, VkFormat fmt, int w, int h, const int crop[4]) {
-    CHECK(shown[blitted].generated && gen == GENERATED(shown[blitted].frame) && gen_fmt == VK_FORMAT_R16G16B16A16_SFLOAT);
+int vk_present_blit_batch(const VkImage *gens, int n, VkFormat gen_fmt, VkImage src, VkFormat fmt, int w, int h, const int crop[4]) {
+    CHECK(shown[blitted].generated && n == 1 && gens[0] == GENERATED(shown[blitted].frame) && gen_fmt == VK_FORMAT_R16G16B16A16_SFLOAT);
     blit(src, fmt, w, h, crop);
     return !pair_refused;
 }
@@ -271,11 +271,12 @@ static int hdr_asked;
 void vk_hdr_present_source(const VkTexImage *win, VkImage *im, VkFormat *f) { CHECK(win == window_now && *im == win->image && *f == win->format); hdr_asked = 1; }
 int vk_fg_present_swap(VkImage *im, VkFormat *f) { CHECK(hdr_asked && *im && *f), hdr_asked = 0, swaps++; return 0; }
 int vk_fg_active(void) { return fg_on; }
-VkImage vk_fg_present_gen(VkImage p, VkFormat *f) {
+int vk_fg_present_gens(VkImage p, VkImage out[3], VkFormat *f) {
     CHECK(p == window_now->image);
-    if (!fg_on || gfx_counters.frames % 9 == 4) return VK_NULL_HANDLE;
+    if (!fg_on || gfx_counters.frames % 9 == 4) return 0;
     *f = VK_FORMAT_R16G16B16A16_SFLOAT;
-    return GENERATED(gfx_counters.frames);
+    out[0] = GENERATED(gfx_counters.frames);
+    return 1;
 }
 uint64_t vk_upload_flush(int wait) {   // the last thing before the picture is given on
     const Want *w = take(E_PRESENT);

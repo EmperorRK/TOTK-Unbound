@@ -8,6 +8,7 @@
 #include "vk_mblur.h"
 #include "vk_rec.h"
 #include "vk_taa.h"
+#include "vk_xess.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -75,6 +76,17 @@ static VkTaaFrame taa_frame;
 int vk_taa_run(VkCommandBuffer cb, const VkTaaFrame *f) { return CHECK(cb == CB && drained), taa_frame = *f, runs++, !run_fails; }
 static VkFfxDispatch fsr4_frame;
 int vk_ffx_dispatch(VkCommandBuffer cb, const VkFfxDispatch *d) { return CHECK(cb == CB && drained), fsr4_frame = *d, runs++, !run_fails; }
+static int xess_tried, xess_up = 1, xess_exts, intel_file = 1, fg_dlss;
+int res_xess_dll(void) { return intel_file; }
+int vk_fg_wants_dlss(void) { return fg_dlss; }
+int vk_xess_wanted(void) { return !strcmp(upscaler, "xess"); }
+int vk_xess_tried(void) { return xess_tried; }
+int vk_xess_available(void) { return xess_tried && xess_up; }
+void vk_xess_init(void) { xess_tried = 1; }
+void vk_xess_instance_exts(const char **e, uint32_t *n, uint32_t m) { (void)e, (void)n, (void)m; xess_exts += 1; }
+void vk_xess_device_exts(VkInstance i, VkPhysicalDevice p, const VkExtensionProperties *h, uint32_t k, const char **e, uint32_t *n, uint32_t m) { (void)i, (void)p, (void)h, (void)k, (void)e, (void)n, (void)m; xess_exts += 10; }
+static VkXessDispatch xess_frame;
+int vk_xess_dispatch(VkCommandBuffer cb, const VkXessDispatch *d) { return CHECK(cb == CB), xess_frame = *d, runs++, !run_fails; }
 static Fsr3Frame fsr3_frame;
 int fsr3_dispatch(VkCommandBuffer cb, const Fsr3Frame *f) { return CHECK(cb == CB && drained), fsr3_frame = *f, runs++, !run_fails; }
 
@@ -152,6 +164,16 @@ static void fsr4(void) {
     run_fails = 1, CHECK(!run(0) && strstr(said, "FSR 4 failed"));
 }
 
+static void xess(void) {
+    const VkXessDispatch *d = &xess_frame;
+    CHECK(run(1) && d->reset && run(0) && !d->reset);
+    CHECK(d->color.image == IMG(1) && d->color.view == VIEW(11) && d->color.format == color.format && d->color.width == 1280 && d->color.height == 720);
+    CHECK(d->depth.image == IMG(2) && d->depth.view == VIEW(12) && d->mv.image == IMG(3) && d->mv.view == VIEW(13) && !d->reactive.image);
+    CHECK(d->out.image == IMG(4) && d->out.width == 1920 && d->out.height == 1080 && d->jx == 0.25f && d->jy == -0.375f);
+    size.biased = 1, CHECK(run(0) && d->reactive.image == IMG(5) && d->reactive.view == VIEW(15)), size.biased = 0;
+    run_fails = 1, CHECK(!run(0) && strstr(said, "XeSS failed"));
+}
+
 static void missing(int e) {
     const int dlss_on = e == UPSCALER_DLSS, amd_on = e == UPSCALER_FSR4;
     CHECK(!vk_upscaler_missing(UPSCALER_FSR3) && !vk_upscaler_missing(UPSCALER_TAA) && !vk_upscaler_missing(UPSCALER_OFF));
@@ -162,6 +184,9 @@ static void missing(int e) {
 #ifdef _WIN32
     CHECK(vk_upscaler_missing(UPSCALER_FSR4) == 0);
     ctx.props.vendorID = 0x10de, CHECK(vk_upscaler_missing(UPSCALER_FSR4) == (amd_on ? 0 : UPSCALER_MISSING_GPU));
+    // XeSS asks for no maker, only for its file until Intel's library was asked
+    CHECK(vk_upscaler_missing(UPSCALER_XESS) == 0), intel_file = 0, CHECK(vk_upscaler_missing(UPSCALER_XESS) == UPSCALER_MISSING_DLL), intel_file = 1;
+    if (e == UPSCALER_XESS) xess_up = 0, CHECK(vk_upscaler_missing(UPSCALER_XESS) == UPSCALER_MISSING_GPU && !upscaler_can_run()), xess_up = 1;
     amd_files = 0, CHECK(vk_upscaler_missing(UPSCALER_FSR4) == UPSCALER_MISSING_DLL), amd_files = 1;
 #else
     CHECK(vk_upscaler_missing(UPSCALER_FSR4) == UPSCALER_MISSING_OS);
@@ -188,27 +213,32 @@ static void settings(int e) {
     upscaler_follow_settings(0), CHECK(bias_sets == 3 && bias_set == 0);
 
     const struct { const char *set; float want; } masks[] = {{NULL, 0.65f}, {"", 0.65f}, {"0", 0}, {"-5", 0}, {"40", 0.4f}, {"100", 1}, {"250", 1}};
-    for (int i = 0; i < 7; i++) mask = masks[i].set, CHECK(near(upscaler_bias(), e == UPSCALER_DLSS ? masks[i].want : 0));
+    for (int i = 0; i < 7; i++) mask = masks[i].set, CHECK(near(upscaler_bias(), e == UPSCALER_DLSS || e == UPSCALER_XESS ? masks[i].want : 0));
 }
 
 int main(int argc, char **argv) {
-    static const char *const names[] = {"off", "dlss", "fsr3", "fsr4", "taa"}, *const shown[] = {"none", "DLSS", "FSR 3.1", "FSR 4", "TAA"};
+    static const char *const names[] = {"off", "dlss", "fsr3", "fsr4", "xess", "taa"}, *const shown[] = {"none", "DLSS", "FSR 3.1", "FSR 4", "XeSS", "TAA"};
     int e = 0;
     upscaler = argc > 1 ? argv[1] : "off";
-    while (e < 5 && strcmp(names[e], upscaler)) e++;
-    if (e == 5) e = UPSCALER_OFF;                      // a word no engine has
+    while (e < 6 && strcmp(names[e], upscaler)) e++;
+    if (e == 6) e = UPSCALER_OFF;                      // a word no engine has
 #ifndef _WIN32
-    if (e == UPSCALER_FSR4) CHECK(vk_upscaler_engine() == UPSCALER_OFF && strstr(said, "Windows only")), exit(0);
+    if (e == UPSCALER_FSR4 || e == UPSCALER_XESS) CHECK(vk_upscaler_engine() == UPSCALER_OFF && strstr(said, "Windows only")), exit(0);
 #endif
     CHECK(vk_upscaler_engine() == e && !strcmp(upscaler_name(e), shown[e]) && vk_dlaa_wanted() == (e == UPSCALER_DLSS));
+    if (argc > 2 && !strcmp(argv[2], "dlss frames")) {  // frame generation needs NVIDIA's driver whatever the upscaler is
+        fg_dlss = 1, vk_dlaa_instance_exts(NULL, NULL, 0), vk_dlaa_device_exts(NULL, NULL, NULL, 0, NULL, NULL, 0), vk_dlaa_init();
+        CHECK(ngx_exts == 11 && ngx_was_asked && !vk_dlaa_available());
+        return 0;
+    }
     if (argc > 2) {                                    // TOTK_FG_OBJECTS=0
         objects_knob = 0, scene_use.generated = 1;
         CHECK(!vk_fg_objects_on() && !vk_objmv_wanted());
         return 0;
     }
     CHECK(!vk_objmv_wanted());
-    vk_dlaa_instance_exts(NULL, NULL, 0), vk_dlaa_device_exts(NULL, 0, NULL, NULL, 0);
-    CHECK(ngx_exts == (e == UPSCALER_DLSS ? 11 : 0) && ffx_exts == 1);
+    vk_dlaa_instance_exts(NULL, NULL, 0), vk_dlaa_device_exts(NULL, NULL, NULL, 0, NULL, NULL, 0);
+    CHECK(ngx_exts == (e == UPSCALER_DLSS ? 11 : 0) && ffx_exts == 1 && xess_exts == (e == UPSCALER_XESS ? 11 : 0));
     vk_dlaa_init();
     CHECK(ngx_was_asked == (e == UPSCALER_DLSS) && ffx_was_tried == (e == UPSCALER_FSR4) && upscaler_can_run() == (e != UPSCALER_OFF));
     CHECK(vk_dlaa_available() == (e == UPSCALER_DLSS));
@@ -219,7 +249,7 @@ int main(int argc, char **argv) {
 
     size = (SceneSize){.w = 1280, .h = 720, .out_w = 1920, .out_h = 1080, .motion = {IMG(3), NULL, VIEW(13), 1280, 720, VK_FORMAT_R16G16_SFLOAT},
                        .out = {IMG(4), NULL, VIEW(14), 1920, 1080, VK_FORMAT_R16G16B16A16_SFLOAT}, .bias = {IMG(5), NULL, VIEW(15), 1280, 720, VK_FORMAT_R8_UNORM}};
-    void (*const engines[])(void) = {NULL, dlss, fsr3, fsr4, taa};
+    void (*const engines[])(void) = {NULL, dlss, fsr3, fsr4, xess, taa};
     if (engines[e]) engines[e]();
     return 0;
 }

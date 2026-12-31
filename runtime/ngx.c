@@ -4,6 +4,7 @@
 #include "host.h"
 #include "platform/platform.h"
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include <wchar.h>
 
@@ -149,19 +150,17 @@ int ngx_start(void) {
     if (!good(r)) return rt_log("ngx: does not start (%08x): no DLSS", (unsigned)r), 0;
     if (!methods_right()) return 0;
     Params *can = NULL;
-    int dlss = 0, old_driver = 0, dlssg = 0, mfg_max = 1;
+    int dlss = 0, old_driver = 0, dlssg = 0;
+    unsigned most = 1;                       // pictures DLSS frame generation makes between two frames
     if (good(ngx.capabilities(&can)) && can) {
         get_i(can, "SuperSampling.Available", &dlss);
         get_i(can, "SuperSampling.NeedsUpdatedDriver", &old_driver);
         get_i(can, "FrameGeneration.Available", &dlssg);
-        if (get_i(can, "FrameGeneration.MultiFrameCountMax", &mfg_max) && mfg_max >= 1) {
-            fg_max_mult = mfg_max + 1;
-            if (fg_max_mult > 4) fg_max_mult = 4;
-        }
+        if (dlssg && get_u(can, "DLSSG.MultiFrameCountMax", &most) && most > 1) fg_max_mult = most < 3 ? (int)most + 1 : 4;
     }
     fg_ready = dlssg != 0;
-    rt_log("ngx: DLSS %s%s; DLSS-FG %s (up to %dx)", dlss ? "available" : "NOT available (is " DLSS_LIBRARY " beside the game?)",
-           old_driver ? "; the driver needs an update" : "", fg_ready ? "available" : "unavailable", fg_max_mult);
+    rt_log("ngx: DLSS %s%s; its frame generation %s (up to %dx)", dlss ? "available" : "NOT available (is " DLSS_LIBRARY " beside the game?)",
+           old_driver ? "; the driver needs an update" : "", fg_ready ? "available" : "not available", fg_max_mult);
     return ready = dlss != 0;
 }
 
@@ -249,12 +248,13 @@ unsigned ngx_dlss_run(VkCommandBuffer cb, NgxDlss *d, const NgxDlssFrame *f) {
     return good(r) ? 0 : (unsigned)r;
 }
 
-// ---- DLSS Frame Generation (2x on RTX 40+, 3x/4x MFG on RTX 50)
+// ---- DLSS Frame Generation (one picture in between from the RTX 40 on, up to three from the RTX 50 on)
+// Matrices here have their rows one after the other and columns of coordinates on their right, as the game's.
 static NgxDlss *fg_handle;
 static Params *fg_params;
 static uint32_t fg_w, fg_h, fg_rw, fg_rh;
 static VkFormat fg_fmt;
-static int fg_failed;
+static int fg_failed, fg_count;
 
 static void mul4d(const double a[16], const double b[16], double out[16]) {
     for (int r = 0; r < 4; r++)
@@ -294,12 +294,13 @@ static int inv4d(const double m[16], double out[16]) {
 
 static void to_ngx_mat(const double m[16], float out[4][4]) {
     for (int r = 0; r < 4; r++)
-        for (int c = 0; c < 4; c++) out[c][r] = (float)m[r * 4 + c];   // column-major for NGX
+        for (int c = 0; c < 4; c++) out[c][r] = (float)m[r * 4 + c];   // NGX has the coordinates on the left
 }
 
 void ngx_dlssg_release(void) {
     if (fg_handle) ngx.free(fg_handle), fg_handle = NULL;
-    if (fg_params && ngx.params_free) ngx.params_free(fg_params), fg_params = NULL;
+    if (fg_params && ngx.params_free) ngx.params_free(fg_params);
+    fg_params = NULL, fg_count = 0;
     fg_w = fg_h = fg_rw = fg_rh = 0, fg_fmt = VK_FORMAT_UNDEFINED;
 }
 
@@ -333,11 +334,12 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
         rt_log("ngx: DLSS-FG ready %ux%u (scene %ux%u, format %d, %dx)", f->w, f->h, f->rw, f->rh, (int)f->color.format, f->count + 1);
     }
 
-    // Build NGX camera matrices (convert TotK clip space to D3D-style clip space where depth is 0..1).
+    // NGX counts depth from 0 to 1, as the depth image does, where the game's clip space goes from -w. In both the top row
+    // of the picture is y = 1 (shaders/scene_motion.comp).
     double vp[16], prev_vp[16], proj[16], vpi[16], pvpi[16], pi[16], t1[16], t2[16];
     for (int i = 0; i < 16; i++) vp[i] = f->vp[i], prev_vp[i] = f->prev_vp[i], proj[i] = f->proj[i];
     static const double id[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    static const double s[16] = {1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1};
+    static const double s[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 1};
     double si[16];
     float clip_to_prev[4][4], prev_to_clip[4][4], view_to_clip[4][4], clip_to_view[4][4], to_lens[4][4];
     if (inv4d(s, si) && inv4d(vp, vpi) && inv4d(prev_vp, pvpi) && inv4d(proj, pi)) {
@@ -346,8 +348,7 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
         mul4d(s, proj, t1), to_ngx_mat(t1, view_to_clip);
         mul4d(pi, si, t1), to_ngx_mat(t1, clip_to_view);
     } else {
-        to_ngx_mat(id, clip_to_prev), to_ngx_mat(id, prev_to_clip);
-        to_ngx_mat(id, view_to_clip), to_ngx_mat(id, clip_to_view);
+        return 0;                            // no camera: this frame goes without
     }
     to_ngx_mat(id, to_lens);
 
@@ -372,8 +373,26 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
     set_p(p, "DLSSG.ClipToLensClip", to_lens);
     set_p(p, "DLSSG.ClipToPrevClip", clip_to_prev);
     set_p(p, "DLSSG.PrevClipToClip", prev_to_clip);
-    set_f(p, "DLSSG.JitterOffsetX", f->jx);
-    set_f(p, "DLSSG.JitterOffsetY", f->jy);
+    // The object keeps what was set and starts with whatever NGX left in it, so what is not used is said as well. The
+    // sub-rectangles are 0 for the whole image; the motion and the matrices are without the scene's shift.
+    static const char *const zeros_u[] = {
+        "DLSSG.AutomodeOverrideReset", "DLSSG.NotRenderingGameFrames", "DLSSG.OrthoProjection", "DLSSG.MvecDilated", "DLSSG.MvecJittered",
+        "DLSSG.MenuDetectionEnabled", "DLSSG.BidirectionalDistortionFieldLowPrecision.IsLowPrecision"};
+    static const char *const zeros_f[] = {
+        "DLSSG.JitterOffsetX", "DLSSG.JitterOffsetY", "DLSSG.CameraPinholeOffsetX", "DLSSG.CameraPinholeOffsetY",
+        "DLSSG.BidirectionalDistortionFieldLowPrecision.Bias", "DLSSG.BidirectionalDistortionFieldLowPrecision.Scale",
+        "DLSSG.MinRelativeLinearDepthObjectSeparation"};
+    static const char *const images[] = {"MVecs", "Depth", "HUDLess", "UI", "UIAlpha", "BidirectionalDistortionField", "InputBackbuffer", "Backbuffer",
+                                         "OutputInterpolated", "OutputReal"};
+    static const char *const sides[] = {"BaseX", "BaseY", "Width", "Height"};
+    for (size_t i = 0; i < sizeof zeros_u / sizeof *zeros_u; i++) set_u(p, zeros_u[i], 0);
+    for (size_t i = 0; i < sizeof zeros_f / sizeof *zeros_f; i++) set_f(p, zeros_f[i], 0);
+    for (size_t i = 0; i < sizeof images / sizeof *images * 4; i++) {
+        char name[80];
+        snprintf(name, sizeof name, "DLSSG.%sSubrect%s", images[i / 4], sides[i % 4]);
+        set_u(p, name, 0);
+    }
+    set_u(p, "DLSSG.DepthInverted", (unsigned)(f->inverted != 0));
     set_f(p, "DLSSG.MvecScaleX", 1.0f);
     set_f(p, "DLSSG.MvecScaleY", 1.0f);
     set_f(p, "DLSSG.CameraPosX", f->cam_pos[0]), set_f(p, "DLSSG.CameraPosY", f->cam_pos[1]), set_f(p, "DLSSG.CameraPosZ", f->cam_pos[2]);
@@ -385,11 +404,19 @@ int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f) {
     set_f(p, "DLSSG.CameraFOV", f->fov_y);
     set_f(p, "DLSSG.CameraAspectRatio", f->rh ? (float)f->rw / (float)f->rh : 16.0f / 9.0f);
     set_u(p, "DLSSG.CameraMotionIncluded", 1);
-    set_u(p, "DLSSG.Reset", (unsigned)(f->reset != 0));
+    set_u(p, "DLSSG.Reset", (unsigned)(f->reset || f->count != fg_count));
+    fg_count = f->count;
     set_f(p, "DLSSG.MvecInvalidValue", 3.0e38f);
     set_u(p, "DLSSG.MultiFrameCount", (unsigned)f->count);
 
-    for (int k = 0; k < f->count; k++) {
+    for (int k = 0; k < f->count; k++) {     // in this order; the later ones use what the first one worked out
+        if (k) {
+            const VkMemoryBarrier2 all = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                          .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT, .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                          .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
+            vkCmdPipelineBarrier2(cb, &(VkDependencyInfo){.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &all});
+            rec_drain();
+        }
         set_p(p, "DLSSG.OutputInterpolated", &out[k]);
         set_u(p, "DLSSG.MultiFrameIndex", (unsigned)(k + 1));
         const Result er = ngx.run(cb, fg_handle, p, NULL);
