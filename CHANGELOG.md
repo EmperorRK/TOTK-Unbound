@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
+  another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 
 ## 2.0.1 — 2026-12-29
 

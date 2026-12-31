@@ -22,6 +22,10 @@ from the desktop. To update, run the new AppImage on the same game folder.
 4. Wait for it to finish, then start the game from the Start menu, the desktop or `totk.exe` in the game folder. Keep
    your original game files outside the setup and game folders.
 
+The window itself is in the system's display language (`installer/core/window.py`, `system_locale`), or in the browser's
+when the system does not name one. The list at its top right changes that, also during the work, and Setup keeps the
+choice for itself and for rebuilds. It is separate from the game language.
+
 Closing the window does not stop the work: starting Setup again shows it. A stopped or failed Setup goes on with the
 first part that is not finished.
 

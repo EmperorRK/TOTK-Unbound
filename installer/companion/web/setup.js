@@ -267,9 +267,24 @@ function listen() {
   };
 }
 
-(async () => {
+async function readTexts() {
   text = await call('/text?lang=' + encodeURIComponent(navigator.language));
   document.documentElement.lang = text.lang;
   document.title = say('title');
+  const select = document.getElementById('window-language');
+  select.setAttribute('aria-label', say('window_language'));
+  select.title = say('window_language');
+  // Each language by its own name, so a player who cannot read the window still finds theirs
+  select.replaceChildren(...Object.entries(text.readable).map(([code, name]) => new Option(name, code, false, code === text.lang)));
+  select.hidden = false;
+}
+
+(async () => {
+  await readTexts();
+  document.getElementById('window-language').onchange = async event => {
+    await call('/do', { what: 'read', language: event.target.value });
+    await readTexts();
+    draw();
+  };
   listen();
 })();

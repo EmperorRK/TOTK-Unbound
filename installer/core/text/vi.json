@@ -1,5 +1,7 @@
 {
  "title": "TOTK: Unbound Setup",
+ "name": "Tiếng Việt",
+ "window_language": "Ngôn ngữ của cửa sổ này",
  "start_head": "Chọn các tệp trò chơi của bạn",
  "start_text": "Đặt ba tệp này vào một thư mục. Setup xem nội dung của từng tệp nên tên tệp không quan trọng.",
  "choose_folder": "Chọn thư mục",
@@ -16,7 +18,7 @@
  "install": "Cài đặt",
  "files": "Tệp",
  "dest": "Cài vào",
- "language": "Ngôn ngữ",
+ "language": "Ngôn ngữ trò chơi",
  "fonts": "Phông chữ",
  "choose_firmware": "Chọn thư mục firmware",
  "fonts_missing": "Chữ tiếng Trung và tiếng Hàn cần phông chữ từ máy của bạn. Chúng nằm trong firmware: một thư mục có nhiều tệp .nca.",

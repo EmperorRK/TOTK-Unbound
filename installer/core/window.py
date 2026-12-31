@@ -6,6 +6,7 @@
 Closing the window while Setup works does not stop the work: starting Setup again shows it.
 """
 import argparse
+import functools
 import os
 import shutil
 import sys
@@ -76,6 +77,7 @@ class Setup:
         self.language = saved.get('language') if saved.get('language') in LANGUAGES else default_language()
         self.extras = {**default_extras(), **{k: bool(v) for k, v in (saved.get('extras') or {}).items() if k in EXTRAS}}
         self.jobs = _valid_jobs(saved.get('jobs'))
+        self.reading = saved.get('reading') if saved.get('reading') in readable() else None     # the window's own language
         self.rows, self.engine, self.image, self.warnings = {}, None, None, []
         self.changed = self.watch = lambda *_: None
         self.firmware = saved.get('firmware')
@@ -104,7 +106,15 @@ class Setup:
 
     def remember(self):
         write_json(self.state / 'setup.json', {'places': self.places, 'dest': self.dest, 'language': self.language,
-                                               'extras': self.extras, 'firmware': self.firmware, 'jobs': self.jobs})
+                                               'extras': self.extras, 'firmware': self.firmware, 'jobs': self.jobs,
+                                               'reading': self.reading})
+
+    def read_in(self, code):
+        """Show the window in this language from now on. It is not the game's language, and may change while Setup works."""
+        with self.guard:
+            if code in readable():
+                self.reading = code
+                self.remember()
 
     # ---- what the player does
 
@@ -237,8 +247,11 @@ class Rebuild(Setup):
 
     def __init__(self, state, folder, start=True, update=False):
         super().__init__(state)
+        chosen = read_json(self.state.with_name('setup-window') / 'setup.json')     # in Setup itself
         if self.jobs is None:
-            self.jobs = _valid_jobs(read_json(self.state.with_name('setup-window') / 'setup.json').get('jobs'))
+            self.jobs = _valid_jobs(chosen.get('jobs'))
+        if chosen.get('reading') in readable():
+            self.reading = chosen['reading']
         self.dest, self.start, self.update, self.left = str(folder), start, update, None
         self.started = time.monotonic()
         self.progress, self.stalled = {}, set()
@@ -417,6 +430,12 @@ def own_folder(chosen):
         return chosen
 
 
+@functools.cache
+def readable():
+    """{code: its own name} of the languages Setup's texts are in."""
+    return {file.stem: read_json(file).get('name', file.stem) for file in sorted(TEXT.glob('*.json'))}
+
+
 def words(*codes):
     """Setup's texts in the first of these languages there is a file for. English lies under it, so a text that is not
     translated yet still shows."""
@@ -430,13 +449,29 @@ def words(*codes):
 
 
 def system_locale():
+    """The language the system shows its own texts in, '' when it does not say."""
     if sys.platform == 'win32':
-        import ctypes
-        name = ctypes.create_unicode_buffer(85)
-        ctypes.windll.kernel32.GetUserDefaultLocaleName(name, 85)
-        return name.value
+        shown, region = _windows_languages()
+        # The region format says how dates and numbers look and can be of another country than the language. It only tells
+        # which English or Spanish it is.
+        same = shown.split('-')[0] == region.split('-')[0] != 'zh'
+        return region if same or not shown else shown
     code = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or '').split('.')[0]
-    return code.replace('_', '-')
+    return '' if code in ('C', 'POSIX') else code.replace('_', '-')
+
+
+def _windows_languages():
+    """(display language, region format) of this Windows account, like en-US."""
+    import ctypes
+    kernel, count, size = ctypes.windll.kernel32, ctypes.c_ulong(), ctypes.c_ulong(0)
+    shown, names = '', 8        # MUI_LANGUAGE_NAME: names instead of numbers
+    if kernel.GetUserPreferredUILanguages(names, ctypes.byref(count), None, ctypes.byref(size)) and size.value:
+        found = ctypes.create_unicode_buffer(size.value)
+        if kernel.GetUserPreferredUILanguages(names, ctypes.byref(count), found, ctypes.byref(size)):
+            shown = found.value         # the first of the list
+    region = ctypes.create_unicode_buffer(85)
+    kernel.GetUserDefaultLocaleName(region, 85)
+    return shown, region.value
 
 
 def default_language():
@@ -502,7 +537,8 @@ def _view(app, query, body):
 
 @route('GET', '/api/setup/text')
 def _text(app, query, body):
-    return 200, words(*(query.get('lang') or ['en']))
+    """lang: the browser's language. It can differ from the system's, so it only counts when that is unknown."""
+    return 200, {**words(*filter(None, (app.setup.reading, system_locale(), *(query.get('lang') or [])))), 'readable': readable()}
 
 
 @route('GET', '/api/setup/cover')
@@ -574,6 +610,8 @@ def _do(app, query, body):
     elif what == 'choose':
         jobs = body.get('threads') if body.get('threads') is not None else body.get('jobs')
         setup.choose(language=body.get('language'), version=body.get('version'), extras=body.get('extras'), jobs=jobs)
+    elif what == 'read':
+        setup.read_in(body.get('language'))
     elif what in ('start', 'files'):
         setup.go_to(what)
     elif what == 'play' and (setup.page == 'done' or isinstance(setup, Rebuild) and setup.page == 'bad'):
@@ -641,10 +679,11 @@ def selftest():
             if status != 200 or view.get('page') != 'start':
                 raise RuntimeError(f'unexpected initial view: {status} {view.get("page")!r}')
             for lang in langs:
-                status, data = fetch(f'/api/setup/text?lang={lang}&t={app.token}')
+                app.setup.reading = lang
+                status, data = fetch(f'/api/setup/text?t={app.token}')
                 catalog = json.loads(data.decode('utf-8'))
                 missing = set(english) - set(catalog)
-                if status != 200 or missing:
+                if status != 200 or missing or catalog['lang'] != lang:
                     raise RuntimeError(f'{lang}.json failed: status={status} missing={sorted(missing)[:5]}')
         finally:
             app.httpd.shutdown()
@@ -683,7 +722,7 @@ def main(argv=None):
     app.opener = opener
 
     def tell(url):
-        text = words(system_locale())
+        text = words(*filter(None, (app.setup.reading, system_locale())))
         if not pickers.address(text['title'], text['no_window'], url):
             print(text['no_window'], url, file=sys.stderr, flush=True)
     if rebuild:

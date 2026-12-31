@@ -1,5 +1,7 @@
 {
  "title": "TOTK: Unbound Setup",
+ "name": "Português (Brasil)",
+ "window_language": "Idioma desta janela",
  "start_head": "Escolha os arquivos do seu jogo",
  "start_text": "Coloque estes três em uma pasta. O Setup olha o conteúdo de cada arquivo, então os nomes não importam.",
  "choose_folder": "Escolher a pasta",
@@ -16,7 +18,7 @@
  "install": "Instalar",
  "files": "Arquivos",
  "dest": "Instalar em",
- "language": "Idioma",
+ "language": "Idioma do jogo",
  "fonts": "Fontes",
  "choose_firmware": "Escolher a pasta do firmware",
  "fonts_missing": "Textos em chinês e coreano precisam de fontes do seu console. Elas estão no firmware: uma pasta com muitos arquivos .nca.",
