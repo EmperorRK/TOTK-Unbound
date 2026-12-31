@@ -920,6 +920,8 @@ static void bind_marks(VkExec *ex, VkFxDraw *d) {
 }
 
 typedef struct {
+    // The first lookup each submission refreshes texels even when the slot token is unchanged.
+    uint32_t epoch;
     uint64_t handle, token;
     uint32_t gen;
     uint8_t mark, map, valid;
@@ -938,6 +940,7 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
     const Slots *m = slots_of(d->fs);
     if (!m->n) return 0;
     static _Thread_local MatlSlotCache cache[4096];
+    uint32_t epoch = vk_texture_epoch();
     uint32_t gen = vk_texture_slots_gen();
     uint8_t mark = 0, map = 0;
     int at = -1, locked = 0;
@@ -948,14 +951,14 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
         if (id >= VK_MATL_OWN_ID) continue;
         if (!survey_min) {
             MatlSlotCache *c = &cache[id & 4095];
-            if (c->valid && c->handle == h && !vks_moves(ex, h) && vks_still(&c->gen, c->token, h, gen)) {
+            if (c->valid && c->epoch == epoch && c->handle == h && !vks_moves(ex, h) && vks_still(&c->gen, c->token, h, gen)) {
                 mark = c->mark, map = c->map;
             } else {
-                uint64_t token = vks_token(h);
+                uint64_t token = vks_moves(ex, h) ? 0 : vks_token(h);
                 if (!locked) vk_texture_lock(), locked = 1;
                 const VkTexImage *img = vk_texture_by_id_locked(id, NULL, NULL);
                 mark = img ? img->matl_mark : 0, map = img ? img->matl_map : 0;
-                if (img && token) *c = (MatlSlotCache){h, token, gen, mark, map, 1};
+                if (img && token) *c = (MatlSlotCache){epoch, h, token, gen, mark, map, 1};
             }
         } else {
             if (!locked) vk_texture_lock(), locked = 1;
