@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Stronger enemies for more players:** the host of an online room can give enemies more health and more damage for each
   extra player (*F1 › Online › Room*, off by default). It also works on dedicated servers. Everyone needs this version to
   play together. Suggested by shadowgoob.
+- **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
+  armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
 
 ## 2.0.2 — 2026-12-31
 

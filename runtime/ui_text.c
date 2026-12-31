@@ -1431,6 +1431,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
     [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
+    [UI_MENU_ARMOR_PREV_KEY] = "Previous armor set",
+    [UI_MENU_ARMOR_PREV_KEY_DESC] = "Puts the saved armor set before this one on: like Next armor set, in reverse order.",
+    [UI_MENU_ARMOR_PREV_PAD] = "Previous armor set (controller)",
+    [UI_MENU_ARMOR_PREV_PAD_DESC] = "The button combination that puts the previous saved armor set on. The game does not "
+                                    "see the buttons while they are held together.",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
