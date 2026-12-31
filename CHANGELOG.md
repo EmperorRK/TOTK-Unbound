@@ -108,6 +108,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- Ray tracing costs the graphics card less, and its shadow edges no longer show a fine dot grid. While it can build on the
+  frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
 - **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
