@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
+  for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
+
 ## 2.0.2 — 2026-12-31
 
 In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.

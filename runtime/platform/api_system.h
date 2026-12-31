@@ -45,5 +45,7 @@ typedef struct PlatLoad PlatLoad;
 // goes by. With any, it is the busiest GPU on Windows and the one that uses the most memory on Linux.
 PlatLoad *plat_load_open(const uint8_t *gpu_luid, int pci_bus);
 void plat_load_close(PlatLoad *l);
+// The temperature is the processor's own on Linux where its driver has one. Windows has only the firmware's zones: the
+// hottest of those that changed since the open, unknown until one does.
 void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c);   // % of all processors since the last call, ours of it, °C
 void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb);               // its busiest part in %, memory in use
