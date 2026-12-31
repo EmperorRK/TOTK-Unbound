@@ -8,6 +8,26 @@ replay must match is in [maxwell.md](maxwell.md); the effects themselves are des
 Everything here was measured on game 1.2.1 at a 1600x900 scene unless a line says otherwise. A fact that is missing is
 unknown, not absent: add it here when you measure it, with how.
 
+## Character skin in the G-buffer
+
+On game 1.2.1 with the ZGW swimsuit, a 2133×1199 frame dump at the right shoulder
+showed slot 0 RG values of (12, 253) on the torso and (12, 160) on the separate
+arm. The change followed the mesh cut while the albedo and normal stayed continuous.
+The red channel identifies skin in both draws. `character.glsl` therefore counts class
+160 as a character where the material is skin, and leaves weapons and shields out. The
+ray tracing passes, the placed lights, the screen-space reflections and the wet surfaces
+all ask it, so the arm is lit like the shoulder.
+
+The rings on that arm are class 160 too, with types 8 and 9 like a weapon's metal (a dump
+with `tools/zgw_arm.py --rings`: about 3,000 type 8 and 600 type 9 pixels). Their textures,
+`Link_RaulSkin_Ring_*` and `Link_RaulSkin_Ornaments_Time_*`, belong to that arm alone, so
+`zgw_arm.py` lists them in `material-maps/zgw-rings.marks` with the kind `character`. The
+material layer writes mark 147 (`vk_matlayer.h` `VK_MATL_CHARACTER`) in slot 0's blue on
+their pixels, and `character.glsl` counts class 160 with that mark as a character. Mark 147
+shades like no mark: it falls among the item marks, and its column of the table's row 3
+holds 0. A surface the player picks with the gloss key takes a pick mark instead, and a
+picked ring then counts as a held item again.
+
 ## The passes of a frame
 
 In replay order. The recogniser is the function in `runtime/vk_pass.c` that tells the pass from its targets alone; the
@@ -43,17 +63,27 @@ world's tonemap from those.
 | Linear depth | R32F | (view depth − near plane) / (far plane − near plane): 0 at the near plane (1 m in the open world), 1.0 at the far plane (25000 m) and for the sky. The view depth is `d * (zfar - znear) + znear` |
 | Hardware depth | D32F | the G-buffer's depth |
 | Shadow cascades | D16, a square array of four layers | the sun's (at night the moon's) depth, one layer a cascade |
-| Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility; blue: the game's own screen-space occlusion (1 open, lower occluded), copied from the quarter-size SSAO. The composite reads it as texture 0x28 and scales the ambient light of surfaces with material flag `& 1` by about 0.1 + 0.9 x it; `game_ao` (`vk_game_ao.c`) pulls it toward 1 right before the composite (frame dump of 1.2.1 at Hateno, 2026-12-25) |
+| Lighting target 0 | RGBA8, half size, rounded down (1066x599 for a 2133x1199 scene) | alpha is the sun's visibility; blue: the game's own screen-space occlusion (1 open, lower occluded), copied from the quarter-size SSAO. The composite reads it as texture 0x28 and scales the ambient light of surfaces with material flag `& 1` by about 0.1 + 0.9 x it; `game_ao` (`vk_game_ao.c`) pulls it toward 1 only for environment draws (frame dump of 1.2.1 at Hateno, 2026-12-25) |
 | Lighting target 1 | B10G11R11, half size | the light the fog adds (texture 0x2a of the composite). The composite writes surface light x target 4's alpha + this, so the scene colour after it already holds the fog (frame dump, 2026-12-25) |
-| Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 times row 37 of the environment block (c13) near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here: their ambient light is one colour blended down the screen between rows 40 and 41 of the same block, made by the vertex shader of their composite draws (output 5) and tinted by row 81 of the light block where the environment mask marks a cave. The environment block is 0x3a0 bytes on 1.2.1 and 0x370 on 1.4.3, which lacks three rows between 42 and 49: the curve for the baked occlusion is row 49 on 1.2.1 and row 46 on 1.4.3 |
+| Lighting target 2 | B10G11R11, half size, layer 0 of a two-layer array | the diffuse light that is not the sun's: (ambient + the game's own lamps) times 0.1 + 0.9 x the surface's baked occlusion. The composite multiplies it by the albedo. Ambient is the environment cube's level 3 times row 37 of the environment block (c13) near the camera and a sky-to-ground blend by the normal far away. Characters have only the lamps here: their ambient light is one colour blended down the screen between rows 40 and 41 of the same block, made by the vertex shader of their composite draws (output 5) and tinted by row 81 of the light block where the environment mask marks a cave. The environment block is 0x3a0 bytes on 1.2.1 and 0x370 on 1.4.3, which lacks three rows between 42 and 49: the curve for the baked occlusion is row 49 on 1.2.1 and row 46 on 1.4.3. The ambient light's saturation is multiplied by 2 - min(clamp(o x `[30].w`), clamp(baked occlusion x `[31].w`)), o being the game's screen-space occlusion: up to twice as strong in an occluded corner, which is yellow in a shrine |
+| Lighting target 3 | B10G11R11, half size, layer 1 of the same array | the game's screen-space reflections (below) times the surface's reflectivity, divided by lighting target 0's red |
 | Lighting target 4 | RGBA8, half size | alpha: the share of the surface's light the fog lets through, 1 near the camera (texture 0x2c of the composite); blue: a term the lighting pass takes from the game's 500x400 world map (light-block rows 44 to 46), 1.0 everywhere in the Hateno dump; not the screen-space occlusion (frame dump, 2026-12-25) |
 | Lighting target 7 | R32F, half size | the linear depth at half size, same encoding as the full-size one (texture 0x12 of the composite) |
 | Game's SSAO | RGBA8, quarter size (533x299 for a 2133x1199 scene) | blue: the game's screen-space occlusion, dithered, the first target of the one-draw quarter-size pass after the quarter-size downsample of normals and depth. The lighting pass copies it into lighting target 0's blue; later passes before the composite write target 0 again |
 | Lamp light | B10G11R11, quarter size, layer 0 of a two-layer array | the diffuse light of the game's own lamps, torches and glowing things, the second target of the quarter-size passes before the lighting pass; the lighting pass adds it to the ambient light. It was black in the night frames read at Hateno and in a cave, where the lamps came with the draws in "The game's lamps, one draw each" below |
+| Game's reflections | B10G11R11, quarter size, layer 1 of the lamp light's array | the fifth output of the quarter-size SSAO pass: a mirror ray marched a few steps through the depth, its colour from a small copy of the last picture. The SSAO target's alpha is 1 - how sure the hit is, and becomes lighting target 0's red, by which the composite fades the environment cube's reflection out for it. Not light: `game_ao` leaves both alone (shader and frame dump of 1.4.3 in Zanmik Shrine, 2026-12-31) |
 | Light volumes | the two layers of lighting target 2, and an RGBA8 target | the light of lanterns and fires near the camera, blended straight into the target after the lighting pass (`vk_pass_is_light_volumes`: three targets and a depth; 28 and 69 draws in two passes at Lookout Landing by night). The lamp light image does not hold it. |
 | Lighting target 5 | B10G11R11, half size | the lit scene: the first lighting pass's is the picture of the bed the water's shader reads |
 | Lighting target 7 | R32F, half size | the linear depth, with the water's surface only after the second lighting pass |
 | Environment cube | B10G11R11, 64x64x6 | the surroundings as the game's probe sees them (terrain and walls too), centred on Link; levels 0 to 3 are filled, level 4 is not (it reads red); level 3 (8x8) is a good ambient colour |
+
+The composite shares texture 0x28 between scenery and characters. In the prepared shaders for 1.2.1 and 1.4.3,
+six environment variants use blue for ambient occlusion and six character variants multiply a shading term by it.
+The latter also bind the environment mask at 0x1e (see `vk_pass.c` `vk_pass_composite_textures`). Changing blue in
+place washed out self-shadows on faces and clothes at Hateno (#499). The draw hook gives only scenery the adjusted
+view and keeps the original sampler. The same blue also strengthens the ambient light's colour in the lighting pass
+(lighting target 2 above): with the darkness gone, a yellow shade stayed in shrine corners until `vk_skycolor.c`
+changed that row of the environment block as well. At 100% the hook schedules no work. XeGTAO runs separately.
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
 the water classes.
@@ -128,6 +158,7 @@ The environment block (fragment slot 10, `VK_C13_BYTES`), read on 1.2.1. On 1.4.
 |---|---|---|
 | 1 | `[1].z` is added to the cloud shadow map (fragment texture slot 13, a 1024x1024 BC4 that repeats every 700 m or so, laid along the sun's direction by camera rows 35 to 37, whose w carries the drift) and the sum, held in 0..1, multiplies the sun's visibility. 0 in clear weather, so the clouds' shadows drift over the land; 1 under a closed sky, so they are gone. `[1].y` does the same for the cascades' shadow | `VK_C13_CLOUDS` |
 | 28 | `[28].z` strength and `[28].w` offset of a second map (slot 14) that also shades the sun | not named yet |
+| 30 | `[30].w`: how soon the scenery's ambient light keeps its own colour as the game's screen-space occlusion opens (lighting target 2 above). Only the lighting shaders of scenery read it. `game_ao` divides it by the share of the occlusion that is kept, from the first lighting pass to the bloom chain | `VK_C13_AO_COLOR` |
 | 37 | `[37].x` scales the environment cube's level 3 as the ambient light near the camera | not named yet |
 | 38, 39 | rgb: the ambient light far from the camera, blended by the surface normal | `VK_C13_FAR_AMBIENT` |
 | 36 to 57 | written by the GPU in the middle of the frame, measured from the environment cube | |
@@ -236,13 +267,14 @@ sky haze was found that way); and the rows hold on both game versions (the fog r
 ## Where our effects run
 
 All of them are rows of `vk_fx_hooks` in `runtime/vk_pass.c`, taken in the same order by the sequential replay, the
-chunked replay's scan and the job runner.
+chunked replay's scan and the job runner. A row with a `draw` hook says with `.at` (`VK_FX_AT_*` in `runtime/vk_pass.h`)
+which draws it is asked at, by the shape of the pass; a row that says nothing is asked at each of a frame's thousands.
 
 | Point | When | Scene colour holds | What runs there |
 |---|---|---|---|
 | Contact shadows | right after the composite, before the scene stage | opaque geometry, lit | `vk_contact.c` |
 | Water (`VK_JOB_WATER`) | between the water's G-buffer pass and the second lighting pass; without water in view, right before the composite | the bed seen through the water | `vk_water.c` |
-| Game's occlusion (`VK_JOB_GAME_AO`) | right before the composite, with `game_ao` below 100 | the bed seen through the water | `vk_game_ao.c`: one half-size draw that pulls lighting target 0's blue toward 1 |
+| Game's occlusion (`VK_JOB_GAME_AO`) | right before the composite, with `game_ao` below 100 | the bed seen through the water | `vk_game_ao.c`: environment draws read a view with blue fixed at 1 at 0%, or a half-size copy with blue blended toward 1 at 1–99% |
 | Normals kept (`VK_JOB_WET_KEEP`) | right before the composite, while surfaces are wet | the bed seen through the water | the copy of the normals `vk_wet.c` reads at the scene stage |
 | Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, wet surfaces, depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, adaptive exposure, light beams, sun rays, motion blur (with moving objects it asks `vk_dlaa.c` for the frame's motion vectors, which are then made here) |

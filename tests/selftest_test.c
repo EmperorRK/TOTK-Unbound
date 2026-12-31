@@ -74,6 +74,7 @@ const int rt_game_version = 121;
 unsigned rt_trace;
 int kern_host_track;
 void cfg_init(void) {}
+const RtConfig *rt_config(void) { static const RtConfig config; return &config; }
 const char *cfg_get(const char *k) { return NULL; }
 uint64_t mod_heaps_extra_bytes(void) { return 0; }
 uint64_t res_actor_heap_extra_bytes(void) { return 0; }

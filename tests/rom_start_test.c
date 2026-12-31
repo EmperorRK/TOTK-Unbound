@@ -177,7 +177,7 @@ static uint32_t crc(const char *s) {
     return ~c;
 }
 typedef struct { const char *key; uint32_t size; } Entry;
-static uint8_t *table(const Entry *e, int n, size_t *size) {
+static uint8_t *table(const Entry *e, int n, uint32_t name_width, size_t *size) {
     uint32_t h[16][2];
     for (int i = 0; i < n; i++) {
         uint32_t c = crc(e[i].key);
@@ -185,7 +185,7 @@ static uint8_t *table(const Entry *e, int n, size_t *size) {
         for (; k && h[k - 1][0] > c; k--) h[k][0] = h[k - 1][0], h[k][1] = h[k - 1][1];
         h[k][0] = c, h[k][1] = e[i].size;
     }
-    uint8_t raw[22 + 16 * 8] = "RESTBL", *p = t_le(t_le(t_le(t_le(raw + 6, 1, 4), 160, 4), (uint64_t)n, 4), 0, 4);
+    uint8_t raw[22 + 16 * 8] = "RESTBL", *p = t_le(t_le(t_le(t_le(raw + 6, 1, 4), name_width, 4), (uint64_t)n, 4), 0, 4);
     for (int i = 0; i < n; i++) p = t_le(t_le(p, h[i][0], 4), h[i][1], 4);
     return frame(raw, (size_t)(p - raw), 0, size);
 }
@@ -227,7 +227,7 @@ static void make_game(void) {
     add_game("Pack/A.pack.zs", z, zn);
     z = frame(raw, n, 0, &zn);
     add_game("Pack/ZsDic.pack.zs", z, zn);
-    z = table((Entry[]){{"Font/F.bfarc", 1000}, {"In/M.bgyml", 2000}, {"Pack/A.pack", 3000}, {"Data/D.byml", 4000}}, 4, &zn);
+    z = table((Entry[]){{"Font/F.bfarc", 1000}, {"In/M.bgyml", 2000}, {"Pack/A.pack", 3000}, {"Data/D.byml", 4000}}, 4, 160, &zn);
     add_game(TABLE, z, zn);
     add_game("TexToGo/T.0.txtg", "t0", 2), add_game("TexToGo/T.txtg", "t", 1);
     add_game(COMMON, "common", 6), add_game("x/D.byml", "d", 1);
@@ -548,9 +548,10 @@ static void sized_mods(ModInfo **a, ModInfo **b) {
     z = frame(large, sizeof large, 0, &n);
     put((*a)->romfs, "Font/F.bfarc.zs", z, n), puts_in((*a)->romfs, "Added/new.bgyml", "0123456789");
     put((*a)->romfs, "x/D.byml", large, sizeof large);
-    z = table((Entry[]){{"Other/O.bin", 777}, {"Data/D.byml", 3999}, {"In/M.bgyml", 2001}}, 3, &n);
+    z = table((Entry[]){{"Other/O.bin", 777}, {"Data/D.byml", 3999}, {"In/M.bgyml", 2001}}, 3, 160, &n);
     put((*b)->romfs, TABLE, z, n);
-    z = table((Entry[]){{"Other/P.bin", 888}, {"Own/q.bin", 999999}, {"Added/new.bgyml", 888888}}, 3, &n);
+    // The older pack has no name width. Only its own files may use entries from this table.
+    z = table((Entry[]){{"Other/P.bin", 888}, {"Own/q.bin", 999999}, {"Added/new.bgyml", 888888}}, 3, 0, &n);
     put((*b)->romfs, OLD_TABLE, z, n), puts_in((*b)->romfs, "Own/q.bin", turn < 4 ? "q" : "changed");
 }
 static void s_sizes(void) {
@@ -597,7 +598,7 @@ static void s_sizes_made(void) {   // a file of the port counts only when it is 
 }
 static void s_own_table(void) {   // a mod's table that asks for nothing does not serve either
     size_t n;
-    void *z = table((Entry[]){{"In/M.bgyml", 1}}, 1, &n);
+    void *z = table((Entry[]){{"In/M.bgyml", 1}}, 1, 160, &n);
     put(add_mod("a")->romfs, TABLE, z, n);
     rom_patches_load(), rom_sizes_build();
     CHECK(entry("In/M.bgyml") == 2000 && entry("Data/D.byml") == 4000, "%u %u", entry("In/M.bgyml"), entry("Data/D.byml"));

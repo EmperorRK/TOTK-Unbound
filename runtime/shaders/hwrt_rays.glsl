@@ -98,6 +98,9 @@ bool tri_two_sided(uint tri) {
 #define MASK_CELLS 0x02u
 #define MASK_ALL   0xFFu
 
+// Primitive indices restart at zero in the second geometry. A single mixed geometry uses the original indices.
+uint live_tri(uint geom, uint prim) { return (geom == 0u ? 0u : u_stats.alpha_base) + prim; }
+
 // The first hit along a ray under those rules; false when it reaches nothing. mask chooses the instances. inst is 0
 // for the live frame, in which case tri and bc index its per-triangle data; a static cell has none.
 bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint mask, out float t, out uint inst,
@@ -107,7 +110,8 @@ bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint m
     while (rayQueryProceedEXT(rq)) {
         if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
         uint ci = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false);
-        uint ct = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
+        uint ct = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, false),
+                           rayQueryGetIntersectionPrimitiveIndexEXT(rq, false));
         vec2 cb = rayQueryGetIntersectionBarycentricsEXT(rq, false);
         vec3 hit = orig + dir * rayQueryGetIntersectionTEXT(rq, false);
         if (keeps_hit(ci, ct, cb, hit, cutout, false)) rayQueryConfirmIntersectionEXT(rq);
@@ -116,7 +120,8 @@ bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint m
     if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) return false;
     t = rayQueryGetIntersectionTEXT(rq, true);
     inst = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true);
-    tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+    tri = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, true),
+                   rayQueryGetIntersectionPrimitiveIndexEXT(rq, true));
     bc = rayQueryGetIntersectionBarycentricsEXT(rq, true);
     return true;
 }
@@ -162,7 +167,8 @@ float sun_ray(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, bool co
     while (rayQueryProceedEXT(rq)) {
         if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
         if (collect) atomicAdd(u_stats.candidates, 1u);
-        uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
+        uint tri = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, false),
+                            rayQueryGetIntersectionPrimitiveIndexEXT(rq, false));
         vec2 bc = rayQueryGetIntersectionBarycentricsEXT(rq, false);
         if (alpha_keeps(tri, bc, cutout, collect)) rayQueryConfirmIntersectionEXT(rq);
     }

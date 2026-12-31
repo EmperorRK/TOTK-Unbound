@@ -30,6 +30,14 @@ class Words(unittest.TestCase):
                            ('1e2703e1 @host:0', [0x1E2703E1, 0x9403FFC0])):
             self.assertEqual(self.lift_words(text), want, text)
 
+    def test_descend_state(self):
+        for reg, step in (('w1', 4), ('x1', 8)):
+            for offset in range(0x200, 0x210, step):
+                with self.assertRaises(patches.PatchError, msg=hex(offset)):
+                    self.lift_words(f'@load:{reg}+{offset:x}')
+            for offset in (0x200 - step, 0x210):
+                self.assertEqual(len(self.lift_words(f'@load:{reg}+{offset:x}')), 2)
+
     def test_mistakes(self):
         for text in ('@host:f84', '@host:2000', '@host:', '@load:w10+99', '@load:x3+34', '@load:w31+0', '@load:s1+0',
                      '@load:w1+1000', '@load:w1', '@page:w1', '@nope:1', 'nop'):

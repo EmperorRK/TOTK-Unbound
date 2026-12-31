@@ -141,8 +141,6 @@ void gameplay_tweaks_apply(uint64_t f, int active, uint64_t *b, int32_t *lx, int
 void problem_report_input(uint64_t b, const int32_t l[2], const int32_t r[2]) { act("report %llx %d %d;", (unsigned long long)b, l[0], r[1]); }
 int quicksave_on(void) { return saves; }
 void quicksave_keys(uint8_t *d, int ok) { act("save keys %u %d;", sum_of(d), ok); d[KEY_F5] = 0; }
-int native_history_reading(void) { return 0; }
-void native_history_poll(void) {}
 int quicksave_busy(void) { return loads; }
 int quicksave_poll(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) { act("quicksave %llx;", (unsigned long long)*b); if (!loads) return 0; *b = 1ull << B_PLUS; *lx = *ly = *rx = *ry = 0; return 1; }
 void inv_armor_keys(uint8_t *d) { act("armor keys;"); d[KEY_ENTER] = 0; }
@@ -168,6 +166,8 @@ void coop_chat_quick_keys(int k) { act("quick %d;", k); }
 void coop_chat_keys(const uint8_t d[CHAT_KEYS], int ok) { act("chat %d%d%d %d;", d[0], d[1], d[2], ok); }
 unsigned (coop_down_token)(void) { return (unsigned)lies; }
 void zgw_wheel_input(uint64_t *b, int ok) { act("poses %llx %d;", (unsigned long long)*b, ok); }
+static uint64_t sprint;
+uint64_t tap_sprint_input(uint64_t b, const int32_t l[2], int ok) { act("sprint %llx %d %d;", (unsigned long long)b, l[0], ok); return sprint; }
 void zgw_play_step(int b) { act("play %d;", b); }
 void anim_live(void) {}
 void map_chests_poll(void) { act("chests;"); }
@@ -413,8 +413,11 @@ static void shares(void) {   // who is asked, in which order, with what
     script_buttons = BIT(B_UP) | BIT(B_B) | BIT(B_STICK_R); go(); SAW("quick 9;"); CHECK(b == (BIT(B_UP) | BIT(B_B))); script_buttons = BIT(B_DOWN) | BIT(B_A); go(); SAW("quick 6;");
     script_buttons = 0; script_stick = 0; pad_there = 1; axes[1] = -26000; go(); SAW("quick 1;"); axes[1] = 26000; go(); SAW("quick 2;"); axes[1] = 19000; go(); SAW("quick 0;"); axes[1] = -19000; go(); SAW("quick 0;"); rest(); pad_there = 0; go();
     SAW("chat 001 1;"); SAW("act 7 0;"); SAW("fly 7 0;"); SAW("poses 0 1;"); SAW("play 0;"); SAW("freecam 0 0 0 0.0800 0"); input_menu(1); go(); SAW("chat 001 0;"); SAW("poses 0 0;"); SAW(" 0.0800 1 "); input_menu(0); rest();
-    const char *order[] = {"record ", "report ", "freecam ", "run 1", "inventory ", "run 2", "poses ", "fly ", "act ", "quick ", "chat ", "play ", "chests;", "cursor poll", "descend", "quicksave"}, *at = did;
-    for (int i = 0; i < 16; i++) { const char *next = strstr(at, order[i]); CHECK(next); if (next) at = next; }
+    const char *order[] = {"record ", "report ", "freecam ", "run 1", "inventory ", "run 2", "poses ", "sprint ", "fly ", "act ", "quick ", "chat ", "play ", "chests;", "cursor poll", "descend", "quicksave"}, *at = did;
+    for (int i = 0; i < 17; i++) { const char *next = strstr(at, order[i]); CHECK(next); if (next) at = next; }
+    // The button held for the player reaches the game, not those who ask what the player holds, and nobody while down
+    sprint = BIT(B_B); go(); CHECK(b == BIT(B_B) && !input_buttons_last()); SAW("sprint 0 0 1;"); lies = 1; go(); CHECK(!b); lies = 0;
+    input_menu(1); go(); SAW("sprint 0 0 0;"); input_menu(0); sprint = 0; rest();
 }
 
 int main(void) {
@@ -424,6 +427,9 @@ int main(void) {
 }
 '''
 FAULTS = [
+    ('the tapped sprint is lost', 'm.buttons |= sprint;', ''),
+    ('the tapped sprint while down', 'm = (Mix){0}, sprint = 0;', 'm = (Mix){0};'),
+    ('a sprint behind a menu', 'tap_sprint_input(m.buttons, m.left, !off_limits)', 'tap_sprint_input(m.buttons, m.left, 1)'),
     ('buttons on any mouse', 'main_button ? k->held : others', '1'),
     ('a menu has no page buttons', 'main_button ? k->held : others', 'k->held'),
     ('left clicks play behind a pointer', 'main_button ? k->held : others', 'others'),
@@ -584,8 +590,8 @@ FAULTS = [
     ('the window does not hear of gamepad only', 'if (only_changed) ikb_cursor_update();', ''),
     ('the menu does not open', 'if (toggle) menu_toggle();', ''),
     ('chat in the menu', 'coop_chat_keys(chat, !off_limits)', 'coop_chat_keys(chat, 1)'),
-    ('a fallen Link walks', 'if (coop_down_token()) m = (Mix){0};', ''),
-    ('nobody can ask for the buttons', '    __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);\n', ''),
+    ('a fallen Link walks', 'if (coop_down_token()) m = (Mix){0}, sprint = 0;', ''),
+    ('nobody can ask for the buttons', '    __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);   // what the player holds\n', ''),
     ('the pointer helps a quick load', '&& !input_off_limits() && !loading)', '&& !input_off_limits())'),
     ('the pointer clicks behind the menu', '&& !input_off_limits() && !loading)', '&& !loading)'),
     ('the pointer clicks with a gamepad only', 'if (!is_set(&only_gamepad) && !input_off_limits() && !loading)', 'if (!input_off_limits() && !loading)'),

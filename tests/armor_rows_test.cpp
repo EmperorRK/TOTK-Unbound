@@ -49,6 +49,19 @@ int main() {
     CHECK(fit({100, 100, 100}, {30, 0, 30}, 90, named) == 160 && named == std::vector<bool>({false, true, false}));   // no sign: words stay
     CHECK(fit({}, {}, 10, named) == 0 && named.empty());
     const Names worn = names("Hat", "Shirt", "Boots"), none;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        CHECK(can_remove(worn, none, p, worn.actor[p], false));
+        CHECK(!can_remove(worn, none, p, worn.actor[p], true));
+        CHECK(!can_remove(worn, none, p, nullptr, false));
+        CHECK(!can_remove(worn, none, p, "", false));
+        CHECK(!can_remove(worn, none, p, "Other", false));
+        CHECK(!can_remove(worn, names("Other", "", ""), p, worn.actor[p], false));
+        CHECK(!can_remove(none, none, p, "", false));
+    }
+    CHECK(can_remove(names("", "Costume", ""), none, ARMOR_UPPER, "Costume", false));
+    CHECK(!can_remove(names("", "Costume", ""), none, ARMOR_HEAD, "Costume", false));
+    CHECK(!can_remove(worn, none, -1, "Hat", false));
+    CHECK(!can_remove(worn, none, ARMOR_PARTS, "Hat", false));
     Names pick;
     choose(pick, worn, ARMOR_HEAD, "Helmet", costume);
     choose(pick, worn, ARMOR_LOWER, "Greaves", costume);

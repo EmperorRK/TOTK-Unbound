@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 #include "armor_sets.h"
-#include "pinyin.h"
 
 namespace wardrobe {
 struct Group {
@@ -57,34 +56,14 @@ inline int match_word(const std::string &text, const std::string &word) {
 }
 
 inline int match(const std::string &text, const std::string &query) {
-    auto score_against = [](const std::string &hay, const std::string &q) {
-        int score = 0;
-        for (size_t i = q.find_first_not_of(' '); i != std::string::npos;) {
-            size_t end = q.find(' ', i);
-            score += match_word(hay, q.substr(i, end - i));
-            if (score >= 10000 || end == std::string::npos) break;
-            i = q.find_first_not_of(' ', end);
-        }
-        return score;
-    };
-    int score = score_against(text, query);
-    if (score < 10000 || !pinyin_has_cjk(text.c_str())) return score;
-    char expanded[1536];
-    if (!pinyin_expand(text.c_str(), expanded, sizeof expanded)) return score;
-    // Normalize ü -> v in query so both "lv" and "lü" match
-    std::string pq;
-    pq.reserve(query.size());
-    for (size_t i = 0; i < query.size(); i++) {
-        if ((unsigned char)query[i] == 0xC3 && i + 1 < query.size() &&
-            ((unsigned char)query[i + 1] == 0xBC || (unsigned char)query[i + 1] == 0x9C)) {
-            pq.push_back('v');
-            i++;
-        } else {
-            pq.push_back(query[i]);
-        }
+    int score = 0;
+    for (size_t i = query.find_first_not_of(' '); i != std::string::npos;) {
+        size_t end = query.find(' ', i);
+        score += match_word(text, query.substr(i, end-i));
+        if (score >= 10000 || end == std::string::npos) break;
+        i = query.find_first_not_of(' ', end);
     }
-    int pscore = score_against(expanded, pq);
-    return pscore < 10000 ? pscore + 1 : score;
+    return score;
 }
 
 // Suffixes are display hints only. Unknown slots still appear in the expanded list.

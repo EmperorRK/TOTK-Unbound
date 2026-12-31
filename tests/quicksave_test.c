@@ -172,7 +172,6 @@ const char *cfg_value(const char *n) { return !strcmp(n, "TOTK_QUICKSAVE") ? set
 int cfg_bool(const char *n) { return atoi(cfg_value(n)); }
 const CfgMeta *cfg_meta(const char *n) { static CfgMeta m; m.def = strstr(n, "SAVE_KEY") ? "f6" : "f7"; return &m; }
 unsigned cfg_version(void) { return set_version; }
-int native_history_reading(void) { return 0; }
 int coop_quicksave_want(int want) { return want && !online; }
 const char *input_key_name(int k) { return k == KEY_F6 ? "f6" : k == KEY_F7 ? "f7" : k == KEY_A ? "a" : k == KEY_COUNT - 1 ? "last" : NULL; }
 static RtConfig config;

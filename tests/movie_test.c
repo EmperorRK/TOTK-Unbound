@@ -142,6 +142,8 @@ static const char *pace, *host, *shape = "keep";
 static unsigned output[2] = {1280, 640};
 const char *cfg_get(const char *n) { return !strcmp(n, "TOTK_MOVIE_PACE") ? pace : !strcmp(n, "TOTK_MOVIE_HOST") ? host : NULL; }
 const char *cfg_value(const char *n) { return !strcmp(n, "TOTK_MOVIE_ASPECT") ? shape : ""; }
+static int skip_moon;
+int cfg_bool(const char *n) { return !strcmp(n, "TOTK_SKIP_BLOOD_MOON") && skip_moon; }
 void res_wanted(unsigned out[2]) { memcpy(out, output, sizeof output); }
 
 // ---- the module, its functions called by the game's names
@@ -630,6 +632,44 @@ static void shapes(void) {
     memcpy(output, (unsigned[]){1280, 640}, sizeof output);
 }
 
+static void blood_moon(void) {                   // its movie ends after the first picture with the setting on, no other does
+    static const struct { const char *file; int on, cut; } s[] = {
+        {"Event/Movie/DmT_SY_BloodyMoon_PreRender.webm", 1, 1}, {"Event/Movie/DmT_SY_BloodyMoonFirst_PreRender.webm", 1, 1},
+        {"Event/Movie/DmT_SY_BloodyMoon_PreRender.webm", 0, 0}, {"Event/Movie/Other.webm", 1, 0}};
+    for (int i = 0; i < 4; i++) {
+        skip_moon = s[i].on;
+        movie_opened(s[i].file);
+        movie_opened("Event/EventFlow/DmT_SY_BloodyMoon_PreRender.bfevfl.zs");   // not a movie: the name stays the movie's
+        begin();
+        for (int k = 0; k < 3; k++) SAME(send(1, 20 + k, 0, k * 33333, 0), 0);   // the game goes on sending
+        draw(0);
+        Got g = get();
+        CHECK(!g.status && !g.flags && brightness_of(g.number) == 20, "%s: the first picture", s[i].file);
+        release(g.number);
+        draw(33333);
+        g = get();
+        SAME(g.status, 0);
+        SAME(g.flags, s[i].cut ? LAST : 0);
+        release(g.number);
+        draw(33333);
+        SAME(get().status, s[i].cut ? NO_FRAME : 0);
+        finish();
+    }
+    skip_moon = 1;
+    movie_opened("Event/Movie/DmT_SY_BloodyMoon_PreRender.webm");
+    begin();
+    send(1, 20, HOLDS, 0, 0);
+    while (!atomic_load(&held)) sched_yield();
+    for (int k = 1; k < 4; k++) send(1, 20 + k, HOLDS, k * 33333, 0);   // sent while the first one is being decoded
+    atomic_store(&go_on, 1);
+    settle();
+    Movie *m = use(AT(object));
+    CHECK(m->count.frames == 1 && m->empty.n == INPUTS, "%d frames, %d empty inputs", (int)m->count.frames, m->empty.n);
+    let_go(m);
+    finish();
+    skip_moon = 0;
+}
+
 static void while_decoding(void) {               // calls that come while a frame is being decoded wait for it
     static const char *const calls[] = {"4StopEv", "5ResetEv", "5FlushEv", "D2Ev"};
     for (int i = 0; i < 4; i++) {
@@ -700,6 +740,7 @@ int main(void) {
     many_frames();
     keeping_time();
     shapes();
+    blood_moon();
     while_decoding();
     while_in_use();
     waking();

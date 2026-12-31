@@ -23,10 +23,7 @@ In **F1 → Game → Saves**, enable **Retain manual saves** to archive unique c
 
 - F1 lists the newest 128 entries. Loading directly from F1 uses the quick load controls available on game version 1.4.3.
 - Companion lists all entries. With the game closed, Restore backs up the current save and replaces the manual slot, preserving the autosaves.
-- **Show manual history in Load screen** adds archived rows to the native list in 1.4.3 after restart. All six live slots remain available. The list considers the latest 128 checkpoints and skips the current manual save. The game checks the selected archive again at confirmation. Other game versions can use Companion to restore checkpoints.
 
 ## Language options
-
-In **F1 → System → Language**, enable **Pinyin search** to search Chinese item names by spelling or initials. For example, try `luyu` or `ly` for 鲈鱼. The lookup uses one Mandarin reading per character.
 
 For a user-supplied Arabic or Hebrew pack, put its US English replacement resources in `lang/ar/romfs` or `lang/he/romfs` beside the game. Set `lang = ar` or `lang = he` and `rtl_text = 1` under `[language]`, then restart. Supply the game fonts required by your pack. Use logical text order. The runtime shapes the text between control tags in UTF-16LE messages inside host-decompressed archives. It also shapes [community menu translations](translating.md). Mixed-direction text uses a limited set of rules, so check numbers, punctuation and formatted strings in your pack.

@@ -20,7 +20,6 @@ extern "C" {
 #include "actor_tools.h"
 #include "cfg.h"
 #include "host.h"
-#include "pinyin.h"
 #include "ui_text.h"
 }
 
@@ -49,7 +48,12 @@ static const UiTextId kKinds[ACTOR_KINDS] = {UI_MENU_ACTORS_ENEMIES, UI_MENU_ACT
                                              UI_MENU_ACTORS_OBJECTS, UI_MENU_ACTORS_OTHER};
 
 static bool has(const char *text, const char *find) {
-    return pinyin_match(text, find) != 0;
+    for (; *text; text++) {
+        size_t i = 0;
+        while (find[i] && tolower((unsigned char)text[i]) == tolower((unsigned char)find[i])) i++;
+        if (!find[i]) return true;
+    }
+    return !*find;
 }
 
 enum { COL_NAME, COL_DIST, COL_KIND, COL_LIFE, COLS };

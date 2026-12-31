@@ -91,8 +91,8 @@ uint32_t coop_patch_signature(void) {   // of what they change in the game; only
     for (int i = 0; i < mods_count(); i++) {
         const ModInfo *m = mod_in_use(i);
         if (!m) continue;
-        for (int k = 0; k < m->nplugins && k < 4; k++) h = mix(h, m->plugin_contents[k]);
-        for (int k = 0; k < m->nsets && k < 16; k++) h = mix(h, m->sets[k]);
+        for (int k = 0; k < m->nplugins && k < MOD_CODE_SETS; k++) h = mix(h, m->plugin_contents[k]);
+        for (int k = 0; k < m->nsets && k < MOD_CODE_SETS; k++) h = mix(h, m->sets[k]);
         for (int k = 0; k < m->ndata && k < 16; k++) h = mix(h, m->data[k]);
     }
     return h;

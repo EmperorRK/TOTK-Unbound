@@ -26,7 +26,6 @@ import datetime
 import json
 import os
 import shutil
-import struct
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -126,7 +125,12 @@ def _swap_in(profile, user, staged):
     live, old = save / user, save / (OLD + user)
     if live.exists():
         os.rename(live, old)
-    os.rename(staged, live)
+    try:
+        os.rename(staged, live)
+    except OSError:
+        if old.exists():
+            os.rename(old, live)   # another program holds the staged copy: the save from before stays in place
+        raise
     if old.exists():
         shutil.rmtree(old)
 
@@ -355,31 +359,12 @@ def _history_entry(profile, user, entry_id):
 
 
 def _manual_slot(live):
-    # The game rotates slot numbers. The caption records which one is manual.
-    matches, empty = [], []
-    for i in range(6):
-        slot = live / f'slot_{i:02d}'
-        if not slot.exists():
-            empty.append(slot.name)
-            continue
-        try:
-            data = (slot / 'caption.sav').read_bytes()
-        except OSError:
-            continue
-        if len(data) < 48:
-            continue
-        end = struct.unpack_from('<I', data, 8)[0]
-        if end > len(data):
-            continue
-        for offset in range(40, end - 7, 8):
-            key, value = struct.unpack_from('<II', data, offset)
-            if key == 0x25f03caa:
-                if not value:
-                    matches.append(slot.name)
-                break
-    if len(matches) == 1:
-        return matches[0]
-    if not matches and empty:
+    slots = [live / f'slot_{i:02d}' for i in range(6)]
+    manual = [s.name for s in slots if saves.is_manual(s)]
+    empty = [s.name for s in slots if not s.exists()]
+    if len(manual) == 1:
+        return manual[0]
+    if not manual and empty:
         return empty[0]
     raise Refused('Cannot identify a unique manual slot. No save was replaced.')
 
@@ -389,6 +374,8 @@ def restore_history(profile, user, entry_id):
     src = _history_entry(profile, user, entry_id)
     with _locked(profile):
         recover(profile)
+        if saves.unfinished(profile):
+            raise Refused('A game save is waiting to be committed. Start and close the game first.')
         live = saves.save_dir(profile, user)
         target = _manual_slot(live)
         metadata = paths.read_json(src / 'history.json')

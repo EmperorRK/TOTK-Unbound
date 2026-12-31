@@ -1,5 +1,6 @@
 // Wet surfaces (runtime/vk_wet.c): what its three passes share: the bindings, the uniform block, the way from a pixel to
 // a place in the world and the puddles' shape.
+#include "character.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(binding = 0) uniform sampler2D u_depth;        // the game's linear depth, full size: 0 at the near plane, 1 at the far plane (lin_z)
@@ -80,8 +81,8 @@ vec3 depth_normal(ivec2 p, vec3 P) {
 // also palms, bushes, planks and benches, which are rougher than water
 bool takes_rain(ivec2 p, float d) {
     if (d <= 0.0 || d >= 0.999) return false;
-    ivec2 c = ivec2(texelFetch(u_class, p, 0).rg * 255.0 + 0.5);
-    return c.g != 125 && c.g != 253 && c.r != 51 && (c.g != 32 || texelFetch(u_normal, p, 0).a < 0.925);
+    ivec3 c = ivec3(texelFetch(u_class, p, 0).rgb * 255.0 + 0.5);
+    return !is_character(c) && c.r != 51 && (c.g != 32 || texelFetch(u_normal, p, 0).a < 0.925);
 }
 
 #include "drops.glsl"

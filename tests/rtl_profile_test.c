@@ -1,15 +1,14 @@
-// Unit tests for runtime/rtl_text.c, runtime/pinyin.c, and runtime/save_profile.c.
+// Unit tests for runtime/rtl_text.c and runtime/save_profile.c.
 // Compiled standalone with clang (no game files required).
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "pinyin.h"
 #include "rtl_text.h"
 #include "save_profile.h"
 
-int cfg_bool(const char *name) { return !strcmp(name, "TOTK_PINYIN_SEARCH"); }
+int cfg_bool(const char *name) { (void)name; return 0; }
 void rt_log(const char *format, ...) { (void)format; }
 uint8_t *plat_file_read(const char *path, uint64_t *size) {
     (void)path;
@@ -92,42 +91,6 @@ static void test_rtl_arabic_shaping_and_bidi(void) {
     puts("rtl_text: OK");
 }
 
-static void test_pinyin(void) {
-    // 鲈鱼 = luyu, 烤鲈鱼 = kaoluyu, 冰冷 = bingleng, 绿 = lv
-    assert(!strcmp(pinyin_of(0x9C88), "lu"));     // 鲈
-    assert(!strcmp(pinyin_of(0x9C7C), "yu"));     // 鱼
-    assert(!strcmp(pinyin_of(0x70E4), "kao"));    // 烤
-    assert(!strcmp(pinyin_of(0x51B0), "bing"));   // 冰
-    assert(!strcmp(pinyin_of(0x51B7), "leng"));   // 冷
-    assert(!strcmp(pinyin_of(0x7EFF), "lv"));     // 绿
-    assert(pinyin_of('A') == NULL);
-
-    const char *luyu = "\xe9\xb2\x88\xe9\xb1\xbc";               // 鲈鱼
-    const char *kaoluyu = "\xe7\x83\xa4\xe9\xb2\x88\xe9\xb1\xbc"; // 烤鲈鱼
-    const char *lvbaoshi = "\xe7\xbb\xbf\xe5\xae\x9d\xe7\x9f\xb3"; // 绿宝石
-    assert(pinyin_has_cjk(luyu));
-    assert(!pinyin_has_cjk("Hylian Shield"));
-
-    assert(pinyin_match(luyu, "luyu"));
-    assert(pinyin_match(luyu, "lu yu"));
-    assert(pinyin_match(luyu, "yu"));
-    assert(pinyin_match(luyu, "ly"));
-    assert(pinyin_match(luyu, luyu));
-    assert(!pinyin_match(luyu, "kao"));
-
-    assert(pinyin_match(kaoluyu, "kaoluyu"));
-    assert(pinyin_match(kaoluyu, "kao lu yu"));
-    assert(pinyin_match(kaoluyu, "kly"));
-    assert(pinyin_match(kaoluyu, "luyu"));
-
-    // ü -> v and u fallback
-    assert(pinyin_match(lvbaoshi, "lvbaoshi"));
-    assert(pinyin_match(lvbaoshi, "lubaoshi"));
-    assert(pinyin_match(lvbaoshi, "l\xc3\xbc""baoshi"));
-
-    puts("pinyin: OK");
-}
-
 static void test_save_profile_validation(void) {
     assert(save_profile_is_default(NULL));
     assert(save_profile_is_default(""));
@@ -163,7 +126,6 @@ static void test_save_profile_validation(void) {
 
 int main(void) {
     test_rtl_arabic_shaping_and_bidi();
-    test_pinyin();
     test_save_profile_validation();
     return 0;
 }

@@ -12,7 +12,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from . import profiles, saves
+from . import manager, profiles, saves
 
 DEFAULT_NAME = 'Default'
 PROFILES_DIR = 'save-profiles'
@@ -213,8 +213,18 @@ def copy_profile(install, source_name, new_name):
     src = profile_path(install, src_real)
     if not src.is_dir():
         raise ProfileError(f'Source profile "{src_real}" has no folder on disk yet.')
-    _check_not_in_use(src, src_real)
+    try:
+        held = manager._locked(src)   # until the copy is whole, so the game cannot start and save in between
+    except manager.Refused as e:
+        raise ProfileError(str(e)) from None
+    with held:
+        manager.recover(src)
+        if saves.unfinished(src):
+            raise ProfileError('A game save is waiting to be committed. Start and close the game first.')
+        return _copy_locked(install, src, src_real, new_name)
 
+
+def _copy_locked(install, src, src_real, new_name):
     root = install / PROFILES_DIR
     root.mkdir(parents=True, exist_ok=True)
     needed = _dir_size(src)

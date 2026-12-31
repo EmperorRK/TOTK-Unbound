@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "fireworks.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -62,6 +63,7 @@ struct SndOut {
     struct {                              // for the log and problem reports
         _Atomic uint64_t dry, missing, skipped, asked, sounding;
         uint64_t lost, frames;            // frames rendered into a full ring; all frames
+        uint64_t last_dry, last_missing, last_sounding;
         double sum, peak;
         uint64_t samples;
         int heard;
@@ -469,19 +471,29 @@ static void measure(SndOut *o) {
     const uint64_t each = o->meter.samples / (uint64_t)o->channels;
     if (each < (uint64_t)o->rate * 5) return;
     const uint64_t written = atomic_load(&o->written);
+    const uint64_t dry = atomic_load(&o->meter.dry), missing = atomic_load(&o->meter.missing);
+    const uint64_t sounding = atomic_load(&o->meter.sounding);
     rt_log("audio: level rms %.4f peak %.4f over %.1f s; written %llu frames, underruns %llu, overruns %llu, missing frames "
-           "%llu, callback frames %llu (nonzero %llu), queued %.1f ms, skipped %llu frames",
+           "%llu, callback frames %llu (nonzero %llu), queued %.1f ms, skipped %llu frames; "
+           "since last report: %llu underruns, %.1f ms missing, %.1f ms nonzero",
            sqrt(o->meter.sum / (double)o->meter.samples), o->meter.peak, (double)each / o->rate, (unsigned long long)written,
-           (unsigned long long)atomic_load(&o->meter.dry), (unsigned long long)o->meter.lost,
-           (unsigned long long)atomic_load(&o->meter.missing), (unsigned long long)atomic_load(&o->meter.asked),
-           (unsigned long long)atomic_load(&o->meter.sounding), (double)(written - atomic_load(&o->taken)) * 1000.0 / o->rate,
-           (unsigned long long)atomic_load(&o->meter.skipped));
+           (unsigned long long)dry, (unsigned long long)o->meter.lost,
+           (unsigned long long)missing, (unsigned long long)atomic_load(&o->meter.asked),
+           (unsigned long long)sounding, (double)(written - atomic_load(&o->taken)) * 1000.0 / o->rate,
+           (unsigned long long)atomic_load(&o->meter.skipped), (unsigned long long)(dry - o->meter.last_dry),
+           (double)(missing - o->meter.last_missing) * 1000.0 / o->rate,
+           (double)(sounding - o->meter.last_sounding) * 1000.0 / o->rate);
+    o->meter.last_dry = dry;
+    o->meter.last_missing = missing;
+    o->meter.last_sounding = sounding;
     o->meter.sum = o->meter.peak = 0;
     o->meter.samples = 0;
 }
 
 void snd_out_play(SndOut *o, const SndFeed *feed) {
     seat_channels(o, feed, feed->gain * snd_volume_player() * snd_out_game_volume());
+    float *rows[2] = {o->mix[0], o->mix[1]};
+    fireworks_mix(rows, o->channels, o->frame, o->rate, snd_volume_player() * snd_volume_effects() * snd_out_game_volume());
     if (feed->channels) dump(o);
     interleave(o);
     measure(o);

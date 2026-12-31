@@ -95,7 +95,7 @@
 | Ambient occlusion | [`gtao_quality`](../../totk.ini.example#L641) | choice | off | off, low, medium, high, ultra | GPU cost: ~1.0 ms at 4K full-res (RTX 4090) — leave Off on handhelds; Medium/High adds depth in corners and foliage. |
 | ↳ Strength | [`gtao_strength`](../../totk.ini.example#L642) | slider | 100 | 0 to 200 % | GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled. |
 | ↳ Reach | [`gtao_radius`](../../totk.ini.example#L643) | slider | 1.5 | 0.2 to 4.0 m | GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled. |
-| Game's own ambient occlusion | [`game_ao`](../../totk.ini.example#L648) | slider | 100 | The game's own ambient occlusion, percent of it kept (Lighting tab, live): the game works it out at quarter size, and at high resolutions it can leave dark edges and flicker on far buildings. | GPU cost: none (one half-size pass below 100 %) — lower it if far buildings show dark edges or flicker; XeGTAO can take its place. |
+| Game's own ambient occlusion | [`game_ao`](../../totk.ini.example#L648) | slider | 100 | The game's own ambient occlusion, percent of it kept (Lighting tab, live): the game works it out at quarter size, and at high resolutions it can leave dark edges and flicker on far buildings. | GPU cost: none at 0 % or 100 % (one half-size copy and draw at 1-99 %) — characters keep their self-shadows; lower it if far buildings show dark edges or flicker; XeGTAO can take its place. |
 | Bounce light | [`ssgi_quality`](../../totk.ini.example#L659) | choice | off | off, low, medium, high | GPU cost: heavy (~3.7 ms at 4K together with SSR on RTX 4090) — high GPU hit; keep Off unless you have strong GPU headroom. |
 | ↳ Strength | [`ssgi_bounce`](../../totk.ini.example#L660) | slider | 100 | 0 to 200 % | GPU cost: none (tunes the active SSGI pass) — adjust bounce intensity once SSGI is enabled. |
 | **Reflections** | | | | | |
@@ -213,9 +213,9 @@
 | Dripping edges | [`rain_drips`](../../totk.ini.example#L725) | slider | 0 | Rain, amounts in percent as above: drops on the camera lens, and water dripping from edges (roofs, rocks, branches, characters) while it rains and for a while after. | GPU cost: none at 0 or in dry weather, else tiny (up to ~0.2 ms on a fast GPU). |
 | **Placed particles** | | | | | |
 | Placed particles | [`emitters`](../../totk.ini.example#L730) | on/off | 0 | Placed particles: up to 32 spots in the world that give off particles, set down with emitter_key, emitter_pad or the menu's button at Link's feet (at the free camera while that is on). | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
-| ↳ New spot: particles | [`emitter_kind`](../../totk.ini.example#L731) | choice | fireflies | fireflies, butterflies, leaves, embers, snow or sparkles | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
+| ↳ New spot: particles | [`emitter_kind`](../../totk.ini.example#L731) | choice | fireflies | fireflies, butterflies, leaves, embers, snow, sparkles or fireworks | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
 | ↳ New spot: amount | [`emitter_amount`](../../totk.ini.example#L732) | slider | 100 | percent, 10 to 300 | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
-| ↳ New spot: reach | [`emitter_radius`](../../totk.ini.example#L733) | slider | 4 | how far the particles spread, in metres, 1 to 20 | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
+| ↳ New spot: reach | [`emitter_radius`](../../totk.ini.example#L733) | slider | 4 | how far the particles spread, in metres, 1 to 20 (fireworks: about four times that) | GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera. |
 
 ## Effects
 

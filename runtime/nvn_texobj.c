@@ -16,13 +16,7 @@ static void init_descriptor_pool(Cpu *c, const char *kind) {   // (descriptors, 
     NVN_LOG("%s n=%d", kind, ARG_I(3));
     ret_x(c, 1);
 }
-static int g_max_tex_pool_n;
-NVN_PROC(nvnTexturePoolInitialize) {
-    int n = ARG_I(3), cur = __atomic_load_n(&g_max_tex_pool_n, __ATOMIC_RELAXED);
-    while (n > cur && !__atomic_compare_exchange_n(&g_max_tex_pool_n, &cur, n, 0,
-                                                   __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
-    init_descriptor_pool(c, "TexturePool");
-}
+NVN_PROC(nvnTexturePoolInitialize) { init_descriptor_pool(c, "TexturePool"); }
 NVN_PROC(nvnSamplerPoolInitialize) { init_descriptor_pool(c, "SamplerPool"); }
 NVN_NOP(nvnTexturePoolFinalize)
 NVN_NOP(nvnSamplerPoolFinalize)
@@ -444,70 +438,3 @@ NVN_PROC(nvnSamplerGetDebugID) { ret_x(c, arg_x(c, 0)); }
 SAMPLER_QUERIES(nvnSamplerBuilder, samp_builder_t)
 SAMPLER_QUERIES(nvnSampler, samp_t)
 NVN_GETF(nvnSamplerBuilderGetLodSnap, samp_builder_t, p.lod_snap)
-
-// Adapted from machinewrapped, valentderah/totk-pc-recomp PR 2040, c6824b9f0 (MIT, see THIRD_PARTY_NOTICES.md).
-enum { NVN_SAVE_PREVIEW_SLOTS = 16, NVN_SAVE_PREVIEW_W = 256, NVN_SAVE_PREVIEW_H = 144 };
-static PlatMutex g_preview_lock = PLAT_MUTEX_INIT;
-static uint8_t *g_preview_mem;
-static pool_t g_preview_pool;
-static tex_t g_preview_tex[NVN_SAVE_PREVIEW_SLOTS];
-static uint32_t g_preview_base_id;
-
-uint32_t nvn_save_preview_upload(unsigned cache_slot, const void *rgba_256x144) {
-    if (cache_slot >= NVN_SAVE_PREVIEW_SLOTS || !rgba_256x144) return 0;
-    const size_t img_bytes = (size_t)NVN_SAVE_PREVIEW_W * NVN_SAVE_PREVIEW_H * 4u;
-    const size_t slot_stride = (img_bytes + 4095u) & ~4095u;
-    plat_mutex_lock(&g_preview_lock);
-    if (!g_preview_mem) {
-        size_t total = slot_stride * NVN_SAVE_PREVIEW_SLOTS;
-        g_preview_mem = mem_kernel_alloc(total, 4096);
-        if (!g_preview_mem) {
-            plat_mutex_unlock(&g_preview_lock);
-            return 0;
-        }
-        g_preview_pool = (pool_t){
-            .magic = NVN_POOL_MAGIC,
-            .flags = NVN_MEMORY_POOL_FLAGS_CPU_UNCACHED,
-            .mem = g_preview_mem,
-            .size = total,
-        };
-        int max_n = __atomic_load_n(&g_max_tex_pool_n, __ATOMIC_RELAXED);
-        uint32_t base = (uint32_t)(max_n > 4096 ? max_n : 4096) + 64u;
-        if (base + NVN_SAVE_PREVIEW_SLOTS >= (1u << 20)) {
-            plat_mutex_unlock(&g_preview_lock);
-            return 0;
-        }
-        g_preview_base_id = base;
-    }
-    uint32_t pool_id = g_preview_base_id + cache_slot;
-    uint8_t *dst = g_preview_mem + (size_t)cache_slot * slot_stride;
-    if (g_preview_tex[cache_slot].serial)
-        gfx_backend()->texture_release(&g_preview_tex[cache_slot]);
-    memcpy(dst, rgba_256x144, img_bytes);
-    tex_t t = {0};
-    t.magic = NVN_TEX_MAGIC;
-    t.serial = nvn_new_serial();
-    t.pool = &g_preview_pool;
-    t.pool_flags = NVN_MEMORY_POOL_FLAGS_CPU_UNCACHED;
-    t.off = (int64_t)((size_t)cache_slot * slot_stride);
-    t.mem = dst;
-    t.d.width = NVN_SAVE_PREVIEW_W;
-    t.d.height = NVN_SAVE_PREVIEW_H;
-    t.d.depth = 1;
-    t.d.levels = 1;
-    t.d.samples = 1;
-    t.d.format = NVN_FORMAT_RGBA8_SRGB;
-    t.d.target = NVN_TEXTURE_TARGET_2D;
-    t.d.flags = NVN_TEXTURE_FLAGS_LINEAR;
-    t.d.stride = NVN_SAVE_PREVIEW_W * 4u;
-    t.d.swizzle_r = 2;
-    t.d.swizzle_g = 3;
-    t.d.swizzle_b = 4;
-    t.d.swizzle_a = 5;
-    nvn_tex_layout(&t.d, &t.L);
-    nvn_guest_written((uintptr_t)t.mem, t.L.size);
-    gfx_backend()->texture_register((int)pool_id, &t, NULL);
-    g_preview_tex[cache_slot] = t;
-    plat_mutex_unlock(&g_preview_lock);
-    return pool_id;
-}

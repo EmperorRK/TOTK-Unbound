@@ -3,6 +3,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "armor_splits.h"
 
@@ -48,6 +49,8 @@ typedef struct {
     uint64_t hides[ARMOR_SPLIT_WORDS];    // the parts of other pieces it hides
 } ArmorPiece;
 
+int armor_icon_name(const char *actor, char out[ARMOR_ACTOR]);   // exact served icon stem or its declared ActorInfo alias
+int armor_icon_elixir(const char *actor);                        // canonical elixir and ready-made aliases without a direct icon
 int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
 int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
 // A level-0 texture in an NVN format (linear rows of pixels or compressed blocks), decoded and scaled to size x size RGBA.
@@ -90,10 +93,26 @@ typedef struct {
     char actor[ARMOR_POUCH_SIZE][ARMOR_ACTOR];
     char worn[ARMOR_PARTS][ARMOR_ACTOR];
     int count, capacity;
+    int entry[ARMOR_POUCH_SIZE];   // the place of each in the game's list
+    int worn_entry[ARMOR_PARTS];   // the places of the worn copies, -1 none
 } ArmorPouch;
 
 const char *armor_profile(void);
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
+void armor_pouch_remove(int part, const char *expected);
+// Takes a piece out of the inventory for good: the copy at that place of the game's list, if it still is that piece and
+// Link does not wear it.
+void armor_pouch_delete(int entry, const char *expected);
+// Where the copy that was at entry `at` of the armor list is after the one at `gone` was taken out: the same place when
+// that left a hole, one further up when the list closed it, else the first one of that name. -1 not there.
+static inline int armor_moved_to(const char (*list)[ARMOR_ACTOR], int len, int at, int gone, const char *actor) {
+    const int closed = gone < len && list[gone][0];
+    const int to = closed && at > gone ? at - 1 : at;
+    if (to >= 0 && to < len && !strcmp(list[to], actor)) return to;
+    for (int i = 0; i < len; i++)
+        if (!strcmp(list[i], actor)) return i;
+    return -1;
+}
 int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread

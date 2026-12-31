@@ -49,6 +49,8 @@ int vk_pass_is_light_volumes(const VkExec *ex, const VkExecTarget *amb);
 // Hateno but the view out of its windows; 0 in the village streets, a cave and the Depths). The Lightning Temple's
 // lighting reads a mask of a sixteenth instead, all 0 in its hall, which other passes of that shape hide: not found.
 int vk_pass_is_interior_mask(const VkExec *ex, const VkExecTarget *scene);
+// The composite shader resources, with the environment mask for characters and without it for scenery.
+int vk_pass_composite_textures(const GfxShader *s, int character);
 // The lighting composite: scene as the first target, with a D16 depth of its size.
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene);
 // A full-size R32F pass with no depth into a target of scene's size: the linearised depth after a six-slot G-buffer.
@@ -98,6 +100,19 @@ typedef struct VkFxDraw {
 } VkFxDraw;
 enum { VK_FX_DRAW_SKIP = 1, VK_FX_DRAW_PASS_END = 2 };   // what a draw hook returns, or 0
 
+// The draws a row's draw hook is asked at. A frame has thousands and most rows want a few passes of it, so what they all
+// look at first, the shape of the pass, is looked at once per pass (vk_fx_draw). Settings are the hook's own to read: they
+// can change within a pass, and what a hook resets it resets at a draw. A row that names nothing is asked at every draw.
+enum {
+    VK_FX_AT_ANY,
+    VK_FX_AT_COLOR,       // a pass with colour targets
+    VK_FX_AT_SINGLE,      // with one
+    VK_FX_AT_COMPOSITE,   // one and a D16 depth, as the characters' composite has
+    VK_FX_AT_GBUFFER,     // four or more
+    VK_FX_AT_MATERIAL,    // the last two
+    VK_FX_AT_TONEMAP,     // the game's tonemap draw
+};
+
 typedef struct VkFxHook {
     const char *name;
     // Optional. Replay order, on the replay thread or the scan: pass 1 at a pass start, 0 at a flush point. 1 with work
@@ -116,6 +131,7 @@ typedef struct VkFxHook {
     void (*scan_draw)(VkExec *s, const GfxShader *fs);
     void (*pass_prep)(VkExec *ex);    // optional: at every pass start of the replay before the plan, chunked or not
     void (*flush_prep)(VkExec *ex);   // optional: likewise at every flush point
+    uint8_t at;                       // VK_FX_AT_*: the draws `draw` is asked at
     uint8_t at_flush;                 // asked at flush points too, not only at pass starts
     uint8_t revive;                   // chunks_run_planned resolves j's targets from their texture records (vk_fx_revive)
 } VkFxHook;
@@ -123,7 +139,7 @@ typedef struct VkFxHook {
 extern const VkFxHook vk_fx_hooks[];
 // The rows a caller names: DLSS's also takes frame generation's HUD copy, which the scan plans at each draw
 // (vk_dlaa_hud_plan) and its exec records.
-enum { VK_FX_HOOK_WATER, VK_FX_HOOK_WET, VK_FX_HOOK_GAME_AO, VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL,
+enum { VK_FX_HOOK_WATER, VK_FX_HOOK_WET, VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_GAME_AO, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL,
        VK_FX_HOOK_MATL, VK_FX_HOOK_ITEMTYPE, VK_FX_HOOK_CHAR_SUN,
        VK_FX_HOOK_TONEMAP,
        VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_POST, VK_FX_HOOK_RAIN_LENS, VK_FX_HOOK_PAD_PHOTO, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOK_SKYCOLOR,

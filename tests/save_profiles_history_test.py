@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -122,6 +123,32 @@ class SaveProfilesTest(unittest.TestCase):
             with self.assertRaises(save_profiles.ProfileError):
                 save_profiles.copy_profile(self.install, 'Default', 'BlockedCopy')
 
+    def test_copy_refuses_an_unfinished_save(self):
+        tx = self.install / 'profile' / 'save-tx'
+        for name in ('ready-0000000007', 'inplace'):
+            (tx / name).mkdir()
+            with self.assertRaises(save_profiles.ProfileError, msg=name):
+                save_profiles.copy_profile(self.install, 'Default', 'Half')
+            self.assertFalse((self.install / 'save-profiles' / 'Half').exists())
+            (tx / name).rmdir()
+        live = self.install / 'profile' / 'save' / self.uid
+        live.rename(tx / 'old')
+        with self.assertRaises(save_profiles.ProfileError):
+            save_profiles.copy_profile(self.install, 'Default', 'Half')
+        (tx / 'old').rename(live)
+        save_profiles.copy_profile(self.install, 'Default', 'Whole')
+        self.assertEqual(saves.tree_hash(live), saves.tree_hash(self.install / 'save-profiles' / 'Whole' / 'save' / self.uid))
+
+    def test_copy_holds_the_lock_until_it_is_whole(self):
+        seen, real = [], save_profiles.shutil.copytree
+        def spy(*a, **k):
+            seen.append(saves.in_use(self.install / 'profile'))
+            return real(*a, **k)
+        with mock.patch.object(save_profiles.shutil, 'copytree', spy):
+            save_profiles.copy_profile(self.install, 'Default', 'Locked')
+        self.assertTrue(seen and all(seen))
+        self.assertFalse(saves.in_use(self.install / 'profile'))
+
     def test_cli_flags(self):
         rc = companion_cli.main(['--install', str(self.install), '--profile-create', 'CLI Run'])
         self.assertEqual(rc, 0)
@@ -174,6 +201,30 @@ class ManualSaveHistoryAndApiTest(unittest.TestCase):
         self.app.httpd.shutdown()
         self.app.httpd.server_close()
         self.tmp.cleanup()
+
+    def test_restore_leaves_a_save_that_is_unfinished_or_held(self):
+        live, entry = saves.save_dir(self.profile, self.uid), '20261229-100000-000-aaaaaaaa'
+        before = saves.tree_hash(live)
+        for name in ('ready-0000000003', 'inplace'):
+            (self.profile / 'save-tx' / name).mkdir(parents=True)
+            with self.assertRaises(manager.Refused, msg=name):
+                manager.restore_history(self.profile, self.uid, entry)
+            (self.profile / 'save-tx' / name).rmdir()
+            self.assertEqual(saves.tree_hash(live), before)
+        with saves.lock(self.profile), self.assertRaises(manager.Refused):
+            manager.restore_history(self.profile, self.uid, entry)
+        with self.assertRaises(manager.Refused):   # its files do not match the hash of the archive
+            manager.restore_history(self.profile, self.uid, '20261229-110000-000-bbbbbbbb')
+        real = os.rename
+        def held(a, b):
+            if Path(a).name.startswith(manager.STAGE):
+                raise PermissionError(13, 'held by a folder watcher')
+            real(a, b)
+        with mock.patch.object(manager.os, 'rename', held), self.assertRaises(OSError):
+            manager.restore_history(self.profile, self.uid, entry)
+        self.assertEqual(saves.tree_hash(live), before)
+        manager.restore_history(self.profile, self.uid, entry)   # and works once the folder is free
+        self.assertTrue((live / 'slot_04' / 'progress.sav').read_bytes().endswith(b'older_cp'))
 
     def test_history_list_picture_restore_delete_and_profile_api(self):
         st, data = _request(self.app, 'GET', f'/api/saves/history?user={self.uid}')

@@ -11,6 +11,7 @@ import difflib
 import hashlib
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -210,6 +211,13 @@ def code():
     return f
 
 
+def grouped_plugins():
+    f = Folder()
+    sets = [f.patch('Grouped', f'exefs/subsdk{i}', 'plugin', '-', f'plugin{i}, 2 hooks')[0] for i in range(6)]
+    f.picks = [f'100 {sets[0]} {sets[-1]}']
+    return f
+
+
 def modules():
     f = Folder()
     f.put('ZGW', 'romfs/PoseWheel/zgw-pose-wheel.json')
@@ -311,7 +319,7 @@ def fixed():
     merging = folders_to_merge()
     merging.settings['TOTK_MODS_MERGE'] = 'off'
     return {'plain mods': plain(), 'a safe start': safe, 'code': code(), 'code, without code': every, 'code, main unknown': unknown,
-            'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
+            'grouped plugins': grouped_plugins(), 'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
             'patches': patches(), 'archives': archives(), 'archives, other list': archives('key'),
             'archives, one not prepared': archives('2'), 'loose mods to merge': folders_to_merge(), 'no merging': merging,
             'no mods folder': nothing}
@@ -375,9 +383,21 @@ def random_folder(rng):
     return f
 
 
-def run(exe, folder):
+def link_mods(root):
+    """Every mod moves to another folder and leaves a link behind, as players do who keep big mods on another drive."""
+    mods, away = root / 'game' / 'mods', root / 'away'
+    if mods.is_dir():
+        away.mkdir()
+        for mod in list(mods.iterdir()):
+            target = mod.rename(away / mod.name)
+            mod.symlink_to(target, target_is_directory=target.is_dir())
+
+
+def run(exe, folder, linked=False):
     with tempfile.TemporaryDirectory(prefix='totk-mods-') as tmp:
         folder.write(Path(tmp))
+        if linked:
+            link_mods(Path(tmp))
         try:
             r = subprocess.run([str(exe), tmp], capture_output=True, timeout=20)
         except subprocess.TimeoutExpired:
@@ -386,10 +406,10 @@ def run(exe, folder):
         return text + f'ended with {r.returncode}\n'
 
 
-def all_fixed(exe):
+def all_fixed(exe, linked=False):
     scenes = fixed()
     with ThreadPoolExecutor(6) as pool:
-        return ''.join(f'==== {name}\n{out}' for name, out in zip(scenes, pool.map(lambda f: run(exe, f), scenes.values())))
+        return ''.join(f'==== {name}\n{out}' for name, out in zip(scenes, pool.map(lambda f: run(exe, f, linked), scenes.values())))
 
 
 REWORDED = [   # the older code's words for the same thing
@@ -439,6 +459,13 @@ def main():
         if got != want:
             difference(want, got, ('want', 'got'), 60)
             failed += 1
+        if os.name != 'nt':   # Windows lets only some users make links
+            # against this computer's own answer: a mod's id is its place in the folder, whose order is the disk's
+            real, linked = (re.sub(r' id \d+', '', t) for t in (got, all_fixed(exe, linked=True)))
+            print('mods that are links:', 'the same' if linked == real else 'differ')
+            if linked != real:
+                difference(real, linked, ('real', 'linked'), 60)
+                failed += 1
         if args.old:
             old = tmp / f'old{ext}'
             build(args.cc, [args.old / 'mods.c', args.old / 'sha256.c'], old, [args.old])

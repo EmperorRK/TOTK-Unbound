@@ -1,5 +1,4 @@
-// Manual save history archive (<save_dir>-manual-history/) and optional native Load screen injection.
-// Off by default (TOTK_SAVE_MANUAL_HISTORY=0, TOTK_SAVE_HISTORY_INJECT=0).
+// The archive of manual saves in <save_dir>-manual-history/. Off by default (TOTK_SAVE_MANUAL_HISTORY=0).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -36,13 +35,5 @@ int save_history_find(const char *id, SaveHistoryEntry *out);
 // Generation counter incremented whenever a new checkpoint is archived (for UI caching).
 uint32_t save_history_generation(void);
 
-typedef struct {
-    int32_t year, month, day, hour, minute, second;
-    uint8_t is_auto_save, is_cleared, valid;
-    char location[64];
-} SaveCaption;
-int fs_history_caption(const char *name, SaveCaption *out, uint8_t **jpeg, size_t *len);
-int fs_save_slot_digest(int slot, char hex[65]);
-int64_t fs_save_slot_play_seconds(int slot);
-int64_t progress_play_seconds(const char *dir);
-int save_history_verified(const char *name, char *out, size_t cap);
+// The folder of a checkpoint in out, when its files still match the hash taken at the save. 1 on success.
+int save_history_verified(const char *id, char *out, size_t cap);

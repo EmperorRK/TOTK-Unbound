@@ -51,7 +51,7 @@ static int leaves_out(const VkExec *ex) {
         const char *v = cfg_value("TOTK_TEXCHK_PUSH");
         mode = !strcmp(v, "check") ? 2 : strcmp(v, "0") != 0;
     }
-    return ex->chunked ? 0 : mode;
+    return ex->chunked && mode == 2 ? 0 : mode;     // what the check counts is one thread's
 }
 
 VktdTable *vktd_new(void) {
@@ -164,7 +164,7 @@ static void keep_fresh(Entry *e, const VkExec *ex, Bound *b, uint32_t now) {
     uint32_t gen = mode == 2 ? vk_mem_gen_now() : 0;
     counts.due += !ex->chunked;
     if (mode && !look_due(e, now)) {
-        counts.left_out++;
+        counts.left_out += !ex->chunked;
         if (mode == 2) compare_look(b, e, gen);
         e->age += now - e->seen;
     } else if (vk_texture_slot_checked(b->id)) {    // by another descriptor of the same texture
