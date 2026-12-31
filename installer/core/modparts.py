@@ -22,7 +22,7 @@ def mod_folders(folder):
     are switched off come last."""
     order, off, _ = merge.read_ini_mods(folder)
     found = {}
-    for entry in _entries(folder / 'mods'):
+    for entry in _entries(merge.mods_directory(folder)):
         if entry.is_dir() and '|' not in entry.name:
             romfs = merge.resolve_folder_romfs(entry)
             if romfs:
