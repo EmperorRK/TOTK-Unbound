@@ -21,6 +21,19 @@ def test_parse_invite():
             pass
 
 
+def test_my_address():
+    """Linux often knows its own name only as 127.0.1.1: then the system's routes have to say it."""
+    from unittest import mock
+    from ipaddress import ip_address
+    for own_name, ways, wanted in (
+            ('127.0.1.1', {'192.0.2.1': '192.168.1.20'}, '192.168.1.20'),
+            ('127.0.1.1', {'192.0.2.1': '192.168.1.20', '100.100.100.100': '100.64.0.5'}, '100.64.0.5'),
+            ('192.168.1.20', {}, '192.168.1.20'), ('127.0.1.1', {}, '127.0.0.1')):
+        with mock.patch.object(api_servers.socket, 'getaddrinfo', lambda *_: [(0, 0, 0, '', (own_name, 0))]), \
+                mock.patch.object(api_servers, '_way_out', lambda to: ip_address(ways[to]) if to in ways else None):
+            assert api_servers.my_address() == wanted, (own_name, ways)
+
+
 def test_lifecycle():
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)

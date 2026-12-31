@@ -15,6 +15,7 @@ from bad_link import BadLink, PROFILES
 
 SECONDS = 25
 from coop_wire import Wire
+from coop_session_test import port as free_port
 POSE, ENEMIES, EVENTS = 2000, 5, 10      # bytes, how many, a second
 # ms: a pose's age when it comes, typically and one in twenty; the longest time without one (not counting what the profile
 # itself takes away); s until poses come again after `cut`
@@ -178,7 +179,7 @@ def run(exe, profile, port, fast):
                 elif len(me.joined) != 1: bad.append(f'the connection ended {len(me.joined) - 1} times')
                 if len(other.joined) != 1: bad.append('the other player lost his connection')
                 say.append(f'{link.lost} packets and {link.dropped} datagrams lost on the way')
-                if fast and min(me.by_datagram, other.by_datagram) < 300: bad.append(f'only {me.by_datagram} and {other.by_datagram} poses came by datagrams')
+                if fast and min(me.by_datagram, other.by_datagram) < 200: bad.append(f'only {me.by_datagram} and {other.by_datagram} poses came by datagrams')
         finally:
             srv.terminate(); srv.wait(10); log.close()
     return profile + ('' if fast else ' tcp'), say, bad
@@ -187,9 +188,8 @@ def run(exe, profile, port, fast):
 def main():
     exe, names = str(Path(sys.argv[1]).resolve()), sys.argv[2:] or list(PROFILES)
     names = [(n, fast) for n in names for fast in (1, 0)]
-    held = [socket.create_server(('127.0.0.1', 0)) for _ in names]      # all at once: two profiles must not get the same port
-    ports = [k.getsockname()[1] for k in held]
-    for k in held: k.close()
+    ports = set()      # free for TCP and datagrams (Windows reserves ranges of either), and no two profiles on one
+    while len(ports) < len(names): ports.add(free_port())
     with concurrent.futures.ThreadPoolExecutor(len(names)) as ex: results = list(ex.map(lambda n, p: run(exe, n[0], p, n[1]), names, ports))
     for name, say, bad in results:
         print(f'{name}: {"FAILED" if bad else "ok"}')

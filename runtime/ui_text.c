@@ -1458,6 +1458,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
+    [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
+                                     "screen still goes black while the game reloads the world, as it does after the cutscene.",
     [UI_MENU_QOL_DESCEND] = "Descend",
     [UI_MENU_QOL_DESCEND_DESC] = "While aiming Ascend, click the left stick to aim down instead: under a roof, a "
                                  "floor or the ground, a green marker shows where Link comes out, and A goes there "
