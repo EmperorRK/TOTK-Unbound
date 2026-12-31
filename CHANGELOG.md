@@ -92,6 +92,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
+  from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
+- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+  players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
 
 ## 2.0.1 — 2026-12-29
 

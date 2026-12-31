@@ -28,6 +28,11 @@ import runtime_abi
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_ROOT = (ROOT / 'build').resolve().parent   # a worktree has build/ as a link to the one of the main checkout
 RUNTIME_LIBS = {'v3': 'libtotkrt.a', 'v2': 'libtotkrt-v2.a'}
+# Online co-op in a release: the tool with which Setup makes the other players' figures, and the server program
+COOP_TOOL = 'tools/coop/build_mod.py'
+COOP_SERVER_SOURCES = tuple(ROOT / name for name in (
+    'server/totk_coop_server.c', 'server/coop_broker.c', 'runtime/coop_relay.c', 'runtime/coop_world.c', 'runtime/coop_areas.c',
+    'runtime/coop_crypto.c', 'runtime/coop_discovery.c', 'runtime/sha256.c', 'runtime/third_party/monocypher/monocypher.c'))
 PROBES = '--probe-kernel', '--probe-vkexec', '--probe-nvn-tex', '--probe-shader'
 
 # Run by the package's own Python: is all there that an installation needs?
@@ -39,6 +44,14 @@ layout = release_layout(Path(sys.argv[1]))
 missing = {cpu: layout.missing(cpu) for cpu in ("v3", "v2")}
 print("layout:", layout.release, *(f"missing_{cpu}: {files}" for cpu, files in missing.items()))
 sys.exit(any(missing.values()))
+'''
+
+# And can its Python run the tool that makes the other players? The tool needs the zstd of Python 3.14
+COOP_CHECK = '''
+import sys
+sys.path.insert(0, sys.argv[1])
+import build_mod
+sys.exit("no zstd") if build_mod.gf.zstd is None else print("co-op tool: loads")
 '''
 
 
@@ -85,6 +98,12 @@ def copy_tree(source, target, skip=lambda name: False):
         if file.is_file() and not skip(name.as_posix()):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, target / name)
+
+
+def build_coop_server(compiler, target, *arguments, env=None):
+    """The program that hosts a co-op room without a game. compiler: its path and options for the system; arguments: libraries."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run([*compiler, '-O2', '-std=gnu2x', '-I', ROOT / 'runtime', *COOP_SERVER_SOURCES, *arguments, '-o', target], env=env)
 
 
 def lifted_version():
@@ -213,6 +232,13 @@ class Package:
         if hits:
             sys.exit('game-derived content detected in release folder:\n' + '\n'.join(hits))
         print(f'check_content: {len(files)} files, 0 hits')
+
+    def check_coop(self, server):
+        """Setup leaves online co-op out, without a word, when these are not in the release. So a release has to have them."""
+        missing = [name for name in (COOP_TOOL, server) if not (self / name).is_file()]
+        if missing:
+            sys.exit(f'online co-op is not in the release: no {", ".join(missing)}')
+        print(self._ask_python('co-op tool', ['-c', COOP_CHECK, (self / COOP_TOOL).parent]))
 
     def _ask_python(self, what, arguments, wanted=0, limit=120):
         done = subprocess.run([str(self / self.python), *self.python_options, *map(str, arguments)], cwd=self.start_in, env=self.python_env,
