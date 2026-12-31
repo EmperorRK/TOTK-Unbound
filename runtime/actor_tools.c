@@ -273,7 +273,11 @@ static void carry_out(Cpu *c, const Game *g, const Request *q) {
     case ACTOR_DO_LIFE: case ACTOR_DO_HEAL: case ACTOR_DO_KILL: {
         ActorInfo e;
         int value = (int)q->pos[0];
-        if (!actors_find(q->ref, &e) || actor_tools_life(&e) != ACTOR_LIFE_CAN) return;
+        if (!actors_find(q->ref, &e)) return;
+        if (actor_tools_life(&e) != ACTOR_LIFE_CAN) {
+            say("left the health alone of", actor, q->ref);
+            return;
+        }
         if (f >= 0 && q->what != ACTOR_DO_KILL) {
             if (!set_frozen_life(actor, q->what, value)) return;
             break;
@@ -337,7 +341,7 @@ static void run_command(Cpu *c, const Game *g) {
             rt_log("actors:  +%#llx %g %g %g %g %g %g %g %g", (unsigned long long)o, v[0], v[1], v[2], v[3], v[4], v[5],
                    v[6], v[7]);
         }
-    }
+    } else rt_log("actors: %s %u:%#x is gone", e->name, e->ref.slot, e->ref.id);
 }
 
 void actor_tools_guest(Cpu *c) {
