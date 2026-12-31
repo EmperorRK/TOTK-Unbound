@@ -1847,7 +1847,7 @@ site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8,
 site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp
 
 # ---- Online co-op (runtime/coop*.c). The sites call runtime/coop_hooks.c, which has the reasons, through the patch page: +0x1400 to
-# +0x1960, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
+# +0x1970, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
 set coop     TOTK_COOP_PATCH     1
 # Whom enemies see, and where he is (coop_target.c).
 site coop main 43ae48 940099ae @host:1da0   # bl 0x461500 -> +0x1da0: a target record is brought up to date

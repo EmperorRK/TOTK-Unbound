@@ -53,7 +53,8 @@ def profile_of(install, environ=os.environ):
     if v:
         p = Path(v)
         return p if p.is_absolute() else install / p
-    return install / 'profile'
+    from . import save_profiles
+    return save_profiles.active_profile_path(install)
 
 
 def users_in(profile):

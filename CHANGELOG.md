@@ -104,6 +104,14 @@ The latest setup includes the features below. Each dated entry records what chan
   It works with cel shading on and off. Off by default.
 - One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
   to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
+- **Save profiles:** keep several playthroughs apart, each with its own saves, album, compendium, Hero's Path and options.
+  Create, copy, rename, delete and switch them in the Companion under *Saves*, with the game closed. The saves you have
+  stay where they are, as *Default*. [How it works](docs/save-profiles.md)
+- **Manual save history:** keep a copy of every save you make yourself, apart from the autosaves that replace each other
+  (*F1 › Game › Saves*, `save_manual_history`, off by default). The Companion puts one back on every game version; on
+  1.4.3 you can also load one from the F1 menu.
+- **Arabic and Hebrew text** for text packs you supply yourself: letters join and read from right to left (`rtl_text`, off
+  by default).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
   gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
   Particles › Placed particles*; amount sets how often they go up, reach how big they get. In online co-op everyone
@@ -130,8 +138,10 @@ The latest setup includes the features below. Each dated entry records what chan
   frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
-- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+- **Online co-op on Linux (beta):** the AppImage now sets it up too, with the server program, and Linux and Windows
   players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- **Online co-op on game version 1.2.1 (beta):** all of it, as on 1.4.3. A room is for one game version, so everyone in it
+  needs the same one. Run the new Setup over your folder: it makes the other players' files and turns the Online tab on.
 - HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
   one, for as long as it shakes (#551).
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
@@ -160,7 +170,7 @@ The latest setup includes the features below. Each dated entry records what chan
 - Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
-  **A** takes off the piece Link wears. Both suggested by xthik806.
+  **A** takes off the piece Link wears; a double press while putting it on does not. Both suggested by xthik806.
 - **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
   load the list as a file (*F1 › Camera*, Poses).
 - **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
