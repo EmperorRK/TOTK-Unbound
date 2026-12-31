@@ -790,11 +790,15 @@ static void draw_grid(float step) {
 }
 
 // Words around a middle, as many to a line as there is room for. Chinese and Japanese may break after any sign.
-static void paragraph(float x, float y, float size, float room, const char *text) {
+static int paragraph(float x, float y, float size, float room, const char *text, bool draw = true) {   // returns its lines
     std::string line, word;
+    int lines = 0;
     const auto out = [&] {
         while (!line.empty() && line.back() == ' ') line.pop_back();
-        if (!line.empty()) say(x, y, size, DIM, line.c_str(), false, .5f), y += size * 1.35f;
+        if (!line.empty()) {
+            if (draw) say(x, y, size, DIM, line.c_str(), false, .5f);
+            y += size * 1.35f, lines++;
+        }
         line.clear();
     };
     const auto add = [&] {
@@ -808,6 +812,7 @@ static void paragraph(float x, float y, float size, float room, const char *text
         if (c == ' ' || (n == 3 && c >= 0xe3 && c < 0xea)) add();   // 0xe3 to 0xe9: U+3000 to U+9FFF
     }
     add(), out();
+    return lines;
 }
 static struct { char name[96], words[512]; } panel;   // of the item in hand
 
@@ -830,10 +835,17 @@ static void draw_large(void) {
         A = was;
         return;
     }
-    say(1030, 540 - up - 34 * k, 34, INK, about_or(it.actor).data.name, true, .5f, 420);
+    const char *name = about_or(it.actor).data.name;
+    say(1030, 516 - up - 10 * k, 34, INK, name, true, .5f, 420);
     const std::vector<Fact> all = food_facts(it);
     const float need = facts(all, 0, 0, 19, false), size = need > 440 ? 19 * 440 / need : 19;
-    facts(all, 1030 - need * size / 19 / 2, 576 - up - 34 * k, size, true);
+    facts(all, 1030 - need * size / 19 / 2, 550 - up - 8 * k, size, true);
+    // The game's panel can still be on the item before; a meal's name there has its effect added, so only its place counts.
+    if (!inv_items_about(it.slot, panel.name, panel.words) || (v.tab == ITEM_MATERIAL && strcmp(panel.name, name))) return;
+    const float was = A, words = paragraph(0, 0, 18, 420, panel.words, false) > 4 ? 15.5f : 18;   // the keys stand below
+    A *= 1 - k;
+    paragraph(1030, all.empty() ? 550 : 584, words, 420, panel.words);
+    A = was;
 }
 
 static const char *use_of(const Item *it) {   // the first choice of the game's window, in its words
