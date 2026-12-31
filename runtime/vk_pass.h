@@ -100,6 +100,19 @@ typedef struct VkFxDraw {
 } VkFxDraw;
 enum { VK_FX_DRAW_SKIP = 1, VK_FX_DRAW_PASS_END = 2 };   // what a draw hook returns, or 0
 
+// The draws a row's draw hook is asked at. A frame has thousands and most rows want a few passes of it, so what they all
+// look at first, the shape of the pass, is looked at once per pass (vk_fx_draw). Settings are the hook's own to read: they
+// can change within a pass, and what a hook resets it resets at a draw. A row that names nothing is asked at every draw.
+enum {
+    VK_FX_AT_ANY,
+    VK_FX_AT_COLOR,       // a pass with colour targets
+    VK_FX_AT_SINGLE,      // with one
+    VK_FX_AT_COMPOSITE,   // one and a D16 depth, as the characters' composite has
+    VK_FX_AT_GBUFFER,     // four or more
+    VK_FX_AT_MATERIAL,    // the last two
+    VK_FX_AT_TONEMAP,     // the game's tonemap draw
+};
+
 typedef struct VkFxHook {
     const char *name;
     // Optional. Replay order, on the replay thread or the scan: pass 1 at a pass start, 0 at a flush point. 1 with work
@@ -118,6 +131,7 @@ typedef struct VkFxHook {
     void (*scan_draw)(VkExec *s, const GfxShader *fs);
     void (*pass_prep)(VkExec *ex);    // optional: at every pass start of the replay before the plan, chunked or not
     void (*flush_prep)(VkExec *ex);   // optional: likewise at every flush point
+    uint8_t at;                       // VK_FX_AT_*: the draws `draw` is asked at
     uint8_t at_flush;                 // asked at flush points too, not only at pass starts
     uint8_t revive;                   // chunks_run_planned resolves j's targets from their texture records (vk_fx_revive)
 } VkFxHook;

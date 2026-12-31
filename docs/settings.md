@@ -173,6 +173,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
+| `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
@@ -301,6 +302,12 @@ A fast travel plays an event before the load, in which Link turns into strands (
 Measured on 1.2.1 with ZGW and a 4K texture pack, the same four trips with each value: from the start of the trip to the HUD's return 17.3, 17.9, 20.3 and 19.8 s off, 10.4, 9.3, 9.7 and 10.6 s on. Leaving went from 5.4 to 1.2 s and the time from the loading screen's close to the HUD from 3.4 to 0.1 s. On 1.4.3 without mods one trip went from 17.6 to 10.4 s.
 
 **Effect of changing it.** Off: the game's own animations.
+
+#### `skip_blood_moon`
+
+A Blood Moon plays one of three movies (`Event/Movie/DmT_SY_BloodyMoon*_PreRender.webm`: the first one, the usual one and one with Zelda), 37 or 17 seconds long. `1` tells the game that the movie has ended after its first picture, which is black (`runtime/movie.c` is_cut). The game's event ends with its movie, and the Blood Moon's own sequence goes on as always: it resets the beaten enemies and the world's items, unloads the area and loads it again. That includes the Blood Moon the game makes when memory runs short, which has to come: it gives the memory back. The black screen while the area loads again is part of that and stays.
+
+**Effect of changing it.** Off: the game's cutscene. Live, from the next Blood Moon on.
 
 #### `descend`
 
@@ -494,6 +501,7 @@ When a player mod replaces the UI layout archive (`UI/LayoutArchive/Common.Produ
 | `ub_overlay` (default `1`) | `0` copies each uniform update inside a pass into its buffer at once, ending the pass with a full barrier; `ab` alternates with the `ab` blocks. | With `0` scenes with many updated blocks (the terrain, the sky islands) take longer on the GPU; `TOTK_TRACE=perf` prints how many updates stayed in their pass. | Caution |
 | `ub_overlay_out` (default `1`) | `0` copies each uniform update between passes into its buffer at once, behind a full barrier of its own; `ab` alternates with the `ab` blocks. Needs `ub_overlay`. | With `0` a run of updates before a pass costs a full GPU barrier each; `TOTK_TRACE=perf` prints how many updates between passes were overlaid. | Caution |
 | `ubo_snapshot` (default `1`) | `0` binds live memory for uniform blocks; `ab` alternates with the `ab` blocks. | Without snapshots late draws read another object's matrix, so objects can be drawn in the wrong place. | Risky |
+| `usnap_worker` (default `1`) | `0` runs uniform block snapshots inline on the replay thread instead of overlapping them with mirror sync on a worker thread; `ab` alternates with the `ab` blocks. Disabled automatically on CPUs with fewer than 4 logical processors. | Debug/A/B switch for the uniform snapshot worker thread. | Safe |
 | `null_attach` (default `auto`) | `auto` turns it on for AMD's LLPC drivers with dynamic colour blend, where the Ultrahand, Fuse and Ascend target pick breaks without it (#1971); `1` gives the colour slots of a render pass that hold no target, below its last target, a dummy attachment (an `R8_UNORM` image covering the pass, writes masked off, loads and stores `DONT_CARE`) instead of a null image view; the pipelines name that format for those slots. [More](#null_attach) | One or two dummy images per scene resolution (1.4 MiB at 1600x896, at most 24, freed when the device goes); pipelines with empty slots are built again once. | Caution |
 | `vk_no_float64` (default `0`) | `1` clears the 64-bit float feature, so the translator lowers FP64 to FP32. | Shaders change, so the shader cache entries for it are made again; precision of FP64 shaders drops. | Caution |
 | `vk_no_host_import` (default `0`) | `1` leaves `VK_EXT_external_memory_host` off even when the GPU has it, so the game takes the path of a GPU without it: every CPU-visible pool gets shadow storage, as under Wine. For testing that path. | Shadow storage costs CPU copies before each submission and more memory than imports. | Caution |
