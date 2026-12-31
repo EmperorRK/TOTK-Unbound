@@ -1,4 +1,4 @@
-// The game's saved state (GameData) in memory, 1.4.3 (game_flags.h).
+// The game's saved state (GameData) in memory, 1.2.1 and 1.4.3 (game_flags.h).
 //
 // The game keeps one table per kind of value, 0x60 bytes apart inside its GameData manager. A table's header is five
 // words: a vtable, the number of entries (low half), the entries, a hash map, and the map's size (high half). The map is
@@ -17,12 +17,13 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_game.h"
 #include "host.h"
 #include "platform/platform.h"
 
-#define MANAGER_AT 0x7003ad66b0ull     // the main module's pointer to the manager
-#define BOOL_VTABLE 0x70039403d0ull    // proves that the pointer leads to one
+#define MANAGER_AT MAIN_AT(0x3ad66b0, 0x4721b98)     // the main module's pointer to the manager
+#define BOOL_VTABLE MAIN_AT(0x39403d0, 0x45f8148)   // proves that the pointer leads to one
 enum { TABLES = 8, TABLE_STEP = 0x60, MOST = 200000 };
 
 typedef enum { F_BOOL, F_INT, F_FLOAT, F_ENUM, F_VEC3, F_STR64, F_INTS, F_ENUMS, F_VEC2S, F_VEC3S, F_STRS, KINDS } Kind;
@@ -87,7 +88,7 @@ uint32_t game_flag_hash(const char *name) {   // MurmurHash3, 32 bits, seed 0
 
 static int manager_ready(void) {
     uint64_t at = 0, vtable = 0;
-    if (!RT_V143 || !peek(MANAGER_AT, &at, 8) || !at) return 0;
+    if (RT_V110 || !peek(MANAGER_AT, &at, 8) || !at) return 0;
     if (at == S.manager) return 1;
     if (!peek(at + TABLES, &vtable, 8) || vtable != BOOL_VTABLE) return 0;
     memset(S.table, 0, sizeof S.table);
@@ -110,7 +111,7 @@ static const Table *read_table(uint64_t manager, Kind kind, Table *t) {
                 if (word[i] == word[0]) size = 8 * i;
     }
     if (!size || (want && size != want)) {
-        rt_log("flags: table %c is not laid out as 1.4.3 has it (entries of %u bytes); its values are left alone", kKinds[kind].letter, size);
+        rt_log("flags: table %c is not laid out as the game has it (entries of %u bytes); its values are left alone", kKinds[kind].letter, size);
         t->state = -1;
         return NULL;
     }

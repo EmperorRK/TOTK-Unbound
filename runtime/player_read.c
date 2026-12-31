@@ -1,10 +1,11 @@
 // Reads of the player's Link from the running game: place, animation, pose, gear, clothes, life. The reads cannot fault and may
-// come from any thread. All of it is measured on 1.4.3; on the other versions only his place is known.
+// come from any thread. Measured on 1.4.3 and 1.2.1; on 1.1.0 only his place is known.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "host.h"
 #include "platform/platform.h"
@@ -94,7 +95,7 @@ static int layer_name(uint64_t player, int i, char *out, size_t cap) {
 static uint64_t anim_player(void) {
     enum { FIRST = 0x100, LAST = 0x1a0 };
     static uint32_t where = 0x118;
-    uint64_t owner = RT_V143 ? FOLLOW(game_player_actor(), 0x238, 0xc8) : 0;
+    uint64_t owner = !RT_V110 ? FOLLOW(game_player_actor(), 0x238, 0xc8) : 0;
     uint32_t known = __atomic_load_n(&where, __ATOMIC_RELAXED);
     char name[64];
     if (!owner) return 0;
@@ -196,7 +197,7 @@ static void tick(void) {
 
 void game_player_pose_note(void) {
     tick();
-    uint64_t model = RT_V143 ? FOLLOW(game_player_actor(), 0x238, 0x3e0) : 0, skeleton = FOLLOW(model, 0x40, 0xe8, 0x110),
+    uint64_t model = !RT_V110 ? FOLLOW(game_player_actor(), 0x238, 0x3e0) : 0, skeleton = FOLLOW(model, 0x40, 0xe8, VER(0x110, 0x170)),
              file = pointer(skeleton), bones = pointer(skeleton ? skeleton + 0x18 : 0);
     if (!file || !bones) model = 0;
     if (model && file != g_link.file) {   // only this thread writes g_link
@@ -309,7 +310,7 @@ int game_player_equip(char out[5][64]) {   // weapon, shield, bow, what is fused
 // His equipment component: the pieces in use from 0x20 (0x18 each: 0 the weapon, 3 the bow, 4 the shield), the arrow on the
 // string at 0x3efc (-1 none), the bow's charge at 0x3f00, each piece's state from 0x3ec4 (4: put away, as 2).
 enum { GEAR_PIECES = 0x20, GEAR_STATES = 0x3ec4, GEAR_ARROW = 0x3efc, GEAR_CHARGE = 0x3f00 };
-static uint64_t gear(void) { return RT_V143 ? FOLLOW(game_player_actor(), ACTOR_PARTS, 0x230) : 0; }
+static uint64_t gear(void) { return !RT_V110 ? FOLLOW(game_player_actor(), ACTOR_PARTS, 0x230) : 0; }
 int game_player_gear_state(int state[3], float *charge, int *arrow) {   // weapon, bow, shield
     uint64_t g = gear();
     int32_t s[5], slot;
@@ -341,7 +342,7 @@ int game_player_zonai(int on[2]) {   // on the weapon, on the shield
 
 // The game keeps it here and copies it to the flag PlayerStatus.Life, never back. The two agree except around his death.
 static uint64_t life_at(int mirrored) {
-    uint64_t life = RT_V143 ? FOLLOW(game_player_actor(), 0x600, 0x248) : 0;
+    uint64_t life = !RT_V110 ? FOLLOW(game_player_actor(), 0x600, 0x248) : 0;
     int32_t q, flag;
     if (!life || !look(life + 0x298, &q, 4)) return 0;
     if (mirrored ? !game_int_get(game_flag_hash("PlayerStatus.Life"), &flag) || flag != q : q < 0 || q > 400) return 0;

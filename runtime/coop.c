@@ -2,7 +2,7 @@
 // that come from the other players. Off, and none of it runs, without TOTK_COOP:
 //   TOTK_COOP=host:<port>              this game is the room, up to three others join it
 //   TOTK_COOP=join:<address>:<port>    it joins one, or a server (server/totk_coop_server.c)
-// 1.4.3 only. How the games agree on things: docs/online-protocol.md.
+// The game's versions 1.2.1 and 1.4.3. How the games agree on things: docs/online-protocol.md.
 #include <string.h>
 
 #include "cfg.h"
@@ -150,7 +150,7 @@ static void start(void *arg) {
     const char *what = cfg_get("TOTK_COOP");
     int role = !what || !*what ? 0 : !strncmp(what, "host:", 5) ? 1 : !strncmp(what, "join:", 5) ? 2 : -1;
     if (!role) return;
-    if (role < 0 || !RT_V143) { rt_log("coop: %s", RT_V143 ? "TOTK_COOP is host:<port> or join:<address>:<port>" : "it needs the game's version 1.4.3"); return; }
+    if (role < 0 || RT_V110) { rt_log("coop: %s", !RT_V110 ? "TOTK_COOP is host:<port> or join:<address>:<port>" : "it needs the game's version 1.2.1 or 1.4.3"); return; }
     coop_player_start();
     coop_progress_start(role == 1);
     coop_beaten_start();
