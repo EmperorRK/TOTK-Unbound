@@ -18,7 +18,7 @@ TESTS = {
     'sound_fx': ['snd_fx.c'],
     'sound_voice': ['snd_voice.c', 'snd_fx.c'],
     'sound_mix': ['snd_mix.c', 'snd_voice.c', 'snd_fx.c'],
-    'sound_out': [],
+    'sound_out': ['achievements_sound.c'],
     'sound_service': ['snd_mix.c', 'snd_voice.c', 'snd_fx.c'],
     'sound_category': ['audio_cat.c'],
     'opus': [],

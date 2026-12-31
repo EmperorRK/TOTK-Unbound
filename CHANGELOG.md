@@ -89,6 +89,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Achievements:** 53 goals of the story, shrines, exploration, combat and collecting unlock while you play, with a pop-up
+  and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
+  has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
+  default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
+
 ## 2.0.2 — 2026-12-31
 
 In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.
