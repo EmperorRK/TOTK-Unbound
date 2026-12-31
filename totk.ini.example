@@ -283,6 +283,18 @@
 # here. Changes while the game runs take effect at once.
 # window_size = 1920x1080
 # fullscreen = 0
+# Monitors the borderless window (fullscreen = 1) covers, on Windows: one (the default), the monitor the game is on; all;
+# or their numbers, such as 1,2. Monitors are numbered from left to right, those at the same place from top to bottom.
+# The window is one rectangle, so a monitor between two chosen ones is covered too. When a chosen monitor is unplugged
+# the window shrinks to those left, and to the game's own monitor when only one is. The picture keeps its shape: set
+# output_res to the window's shape (7680x2160 for two 4K monitors, 5760x1080 or 7680x1440 for three) to fill them.
+# hud_width = 16:9 keeps the HUD on the middle one of three. Exclusive fullscreen always has one monitor. Changes while
+# the game runs take effect at once. On Linux this has no effect.
+# borderless_monitors = one
+# What that window covers when the monitors differ in size or are not level: shared, the default, only the height (or, one
+# above the other, the width) that all of them show, so nothing is cut off and the rest of a larger monitor keeps the
+# desktop; full all of them, where the picture beyond a smaller monitor's edge cannot be seen.
+# borderless_area = shared
 # 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is
 # in front again. 0: it pauses when its window loses focus, as it does on the Switch when Home is pressed; a load
 # interrupted that way can stop for good. Read at each focus change.
@@ -311,13 +323,13 @@
 # Game resolution: the size the game draws its picture and interface in (1280x720 to 7680x4320). Above 1920x1080 the
 # game's texture heap and memory pool grow with it. Another shape than 16:9, such as 3440x1440 on a 21:9 monitor or the
 # Steam Deck's 1280x800 (16:10), gives the camera's view that shape and lays the HUD out for it. Any shape from 4:3 to
-# 32:9 works: 21:9 monitors (2560x1080, 3440x1440, 3840x1600, 5120x2160), 32:9 ones (3840x1080, 5120x1440, 7680x2160;
-# hud_width below keeps the HUD in the middle), 16:10 and 3:2 screens, 4:3 (1440x1080, 2048x1536 on an iPad) and phone
+# 48:9 works: 21:9 monitors (2560x1080, 3440x1440, 3840x1600, 5120x2160), 32:9 ones (3840x1080, 5120x1440, 7680x2160;
+# hud_width below keeps the HUD in the middle), three 16:9 monitors in one window (5760x1080, 7680x1440), 16:10 and 3:2 screens, 4:3 (1440x1080, 2048x1536 on an iPad) and phone
 # screens streamed to (2340x1080 or 3120x1440 at 19.5:9, 2400x1080 at 20:9). The installer makes the UI layout for the
 # shapes of the connected displays and of this setting; at a shape it has none for, the game draws the largest 16:9 size
 # that fits inside it with bars and makes the layout in the background for the next start (a source build: make it with
 # tools/make_romfs_patches.py --aspect WxH). With vert_plus = 1 a shape narrower than 16:9 keeps the width of the 16:9
-# view and shows more above and below. Portrait shapes and shapes outside 4:3..32:9 draw 16:9 with bars. Read at start.
+# view and shows more above and below. Portrait shapes and shapes outside 4:3..48:9 draw 16:9 with bars. Read at start.
 # Default: 1920x1080, or on a primary display of 21:9, 32:9, 16:10, 3:2 or 4:3 the smallest size of that shape at least
 # 1080 high that fits the display (1920x1280 on a 3:2 laptop, 2560x1080 on a 21:9 monitor), so the picture fills the
 # screen without black bars, with prompts = xbox or pc too (on an install by an older setup, which built the Xbox

@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
+  to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
