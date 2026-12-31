@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
+  armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+
 ## 2.0.2 — 2026-12-31
 
 In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.
