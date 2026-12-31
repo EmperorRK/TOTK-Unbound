@@ -90,9 +90,9 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
         {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
-        {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK DREAM_HOME ##dream_home_off", false},
+        {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS MORE_DROPPED_ITEMS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK GLUE_HIDE GLUE_IN_ULTRAHAND DREAM_HOME ##dream_home_off", false},
         {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS TEXT_SPEED", false},
-        {UI_MENU_DOCK_GRP_LESS_CLUTTER, "HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
+        {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
@@ -100,6 +100,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
+        {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},
         {UI_MENU_GRP_ARMOR, "FULL_SET_BONUS", false},
         {kNoText, "", false, TAB_INVENTORY, "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_INVENTORY, {
@@ -142,7 +143,7 @@ static std::vector<DockPage> kDock = {
         {kNoText, "COOP_PING_HUD ##coop_report", false},
         {kNoText, "", false, TAB_CONNECTION}}, 760},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_CONTROLLER, {
-        {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY", false},
+        {kNoText, "PAD_LAYOUT PROMPTS ##prompts_prepare ##restart GAMEPAD_ONLY TAP_SPRINT", false},
         {UI_MENU_DOCK_GRP_STICKS, "LSTICK_DEADZONE RSTICK_DEADZONE STICK_SENS", false},
         {UI_MENU_GROUP_DUALSENSE, "##dualsense_battery DUALSENSE_TRIGGERS DUALSENSE_TRIGGER_STRENGTH DUALSENSE_LED", false}}},
     {UI_MENU_TAB_CONTROLS, UI_MENU_GRP_MOTION, {

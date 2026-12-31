@@ -10,7 +10,9 @@
 //
 // The mark: 0 nothing known (the shading does what it did without the layer). Else bits 3..7 name the kind (0..31)
 // and bits 0..2 the gloss, 1 (matt) to 7 (mirror); gloss 0 leaves the gloss to the kind. 248 to 255 name no kind but a
-// type of item whose gloss the player set (vk_itemtype.h VK_ITEM_MARK), 144 to 146 a surface the player picked.
+// type of item whose gloss the player set (vk_itemtype.h VK_ITEM_MARK), 144 to 146 a surface the player picked. 147
+// (VK_MATL_CHARACTER) names no material either: it tells that a draw outside a character's own model is part of the
+// character (the rings on ZGW's separate right arm, held-item class 160), and it shades like 0 (character.glsl).
 //
 // A material map gives the mark per texel instead: material-maps/<texture name>.tga (or <16-digit id>.tga) beside
 // totk.ini, uncompressed 24- or 32-bit, laid out like the texture it belongs to (any size). Red is the kind times
@@ -51,7 +53,7 @@ enum {
     VK_MATL_KIND_HAIR = 18,     // character hair: live tuning row (not stored as a G-buffer mark)
     VK_MATL_KIND_COUNT = 19,
 };
-enum { VK_MATL_FINE_SKIN = 152, VK_MATL_FINE_LEVELS = 48 };
+enum { VK_MATL_FINE_SKIN = 152, VK_MATL_FINE_LEVELS = 48, VK_MATL_CHARACTER = 147 };
 #define VK_MATL_MARK(kind, gloss) ((uint8_t)(((kind) & 31) << 3 | ((gloss) & 7)))
 
 // Live PBR profile for one material kind (uploaded to the 32x3 RGBA32F GPU LUT when changed in the Materials menu,

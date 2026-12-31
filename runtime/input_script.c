@@ -13,6 +13,7 @@
 
 #include "actor_tools.h"
 #include "anim_player.h"
+#include "armor_look.h"
 #include "bench_flight.h"
 #include "cfg.h"
 #include "host.h"
@@ -66,6 +67,7 @@ static void tell_refused(const Line *l, int ok) { if (!ok) rt_log("input: script
 static void do_spawn(const Line *l) { tell_refused(l, spawner_command(rest_of(l))); }
 static void do_actor(const Line *l) { tell_refused(l, actor_tools_command(rest_of(l))); }
 static void do_cheat(const Line *l) { tell_refused(l, player_cheats_command(rest_of(l))); }
+static void do_armor(const Line *l) { tell_refused(l, armor_look_command(rest_of(l))); }
 static int setting(const char *rest, char key[80], char value[96]) {   // key=value or key value, with or without TOTK_
     char name[64];
     if (sscanf(rest, "%63[^= \t]%*[= \t]%95s", name, value) != 2) return 0;
@@ -99,7 +101,8 @@ static const struct { const char *word; void (*once)(const Line *); int needs; c
     {"QUICKSAVE", do_save, 0, ""}, {"QUICKLOAD", do_load, 0, ""},
     {"SPAWN", do_spawn, TEXT, "an actor"}, {"ACTOR", do_actor, TEXT, "an actor"}, {"SET", do_set, SETTING, "key=value or <setting> <value>"},
     {"PATH", do_path, 0, ""}, {"ANIM", do_anim, 0, ""}, {"GLOSS", do_gloss, GLOSS, "<type> <percent>"},
-    {"GLOSSPICK", do_gloss_pick, 0, ""}, {"CHEAT", do_cheat, 0, ""}};
+    {"GLOSSPICK", do_gloss_pick, 0, ""}, {"CHEAT", do_cheat, 0, ""},
+    {"ARMOR", do_armor, TEXT, "look <head|body|legs> <actor, - or worn> [dye], or delete <actor>"}};
 
 static int numbers(const char *s, double *v, int room) {
     int n = 0;

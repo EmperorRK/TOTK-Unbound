@@ -728,9 +728,9 @@
 # more than 32 replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
 # three keys below are those of the next spot placed. Live.
 # emitters = 0
-# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow or sparkles
+# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow, sparkles or fireworks
 # emitter_amount = 100               # percent, 10 to 300
-# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20
+# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20 (fireworks: about four times that)
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
@@ -1063,6 +1063,10 @@
 # Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
 # Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
 # gamepad_only = 0
+# Tap to sprint (1 = on): a short press of the sprint button keeps Link sprinting until the left stick is let go. Pressing
+# it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
+# Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_sprint = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -1820,7 +1824,8 @@
 # hood_pad = none
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
-# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
+# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview,
+# armor_look, armor_delete). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.
 # inventory_plus = 1
 
@@ -1857,6 +1862,12 @@
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
 # gates, not one number. On by default; off is vanilla, where a 22nd part is refused. Builds past ~40 untested.
 # ultrahand_parts = 1
+# More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie
+# there. Off by default; off is the game's limit of 21 each, where the oldest vanish. Enemies' drops keep the game's
+# limits, and items still go when you travel or leave them far behind. Game versions 1.2.1 and 1.4.3. Changes while the
+# game runs take effect at once; turned off, what lies over the limit vanishes the next time an item is dropped or
+# picked up.
+# more_dropped_items = 0
 # Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. Off
 # restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
 # the game runs take effect at once.
@@ -1865,6 +1876,11 @@
 # between them stays green. They still behave as Zonaite copies (they vanish when taken off the build). Game versions
 # 1.2.1 and 1.4.3. Changes while the game runs apply to the next build.
 # autobuild_normal_look = 0
+# Hide Ultrahand glue: the green glue between the parts of a build is not drawn; the parts hold and come apart as before.
+# With glue_in_ultrahand the glue is drawn while Ultrahand is in use (0: hidden then too). Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once.
+# glue_hide = 0
+# glue_in_ultrahand = 1
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
@@ -1925,6 +1941,13 @@
 # closing the inventory brings the worn outfit back; until ZR or A, the save
 # and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_preview = 0
+# Armor look: Link shows the pieces picked in the menu (Gear > Armor look) for head, body and legs, and keeps the
+# defense, effects and set bonus of the armor he wears. The save is not changed. Kept in the profile folder
+# (armor-look.txt). Game versions 1.2.1 and 1.4.3. Off by default; changes while the game runs take effect at once.
+# armor_look = 0
+# Removing armor: each piece in the menu's armor list (armor_browser) gets a Remove choice, which takes this one copy out
+# of the inventory for good after a second press. Not for a piece Link wears. Game versions 1.2.1 and 1.4.3. Default: 0.
+# armor_delete = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor).
 # Sets 1 to 9 are the quick sets, put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on
@@ -1947,6 +1970,10 @@
 # and arrives in about a second each instead of about five. The load itself is the same. Game versions 1.2.1 and 1.4.3. Off by
 # default. Read at start.
 # quick_travel = 0
+# Skip the Blood Moon cutscene: its movie ends right after it starts. The Blood Moon itself still comes and brings back
+# enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
+# Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
+# skip_blood_moon = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.

@@ -89,9 +89,59 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
+  gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
+- **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
+  (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
+- **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
+  settings and connection details. Older report ZIPs may still contain them.
+- **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more
+  room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
+- Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
+  asks only for what the game folder really lacks. A first install checks everything as before.
+- **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again
+  (*F1 › Controls › Controller*, `tap_sprint`, off by default). On 1.2.1 and 1.4.3 (#560).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
+- **Armor look:** Link can show other armor than he wears, piece by piece and with its own dye, and keeps the defense, effects and set bonus of what he wears (*F1 › Game › Gear › Armor look*, `armor_look`, off by default).
+- **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
+- Lowering the game's own ambient occlusion no longer leaves a yellow shade in the corners of shrines. The game also
+  made the light there more colorful, and that now fades with the occlusion. Thanks to Kadu2137 for the report.
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
+- Ray tracing costs the graphics card less, and its shadow edges no longer show a fine dot grid. While it can build on the
+  frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
+- **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
+  from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
+- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+  players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
+  one, for as long as it shakes (#551).
+- The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
+- Setup now opens in the language Windows is shown in. It followed the browser it draws its window with, which could be
+  another one (#556). A list at the top of the window changes it at any time, separately from the game language.
+- **People notice the Princess' New Clothes:** with ZGW, villagers, travellers and other people can react to this set as if
+  Link wore nothing, in the world and in conversations. The set keeps its defense and its bonus. Off by default
+  (*F1 › Mods*, under ZGW), on 1.2.1 and 1.4.3. Suggested by shadowstar765.
+- **Linked mods:** a mod in the `mods` folder that is a link to a folder or file elsewhere, on another drive for example, now loads
+  whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
+- **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
+  *F1 › Game › Quality of life* (`skip_blood_moon`)
+- New saves reach `profile/save` again when another program, such as an open Explorer window, keeps a save folder busy.
+  They stayed in `profile/save-tx` until a later save or start, so the Companion showed old progress.
+- **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
+  build is no longer drawn, so it looks like one piece. Builds hold and come apart as before. The glue comes back while
+  you use Ultrahand; a second switch hides it then too. Off by default (`glue_hide`, `glue_in_ultrahand`). Suggested by
+  grayson_07962.
+- The new inventory shows the Flamebreaker armor without stars with its set again, in Whole outfits and in Find, with its
+  defense and flame guard. A piece whose data stands under another name is now read from there (#549).
+- In online co-op, changing your outfit or its dye no longer changes what the other players wear on your screen, and
+  ZGW's colors no longer mix between you (#553).
+- Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
+  controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
+- **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
+  **A** takes off the piece Link wears. Both suggested by xthik806.
 - **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
   *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
 

@@ -366,11 +366,11 @@ static void check(VkBinds *b, VkExec *ex, const Plan *p, const uint64_t *made) {
 void vkb_draw(VkBinds *b, VkExec *ex, const VkPipeInfo *info, uint32_t base_instance, uint64_t alias) {
     const Plan *p = plan_of(b, info);
     int same = p == b->plan, touched[2] = {!same, !same};
-    uint64_t made[MOST / 64] = {0}, before = b->c.made;
+    uint64_t made[MOST / 64], before = b->c.made;
     take_marks(b, ex);
     if (base_instance != b->base_instance) b->stale[0].w[0] |= C0_CELL, b->stale[1].w[0] |= C0_CELL;
-    // In a chunk a handle may name another texture from one op to the next; the traffic census wants every use counted
-    int keep = !ex->chunked && !vk_mem_counting ? b->keep : 0;
+    int keep = vk_mem_counting ? 0 : b->keep;       // the traffic census wants every use counted
+    if (keep == 2) memset(made, 0, sizeof made);
     if (!keep) memset(b->stale, 0xff, sizeof b->stale);
     for (uint32_t i = 0; i < p->first; i++) {
         VkDescSlot d = {0};
@@ -407,7 +407,8 @@ void vkb_draw(VkBinds *b, VkExec *ex, const VkPipeInfo *info, uint32_t base_inst
             VkDescSlot d = {0};
             int good = b->ops->make(ex, it, &d);
             touched[it->set] |= put(b, it, &d);
-            made[i >> 6] |= 1ull << (i & 63), b->c.made++;
+            if (keep == 2) made[i >> 6] |= 1ull << (i & 63);
+            b->c.made++;
             busy = busy || it->kind != VKB_SUPPORT;
             if (c && good) {
                 *c = (Cell){d, it->as, alias};

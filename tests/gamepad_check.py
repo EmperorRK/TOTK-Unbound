@@ -97,6 +97,9 @@ void plat_mutex_lock(PlatMutex *m) { for (int i = 0; i < held_count; i++) if (he
 void plat_mutex_unlock(PlatMutex *m) { int i = held_count; while (i && held[i - 1] != m) i--; if (!i) { bad_lock = 1; return; } for (; i < held_count; i++) held[i - 1] = held[i]; held_count--; }
 void plat_cond_signal(PlatCond *c) { (void)c; }
 void plat_cond_wait(PlatCond *c, PlatMutex *m) { (void)c; plat_mutex_unlock(m); longjmp(waits, 1); }
+// Time passes while the vibration's thread waits, and the game goes on (meanwhile)
+static void (*meanwhile)(void);
+int plat_cond_wait_ns(PlatCond *c, PlatMutex *m, uint64_t ns) { (void)c; plat_mutex_unlock(m); int woken = meanwhile != NULL; if (woken) meanwhile(); else now += ns; plat_mutex_lock(m); return woken; }
 static void shake_thread(void) { if (shaker && !setjmp(waits)) shaker(NULL); }
 uint64_t plat_now_ns(void) { return now; }
 uint64_t kern_now_ns(void) { return now; }
@@ -189,6 +192,8 @@ static int on;
 static void step(void) { did[0] = 0; pass(passes++); now += 2000000; on = gamepad_read(&g); shake_thread(); CHECK(!bad_lock); bad_lock = 0; }
 static void wait_ms(int ms) { static char all[sizeof did]; all[0] = 0; for (; ms > 0; ms -= 2) { step(); if (strlen(all) + strlen(did) < sizeof all) strcat(all, did); } strcpy(did, all); }
 static int count(const char *in, const char *what) { int n = 0; for (; (in = strstr(in, what)); in++) n++; return n; }
+static int sends;
+static void game_sends(void) { now += 10000000; if (sends) { uint8_t b[8] = {0}; b[0] = (uint8_t)sends--; input_rumble_hd(b); } }   // the game goes on as the thread waits
 static void fresh(void) {   // nothing is connected and nothing remembered
     for (int i = 0; i < device_count; i++) devices[i].connected = 0;
     wait_ms(1100); for (int i = 0; i < device_count; i++) CHECK(!devices[i].handles);
@@ -240,6 +245,11 @@ int main(void) {
     // A loud report the worker has not told yet when its time is up gives way to the silent one, a wish for the motors does not
     input_rumble_hd(hd); now += 300000000; rumble_tick(); did[0] = 0; shake_thread(); CHECK(!strcmp(did, "effect 1 10000001404000014040;"));
     input_rumble_hd(hd); shake_thread(); input_rumble(3, 4, 5); now += 300000000; rumble_tick(); did[0] = 0; shake_thread(); CHECK(!strcmp(did, "rumble 1 3 4 5;")); rumble_tick(); shake_thread(); SAW("effect 1 10000001404000014040;");
+    // SDL reads no buttons until every report is written: they stay 30 ms apart, and the last one of what came meanwhile is told
+    wait_ms(100); input_rumble_hd(hd); did[0] = 0; shake_thread(); SAW("effect 1 10000102030405060708;"); uint64_t was = now; sends = 9; meanwhile = game_sends;
+    for (int told_now = 1; told_now < 4; told_now++) { game_sends(); did[0] = 0; shake_thread(); CHECK(count(did, "effect") == 1 && now - was == 30000000); was = now; }
+    CHECK(sends == 0); SAW("effect 1 10000100000000000000;"); meanwhile = NULL;
+    input_rumble_hd((const uint8_t[]){0, 1, 0x40, 0x40, 0, 1, 0x40, 0x40}); did[0] = 0; shake_thread(); CHECK(!strcmp(did, "effect 1 10000001404000014040;") && now - was == 30000000); wait_ms(400); NOT("effect");
     pro->takes_hd = 0; told[0] = 0; input_rumble_hd(hd); shake_thread(); TOLD("input: \"Pro\" refused an HD rumble report (made up)"); CHECK(!input_rumble_hd_ready() && !input_rumble_hd(hd) && input_rumble(1, 2, 3)); shake_thread(); hd_until = 0;
     // The menu's calibration
     did[0] = 0; told[0] = 0; input_motion_calibrate(); SAW("calibrate Pro #"); TOLD("input: gyro calibration started on Pro\n"); CHECK(STATUS(MOTION_CALIB_DONE) && !strcmp(pad, "Pro"));
@@ -508,6 +518,9 @@ FAULTS = [
     ('a slow controller holds the lock', '    plat_mutex_unlock(&gamepads_lock);\n    if (!g) return;\n    if (w->what', '    if (!g) { plat_mutex_unlock(&gamepads_lock); return; }\n    if (w->what'),
     ('it shakes on after the game', '    pass_on(&(Wish){.what = MOTORS});\n', ''),
     ('actuators hum on', 'if (hd_until && plat_now_ns() > hd_until ', 'if (0 '),
+    ('actuators are told too often', 'if (w.what == ACTUATORS) free_at = plat_now_ns() + HD_APART_NS;', ''),
+    ('actuators are told a little too often', '#define HD_APART_NS 30000000ull', '#define HD_APART_NS 20000000ull'),
+    ('the first of what came meanwhile is told', '        for (uint64_t now; !ending && (now = plat_now_ns()) < free_at;) plat_cond_wait_ns(&news, &lock, free_at - now);\n        int last = ending;\n        Wish w = latest;', '        Wish w = latest;\n        for (uint64_t now; !ending && (now = plat_now_ns()) < free_at;) plat_cond_wait_ns(&news, &lock, free_at - now);\n        int last = ending;'),
     ('silence is renewed', 'memcmp(data, rest.hd, sizeof rest.hd) ?', '1 ?'),
     ('the handle is never given back', '    SDL_CloseGamepad(g);\n}\n\nstatic void pass_all_on', '}\n\nstatic void pass_all_on'),
     # gamepad_dualsense.c

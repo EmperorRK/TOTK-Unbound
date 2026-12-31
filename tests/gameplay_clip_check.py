@@ -77,9 +77,13 @@ def main():
         check_avi(clips / 'clip-20261228-000000-7.avi', 1, 481, width=80, height=48)
         reports = folder / 'game/reports'
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000.zip') as archive:
+            assert b'texture_heap: 537 of 559 MiB used, peak 550 MiB' in archive.read('report.txt')
             assert 'video.avi' not in archive.namelist() and 'video_frames.tsv' not in archive.namelist()
         with zipfile.ZipFile(reports / 'totk-report-20261228-000000-2.zip') as archive:
             assert archive.testzip() is None
+            report = archive.read('report.txt')
+            assert b'COOP_PASSWORD = <private>' in report and b'COOP_PASSWORD = x' not in report
+            assert b'example.lan' not in report and b'COOP_MODE = join' in report
             check_avi(Path(archive.extract('video.avi', folder)), 1, 406)
         print('gameplay clips and reports passed', 'including FFmpeg decode' if shutil.which('ffmpeg') else '(decode skipped)')
 
