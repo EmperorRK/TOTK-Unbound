@@ -242,7 +242,8 @@ sky haze was found that way); and the rows hold on both game versions (the fog r
 ## Where our effects run
 
 All of them are rows of `vk_fx_hooks` in `runtime/vk_pass.c`, taken in the same order by the sequential replay, the
-chunked replay's scan and the job runner.
+chunked replay's scan and the job runner. A row with a `draw` hook says with `.at` (`VK_FX_AT_*` in `runtime/vk_pass.h`)
+which draws it is asked at, by the shape of the pass; a row that says nothing is asked at each of a frame's thousands.
 
 | Point | When | Scene colour holds | What runs there |
 |---|---|---|---|

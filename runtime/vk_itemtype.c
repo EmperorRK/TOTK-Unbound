@@ -18,6 +18,7 @@
 #include "vk_itempick.h"
 #include "vk_matlayer.h"
 #include "vk_pass.h"
+#include "vk_shader_sel.h"
 
 static const char *const KEYS[VK_ITEM_TYPES] = {
     [VK_ITEM_ARMOR] = "armor",   [VK_ITEM_WEAPON] = "weapon", [VK_ITEM_ENEMY] = "enemy", [VK_ITEM_PEOPLE] = "people",
@@ -564,30 +565,54 @@ int vk_itemtype_can(const GfxShader *fs) { return copy_of(fs) != NULL; }
 // kind of actor decides alone (an enemy's straps share a cloth texture with the scenery); else the first texture that
 // tells a type does. *at: a slot with a texture, for its sampler. id (NULL: not asked for): the first texture that comes
 // from a noted file, which is the surface's colour as a rule, else the first with an id at all.
+typedef struct {
+    // The first lookup each submission refreshes texels even when the slot token is unchanged.
+    uint32_t epoch;
+    uint64_t handle, token, content_id;
+    uint32_t slots_gen, item_gen;
+    uint8_t code, is_ground, valid;
+} ItemSlotCache;
+
 static int draw_type(VkExec *ex, const Slots *m, int *at, int *level, uint64_t *id) {
     enum { GROUND_LAYERS = 64 };   // the terrain's arrays have 121 layers, nothing else in a G-buffer draw is near that
-    int type = VK_ITEM_NONE;
+    static _Thread_local ItemSlotCache cache[4096];
+    uint32_t epoch = vk_texture_epoch();
+    int type = VK_ITEM_NONE, locked = 0;
+    uint32_t sgen = vk_texture_slots_gen(), igen = vk_itemtype_gen();
     *at = -1, *level = VK_PICK_NONE;
     if (id) *id = 0;
-    vk_texture_lock();
     for (int i = 0; i < m->n; i++) {
         uint64_t h = ex->tex[1][m->slot[i]];   // 1: NVN's fragment stage (vk_exec_draw.c NVN_STAGE_FS)
-        if (!h || (h & 0xfffff) >= VK_MATL_OWN_ID) continue;
-        const VkTexImage *img = vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL);
-        if (!img) continue;
-        if (img->layers >= GROUND_LAYERS) {
+        int tid = (int)(h & 0xfffff);
+        if (!h || tid >= VK_MATL_OWN_ID) continue;
+        ItemSlotCache *c = &cache[tid & 4095];
+        uint8_t is_ground, code;
+        uint64_t cid;
+        if (c->valid && c->epoch == epoch && c->handle == h && c->item_gen == igen && !vks_moves(ex, h) && vks_still(&c->slots_gen, c->token, h, sgen)) {
+            is_ground = c->is_ground, code = c->code, cid = c->content_id;
+        } else {
+            uint64_t token = vks_moves(ex, h) ? 0 : vks_token(h);
+            if (!locked) vk_texture_lock(), locked = 1;
+            const VkTexImage *img = vk_texture_by_id_locked(tid, NULL, NULL);
+            if (!img) continue;
+            is_ground = img->layers >= GROUND_LAYERS;
+            code = is_ground ? 15 : vk_texture_item_locked(img);
+            cid = img->content_id;
+            if (token) *c = (ItemSlotCache){epoch, h, token, cid, sgen, igen, code, is_ground, 1};
+        }
+        if (is_ground) {
             type = VK_ITEM_TERRAIN, *level = VK_PICK_NONE, *at = m->slot[i];
             if (id) *id = 0;
             break;
         }
         if (m->slot[i] < OWN_MAPS) continue;
         if (*at < 0) *at = m->slot[i];
-        int code = m->slot[i] < 24 ? vk_texture_item_locked(img) : 15, t = (code & 15) < VK_ITEM_TYPES ? code & 15 : VK_ITEM_NONE;
-        if (code >> 4 && !*level) *level = code >> 4;
-        if (id && m->slot[i] < 24 && (!*id || (row_of(*id) == IDS && row_of(img->content_id) < IDS))) *id = img->content_id;
+        int sc = m->slot[i] < 24 ? code : 15, t = (sc & 15) < VK_ITEM_TYPES ? sc & 15 : VK_ITEM_NONE;
+        if (sc >> 4 && !*level) *level = sc >> 4;
+        if (id && m->slot[i] < 24 && (!*id || (row_of(*id) == IDS && row_of(cid) < IDS))) *id = cid;
         if (t < VK_ITEM_OBJECT ? t < type : type == VK_ITEM_NONE) type = t;
     }
-    vk_texture_unlock();
+    if (locked) vk_texture_unlock();
     return type;
 }
 

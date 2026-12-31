@@ -1,6 +1,6 @@
 """What each frame really waited for, from a TOTK_CRIT recording (runtime/kern_trace.c).
 
-    python tools/crit_path.py <crit.bin> [--top N]
+    python tools/crit_path.py <crit.bin> [--top N] [--slowest PERCENT]
 
 From every present the tool walks back in time to the present before it, always along the thread that held things up.
 Time that thread spent running, waiting for a core, inside a host call or asleep is its own. Where it waited for
@@ -91,19 +91,35 @@ class Recording:
         return spent
 
 
+def intervals(presents, percent):
+    pairs = list(zip(presents, presents[1:]))
+    if percent < 100:
+        # Round up so even a short recording has a slowest frame. Keep ties in capture order.
+        pairs.sort(key=lambda pair: pair[1][0] - pair[0][0], reverse=True)
+        return pairs[:(len(pairs) * percent + 99) // 100]
+    return pairs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('crit')
     ap.add_argument('--top', type=int, default=30, help='lines of the list (default 30)')
+    ap.add_argument('--slowest', type=int, default=100, metavar='PERCENT',
+                    help='report only the longest frame intervals (1 to 100 percent, rounded up)')
     a = ap.parse_args()
+    if not 1 <= a.slowest <= 100:
+        ap.error('--slowest must be between 1 and 100')
     recording = Recording(a.crit)
     total, elapsed = Counter(), 0
-    for (start, _), (end, thread) in zip(recording.presents, recording.presents[1:]):
+    selected = intervals(recording.presents, a.slowest)
+    for (start, _), (end, thread) in selected:
         total.update(recording.walk(thread, start, end))
         elapsed += end - start
-    frames = len(recording.presents) - 1
+    frames = len(selected)
     if frames < 1:
         sys.exit('fewer than two presents recorded')
+    if a.slowest < 100:
+        print(f'Slowest {a.slowest}% of {len(recording.presents) - 1} intervals')
 
     def per_frame(ns):
         return ns / frames / 1e6
