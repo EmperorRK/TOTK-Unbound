@@ -4496,8 +4496,9 @@ static void tab_mods(float scale) {
             {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
             {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
             {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
+            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
         };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_ZORA_WATERFALL + 1);
+        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
         const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
         for (int k = m->patch_count - 1; k >= 0; k--) {
             const ModPatch *p = &m->patches[k];
