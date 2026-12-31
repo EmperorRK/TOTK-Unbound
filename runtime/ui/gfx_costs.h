@@ -19,6 +19,10 @@ static const char kGfxCostFrameQueue[] =
     "GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit.";
 static const char kGfxCostBgFps[] =
     "GPU cost: lower while the window is in the background — cap it to save power when you switch away.";
+static const char kGfxCostBench[] =
+    "GPU cost: none while it is not running.";
+static const char kGfxCostSceneFps[] =
+    "GPU cost: lower while a menu or cutscene is shown.";
 static const char kGfxCostOperationMode[] =
     "GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting.";
 static const char kGfxCostFullscreen[] =
@@ -89,6 +93,8 @@ static const char kGfxCostGtaoQuality[] =
     "GPU cost: ~1.0 ms at 4K full-res (RTX 4090) — leave Off on handhelds; Medium/High adds depth in corners and foliage.";
 static const char kGfxCostGtaoParam[] =
     "GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled.";
+static const char kGfxCostGameAo[] =
+    "GPU cost: none at 0 % or 100 % (one half-size copy and draw at 1-99 %) — characters keep their self-shadows; lower it if far buildings show dark edges or flicker; XeGTAO can take its place.";
 static const char kGfxCostSsrQuality[] =
     "GPU cost: heavy (~3.7 ms at 4K together with SSGI on RTX 4090) — keep Off on handhelds/mid GPUs; lower first if FPS drops.";
 static const char kGfxCostSsrParam[] =
@@ -97,8 +103,18 @@ static const char kGfxCostSunShafts[] =
     "GPU cost: tiny (~0.05 ms on a fast GPU) — worked out at a quarter of the game's resolution.";
 static const char kGfxCostLensFlare[] =
     "GPU cost: none (switches the game's own lens flare off; on saves its few draws).";
+static const char kGfxCostLensFlareStrength[] =
+    "GPU cost: none (the same draws, brighter or fainter).";
 static const char kGfxCostLightBeams[] =
     "GPU cost: low — worked out at a quarter of the game's resolution.";
+static const char kGfxCostWet[] =
+    "GPU cost: low while it is wet, none while it is dry.";
+static const char kGfxCostWetParam[] =
+    "GPU cost: none (tunes the wet surfaces).";
+static const char kGfxCostWater[] =
+    "GPU cost: low, and only with water in view.";
+static const char kGfxCostWaterParam[] =
+    "GPU cost: none (picks the color).";
 static const char kGfxCostParticles[] =
     "GPU cost: none at 0, else tiny (~0.04 ms with all kinds on a fast GPU) — one draw per kind, at the game's resolution.";
 static const char kGfxCostRainWater[] =
@@ -106,11 +122,27 @@ static const char kGfxCostRainWater[] =
 static const char kGfxCostEmitters[] =
     "GPU cost: none until a spot is placed, then tiny — one draw per spot near the camera.";
 static const char kGfxCostWorldLights[] =
-    "GPU cost: none until a light is placed, then tiny — one pass at the game's resolution.";
+    "GPU cost: none until a light is placed, then small — one pass at the game's resolution, whose cost grows with the lights that overlap in the picture.";
 static const char kGfxCostWorldLightParam[] =
-    "GPU cost: none (sets up the next light you place).";
+    "GPU cost: none (a look of the placed light).";
 static const char kGfxCostWorldLightShadows[] =
     "GPU cost: tiny — a light with shadows walks 24 steps through the depth on screen for each pixel it reaches.";
+static const char kGfxCostSharpen[] =
+    "GPU cost: tiny (about 0.07 ms at 4K) — one pass at the output resolution.";
+static const char kGfxCostWatercolor[] =
+    "GPU cost: high (about 4.3 ms at 4K, 1 ms at 1080p) — one pass at the output resolution, about the same for every brush size.";
+static const char kGfxCostWatercolorParam[] =
+    "GPU cost: none on top of Watercolor.";
+static const char kGfxCostDepth[] =
+    "GPU cost: tiny (about 0.11 ms at 4K) — one pass that color in focus, distance fog and the depth view share.";
+static const char kGfxCostDepthParam[] =
+    "GPU cost: none on top of the depth effect it belongs to.";
+static const char kGfxCostAutoExposure[] =
+    "GPU cost: tiny (about 0.14 ms at 4K) — a small measurement and one pass at the game's resolution.";
+static const char kGfxCostAutoExposureParam[] =
+    "GPU cost: none on top of Adaptive exposure.";
+static const char kGfxCostMotionBlurObjects[] =
+    "GPU cost: small (about 0.6 ms at 4K) — less with DLSS, FSR or TAA on, which need the same motion anyway.";
 static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostCloudShadows[] =
@@ -138,7 +170,9 @@ static const char kGfxCostHwrtParts[] =
 static const char kGfxCostRtSky[] =
     "GPU cost: ~0.5 to 0.9 ms while above 0 % (RTX 4090, 1080p) — the strength itself costs nothing.";
 static const char kGfxCostRtGi[] =
-    "GPU cost: ~0.3 ms and 27 MB of VRAM while above 0 % (RTX 4090) — the strength itself costs nothing.";
+    "GPU cost: ~0.3 ms and 46 MB of VRAM while above 0 % (RTX 4090) — the strength itself costs nothing.";
+static const char kGfxCostRtAmbient[] =
+    "GPU cost: next to nothing on top of Bounce light; with that off, its ~0.3 ms (RTX 4090) and 46 MB of VRAM, plus the static cells' cost.";
 static const char kGfxCostRtChars[] =
     "GPU cost: ~1.4 ms with a character filling the picture, ~0.2 to 0.6 ms at the usual distance (4K, RTX 4090), plus 95 MB of VRAM.";
 static const char kGfxCostRtLights[] =
@@ -156,7 +190,7 @@ static const char kGfxCostAaSummary[] =
 static const char kGfxCostFxaa[] =
     "GPU cost: very low (~0.1-0.2 ms) — turn Off when using DLAA, SMAA or MSAA to avoid extra blur.";
 static const char kGfxCostSmaa[] =
-    "GPU cost: low (<0.6 ms at 4K with color grading and present on RTX 4090) — best lightweight AA when DLAA is off.";
+    "GPU cost: low (<0.6 ms at 4K with color grading and present on RTX 4090) — best lightweight AA on its own; on top of DLAA it smooths moving edges, for a slightly softer picture.";
 static const char kGfxCostMsaa[] =
     "GPU cost: very high (~8.5 ms at 4K 4x on RTX 4090, largest hit in the fork) — prefer DLAA or SMAA unless you have huge headroom.";
 static const char kGfxCostMsaaShading[] =
@@ -231,6 +265,11 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_FRAME_GEN", kGfxCostFrameGen},
     {"TOTK_FRAME_QUEUE", kGfxCostFrameQueue},
     {"TOTK_BG_FPS", kGfxCostBgFps},
+    {"##bench_flight", kGfxCostBench},
+    {"TOTK_BENCH_FLIGHT", kGfxCostBench},
+    {"TOTK_BENCH_LOOP", kGfxCostBench},
+    {"TOTK_MENU_FPS", kGfxCostSceneFps},
+    {"TOTK_CUTSCENE_FPS", kGfxCostSceneFps},
     {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
 
     // Lighting tab
@@ -242,19 +281,70 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_GTAO_QUALITY", kGfxCostGtaoQuality},
     {"TOTK_GTAO_STRENGTH", kGfxCostGtaoParam},
     {"TOTK_GTAO_RADIUS", kGfxCostGtaoParam},
+    {"TOTK_GAME_AO", kGfxCostGameAo},
     {"TOTK_SSR_QUALITY", kGfxCostSsrQuality},
     {"TOTK_SSR_STRENGTH", kGfxCostSsrParam},
     {"TOTK_SSGI_QUALITY", kGfxCostSsgiQuality},
     {"TOTK_SSGI_BOUNCE", kGfxCostSsgiParam},
     {"TOTK_SUN_SHAFTS", kGfxCostSunShafts},
     {"TOTK_MOTION_BLUR", kGfxCostMotionBlur},
+    {"##fx_bypass", kGfxCostAction},
+    {"TOTK_MOTION_BLUR_OBJECTS", kGfxCostMotionBlurObjects},
+    {"TOTK_AUTO_EXPOSURE", kGfxCostAutoExposure},
+    {"TOTK_AUTO_EXPOSURE_TIME", kGfxCostAutoExposureParam},
+    {"TOTK_AUTO_EXPOSURE_DARKEN", kGfxCostAutoExposureParam},
+    {"TOTK_AUTO_EXPOSURE_BRIGHTEN", kGfxCostAutoExposureParam},
+    {"TOTK_DEPTH_COLOR", kGfxCostDepth},
+    {"TOTK_DEPTH_FOG", kGfxCostDepth},
+    {"TOTK_DEPTH_COLOR_RANGE", kGfxCostDepthParam},
+    {"TOTK_DEPTH_COLOR_BLEND", kGfxCostDepthParam},
+    {"TOTK_DEPTH_COLOR_DARKEN", kGfxCostDepthParam},
+    {"TOTK_DEPTH_FOG_START", kGfxCostDepthParam},
+    {"TOTK_DEPTH_FOG_END", kGfxCostDepthParam},
+    {"TOTK_DEPTH_FOG_CUTOFF", kGfxCostDepthParam},
+    {"TOTK_DEPTH_FOG_FOCUS", kGfxCostDepthParam},
+    {"##depth_fog_color", kGfxCostDepthParam},
+    {"TOTK_DEPTH_VIEW", kGfxCostDepthParam},
+    {"##depth_fog_green", kGfxCostAction},
+    {"TOTK_WATERCOLOR", kGfxCostWatercolor},
+    {"TOTK_WATERCOLOR_EDGES", kGfxCostWatercolorParam},
+    {"TOTK_SCENE_SHARPEN", kGfxCostSharpen},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
+    {"TOTK_LENS_FLARE", kGfxCostLensFlareStrength},
     {"TOTK_LIGHT_BEAMS", kGfxCostLightBeams},
+    {"TOTK_WET_SURFACES", kGfxCostWet},
+    {"TOTK_WET_PUDDLES", kGfxCostWetParam},
+    {"TOTK_WET_ALWAYS", kGfxCostWetParam},
+    {"TOTK_WATER_WAVES", kGfxCostWater},
+    {"TOTK_WATER_CLARITY", kGfxCostWater},
+    {"TOTK_WATER_TINT", kGfxCostWater},
+    {"TOTK_WATER_CAUSTICS", kGfxCostWater},
+    {"TOTK_WATER_FOAM", kGfxCostWater},
+    {"TOTK_WATER_GLOW", kGfxCostWater},
+    {"TOTK_WATER_RAIN", kGfxCostWater},
+    {"TOTK_WATER_TINT_COLOR", kGfxCostWaterParam},
     {"TOTK_WORLD_LIGHTS", kGfxCostWorldLights},
     {"TOTK_WORLD_LIGHT_COLOR", kGfxCostWorldLightParam},
     {"TOTK_WORLD_LIGHT_BRIGHTNESS", kGfxCostWorldLightParam},
     {"TOTK_WORLD_LIGHT_RADIUS", kGfxCostWorldLightParam},
     {"TOTK_WORLD_LIGHT_SHADOWS", kGfxCostWorldLightShadows},
+    {"TOTK_WORLD_LIGHT_SHAPE", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_AIM", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_HEADING", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_TILT", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_CONE", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_SOFTNESS", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_FOLLOW", kGfxCostWorldLightParam},
+    {"TOTK_WORLD_LIGHT_GLOW", kGfxCostWorldLightParam},
+    {"##wlight_pick", kGfxCostWorldLightParam},
+    {"##wlight_side", kGfxCostWorldLightParam},
+    {"##wlight_height", kGfxCostWorldLightParam},
+    {"##wlight_ahead", kGfxCostWorldLightParam},
+    {"##wlight_point_camera", kGfxCostAction},
+    {"##wlight_point_character", kGfxCostAction},
+    {"##wlight_here", kGfxCostAction},
+    {"##wlight_copy", kGfxCostAction},
+    {"##wlight_remove", kGfxCostAction},
     {"##wlight_place", kGfxCostAction},
     {"##wlight_clear", kGfxCostAction},
     {"TOTK_PARTICLES_WHEN", kGfxCostParticles},
@@ -310,6 +400,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HWRT_SHADOW_DIST", kGfxCostHwrtParam},
     {"TOTK_HWRT_SKY", kGfxCostRtSky},
     {"TOTK_RTGI", kGfxCostRtGi},
+    {"TOTK_RT_AMBIENT", kGfxCostRtAmbient},
     {"TOTK_HWRT_CHARS", kGfxCostRtChars},
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
@@ -330,7 +421,6 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_COLOR_BYPASS", kGfxCostColorPass},
     {"##cg_reset", kGfxCostAction},
     {"TOTK_COLOR_PRESET", kGfxCostColorPass},
-    {"##cg_user_preset", kGfxCostAction},
     {"##cg_save_preset", kGfxCostAction},
     {"##cg_copy_hdr", kGfxCostAction},
     {"TOTK_COLOR_CURVE", kGfxCostColorPass},

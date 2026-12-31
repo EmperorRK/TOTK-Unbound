@@ -30,6 +30,7 @@
 
 
 enum { HIDE_MS = 3000, STALE_MS = 1000, DUEL_MS = 300, NET_MS = 10000 };   // silence: gone; marked; no strikes; no connection shown
+enum { LATE_MS = 5000 };
 enum { BONES_MS = 28, QUIET_MS = 100, LOOKS_MS = 1000, LOOKS_AGAIN_MS = 5000 };
 enum { ECHO = COOP_PLAYERS - 1 };
 
@@ -195,7 +196,7 @@ size_t coop_player_lines(char *out, size_t cap, int id) {
     p.stamina = stamina_most(now);
     p.rescue = cfg_bool("TOTK_COOP_RESCUE");
     if (p.rescue) p.down = coop_down_token();
-    for (int i = 0; p.rescue && !id && i < 4; i++) p.approval[i] = coop_rescue_approval(i + 1);
+    for (int i = 0; p.rescue && !id && i < 8; i++) p.approval[i] = coop_rescue_approval(i + 1);
     p.vitals = (CoopVitals){-1, 0, 0};
     if (has_life && life >= 0 && life <= 400) p.vitals = (CoopVitals){life, most > 0 && most <= 400 ? most : 0, falling};
     p.teleport = coop_teleport_flag();
@@ -278,6 +279,12 @@ static void pose_heard(int id, Pose *pose) {   // under g_lock
     p->heard_ms = now;
     track_add(&p->track, pose, clock_ms());
 }
+// Datagrams and TCP side by side: a pose may come after a newer one, or twice. Its bones were still worth reading. One from long
+// before is a game that started anew.
+static int overtaken(const struct Player *p, const Pose *pose) {
+    const Pose *last = track_newest(&p->track);
+    return last && pose->t <= last->t && last->t - pose->t < LATE_MS && alive(p, plat_now_ms(), HIDE_MS);
+}
 void coop_player_line(char *line) {
     if ((*line != 'P' && *line != 'W') || line[1] != '\t' || line[2] < '0' || line[2] >= '0' + COOP_PLAYERS || line[3] != '\t') return;
     int id = line[2] - '0';
@@ -286,7 +293,7 @@ void coop_player_line(char *line) {
     CoopLooks looks;
     if (*line == 'W') {
         if (looks_read(line, &looks)) looks_heard(id, &looks);
-    } else if (pose_read(line, &pose, &g_player[id].heard)) pose_heard(id, &pose);
+    } else if (pose_read(line, &pose, &g_player[id].heard) && !overtaken(&g_player[id], &pose)) pose_heard(id, &pose);
     plat_mutex_unlock(&g_lock);
 }
 
@@ -475,7 +482,7 @@ int coop_player_tags(CoopTag *out, int max) {
         *t = (CoopTag){.id = id, .dist = -1, .team = p->looks.team, .place = place, .same_map = coop_place_same(place, mine), .on_map = open || entered || p->on_map,
                        .life = last->vitals.life, .maximum = last->vitals.maximum, .dying = last->vitals.dying, .stamina_cap = last->stamina, .held = last->menu == 2,
                        .stale = since(p->heard_ms, now) >= STALE_MS, .mod_diff = p->other_mods, .rescue = last->rescue, .down = last->down,
-                       .approval = self >= 1 && self <= 4 ? last->approval[self - 1] : 0, .emote = coop_emote_state(id), .net = net_of(id),
+                       .approval = self >= 1 && self <= 8 ? last->approval[self - 1] : 0, .emote = coop_emote_state(id), .net = net_of(id),
                        .teleport = last->teleport, .teleport_t = p->travel_ms ? (float)since(p->travel_ms, now) / 1000 : 0};
         snprintf(t->name, sizeof t->name, "%s", p->looks.name);
         uint32_t c = p->looks.color;

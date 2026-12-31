@@ -1,5 +1,5 @@
 // Heap meter: how full the game's texture heap is, now and at its fullest since the start. For the menu's Texture packs
-// tab (ui/menu.cpp) and the log (vk_memory.c vk_mem_census): the extra texture heap (TOTK_TEX_HEAP_EXTRA_MB) costs RAM
+// tab (ui/menu.cpp) and the log (vk_census.c): the extra texture heap (TOTK_TEX_HEAP_EXTRA_MB) costs RAM
 // for its whole size whether textures fill it or not, and nothing else tells the player how much a pack really takes.
 //
 // The world's textures live in one NVN memory pool inside the game heap "TextureHeap" (agl::TextureDataMgr). The game
@@ -74,6 +74,69 @@ static int sum_free(const Site *s, Sum *out) {
 
 static struct { uint64_t used, size, peak, largest, blocks, ms, tries, misses, ns; } M;
 
+// The same native world-manager singleton and clock offsets as world_env.c. The native
+// SeqExecuteRequestBloodyMoonIfMemoryShortage sets world+0x60 bit 19 in 1.2.1 at
+// main+0x280ef38, and in 1.4.3 at main+0x1fdc990. This reader never writes to either.
+static int guest_ptr_ok(uint64_t at) {
+    return at >= 0x1000000 && at < 0x8000000000ull && !(at & 7);
+}
+// Native event name accessors (main+0xdab1bc in 1.2.1; 1.4.3 equivalent in main+0x5e1d48).
+// Read only the two reset-event names, without writing any guest bytes.
+static int moon_event(void) {
+    uint64_t slot = rt_game_version == 121 ? 0x47258c8 : rt_game_version == 143 ? 0x3ada558 : 0;
+    uint64_t manager = 0, list = 0, array = 0, entry = 0, name = 0;
+    int32_t count = 0, idx = 0, len = 0;
+    if (!slot || !plat_mem_read(MOD_MAIN_BASE + slot, &manager, 8) || !guest_ptr_ok(manager) ||
+        !plat_mem_read(manager + 0x58, &list, 8) || !guest_ptr_ok(list) ||
+        !plat_mem_read(list + 0xeb0, &count, 4) || count < 1 || count > 4096 ||
+        !plat_mem_read(list + 0xeb8, &array, 8) || !guest_ptr_ok(array) ||
+        !plat_mem_read(list + 0xf18, &idx, 4) || idx < 0 || idx >= count ||
+        !plat_mem_read(array + 8ull * (unsigned)idx, &entry, 8) || !guest_ptr_ok(entry) ||
+        !plat_mem_read(entry + 8, &name, 8) || name < 0x1000000 || name >= 0x8000000000ull ||
+        !plat_mem_read(entry + 0x10, &len, 4) || len < 1 || len > 4096) return 0;
+    static const char memory[] = "DmF_SY_WorldResetForMemoryShortage", normal[] = "DmF_SY_WorldReset";
+    char text[sizeof memory];
+    if (len >= (int)sizeof memory && plat_mem_read(name, text, sizeof memory) &&
+        !memcmp(text, memory, sizeof memory - 1) && (len == (int)sizeof memory || !text[sizeof memory - 1])) return 2;
+    if (len >= (int)sizeof normal && plat_mem_read(name, text, sizeof normal) &&
+        !memcmp(text, normal, sizeof normal - 1) && (len == (int)sizeof normal || !text[sizeof normal - 1])) return 1;
+    return 0;
+}
+static void moon_memory_sample(uint64_t now, int tex_valid) {
+    static uint64_t last;
+    static uint32_t old_request, old_clock;
+    static int was_valid, old_event;
+    uint64_t wp = 0, clock = 0, vals[5];
+    uint64_t slot = rt_game_version == 121 ? 0x46cdf78 : rt_game_version == 143 ? 0x3a83968 : 0;
+    uint32_t wf = 0, cf = 0;
+    float sec = 0;
+    if (!slot || !plat_mem_read(MOD_MAIN_BASE + slot, &wp, 8) || !guest_ptr_ok(wp) ||
+        !plat_mem_read(wp + 0x60, &wf, 4) || !plat_mem_read(wp + 0x98, &clock, 8) || !guest_ptr_ok(clock) ||
+        !plat_mem_read(clock + 8, &cf, 4) || !plat_mem_read(clock + 0x28, &sec, 4) ||
+        !(sec >= 0 && sec <= 86400)) {
+        was_valid = 0;
+        return;
+    }
+    uint32_t req = wf & 0x80000, moon = cf & 0xe00;
+    int event = moon_event();
+    int transition = !was_valid || req != old_request || moon != old_clock || event != old_event;
+    was_valid = 1, old_request = req, old_clock = moon, old_event = event;
+    // Log changes even before the reserve opens; otherwise one compact sample every 10 s
+    // only after it has opened. Samples use the actual allocation counts, not host estimate.
+    if (!transition && now - last < 10000) return;
+    int active = mem_reserve_snapshot(vals);
+    if (!transition && !active) return;
+    last = now;
+    rt_log("moon diagnostic: game time %.1fs clock-flags %#x shortage-request %u event %s; pool %llu MiB used %llu MiB "
+           "alias %llu MiB grant %llu MiB heap %llu MiB; texture %s %llu/%llu MiB, largest free %llu MiB",
+           (double)sec, cf, req != 0, event == 2 ? "memory-reset" : event == 1 ? "normal-reset" : "none",
+           (unsigned long long)(vals[0] >> 20), (unsigned long long)(vals[1] >> 20),
+           (unsigned long long)(vals[2] >> 20), (unsigned long long)(vals[3] >> 20),
+           (unsigned long long)(vals[4] >> 20), tex_valid ? "sample" : "last-sample",
+           (unsigned long long)(M.used >> 20), (unsigned long long)(M.size >> 20),
+           (unsigned long long)(M.largest >> 20));
+}
+
 // The render thread, each frame (vk_mem_census): a sample every SAMPLE_MS. The menu reads the result on that thread too.
 void heap_meter_frame(void) {
     const Site *s = site();
@@ -88,10 +151,12 @@ void heap_meter_frame(void) {
     M.tries++;
     if (!ok) {
         M.misses++;
+        moon_memory_sample(now, 0);
         return;
     }
     M.size = r.size, M.used = r.size - r.free, M.largest = r.largest, M.blocks = r.blocks;
     if (M.used > M.peak) M.peak = M.used;
+    moon_memory_sample(now, 1);
 }
 
 int heap_meter_tex(uint64_t *used, uint64_t *peak, uint64_t *size) {

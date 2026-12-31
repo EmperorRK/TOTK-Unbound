@@ -23,6 +23,7 @@
 #include "coop_made.h"
 #include "coop_math.h"
 #include "coop_menus.h"
+#include "coop_mimic.h"
 #include "coop_pins.h"
 #include "coop_player.h"
 #include "coop_solo.h"
@@ -307,6 +308,7 @@ void coop_foes_left(void) {
     for (int i = 0; i < COPIES; i++) told[i] = (Told){.serial = told[i].serial + 1};
     hits_n = 0;
     plat_mutex_unlock(&lock);
+    coop_mimic_left();
 }
 static void hits_take(void) {
     __typeof__(hits) got;
@@ -369,6 +371,7 @@ static Foe *twin(const Told *o, int *make) {
     *make = !o->place;   // one of the map loads by itself, unless it is beaten here
     return best;
 }
+static int copy_makes_left;
 static void copy_find(Cpu *c, Copy *k, const Told *o, int looked) {
     float d = own_here ? apart(here[0].p, o->at.p) : INFINITY;
     int make = 0;
@@ -382,7 +385,8 @@ static void copy_find(Cpu *c, Copy *k, const Told *o, int looked) {
     if (!looked || !o->life) return;
     Foe *f = twin(o, &make);
     if (f) bind(k, o, f, 0);
-    else if (make && now - k->near > 2) k->record = coop_thing_make(c, o->name, &o->at), k->asked = now;   // this world may still be loading its own
+    else if (make && copy_makes_left > 0 && now - k->near > 2)
+        k->record = coop_thing_make(c, o->name, &o->at), k->asked = now, copy_makes_left--;   // this world may still be loading its own
 }
 static void copy_life(Copy *k, const Told *o, uint64_t a) {
     static unsigned number;
@@ -416,7 +420,7 @@ static void copy_run(Cpu *c, Copy *k, const Told *o, int looked) {
     if (k->ours && silent > (from_player(o->from, o->at.p) < KEEP_M - 10 ? 4 : 30)) { let_go(c, k, o->name, "its game has it no more"); return; }
     if (silent > 3) return;
     copy_life(k, o, a);
-    if (!k->life || coop_boss_name(o->name) || !k->n) return;
+    if (!k->life || coop_boss_name(o->name) || !k->n || coop_mimic_busy(a)) return;
     CoopSpot s;
     float turn[9];
     pose_at(k, coop_clock_shown(o->from, now), &s);
@@ -428,6 +432,10 @@ static void copy_run(Cpu *c, Copy *k, const Told *o, int looked) {
 
 uint64_t coop_foe_copy(uint64_t id) {
     for (int i = 0; i < COPIES; i++) if (copies[i].it.actor && told[i].id == id) return coop_ref(&copies[i].it);
+    return 0;
+}
+uint64_t coop_foe_copy_id(uint64_t actor) {
+    for (int i = 0; i < COPIES; i++) if (copies[i].it.actor == actor && coop_ref(&copies[i].it)) return told[i].id;
     return 0;
 }
 int coop_foe_from(uint64_t id) {
@@ -460,8 +468,10 @@ void coop_foes_tick(Cpu *c, double t) {
     static Told news[COPIES];
     static double look_at;
     now = wall();
+    if (!look_at) look_at = now + 0.05;   // staggered against coop_moves_tick's 0.1 s actor walk
     int looked = now >= look_at || look_at - now > 1;
     if (looked) look_at = now + LOOK_S;
+    copy_makes_left = 2;
     players_look();
     plat_mutex_lock(&lock);
     memcpy(news, told, sizeof told);
@@ -473,6 +483,7 @@ void coop_foes_tick(Cpu *c, double t) {
         for (int j = 0; j < foes_n && (a || copies[i].record); j++) if (foes[j].actor == a || (foes[j].record && foes[j].record == copies[i].record)) foes[j].copy = 1;
     }
     hits_take();
+    coop_mimic_tick(now, looked);
     for (int i = 0; i < COPIES; i++) copy_run(c, &copies[i], &news[i], looked);
     share(looked);
     coop_thrown_tick(c, now, looked);

@@ -8,7 +8,7 @@
 // Hooks: every effect that records work at a pass start or at a flush point (a dispatch, a copy, a clear), or that acts
 // on one of the game's draws (skips it, swaps its fragment shader, changes its targets, or works at the end of its
 // pass), is a row of vk_fx_hooks. The sequential replay (vk_fx_pass_begin, vk_fx_flush, vk_fx_draw), the chunked
-// replay's scan (vk_exec.c scan_fx) and the job runner (vk_exec.c run_job) walk that table, so a new effect is one row
+// replay's scan (vk_chunks.c scan_effects) and the job runner (chunks_run_planned) walk that table, so a new effect is one row
 // and its functions, and every path takes the rows in the same order.
 #pragma once
 #include <stdint.h>
@@ -39,12 +39,18 @@ int vk_pass_is_lighting(const VkExec *ex, const VkExecTarget *scene);
 // more targets at a quarter of scene's size, the first RGBA8 and the second, B10G11R11 on layer 0, their diffuse light.
 // Several a frame, all into the same image.
 int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene);
+// A pass of the game's light volumes, after the lighting pass: lanterns and fires near the camera blended straight into
+// both layers of the lighting pass's third target amb (three targets and a depth; two such passes a frame at Lookout
+// Landing by night, 28 and 69 draws).
+int vk_pass_is_light_volumes(const VkExec *ex, const VkExecTarget *amb);
 // The pass that writes the mask of the places the game lights as an interior, which its lighting pass reads: one
 // RGBA8 target at an eighth of scene's size and no depth, one a frame between the G-buffer and the lighting pass.
 // Green is 1 inside a house and 0 in the open, with soft edges (seen in frame dumps, 2026-12-18: all of a room in
 // Hateno but the view out of its windows; 0 in the village streets, a cave and the Depths). The Lightning Temple's
 // lighting reads a mask of a sixteenth instead, all 0 in its hall, which other passes of that shape hide: not found.
 int vk_pass_is_interior_mask(const VkExec *ex, const VkExecTarget *scene);
+// The composite shader resources, with the environment mask for characters and without it for scenery.
+int vk_pass_composite_textures(const GfxShader *s, int character);
 // The lighting composite: scene as the first target, with a D16 depth of its size.
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene);
 // A full-size R32F pass with no depth into a target of scene's size: the linearised depth after a six-slot G-buffer.
@@ -78,6 +84,7 @@ int vk_pass_is_geometry(const VkExec *ex, uint32_t min_w);
 // last row left.
 typedef struct VkFxDraw {
     const GfxShader *fs;
+    const GfxShader *fs_meanwhile;   // not NULL: draw with this one while fs's pipeline is still being built
     int has_fs;
     int32_t count;
     VkRect2D scissor;
@@ -88,8 +95,23 @@ typedef struct VkFxDraw {
     uint8_t texture_slot2;
     uint64_t texture3;
     uint8_t texture_slot3;
+    uint64_t texture4;
+    uint8_t texture_slot4;
 } VkFxDraw;
 enum { VK_FX_DRAW_SKIP = 1, VK_FX_DRAW_PASS_END = 2 };   // what a draw hook returns, or 0
+
+// The draws a row's draw hook is asked at. A frame has thousands and most rows want a few passes of it, so what they all
+// look at first, the shape of the pass, is looked at once per pass (vk_fx_draw). Settings are the hook's own to read: they
+// can change within a pass, and what a hook resets it resets at a draw. A row that names nothing is asked at every draw.
+enum {
+    VK_FX_AT_ANY,
+    VK_FX_AT_COLOR,       // a pass with colour targets
+    VK_FX_AT_SINGLE,      // with one
+    VK_FX_AT_COMPOSITE,   // one and a D16 depth, as the characters' composite has
+    VK_FX_AT_GBUFFER,     // four or more
+    VK_FX_AT_MATERIAL,    // the last two
+    VK_FX_AT_TONEMAP,     // the game's tonemap draw
+};
 
 typedef struct VkFxHook {
     const char *name;
@@ -103,29 +125,33 @@ typedef struct VkFxHook {
     // pass_end runs when this draw's pass ends (VkExec.fx_end).
     int (*draw)(VkExec *ex, VkFxDraw *d);
     void (*pass_end)(VkExec *ex);   // after vkCmdEndRendering of a pass a draw asked it for (vk_exec_pass_end)
-    // Optional. A chunked replay's scan at each draw, in op order (vk_exec.c scan_draw): what the row keeps in the
+    // Optional. A chunked replay's scan at each draw, in op order (vk_chunks.c scan_draw): what the row keeps in the
     // queue state (VkExec) the chunks start from. fs: the fragment shader a context has translated for the bound
     // program, NULL when none has yet (the scan looks up no shader itself).
     void (*scan_draw)(VkExec *s, const GfxShader *fs);
     void (*pass_prep)(VkExec *ex);    // optional: at every pass start of the replay before the plan, chunked or not
     void (*flush_prep)(VkExec *ex);   // optional: likewise at every flush point
+    uint8_t at;                       // VK_FX_AT_*: the draws `draw` is asked at
     uint8_t at_flush;                 // asked at flush points too, not only at pass starts
-    uint8_t revive;                   // run_job resolves j's targets from their texture records (vk_fx_revive)
+    uint8_t revive;                   // chunks_run_planned resolves j's targets from their texture records (vk_fx_revive)
 } VkFxHook;
 
 extern const VkFxHook vk_fx_hooks[];
 // The rows a caller names: DLSS's also takes frame generation's HUD copy, which the scan plans at each draw
 // (vk_dlaa_hud_plan) and its exec records.
-enum { VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL, VK_FX_HOOK_MATL, VK_FX_HOOK_CHAR_SUN,
+enum { VK_FX_HOOK_WATER, VK_FX_HOOK_WET, VK_FX_HOOK_CONTACT, VK_FX_HOOK_SCENE, VK_FX_HOOK_GAME_AO, VK_FX_HOOK_DLSS, VK_FX_HOOK_CEL,
+       VK_FX_HOOK_MATL, VK_FX_HOOK_ITEMTYPE, VK_FX_HOOK_CHAR_SUN,
        VK_FX_HOOK_TONEMAP,
-       VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_RAIN_LENS, VK_FX_HOOK_PAD_PHOTO, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOK_SKYCOLOR,
+       VK_FX_HOOK_COLOR_GRADE, VK_FX_HOOK_POST, VK_FX_HOOK_RAIN_LENS, VK_FX_HOOK_PAD_PHOTO, VK_FX_HOOK_HUD_HIDE, VK_FX_HOOK_SKYCOLOR,
        VK_FX_HOOK_ENVCOLOR, VK_FX_HOOK_GAMELIGHTS, VK_FX_HOOKS };
 extern const int vk_fx_nhooks;
 
 // The sequential replay's calls: every hook in order at a pass start (vk_exec_pass_begin), the at_flush ones at a
-// flush point (vk_exec_op_xfer, op_dispatch).
+// flush point (vk_exec_op_xfer, op_dispatch) and before a whole-target clear outside a pass (vk_passes.c
+// passes_clear_color, passes_clear_depth).
 void vk_fx_pass_begin(VkExec *ex);
 void vk_fx_flush(VkExec *ex);
+void vk_fx_before_clear(VkExec *ex);
 // A draw's turn for the draw hooks (vk_exec_draw.c prepare_draw): 1 when a row skips it. Then the pass_end of those
 // that asked for it (vk_exec_pass_end). vk_fx_end_due: 1 while the given row waits for the end of the open pass.
 int vk_fx_draw(VkExec *ex, VkFxDraw *d);

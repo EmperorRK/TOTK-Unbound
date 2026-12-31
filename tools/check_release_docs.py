@@ -41,7 +41,7 @@ def main():
         errors.append(f"The {version} changelog entry needs a Highlights: list of 5 to 8 one-line items.")
     elif f"**In short:** {summary}" not in body:
         errors.append("The release body must carry the entry's In short: line.")
-    if f"SLOPPY-ADDITIONS-{version}-windows.zip" not in body:
+    if f"TOTK-Unbound-{version}-windows.zip" not in body:
         errors.append("The release body must name the installer.")
     items = re.findall(r"^- ", body.split("## Install or update")[0], re.M)
     if not re.search(r"^## Highlights\n\n- ", body, re.M) or not 5 <= len(items) <= release_notes.MAX_HIGHLIGHTS:
@@ -55,10 +55,9 @@ def main():
     gallery = read("docs/settings-gallery.md")
     defaults = menu_map.defaults()
     labels = menu_map.english_labels()
-    for tab, items in menu_map.tabs(menu_map.MENU.read_text(encoding="utf-8")):
-        if tab in menu_map.HIDDEN_TABS:
-            continue
-        slug = menu_map.slug(menu_map.menu_label(labels, tab))
+    pages = [page for _, tab_pages in menu_map.pages_of(menu_map.MENU.read_text(encoding="utf-8")) for page in tab_pages]
+    for page, items, _ in pages:
+        slug = menu_map.slug(menu_map.menu_label(labels, page))
         image = f"images/tabs/{slug}.png"
         if not (ROOT / "docs" / image).is_file() or f"]({image})" not in gallery:
             errors.append(f"Missing gallery screenshot for {slug}.")

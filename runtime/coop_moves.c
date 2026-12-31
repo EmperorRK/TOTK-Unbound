@@ -416,6 +416,7 @@ static void pose_at(const Follow *f, double t, CoopSpot *s, int *rests) {
 }
 static void limit(float v[3], float most) { float l = len(v); if (l > most) for (int i = 0; i < 3; i++) v[i] *= most / l; }
 
+static int wakes_left;
 // It is not an actor here: its scenery goes along in steps until the game has made one of it. 0: nothing more to do.
 static int scenery(Cpu *c, Follow *f, uint64_t record, const CoopSpot *to, int rests, double now) {
     if (record && (rests ? !f->laid : now >= f->wake)) {
@@ -423,14 +424,15 @@ static int scenery(Cpu *c, Follow *f, uint64_t record, const CoopSpot *to, int r
         if (!coop_record_get(record, was)) return 0;
         if (rests && !f->wakes && apart(was, to->p) < SETTLED_M) return 0;   // it stands there
         if (f->record != record) memcpy(f->record_was, was, sizeof was), f->record = record;
-        if (coop_record_place_at(record, to)) {
+        if (wakes_left > 0 && coop_record_place_at(record, to)) {
             coop_record_wake(c, record);
-            f->wake = now + 1, f->laid = rests, f->wakes++;
+            wakes_left--, f->wake = now + 1, f->laid = rests, f->wakes++;
         }
     }
     if (!rests) f->laid = 0;
     if (!f->missing) f->missing = now;
-    if (record ? f->wakes >= 3 : now - f->missing > 1.5 && coop_records_ready()) coop_made_missing(c, f->key, to, f->from, now);
+    if (wakes_left > 0 && (record ? f->wakes >= 3 : now - f->missing > 1.5 && coop_records_ready()))
+        wakes_left -= coop_made_missing(c, f->key, to, f->from, now) != 0;   // asked every frame, but made once in a while
     if (rests) return !f->laid && now - f->missing < 30;
     return now - f->heard < LOST_S;
 }
@@ -502,11 +504,23 @@ int coop_moves_list(CoopMoving *out, int most) {
     return n;
 }
 
+static volatile int left_flag;
+void coop_moves_left(void) {
+    plat_mutex_lock(&lock);
+    heard_done = heard_n;
+    left_flag = 1;
+    plat_mutex_unlock(&lock);
+}
+
 void coop_moves_tick(Cpu *c, double now) {
     static double last;
     static Heard news[HEARD];
     int n = 0;
     seconds = last ? fmin(fmax(now - last, 0.004), 0.1) : 1.0 / 60, last = now;
+    wakes_left = 2;
+    if (__atomic_exchange_n(&left_flag, 0, __ATOMIC_ACQ_REL)) {
+        while (follow_n > 0) follow_end(follow[follow_n - 1].key);
+    }
     plat_mutex_lock(&lock);
     while (heard_done != heard_n) news[n++] = heard[heard_done++ % HEARD];
     plat_mutex_unlock(&lock);

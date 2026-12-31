@@ -10,6 +10,8 @@
 #include <time.h>
 
 #include "bench.h"
+#include "bench_flight.h"
+#include "bench_scene.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -24,19 +26,23 @@
 #define BENCH_SPIKE_MS 50.0           // matches perf.c TOTK_PERF_SLOW_MS default
 #define BENCH_SPIKE_NS 50000000ull
 #define BENCH_WARMUP_WAIT_NS 50000000ull
-#define BENCH_VRAM_POLL_NS 500000000ull
+#define BENCH_POLL_NS 500000000ull
 
 static volatile int g_active;         // 0 idle, 1 active
 static volatile int g_want_start;     // 1: start requested from hotkey/menu
 static volatile int g_want_cancel;    // 1: cancel requested while active
 static volatile uint32_t g_elapsed_ms;
 static volatile uint32_t g_target_ms = 60000;
+static volatile uint64_t g_start_ns;  // of the run under way
+static volatile uint32_t g_runs;      // finished with a report
+static struct { char id[48]; int version; } g_route;   // set before g_want_start; empty for a free run
 
 static struct {
     int running;
     uint64_t start_ns;
     uint64_t target_ns;
-    uint64_t last_vram_ns;
+    uint64_t last_sample_ns;
+    BenchScene scene;
     uint64_t game_frames;
     uint64_t gen_frames;
     uint64_t sum_ns;
@@ -87,10 +93,33 @@ float bench_target_s(void) {
     return __atomic_load_n(&g_target_ms, __ATOMIC_RELAXED) / 1000.0f;
 }
 
+unsigned bench_runs(void) { return __atomic_load_n(&g_runs, __ATOMIC_ACQUIRE); }
+void bench_cancel(void) { __atomic_store_n(&g_want_cancel, 1, __ATOMIC_RELEASE); }
+
+double bench_progress(void) {
+    uint64_t t0 = __atomic_load_n(&g_start_ns, __ATOMIC_ACQUIRE), now = plat_now_ns();
+    uint32_t ms = __atomic_load_n(&g_target_ms, __ATOMIC_RELAXED);
+    if (!bench_is_active() || !ms || now <= t0) return 0;
+    double t = (double)(now - t0) / 1e6 / ms;
+    return t > 1 ? 1 : t;
+}
+
+void bench_start_route(const char *route, int version) {
+    if (bench_is_active()) return;
+    snprintf(g_route.id, sizeof g_route.id, "%s", route);
+    g_route.version = version;
+    __atomic_store_n(&g_want_start, 1, __ATOMIC_RELEASE);
+}
+
 void bench_toggle(void) {
+    if (bench_flight_active()) {   // a flight owns the recorder: the same key stops it all
+        bench_flight_toggle();
+        return;
+    }
     if (__atomic_load_n(&g_active, __ATOMIC_ACQUIRE)) {
         __atomic_store_n(&g_want_cancel, 1, __ATOMIC_RELEASE);
     } else {
+        g_route.id[0] = 0;
         __atomic_store_n(&g_want_start, 1, __ATOMIC_RELEASE);
     }
 }
@@ -125,9 +154,14 @@ static void clean_line(const char *src, char *dst, size_t cap) {
     dst[j] = 0;
 }
 
-static void sample_vram(uint64_t now_ns) {
-    if (g_run.last_vram_ns && now_ns - g_run.last_vram_ns < BENCH_VRAM_POLL_NS) return;
-    g_run.last_vram_ns = now_ns;
+static void sample_run(uint64_t now_ns) {
+    if (g_run.last_sample_ns && now_ns - g_run.last_sample_ns < BENCH_POLL_NS) return;
+    g_run.last_sample_ns = now_ns;
+    if (!g_route.id[0]) {
+        WorldState world;
+        world_state_get(&world);
+        bench_scene_sample(&g_run.scene, &world);
+    }
     uint64_t used = 0, budget = 0;
     int exact = 0;
     if (vk_mem_vram(&used, &budget, &exact)) {
@@ -188,7 +222,7 @@ static void finish_run(uint64_t now_ns) {
     double low1_fps = -1.0, low01_fps = -1.0;
     compute_lows(&low1_fps, &low01_fps);
 
-    sample_vram(now_ns + BENCH_VRAM_POLL_NS);
+    sample_run(now_ns + BENCH_POLL_NS);
 
     uint64_t keys1 = 0, xlated1 = 0;
     gfx_shader_counts(&keys1, &xlated1);
@@ -277,6 +311,12 @@ static void finish_run(uint64_t now_ns) {
     sb_put(&sb, "zgw: %s\n", zgw ? "yes" : "no");
     if (active_mods == 0) sb_put(&sb, "mods: none\n");
     else sb_put(&sb, "mods: %d active%s\n", active_mods, zgw ? " (includes ZGW)" : "");
+    if (g_route.id[0]) {
+        sb_put(&sb, "route: %s\n", g_route.id);
+        sb_put(&sb, "route_version: %d\n", g_route.version);
+    }
+    const char *scene = bench_scene_label(&g_run.scene, g_route.id[0] != 0);
+    if (scene) sb_put(&sb, "scene: %s\n", scene);
     sb_put(&sb, "duration_s: %.1f\n", duration_s);
     sb_put(&sb, "game_frames: %llu\n", (unsigned long long)g_run.game_frames);
     sb_put(&sb, "generated_frames: %llu\n", (unsigned long long)g_run.gen_frames);
@@ -317,9 +357,10 @@ static void finish_run(uint64_t now_ns) {
         }
     }
     if (wrote) {
-        rt_log("bench: saved %.1f s run (%llu game frames, avg %.1f fps, 1%% low %.1f fps, spikes %llu, warmup %s) to %s",
+        rt_log("bench: saved %.1f s run (%llu game frames, avg %.1f fps, 1%% low %.1f fps, spikes %llu, warmup %s, scene %s) to %s",
                duration_s, (unsigned long long)g_run.game_frames, avg_fps, low1_fps > 0 ? low1_fps : 0.0,
-               (unsigned long long)g_run.spikes, shader_warmup ? "yes" : "no", out_path);
+               (unsigned long long)g_run.spikes, shader_warmup ? "yes" : "no",
+               scene ? scene : "unconfirmed", out_path);
         menu_toast(shader_warmup ? UI_BENCH_TOAST_DONE_WARMUP : UI_BENCH_TOAST_DONE, 5000);
     } else {
         rt_log("bench: failed to write benchmark report (%s)", out_path[0] ? out_path : "exe path unavailable");
@@ -329,11 +370,13 @@ static void finish_run(uint64_t now_ns) {
     g_run.running = 0;
     __atomic_store_n(&g_elapsed_ms, 0, __ATOMIC_RELAXED);
     __atomic_store_n(&g_active, 0, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&g_runs, 1, __ATOMIC_RELEASE);
 }
 
 void bench_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const uint64_t *wait_ns) {
     uint64_t auto_f = configured_auto_frame();
     if (auto_f && frame == auto_f && !g_run.running) {
+        g_route.id[0] = 0;
         __atomic_store_n(&g_want_start, 1, __ATOMIC_RELEASE);
     }
 
@@ -344,7 +387,7 @@ void bench_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const ui
             __atomic_store_n(&g_elapsed_ms, 0, __ATOMIC_RELAXED);
             __atomic_store_n(&g_active, 0, __ATOMIC_RELEASE);
             rt_log("bench: cancelled");
-            menu_toast(UI_BENCH_TOAST_CANCELLED, 3000);
+            if (!g_route.id[0]) menu_toast(UI_BENCH_TOAST_CANCELLED, 3000);
         }
         return;
     }
@@ -358,12 +401,13 @@ void bench_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const ui
             g_run.start_ns = now_ns;
             g_run.target_ns = (uint64_t)secs * 1000000000ull;
             gfx_shader_counts(&g_run.shader_keys0, &g_run.shader_xlated0);
-            sample_vram(now_ns);
+            sample_run(now_ns);
             __atomic_store_n(&g_target_ms, secs * 1000u, __ATOMIC_RELAXED);
             __atomic_store_n(&g_elapsed_ms, 0, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_start_ns, plat_now_ns(), __ATOMIC_RELEASE);
             __atomic_store_n(&g_active, 1, __ATOMIC_RELEASE);
-            rt_log("bench: started %u s run", secs);
-            menu_toast(UI_BENCH_TOAST_START, 4000);
+            rt_log("bench: started %u s run%s%s", secs, g_route.id[0] ? ", flight " : "", g_route.id);
+            if (!g_route.id[0]) menu_toast(UI_BENCH_TOAST_START, 4000);
             return;   // first present marks t0; intervals accumulate from the next present
         }
     }
@@ -384,7 +428,7 @@ void bench_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns, const ui
         g_run.pipe_wait_ns += wait_ns[PERF_PIPE];
         g_run.xlate_wait_ns += wait_ns[PERF_XLATE];
     }
-    sample_vram(now_ns);
+    sample_run(now_ns);
 
     uint64_t elapsed = now_ns > g_run.start_ns ? (now_ns - g_run.start_ns) : 0;
     __atomic_store_n(&g_elapsed_ms, (uint32_t)(elapsed / 1000000ull), __ATOMIC_RELAXED);

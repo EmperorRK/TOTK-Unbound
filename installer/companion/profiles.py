@@ -1,6 +1,6 @@
 """Which save profile the companion uses.
 
-The game's profile folder (runtime/main.c portable_paths): TOTK_PROFILE_DIR when set (relative to the install folder),
+The game's profile folder (runtime/cmdline.c cmdline_folders): TOTK_PROFILE_DIR when set (relative to the install folder),
 else totk.ini's profile_dir, which the Play page writes (play.py), else <install>/profile. Under RecompLauncher (RECOMPLAUNCHER=1) the install is <release>/game, so the same rule gives
 <release>/game/profile (recomplauncher.json "saves"); a launcher that moves saves elsewhere later is found through its
 TOTK_PROFILE_DIR in the same way.
@@ -66,7 +66,7 @@ def users_in(profile):
 
 
 def active_user(profile):
-    """The user the game plays as (<profile>/account.uid, runtime/ov_system.c load_uid): 16 bytes, lo then hi, little
+    """The user the game plays as (<profile>/account.uid, runtime/sys_account.c): 16 bytes, lo then hi, little
     endian; the save folder is hi then lo in hex. None when the file is missing or short."""
     try:
         raw = (Path(profile) / 'account.uid').read_bytes()

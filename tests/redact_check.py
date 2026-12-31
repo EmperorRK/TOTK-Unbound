@@ -20,6 +20,18 @@ INSTALL, HOME, USER, PC = r'C:\Users\jdoe\Games\TotK', r'C:\Users\jdoe', 'jdoe',
 KEY = '0123456789abcdef0123456789ABCDEF'
 SHA = 'e5aa8d48e68cbb82ed4416c7b6b29a46fe4a998ee149d6dbf979164c628efcb6'
 CASES = [
+    ('  COOP_PASSWORD = x', '  COOP_PASSWORD = <private>'),
+    ('TOTK_COOP_PASSWORD=p a=s/s! (environment)', 'TOTK_COOP_PASSWORD=<private>'),
+    ('coop_host\t= castle.example\r\nCOOP_PORT=5029', 'coop_host\t= <private>\r\nCOOP_PORT=<private>'),
+    ('TOTK_COOP=join:[::1]:5029', 'TOTK_COOP=<private>'),
+    ('CoOp_NaMe=Zoe', 'CoOp_NaMe=<private>'),
+    ('COOP_NAME_COLOR = 004CB8\nCOOP_MODE = join', 'COOP_NAME_COLOR = 004CB8\nCOOP_MODE = join'),
+    ('[host] session: connected to castle.example:5029, mods none', '[host] session: connected to <private>'),
+    ('session: no such address: private.lan', 'session: no such address: <private>'),
+    ('coop_room_code = RIVER-1234\nTOTK_COOP_BROKER=rooms.example:5579',
+     'coop_room_code = <private>\nTOTK_COOP_BROKER=<private>'),
+    ('coop: player 2 connected from 192.0.2.1', 'coop: player 2 connected from <private>'),
+    ('session: hosting on port 5029, up to 3 guests', 'session: hosting on port <private>, up to 3 guests'),
     (rf'cfg: read {INSTALL}\totk.ini', r'cfg: read <install>\totk.ini'),
     ('log c:/users/JDOE/games/totk/logs', 'log <install>/logs'),
     (rf'packs {HOME}\Packs', r'packs <home>\Packs'),

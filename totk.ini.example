@@ -23,6 +23,15 @@
 # 15, 20, 30 (5 to 60 here) to save power and leave the desktop the PC. Under 15 the game also runs slower until you
 # return. Only matters while assume_focus = 1 keeps the game running out of focus. Live.
 # bg_fps = 0
+# Frame limits of their own for the game's menus (inventory, map, system) and for its cutscenes: 0 (the default) keeps
+# fps_limit, or 30, 45, 60, 90, 120. They only lower the limit. A cutscene counts once the HUD has been gone for a
+# second. Live.
+# menu_fps = 0
+# cutscene_fps = 0
+# Benchmark flight (Frame rate page): the place to fly over, all, kakariko, lookout-landing or faron-forest, and 1 to
+# start over until stopped. The flight itself starts from the menu.
+# bench_flight = all
+# bench_loop = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -40,7 +49,7 @@
 # Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the
 # Switch 2 version. Hair and ZGW's body stay as they are. Applies at once. Not with garment_motion = 1.
 # cloth_loose = 0
-# Fix for physics that bounce at high frame rates.
+# Fix high-fps physics bounce. Built-in Descend uses 30 fps for 2.5 seconds of game time after you confirm a drop.
 # highfps_fix = 1
 
 # Correct Colgera's turn rate above 30 FPS on game 1.2.1 (already corrected in 1.4.3).
@@ -194,6 +203,8 @@
 # report_guard = 1
 # An Autobuild preview of a blueprint holding an actor (such as Ganondorf) skips a flag it has no object for.
 # autobuild_guard = 1
+# A multi-part ragdoll update skips its position query when the last part has no rigid body (prevents a crash hitting spikes at high speed).
+# body_parts_guard = 1
 
 # Render fixes.
 # Wait for the game to finish rewriting level-of-detail data before the GPU reads it: stops objects flashing in the
@@ -208,29 +219,18 @@
 # fringe round objects against clouds and fog on AMD. Default: 1 on AMD's own Windows driver, 0 elsewhere. 0 keeps
 # the plain discard everywhere, 1 also uses it on other drivers. Read at start.
 # demote = 1
-# Optimisations, 0 turns each off: skip bindings that did not change, remember shader lookups, reuse the previous
-# draw's pipeline when its state repeats, remember texture descriptors between draws, update descriptors in bulk,
-# skip push constants that did not change, bind only the vertex buffers a draw reads, compare and copy each draw's
-# state inline, and rebuild only the parts of a draw's bindings, shaders and pipeline whose inputs changed since the
-# draw before (check: build everything and log any difference from what would have been kept).
-# bind_skip = 1
+# Optimisations, 0 turns each off: remember shader lookups, remember texture descriptors between draws,
+# update descriptors in bulk, compare and copy each draw's state inline, and keep the pipeline and vertex buffers of the
+# draw before while nothing they read changed (check: do every step again and log any difference).
 # shader_memo = 1
-# pipe_memo = 1
 # tex_memo = 1
 # desc_template = 1
-# push_skip = 1
-# vb_used = 1
 # memx = 1
 # bind_inc = 1
 # More of the same, each a group of cuts of render-thread work per draw (docs/settings.md, Graphics experiments): keep
-# shaders and feedback answers across draws (draw_memo), build the uniform snapshot from the submit's binds
-# (usnap_fast), keep the pipeline and its vertex input across depth, stencil and cull changes (pipe_keep), keep
-# shader pairs per program (prog_trim), rebuild only the bindings that changed (bind_fast, with bind_inc), move
-# descriptor writes and command copies off the render thread (rec_copy).
+# shaders and feedback answers across draws (draw_memo), make only the descriptors that changed (bind_fast),
+# move descriptor writes and command copies off the render thread (rec_copy).
 # draw_memo = 1
-# usnap_fast = 1
-# pipe_keep = 1
-# prog_trim = 1
 # bind_fast = 1
 # rec_copy = 1
 # Submit GPU work in parts every N draws between passes so the GPU starts earlier (0 to 1000; 0 = off), each part at
@@ -421,13 +421,20 @@
 # color_contrast = 100               # legacy: migrated to color_sdr_contrast
 # color_saturation = 100             # legacy: migrated to color_sdr_saturation
 # color_gamma = 1.0                  # legacy: migrated to color_sdr_gamma
-# color_preset = default             # Last selected profile. Choose Lulu Preset in the SDR menu to apply it.
+# color_preset = default             # Last selected color profile: default, neutral, punchy, filmic, lulu, daydream,
+                                     # custom or a file of color-presets/ (Name.ini). Pick it in the menu to apply it.
 # color_bypass = 0
 # Key or mouse button that toggles color_bypass live (A/B compare against vanilla without opening the menu): a key name
 # of the bind_ lines below, or none; while it is set it presses no button. Set on the Keybinds tab by pressing the key.
 # color_bypass_key = none
 # Gamepad button or + combo that toggles color_bypass live (buttons by position plus guide, as freecam_pad), or none.
 # color_bypass_pad = none
+# Key or mouse button (a key name of the bind_ lines below, or none) and gamepad button or + combo that switch every
+# picture effect of the port off, and at the next press back on with the settings as they were: a before/after look at
+# colour, anti-aliasing, lighting, shadows, reflections, ray tracing, blur and the no-cel look together. The switch
+# itself is never saved. Resolution, upscaling, HDR output and the options read at start stay.
+# effects_bypass_key = none
+# effects_bypass_pad = none
 # color_curve = game                 # game, filmic, agx
 # color_game_grade = 1               # 1 = apply the game's built-in saturation grade, 0 = bypass
 # color_output_depth = auto          # auto (10-bit SDR when available), 8bit, 10bit
@@ -458,7 +465,7 @@
 # color_lut_strength = 100           # 0 to 100 %
 # color_lut_interp = tetrahedral     # tetrahedral or trilinear
 # color_clarity = 0                  # 0 to 100 %
-# color_clarity_radius = 2.0         # 1.0 to 8.0 px
+# color_clarity_radius = 3           # 1.0 to 8.0 px
 # color_clarity_thresh = 5           # 0 to 20 %
 # color_clarity_limit = 18           # 1 to 18 %: the most clarity changes a pixel; lower avoids halos on strong edges
 # Automatic colour correction (SDR only): measured each frame and eased over color_auto_time seconds.
@@ -534,9 +541,9 @@
 # How far around the camera grass grows, in percent of the game's (its near grass map covers 62.5 m), 50 to 400.
 # Higher keeps the grass in meadows further out instead of growing it in a short way in front of you, and draws more of
 # it; the grass map's textures grow with it, so its detail per metre stays the game's, and the grass heap grows by about
-# 9 MiB times (percent / 100)^2 - 1. Lower draws less grass. On game version 1.4.3 it also moves where grass blades
-# pop in: blades reach sqrt(percent / 100) times as far (twice as far at 400), and high values draw more far grass,
-# which costs CPU and GPU time. Read at start.
+# 9 MiB times (percent / 100)^2 - 1. Lower draws less grass. It also moves where grass blades
+# pop in: blades reach sqrt(percent / 100) times as far, on game 1.2.1 at most 1.35 times (the game places none beyond
+# that), and high values draw more far grass, which costs CPU and GPU time. Read at start.
 # The grass heap is paid for out of the same budget as a fixed shadow map above, and the grass heap 草 declares no parent
 # heap to grow with it, so a percentage that does not fit beside the shadow map is lowered and logged rather than left to
 # fail at start.
@@ -633,8 +640,12 @@
 # Full-resolution XeGTAO Screen-Space Ambient Occlusion (Screen tab, live):
 # gtao_quality = off                 # off, low, medium, high, ultra
 # gtao_strength = 100                # 0 to 200 %
-# gtao_radius = 1.0                  # 0.2 to 3.0 m
+# gtao_radius = 1.5                  # 0.2 to 4.0 m
 # gtao_debug = 0                     # 1 = render denoised AO factor in greyscale
+# The game's own ambient occlusion, percent of it kept (Lighting tab, live): the game works it out at quarter size, and
+# at high resolutions it can leave dark edges and flicker on far buildings. 0 turns it off, so XeGTAO or the ray-traced
+# ambient occlusion can take its place; 100 is the game as it is.
+# game_ao = 100
 # Pre-HUD SMAA anti-aliasing and sharp SSAA downscale filter (Screen tab, live):
 # smaa = off                         # off, low, medium, high, ultra (runs before HUD)
 # Hardware Vulkan MSAA (Screen tab, live; yields when DLSS/FSR temporal upscaler is active):
@@ -659,17 +670,44 @@
 # camera looks, strongest toward the sun. Outdoors only: where the game draws no sun shadows there are none.
 # light_beams = 0
 # light_beams_debug = 0              # 1 = the beams alone, 2 = the shadow maps' answer at each surface
-# Placed lights: up to four lights set down in the world with world_light_key (F3) or world_light_pad, each above the
-# character at the moment of the press (at the free camera while that is on). A press while standing at a light
-# takes it away; a fifth replaces the oldest.
+# Wet surfaces, strength in percent (0 = off): in the rain ground, stone and grass turn darker and glossier, with puddles
+# on level ground that mirror their surroundings. They build up in the first minute of rain and dry over a few minutes.
+# Under roofs and in caves nothing gets wet. Characters stay as the game draws them.
+# wet_surfaces = 0
+# wet_puddles = 60                   # how much of the level ground turns into puddles, percent; 0 = none
+# wet_always = 0                     # keeps the world at least this wet in any weather (percent), for photos
+# wet_debug = 0                      # 1 = film, puddles and open sky as red, green and blue, 2 = the reflections alone
+# Realistic water: the sea, lakes and rivers, each part with its own strength in percent (0 = the game's own water)
+# water_waves = 0                    # finer waves on top of the game's
+# water_clarity = 0                  # how much deeper one sees down to the bed
+# water_tint = 0                     # how strongly water_tint_color colors the water
+# water_tint_color = turquoise       # turquoise, blue, green, brown, violet or red
+# water_caustics = 0                 # bands of sunlight on the bed of shallow water
+# water_rain = 0                     # rings around raindrops while it rains
+# water_foam = 0                     # foam along the shore and around what stands in the water
+# water_glow = 0                     # sunlight through the waves between you and the sun
+# water_debug = 0                    # 1 = light through the water before and now, and its depth; 2 = the caustics alone; 3 = foam, glow, roughness
+# Placed lights: up to 32 lights set down in the world with world_light_key (F3), world_light_pad or the menu, each above
+# the character at the moment of the press (at the free camera while that is on). A press while standing at a light
+# takes it away; one more than 32 replaces the oldest.
 # They stay where they were placed and are kept in world-lights.txt beside totk.exe. 0 hides them and turns the key
-# off. The four keys below are those of the next light placed; a light keeps what it was placed with.
+# off. The keys below are the look of the light selected in the menu, or of the next one placed when none is.
 # world_lights = 1
-# world_light_color = warm           # warm, white, cool, red, green, blue or purple
-# world_light_brightness = 100       # percent, 10 to 400; at 100 the ground under the light is about sunlit
-# world_light_radius = 10            # how far it shines, in metres, 2 to 30
+# world_light_shape = lamp           # lamp shines all around, spot in a beam
+# Any color as "#RRGGBB"; warm, white, cool, red, green, blue and purple work too.
+# world_light_color = "#FFE5BF"
+# world_light_brightness = 100       # percent, 5 to 1000; at 100 the ground under the light is about sunlit
+# world_light_radius = 10            # how far it shines, in metres, 1 to 100
 # world_light_shadows = 1            # short shadows behind what is on screen; with hardware ray tracing on (hwrt),
-#                                    # real shadows as far as the light reaches too (hwrt_lights)
+#                                    # real shadows as far as the light reaches too, for the four nearest (hwrt_lights)
+# world_light_glow = 1               # 1 = a small glowing ball shows where the light is
+# world_light_cone = 60              # a spotlight's beam from edge to edge, in degrees, 5 to 170
+# world_light_softness = 40          # how soft the beam's edge is, percent: 0 sharp, 100 fades from the middle out
+# world_light_follow = 0             # 1 = the beam stays on the character
+# world_light_heading = 0            # where the beam points on the map: 0 north, 90 east, 180 south, 270 west
+# world_light_tilt = -90             # -90 straight down, 0 level, 90 straight up
+# world_light_aim = camera           # where a new spotlight points: camera (where it looks), down, character or keep
+#                                    # (world_light_heading and world_light_tilt as they are)
 # world_lights_debug = 0             # 1 = the lights alone
 # Particles in the air around the camera, each an amount in percent (0 = off, up to 200). particles_when: auto follows
 # the time, the weather and the place (fireflies on dry nights, butterflies on dry days, leaves where trees grow,
@@ -685,9 +723,9 @@
 # characters) while it rains and for a while after. Both follow particles_when. Live.
 # rain_lens = 0
 # rain_drips = 0
-# Placed particles: up to eight spots in the world that give off particles, set down with emitter_key, emitter_pad or
-# the menu's button at Link's feet (at the free camera while that is on). A press at a spot takes it away; a ninth
-# replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
+# Placed particles: up to 32 spots in the world that give off particles, set down with emitter_key, emitter_pad or
+# the menu's button at Link's feet (at the free camera while that is on). A press at a spot takes it away; one
+# more than 32 replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
 # three keys below are those of the next spot placed. Live.
 # emitters = 0
 # emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow or sparkles
@@ -698,9 +736,63 @@
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
 # motion_blur = 0
 # motion_blur_debug = 0              # 1 = the blur's direction and length as colours, characters white
+# Sharpening of the 3D picture before the HUD, in percent (0 = off), at every resolution and with DLSS, FSR or TAA
+# (Image quality page, live). fsr_sharpness and sharpness are the upscalers' own and add to it.
+# scene_sharpen = 0
+# Watercolor look (Effects page, live): the brush size in pixels of a 1080-line picture, 0 = off, up to 16. The edge
+# setting says how hard the strokes' edges are, in percent.
+# watercolor = 0
+# watercolor_edges = 50
+# Depth effects (Effects page, live). Colour is kept within depth_color_range metres of the focus and greyed out by
+# depth_color percent past it, over depth_color_blend metres, and darkened by depth_color_darken percent. The focus is
+# the depth of field's (dof_focus_mode, dof_focus_dist), also while that is off.
+# depth_color = 0
+# depth_color_range = 5
+# depth_color_blend = 5
+# depth_color_darken = 0
+# A colour over the finished picture from depth_fog_start to depth_fog_end metres. depth_fog_cutoff = 1 covers
+# everything past the start at once (a green screen: depth_fog = 100, depth_fog_color = "#00B140");
+# depth_fog_focus = 1 counts the metres from the focus instead of the camera.
+# depth_fog = 0
+# depth_fog_start = 20
+# depth_fog_end = 200
+# depth_fog_cutoff = 0
+# depth_fog_focus = 0
+# depth_fog_color = "#B8C4D0"
+# depth_view = off                   # distance (near white, far black) or ranges (green kept, red fogged), for tuning
+# Adaptive exposure (Effects page, live), SDR and HDR: how far the picture adapts to the scene's light, in percent (0 =
+# off), over how many seconds, and the most it may darken or brighten, in stops (1 = half or twice the light).
+# auto_exposure = 0
+# auto_exposure_time = 1.5
+# auto_exposure_darken = 2
+# auto_exposure_brighten = 1.5
+# 1 = motion_blur also blurs what moves by itself, along its own path: enemies, Link's arms, a rolling boulder.
+# motion_blur_objects = 0
 # Hide lens flare (Lighting tab, Atmosphere): 1 = no coloured spots, rings and glare from the sun when the camera faces
 # it. The game's own switch, the one some cutscenes use (1.2.1 main+0xB36BF4, 1.4.3 main+0x68CB38). Applies at once.
 # hide_lens_flare = 0
+# Lens flare strength in percent of the game's own (0 to 300), while hide_lens_flare is 0. Live.
+# lens_flare = 100
+
+# Look presets (F1 > Graphics > Look presets): the picture settings (color, light, fog, depth of field, effects) as text
+# files in the look-presets folder next to totk.exe. look_auto = 1 uses the presets named below by the time of day and by
+# where Link is and fades between them. The settings in this file are never changed by it: 0 brings them all back at once.
+# look_auto = 0
+# The preset of each part of the world: a file name without .txt, or none. The fallback is used wherever none is named;
+# without a fallback your own settings apply there.
+# look_fallback = none
+# look_day = none                    # the surface by day
+# look_night = none                  # the surface by night
+# look_sky = none                    # high up: the sky islands
+# look_depths = none
+# look_cave = none                   # caves and wells
+# look_shrine = none
+# look_day_start = 06:00             # the game's own time: when the day preset starts to fade in
+# look_night_start = 19:00           # when the night preset starts to fade in
+# look_fade = 30                     # game minutes the change between day and night takes (0 to 180); about a second each
+# look_area_fade = 2                 # seconds the change to another part of the world takes (0 to 10)
+# Presets also save and set world_weather and world_blood_sky. A preset without them leaves the weather alone.
+# look_weather = 0
 
 # Fog (Lighting tab, "Fog, light and bloom"): the game's own fog, percent of the game's value. It covers the haze over
 # the land, cave fog and the murk under water. 0 removes it; above 100 the distance fades sooner. Live.
@@ -795,7 +887,8 @@
 #                                    # bounce light alone, 27=each surface's world normal as its light (x red, y
 #                                    # green, z blue), 28=the bounce light's colour cache: grey where it holds a
 #                                    # surface's colour, magenta where it does not, 29=the detailed character
-#                                    # shadows (hwrt_chars) on characters: red sun, green occlusion (0..29 live)
+#                                    # shadows (hwrt_chars) on characters: red sun, green occlusion,
+#                                    # 30=the probes' sky light (rt_ambient) alone (0..30 live)
 # Hardware RT sun shadows inside the game's sunlight: 1 (default) writes the ray-traced sun shadow into the game's
 # own sun visibility before the game adds up its lighting, so a ray-traced shadow removes direct sunlight only and
 # sky light, lamps and glowing surfaces stay as they are. 0 darkens the finished picture instead, which also dims
@@ -825,6 +918,14 @@
 # strength in percent: 100 is the amount the rays measured, which is subtle in the open because the game's ambient
 # light is strong; up to 300 exaggerates it. 0 (default) turns it off. Needs hwrt on, any mode. Live.
 # rtgi = 0
+# Hardware RT ambient light: the light probes of rtgi take the place of the game's ambient light instead of adding to
+# it. Each place gets the light of the part of the sky it sees, and the light of the game's lamps and fires and of the
+# placed lights bounces as the sun's does, more strongly than in life so it shows. Characters get the light of the place
+# they stand in, where the game gives everyone in the picture the same. The game keeps its own ambient light inside
+# houses and past 96 m. The value is how much of the game's ambient light is replaced, in percent; 0 (default) turns it off.
+# Off by default and in no rt_preset level, because 8 GB cards can already run short of memory with ray tracing on.
+# Turns on what it needs: rt_static_cache, and rtgi when that is 0. Needs hwrt on, any mode. Live.
+# rt_ambient = 0
 # Hardware RT temporal accumulation: blends each pixel's ray-traced shadow and occlusion with what the same
 # surface point had in the frame before, which removes the frame-to-frame noise of a few rays a pixel. On by
 # default; 0 shows each frame's own signal, for comparing. In a slow camera turn ray tracing flickered 18 to 25 %
@@ -962,6 +1063,10 @@
 # Ignore physical keyboard and mouse gameplay input while a gamepad is connected. F1 and F10 still work.
 # Disconnecting the gamepad restores keyboard and mouse controls. Changes while the game runs.
 # gamepad_only = 0
+# Tap to sprint (1 = on): a short press of the sprint button keeps Link sprinting until the left stick is let go. Pressing
+# it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
+# Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_sprint = 0
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
@@ -1036,6 +1141,12 @@
 # five camera sensitivities in the game's Options. Keys bound to the right stick follow it; the mouse keeps mouse_sens.
 # Read at start.
 # stick_sens = 1
+# Camera speed of one axis (0.1 to 3), for the stick and the mouse, on top of stick_sens and mouse_sens: left and right,
+# up and down. Live.
+# cam_speed_x = 1
+# cam_speed_y = 1
+# How fast the stick moves the cursor over the Purah Pad map (0.25 to 4). Live.
+# map_cursor_speed = 1
 # The dead zone of one stick, in place of stick_deadzone for that stick (0 to 50; unset = stick_deadzone). The Controls
 # tab shows each stick's deflection now, so a drifting stick's resting value can be read off.
 # lstick_deadzone = 8
@@ -1083,11 +1194,11 @@
 # Changes while the game runs.
 # quicksave_key = f6
 # quickload_key = f7
-# The screenshot button and key: a press of either saves the next presented picture into the screenshots folder next to
-# totk.exe as a PNG (the window's picture, HDR tonemapped). The combo is buttons by position joined with +, as
-# freecam_pad's, plus guide (Home): guide by default. capture is a Switch Pro Controller's Capture button (Share on an
-# Xbox Series pad, the DualSense's mute button). none turns the combo off. The buttons keep their own function, unlike
-# the free camera's combo. Changes while the game runs.
+# Tap for a screenshot or hold for half a second to save up to 20 seconds of video and game audio in clips/.
+# screenshot_clips = 0
+# A press saves a PNG in screenshots/ beside totk.exe (window picture, HDR tonemapped). Use + for a combo.
+# guide is Home. capture is Capture on Switch Pro, Share on Xbox Series or mute on DualSense. none disables it.
+# The buttons keep their game functions. Changes while the game runs.
 # screenshot_pad = guide
 # A key or mouse button that takes the same picture: a key name of the bind_ lines below, or none; while it is set it
 # presses no button. The Keybinds tab sets it by pressing the key. Changes while the game runs.
@@ -1104,6 +1215,8 @@
 # screenshot_clean = 1
 # 1 hides the game's HUD for the moment a screenshot is taken.
 # screenshot_hide_hud = 0
+# 1 also saves each photo kept in the Purah Pad's album at the game's resolution, as screenshots/<time>_pad.png.
+# pad_photo_full = 0
 # Mouse camera: on (the default) turns the camera with the mouse and keeps the cursor inside the window while it is
 # in front; off never captures the cursor and has no mouse camera, whatever mouse_sens and the gameplay tweaks ask,
 # so the pointer stays free for other programs (a companion app beside the game); auto frees the cursor while the
@@ -1127,13 +1240,14 @@
 # the gamepad are unchanged. The Keybinds tab sets the key and the Controls tab sets the scale. The default stops just above half because a keyboard sample of
 # 32767 times 0.5 is one short of the 16384 the game's stick-direction bits need, and below that the keyboard stick
 # reads as a partial tilt only.
-# walk_key = lshift
+# walk_key = none
 # walk_scale = 0.51
 # Free camera (game 1.2.1 and 1.4.3): 1 puts its hook in the game's camera update; 0, the default, runs the game's camera code
 # as shipped and the combo and key below do nothing. Read at start.
 # freecam_patch = 0
-# The gamepad combo that steps it through move, lock and off, buttons by position joined with +, the pad: names of the
-# bind_ lines. While it moves the game gets no input and the view flies: the left stick along
+# The gamepad combo for it, buttons by position joined with +, the pad: names of the bind_ lines. A tap starts it, and
+# each tap after that switches between flying and locked, on the same view; held for half a second it goes back to the
+# game's camera. While it flies the game gets no input and the view flies: the left stick along
 # the view and sideways, the triggers straight up and down, the right stick turns; each press of L halves the speed, of
 # R doubles it. Locked, the view stays and Link walks where the left stick points on screen (docs/controls.md, "Free
 # camera"). none turns the combo off. Default: capture, a Switch Pro Controller's Capture button (Share on an Xbox
@@ -1144,6 +1258,14 @@
 # the keys of ZR and ZL go up and down, those of R and L change the speed, and the mouse turns. none turns it off.
 # Default: none (for example f2).
 # freecam_key = none
+# 1: a tap of that combo or key on a locked view leaves the free camera, so one button goes through fly, lock and off.
+# 0, the default: it flies on from the same view, and only holding the button leaves. Changes while the game runs.
+# freecam_cycle = 0
+# A combo and a key that only leave the free camera, flying or locked, for a button that cannot be held (docs/controls.md).
+# Written as the two above; the menu offers guide (the Home button), capture, rstick, lstick+rstick, zl+zr+back and
+# l+r+back (back is Minus). The same button as freecam_pad does nothing here. Both change while the game runs.
+# freecam_exit_pad = none
+# freecam_exit_key = none
 # Teleport Link to the free camera: while the view flies, a press of this combo or key puts Link where the camera is
 # and gives him back the controls (the free camera switches off). He keeps the camera's height, so he falls from there,
 # and a far place may still be loading when he arrives. The combo is buttons by position joined with +, as freecam_pad;
@@ -1195,6 +1317,11 @@
 # combo, as for the HUD toggle above. Live.
 # dof_measure_key = f5
 # dof_measure_pad = none
+# Make the surface in the middle of the picture glossy: each press goes from satin to polished to wet and back to the
+# game's look (the Cel shading page lists the picked surfaces, glossy-surfaces.txt keeps them): a key and a gamepad combo, as
+# above. Live.
+# gloss_pick_key = none
+# gloss_pick_pad = none
 # Set down a placed light above the character, or take away the one the character stands at (world_lights above): a
 # key and a gamepad combo, as for the HUD toggle above. Live.
 # world_light_key = f3
@@ -1214,6 +1341,10 @@
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
 # hud_toggle_auto = 1
+# 1: the world pauses by itself when the free camera starts to fly, and goes on when the view is locked or the free
+# camera is left. 0, the default: only pause_key, pause_pad and the menu pause it. Games 1.2.1 and 1.4.3. Changes while
+# the game runs.
+# freecam_pause = 0
 # UltraCam-style Free Camera & Photo-Mode Bokeh DoF (Camera tab in F1 menu, live):
 # freecam_roll = 0                  # -180 to 180 deg Dutch angle (D-pad L/R live, keys 1/3)
 # freecam_fov = 0                   # 0 = game default, 15 to 120 deg vertical FOV (Mouse Wheel or D-pad U/D live)
@@ -1288,6 +1419,10 @@
 # mods_order =
 # Mods switched off, names separated by |.
 # mods_disabled =
+# Extra physical mapping reserve in MiB granted on demand in 512 MiB steps (0..2048; 0 disables) when heavy mods
+# outgrow the guest's default physical pool, provided the host still has at least 1536 MiB of RAM and commit headroom.
+# Read at start.
+# phys_reserve_mib = 2048
 # Selected option IDs from each prepared archive's options.tsv. Omit an archive to use its defaults.
 # mods_options = A.tkcl=id1,id2|B.tkcl=id3
 # auto: the setup merges the enabled .tkcl mod archives into build-cache/mods-merged at start (a minute or two) and
@@ -1320,9 +1455,13 @@
 # (Zelda's model and textures are the ZGW team's work): her skin without its painted lines and highlights, a sharper
 # face, eyes and nails, as the mod patch mod-patches/zgw-clean-skin, which the game uses only when it starts with
 # cel_shading = 0. Unset or 1 (or 2048) for 2048x2048 textures, 4096 for 4096x4096 ones, 0 for none (the setup then
-# removes the patch). The setup's Options & details tick box writes it. Read by the setup; switch the patch off and
+# removes the patch). Read by the setup; switch the patch off and
 # on in the Mods tab.
 # zgw_clean_skin = 1
+# ZGW's treasure chests that turn out to be monsters: normal (as in ZGW), fewer (about half are taken out), more (some
+# plain crates and barrels in the same areas become mimics too; real chests are never touched) or off (none). The Mods tab shows it
+# under ZGW. Read at start. Default: normal.
+# zgw_mimics = normal
 # 1: the resource size table merged from the mods' files at start is kept in <profile>/mods/ and served again at the
 # next start when no mod file, shipped table, the mod list or order, the game files or totk.exe changed (a file counts
 # as changed when its size, write time or file id did). It saves the merge at start. A tool that rewrites a mod file
@@ -1395,6 +1534,32 @@
 # replacement instruction at a fixed offset of its own code, so the switch takes effect at once and needs no rebuild.
 # The Cheats tab of the menu shows the same switches; a game version whose build has no sites for one greys it out.
 # Default: every cheat off.
+# Link's speeds, 0.25 to 5 times the game's (the glider to 10): sprinting, moving on foot without sprinting, climbing walls and ladders,
+# swimming with the dash, and the paraglider forward. The older cheat_climb_speed = 1, cheat_swim_speed = 1 and
+# cheat_glider are read as speed_climb = 2.5, speed_swim = 3 and speed_glider = 4.3, 5.7 or 8.6, what they did.
+# speed_run = 1
+# speed_walk = 1
+# speed_climb = 1
+# speed_swim = 1
+# speed_glider = 1
+# What an action costs in stamina and how fast the wheel refills, 0 to 5 times the game's.
+# stamina_drain = 1
+# stamina_recovery = 1
+# One kind of action without a stamina cost: 1 on, 0 the game's cost.
+# stamina_free_sprint = 0
+# stamina_free_glide = 0
+# stamina_free_climb = 0
+# stamina_free_swim = 0
+# Moon jump: hold this button to rise, off | x | y | b | l | r | zl | zr | lclick | rclick, and the speed in m/s (1 to 50).
+# moon_jump = off
+# moon_jump_speed = 10
+# Gravity, 0 to 5 times the game's: Link's own, and everything's.
+# gravity_link = 1
+# gravity_world = 1
+# The paraglider keeps its height: 1 on, 0 the game's.
+# glider_float = 0
+# Link's size, 0.2 to 5 times his own.
+# link_size = 1
 # Infinite arrows: an arrow use takes no arrow from the inventory (1.2.1 main+0x15D66C0).
 # cheat_arrows = 0
 # Infinite health: the health update writes the maximum into the current health (1.2.1 main+0x64C008).
@@ -1428,9 +1593,6 @@
 # always a paraglider fabric not owned yet (an owned fabric's amiibo gives its large drop instead). 1.2.1
 # main+0x194DA64, 0x194E17C, 0x1950B60; 1.4.3 main+0x1F88F14, 0x1F898B4, 0x1F8B954. Also on the Amiibo tab.
 # cheat_amiibo_drops = 0
-# Glider speed: 0 off, 1.5, 2 or 3 times the paraglider's forward speed (1.2.1 main+0x1D6EDEC, main+0x1D6EDF0,
-# main+0x1D6EE0C).
-# cheat_glider = 0
 # Item pickup multiplier: 0 off, 2, 4 or 8 items at once (1.2.1 main+0x162A408).
 # cheat_pickup = 0
 # Infinite horse stamina: horse spurs never deplete (1.2.1 main+0x1CADA90, 1.4.3 main+0x233765C).
@@ -1451,10 +1613,6 @@
 # cheat_sword_beam = 0
 # No climbing slip: prevents falling on wet surfaces (1.2.1 main+0x1D57248).
 # cheat_no_slip = 0
-# Climbing speed 2x (1.2.1 main+0x65B1C8).
-# cheat_climb_speed = 0
-# Swimming speed 3x (1.2.1 main+0x65B1E8, 0x171E90C).
-# cheat_swim_speed = 0
 # Dive boost: faster skydiving (1.2.1 main+0x1D64AA8).
 # cheat_dive_boost = 0
 # Jump higher (1.2.1 main+0x107EA8C).
@@ -1481,6 +1639,10 @@
 # Majora's Mask everywhere: monsters that honour the mask leave you alone until you hit them, as if you wore it
 # (1.2.1 main+0xAD9AD4 and 0xAD9ADC, 1.4.3 main+0x48ED64 and 0x48ED6C).
 # cheat_mask = 0
+# Animals ignore Link: birds, deer, boar, fish, blupees and other wildlife do not notice Link or a sage with him, and
+# do not run away. Farm animals and dogs ignore them too. Hits, fire and blasts still scare them; bears, wolves, horses
+# and cuccos act as usual. Game 1.2.1 and 1.4.3.
+# cheat_animals = 0
 # Infinite fairies: a fairy that saves Link stays in the pouch (1.2.1 main+0x1701718, 1.4.3 main+0x1CD7FD0).
 # cheat_fairies = 0
 # Fairies do not save Link: he is defeated although he has some (1.2.1 main+0xE48134, 1.4.3 main+0x1D0BF34).
@@ -1490,7 +1652,8 @@
 # cheat_arrow_materials = 0
 # Attack speed multiplier: 0 off, 1.5 or 2 (1.2.1 main+0x62E868, 1.4.3 main+0x41CA28).
 # cheat_attack_speed = 0
-# Day length: 0 normal, 2, 3 or 4 times longer days (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
+# Day length: 0 normal, 2, 3 or 4 times longer days, or 1/2, 1/5, 1/10, 1/30 of a day's length for a faster clock
+# (1.2.1 main+0xB3920C, 1.4.3 main+0x68C15C).
 # cheat_day_length = 0
 #
 # Link and enemies (the top of the Cheats tab; runtime/player_cheats.c; 1.2.1 and 1.4.3). Damage taken: 0 to 10 times
@@ -1507,8 +1670,16 @@
 # where it is) or an hour 0-23, set once and held. Weather: game (the game's forecast) or clear, cloudy, rain,
 # heavy_rain, snow, heavy_snow, thunderstorm, thunder_rain, sunshower, held until set back to game. Blood Moon sky:
 # 0-100 % of the Blood Moon's red sky palette; only the look, the Blood Moon itself does not start. 1.2.1 and 1.4.3.
+# world_time_min: the minutes past the hour of world_time (0-59). Climate: game (each area its own) or one region's for
+# the whole world, its temperature, wind and sky with it: hyrule_field, north_hyrule, hebra, tabanta, snowfield,
+# gerudo_desert, gerudo_highlands, gerudo_snow, eldin, death_mountain, akkala, lanayru, hateno, faron, south_necluda,
+# dark_woods (the sky turns black, day and night), lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky,
+# depths. Cloud pattern: 0 the game's own, 1-20 another one.
 # world_time = game
+# world_time_min = 0
 # world_weather = game
+# world_climate = game
+# world_clouds = 0
 # world_blood_sky = 0
 #
 # Actor spawner (the Spawn group of the Cheats tab; docs/spawner.md). How many (1 to 100), the distance in front of Link or
@@ -1626,6 +1797,25 @@
 # animations. Default: 0.
 # anim_no_idle = 0
 
+# ZGW's poses in play (game 1.2.1 and 1.4.3, with ZGW): a key or a gamepad combo that steps through them. The character
+# holds the pose whenever she stands still; after the last one she stands as in the game again. The key is a key name of
+# the bind_ lines, the combo none, l+r+west or zl+zr+west; the game does not see its buttons while they are held
+# together. The Keybinds tab sets them.
+# zgw_pose_key = none
+# zgw_pose_pad = none
+# The favorites among them, by number: 001|014. The key and the poses when left alone (a switch under ZGW on the Mods
+# tab) use only these; empty: all of ZGW's poses. The Poses page (Camera) sets it. Default: empty.
+# zgw_poses = 001|014
+# Independent favorites for inventory poses, plus custom cycling orders for exploration and inventory (pipe-separated
+# pose IDs). Empty uses Pose Wheel order. Managed from the Poses page (Camera). Default: empty.
+# zgw_inventory_poses = 001|014
+# zgw_pose_order = 014|001
+# zgw_inventory_pose_order = 014|001
+# Inventory pose cycling filters (only active when at least one inventory favorite is selected): omit vanilla selfie
+# poses, or use the first available inventory favorite instead of neutral as the default/reset pose.
+# inv_pose_ignore_vanilla = 0
+# inv_pose_ignore_neutral = 0
+
 # Hood up / down (game 1.2.1 and 1.4.3): lowers or raises the Hylian Hood with a key or a gamepad combo, in play, as
 # Cece in Hateno Village does. The key is a key name of the bind_ lines; none by default. The combo is none, l+r+east or
 # zl+zr+east; the game does not see its buttons while they are held together. Both change while the game runs; the
@@ -1639,15 +1829,16 @@
 # inventory_plus = 1
 
 # Inventory camera (game 1.2.1 and 1.4.3): frames the inventory's Link by the item under the cursor: the middle of the
-# weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. The camera moves when you press L3
-# (Left Ctrl), or after the item has been under the cursor for inv_cam_hover_delay seconds; L3 again goes back to the
-# whole of Link. Applies immediately. Default: 0.
+# weapon, bow or shield he holds or carries, or the armour piece he has on in that slot, by its own size. The camera moves
+# once the item has been under the cursor for inv_cam_hover_delay seconds. L3 (Left Ctrl) opens Look mode: the panels go,
+# the right stick turns and tilts, the left one moves, ZL and ZR zoom, X shows the item or the whole of Link, holding Y
+# shows what you wear, R3 resets. L3 leaves and keeps the view, B leaves and puts it back. Applies immediately. Default: 0.
 # inv_cam = 0
 # Time a change of shot takes, in milliseconds (0 cuts at once). Default: 350.
 # inv_cam_transition_ms = 350
-# Show the item's shot as soon as the cursor reaches it, without L3 or the delay. Default: 0.
+# Show the item's shot as soon as the cursor reaches it, without the delay. Default: 0.
 # inv_cam_auto = 0
-# Seconds an item stays under the cursor before the camera shows it (0: only on L3). Default: 10.
+# Seconds an item stays under the cursor before the camera shows it (0: only with X in Look mode). Default: 10.
 # inv_cam_hover_delay = 10
 # Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the
 # camera points, in centimetres (-40 to 40), for head, body and leg armour. Defaults: 100 and 0.
@@ -1663,7 +1854,7 @@
 # Applies immediately. Default: empty.
 # ui_layout =
 
-# Bigger dream home: the house in Tarrey Town holds 128 rooms instead of 15, and the shop there stocks 99 of most rooms.
+# Bigger dream home: the house in Tarrey Town holds 32 rooms instead of 15, and the shop there stocks 99 of most rooms.
 # Restart required. Keep it on once the house has more than 15 rooms: with it off, the game drops the rest.
 # dream_home = 0
 
@@ -1695,8 +1886,9 @@
 # durability_mult = 1
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
-# material switches, removing it stops, and so does running out. Game versions 1.2.1 and 1.4.3. Changes while the game
-# runs take effect at once.
+# material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)
+# takes the material off and puts the last one on again. Game versions 1.2.1 and 1.4.3. Changes while the game runs take
+# effect at once.
 # auto_attach = 0
 # Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. The
 # fused material still gives its attack power and effects. Magic rods keep showing their gem. Weapons and shields on the
@@ -1730,10 +1922,14 @@
 # rule (two stars on every piece), star1 one star, any no upgrade. Takes effect at the next start. Game versions 1.2.1
 # and 1.4.3.
 # full_set_bonus = 0
-# Armor browser groups owned pieces by series in Inventory+ and searches names and effects. Applies immediately.
+# The new inventory screens: turns the Armor tab into a fitting room where Link stands in the middle and wears what you
+# flip to (piece by piece or as whole outfits, with a search for names and effects), and gives weapons, bows, shields,
+# materials, food, Zonai devices, key items and System matching full-screen layouts with 3D item previews and in-place
+# holding. A wears or uses an item, R3 goes to the game's own grid and back. The Inventory+ page lists the armor by
+# series. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_browser = 0
-# Try on armour: on the armour tab the inventory's Link shows the piece under the cursor, or the set or piece picked in
-# the armor browser's rows, before it is equipped. ZL pins the piece, so it stays on while others are tried; held, it unpins
+# Try on armour: on the armour tab the inventory's Link shows the piece under the cursor of the game's grid before
+# it is equipped (armor_browser does so by itself). ZL pins the piece, so it stays on while others are tried; held, it unpins
 # all. ZR equips all pinned pieces; held, with armor_sets on, it saves them as the first empty set instead. Moving on or
 # closing the inventory brings the worn outfit back; until ZR or A, the save
 # and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
@@ -1744,6 +1940,11 @@
 # by itself in the Depths or at night. Kept in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.
 # Off by default; changes while the game runs take effect at once.
 # armor_sets = 0
+# Outfits page (Game > Outfits): what the code and the picture card of a shared outfit carry beside its pieces, and the
+# creator's name on them (empty: none). outfit_colors are ZGW's skin, hair, eye and nail colors.
+# outfit_dyes = 1
+# outfit_colors = 1
+# outfit_creator = Link
 # For tests: the height below which armor_sets counts Link as in the Depths (default -250).
 # armor_depths_y = -250
 # Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel
@@ -1755,6 +1956,10 @@
 # and arrives in about a second each instead of about five. The load itself is the same. Game versions 1.2.1 and 1.4.3. Off by
 # default. Read at start.
 # quick_travel = 0
+# Skip the Blood Moon cutscene: its movie ends right after it starts. The Blood Moon itself still comes and brings back
+# enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
+# Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
+# skip_blood_moon = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.

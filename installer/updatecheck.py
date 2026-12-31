@@ -23,7 +23,7 @@ import os
 import re
 import urllib.request
 
-REPO = 'EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS'
+REPO = 'EmperorRK/TOTK-Unbound'
 LATEST_URL = 'https://api.github.com/repos/' + REPO + '/releases/latest'
 LIST_URL = 'https://api.github.com/repos/' + REPO + '/releases?per_page=30'
 RELEASES_URL = 'https://github.com/' + REPO + '/releases/latest'

@@ -8,8 +8,8 @@
 #include "coop_player.h"
 
 // One puppet of each kind per other player. A slot is the player's number, except 0: a hosting game (player 0), or a server's
-// fourth player (4). They never meet: a hosting game has no player 4, a server no player 0.
-enum { SLOTS = 4 };
+// last player (8). They never meet: a hosting game has no player 8, a server no player 0.
+enum { SLOTS = COOP_MAX_PLAYERS };
 int slot_of(int id);
 int id_of(int slot);
 

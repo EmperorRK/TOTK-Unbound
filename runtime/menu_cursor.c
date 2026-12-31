@@ -16,6 +16,9 @@
 #include "gameplay_tweaks.h"
 #include "gfx.h"
 #include "host.h"
+#include "inv_cam.h"
+#include "inv_items.h"
+#include "inv_look.h"
 #include "input.h"
 #include "input_map.h"
 #include "input_wsys.h"
@@ -476,21 +479,22 @@ static int is_gameplay_overlay(const char *nm) {
     return 0;
 }
 
-// ---- Published cross-thread flags ----
+// ---- What the other threads may ask ----
 
+// What is on the screen, one bit each. A poll stores them together, so a reader never sees half a change.
+enum { SHOWS_MAP = 1, SHOWS_DIALOGUE = 2, SHOWS_MENU = 4, SHOWS_STRIP = 8, SHOWS_CAMERA = 16 };
+static uint32_t g_shows;
 static volatile int32_t g_pointer;
-static volatile int32_t g_map;
-static volatile int32_t g_dialogue;
-static volatile int32_t g_menu;
-static volatile int32_t g_strip;
-static volatile int32_t g_camera;
 
+static void tell_shows(uint32_t bits) { __atomic_store_n(&g_shows, bits, __ATOMIC_RELAXED); }
+static int shows(uint32_t bit) { return (__atomic_load_n(&g_shows, __ATOMIC_RELAXED) & bit) != 0; }
+
+int menu_cursor_map(void) { return shows(SHOWS_MAP); }
+int menu_cursor_dialogue(void) { return shows(SHOWS_DIALOGUE); }
+int menu_cursor_menu(void) { return shows(SHOWS_MENU); }
+int menu_cursor_strip(void) { return shows(SHOWS_STRIP); }
+int menu_cursor_camera(void) { return shows(SHOWS_CAMERA); }
 int menu_cursor_pointer(void) { return __atomic_load_n(&g_pointer, __ATOMIC_RELAXED); }
-int menu_cursor_map(void) { return __atomic_load_n(&g_map, __ATOMIC_RELAXED); }
-int menu_cursor_dialogue(void) { return __atomic_load_n(&g_dialogue, __ATOMIC_RELAXED); }
-int menu_cursor_menu(void) { return __atomic_load_n(&g_menu, __ATOMIC_RELAXED); }
-int menu_cursor_strip(void) { return __atomic_load_n(&g_strip, __ATOMIC_RELAXED); }
-int menu_cursor_camera(void) { return __atomic_load_n(&g_camera, __ATOMIC_RELAXED); }
 
 static int cursor_feature_on(void) { return RT_V143 && (cursor_cfg_bits() & CFG_BIT_CURSOR) != 0; }
 static int dialogue_feature_on(void) { return RT_V143 && (cursor_cfg_bits() & CFG_BIT_DIALOGUE) != 0; }
@@ -536,13 +540,32 @@ void menu_cursor_poll(uint64_t *buttons) {
     int want_cursor = cursor_feature_on();
     int want_talk = dialogue_feature_on();
     int want_map_zoom = !want_cursor && RT_V143 && gameplay_tweaks_map_zoom();
+    // Inventory+ screens (armor_screen.cpp, item_screen.cpp) work on both 1.2.1 and 1.4.3 without reading 1.4.3-only
+    // menu layouts, so let them take pointer clicks whenever menu_cursor is enabled.
+    if (!want_cursor && (cursor_cfg_bits() & CFG_BIT_CURSOR) && (inv_armor_drawn() || inv_items_drawn())) {
+        uint64_t now = plat_now_ms();
+        int kbm_active = ikb_foreground() && input_kbm_last();
+        publish_pointer_mode(kbm_active);
+        int down_l = ikb_down(KEY_MOUSE_L), down_r = ikb_down(KEY_MOUSE_R);
+        int pressed_r = down_r && !prev_r;
+        prev_l = down_l;
+        prev_r = down_r;
+        if (now < btn_hold_until) {
+            *buttons |= btn_hold_mask;
+            return;
+        }
+        if (kbm_active) {
+            float x, y;
+            pending_click = 0;
+            if (ikb_pointer(&x, &y)) inv_armor_pointer(x, y, down_l);
+            if (pressed_r && (inv_items_popup() || !inv_armor_close()))
+                *buttons |= btn_hold_mask = 1ull << B_B, btn_hold_until = now + CLICK_HOLD_MS;
+        }
+        return;
+    }
     if (!want_cursor && !want_talk && !want_map_zoom) {
         publish_pointer_mode(0);
-        __atomic_store_n(&g_map, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_dialogue, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_menu, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_strip, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_camera, 0, __ATOMIC_RELAXED);
+        tell_shows(0);
         return;
     }
 
@@ -571,7 +594,7 @@ void menu_cursor_poll(uint64_t *buttons) {
         talk_noted = 1;
         rt_log("menu_cursor: dialogue box open (" DIALOGUE_LAYOUT "): left click B, right click A (TOTK_DIALOGUE_CLICK=1)");
     }
-    __atomic_store_n(&g_dialogue, in_dialogue, __ATOMIC_RELAXED);
+    uint32_t now_shows = in_dialogue ? SHOWS_DIALOGUE : 0;
 
     if (!want_cursor) {
         publish_pointer_mode(0);
@@ -579,15 +602,10 @@ void menu_cursor_poll(uint64_t *buttons) {
             map_noted = 1;
             rt_log("menu_cursor: map open for gameplay_map_zoom (menu_cursor = 0 leaves menus alone)");
         }
-        __atomic_store_n(&g_map, want_map_zoom ? cached_map : 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_menu, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_strip, 0, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_camera, 0, __ATOMIC_RELAXED);
+        tell_shows(now_shows | (want_map_zoom && cached_map ? SHOWS_MAP : 0));
         return;
     }
 
-    __atomic_store_n(&g_strip, cached_strip, __ATOMIC_RELAXED);
-    __atomic_store_n(&g_camera, cached_cam, __ATOMIC_RELAXED);
     ActiveFocus focus = read_active_focus();
     char screen_name[48] = "";
     if (focus.screen) screen_layout_name(focus.screen, screen_name, sizeof screen_name);
@@ -595,11 +613,13 @@ void menu_cursor_poll(uint64_t *buttons) {
         map_noted = 1;
         rt_log("menu_cursor: map open, pointer drives map cursor");
     }
-    __atomic_store_n(&g_map, cached_map, __ATOMIC_RELAXED);
-    __atomic_store_n(&g_menu, focus.screen && !is_gameplay_overlay(screen_name) && !cached_map, __ATOMIC_RELAXED);
+    int menu_open = focus.screen && !is_gameplay_overlay(screen_name);
+    now_shows |= cached_map ? SHOWS_MAP : menu_open ? SHOWS_MENU : 0;
+    now_shows |= (cached_strip ? SHOWS_STRIP : 0) | (cached_cam ? SHOWS_CAMERA : 0);
+    tell_shows(now_shows);
 
     int kbm_active = ikb_foreground() && input_kbm_last();
-    int in_menu = focus.screen && !is_gameplay_overlay(screen_name) && kbm_active;
+    int in_menu = menu_open && kbm_active;
     if (in_menu) last_menu_ms = now;
     int in_transition = !in_menu && !focus.screen && last_menu_ms &&
                         (now - last_menu_ms < FOCUS_GAP_GRACE_MS) && kbm_active;
@@ -621,6 +641,30 @@ void menu_cursor_poll(uint64_t *buttons) {
         last_hover_node = 0;
         last_seen_focus = 0;
         prev_px = prev_py = -1.0f;
+        return;
+    }
+
+    // Look mode in the inventory: the pointer turns and moves Link, and picks nothing behind the hidden panels
+    if (inv_look_open()) {
+        float x, y, rect[4];
+        pending_click = 0;
+        if (ikb_pointer(&x, &y) && gfx_picture_rect(rect) && rect[2] > 0 && rect[3] > 0) {
+            float lw, lh;
+            screen_layout_dims(focus.screen, &lw, &lh);
+            prev_px = (x - rect[0]) / rect[2], prev_py = (y - rect[1]) / rect[3];
+            inv_look_pointer(prev_px * lw / lh, prev_py, down_l, down_r);
+        } else {
+            inv_look_pointer(0, 0, 0, 0);
+        }
+        return;
+    }
+
+    // Our screens in the inventory: clicks go to its pieces and keys, the right button is its B
+    if (inv_armor_drawn() || inv_items_drawn()) {
+        float x, y;
+        pending_click = 0;
+        if (ikb_pointer(&x, &y)) inv_armor_pointer(x, y, down_l);
+        if (pressed_r && (inv_items_popup() || !inv_armor_close())) *buttons |= btn_hold_mask = 1ull << B_B, btn_hold_until = now + CLICK_HOLD_MS;
         return;
     }
 
@@ -809,6 +853,28 @@ uint64_t menu_ui_open_screen(const char *layout) {
     init_main_bounds();
     uint64_t sm = get_screen_mgr();
     return sm ? find_open_screen(sm, layout) : 0;
+}
+
+// The layout names of the open screens, each after a space (for the trace of fps_scene.c)
+void menu_ui_open_names(char *out, size_t cap) {
+    out[0] = 0;
+    init_main_bounds();
+    uint64_t sm = get_screen_mgr();
+    int32_t count = sm ? (int32_t)guest_u32(sm + EUI_SM_COUNT) : 0;
+    uint64_t arr = sm ? guest_u64(sm + EUI_SM_SCREENS) : 0;
+    if (count <= 0 || count > 1024 || !guest_ptr_ok(arr, 8ull * (uint64_t)count)) return;
+    size_t at = 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        char nm[48];
+        if (!valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN) continue;
+        screen_layout_name(scr, nm, sizeof nm);
+        size_t n = strlen(nm);
+        if (at + n + 2 > cap) return;
+        out[at++] = ' ';
+        memcpy(out + at, nm, n + 1);
+        at += n;
+    }
 }
 
 unsigned menu_ui_open_mask(const char *const *names, unsigned n) {
@@ -1011,8 +1077,9 @@ int menu_ui_map(uint64_t scr, float map[4]) {
 
 uint64_t menu_ui_find(uint64_t scr, const char *part, const char *name) {
     uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT), from = guest_ptr_ok(lyt, UI2D_LYT_ROOT + 8) ? guest_u64(lyt + UI2D_LYT_ROOT) : 0;
-    if (from && part) from = find_pane_by_name(from, part, 0);
-    return from ? find_pane_by_name(from, name, 0) : 0;
+    // Panes of a part can lie nine levels down (Pa_ActionWindow_00's background): twelve are searched here, not six.
+    if (from && part) from = find_pane_by_name(from, part, -6);
+    return from ? find_pane_by_name(from, name, -6) : 0;
 }
 
 int menu_ui_open(const char *layout) {
@@ -1023,6 +1090,14 @@ uint64_t menu_ui_screen(const char *layout) {
     init_main_bounds();
     uint64_t sm = get_screen_mgr();
     return sm ? find_open_screen(sm, layout) : 0;
+}
+
+// Whether a screen found that way is still there with that layout and open: a few plain reads.
+int menu_ui_screen_open(uint64_t scr, const char *layout) {
+    if (!scr || !valid_eui_object(scr, EUI_SCR_REQ_BITS + 1) || guest_u8(scr + EUI_SCR_STATE) != EUI_SCR_STATE_OPEN) return 0;
+    char nm[48];
+    screen_layout_name(scr, nm, sizeof nm);
+    return !strcmp(nm, layout);
 }
 
 // The screen of that layout while it is open, else 0 (game thread; coop_menus.c). The game keeps its screens, so the one
@@ -1068,6 +1143,49 @@ int menu_ui_focus(char *screen, size_t n, uint64_t *node) {
     *node = f.node;
     if (f.screen) screen_layout_name(f.screen, screen, n);
     return f.screen != 0;
+}
+
+// ---- the menus and dialogue boxes the game draws over the world (freecam.c freecam_hide_hud_active) ----
+//
+// Behind these the game may stop drawing the world's actors and grass, and cover it with a picture taken before: what
+// is in front of the world then has to be drawn. A screen counts from the start of its opening to the end of its
+// closing (any state but 0). ShortCutBG_00, the blurred picture behind the ability wheel and the D-pad menus, opens
+// before them and closes after them; ZGW's D-pad down wheel uses it too.
+static volatile int32_t g_over;
+int menu_ui_over(void) { return __atomic_load_n(&g_over, __ATOMIC_ACQUIRE); }
+
+static int over_kind(uint64_t scr) {
+    char nm[48];
+    screen_layout_name(scr, nm, sizeof nm);
+    if (!strcmp(nm, "ShortCutBG_00") || !strcmp(nm, "ShortCutMainItem_00") || !strcmp(nm, "ShortCut_00")) return MENU_UI_OVER_MENU;
+    if (!strcmp(nm, DIALOGUE_LAYOUT) || !strcmp(nm, "MessageLog_01")) return MENU_UI_OVER_DIALOGUE;
+    return 0;
+}
+
+void menu_ui_over_poll(void) {
+    // A screen's pointers and name are checked once, when it or its layout is new in the list (menu_ui_look says why)
+    static struct { uint64_t scr, lyt; int ok, kind; } was[SCREENS_MAX];
+    static uint64_t list;
+    static int32_t listed;
+    static volatile int32_t busy;
+    if (plat_xchg32(&busy, 1)) return;
+    init_main_bounds();
+    int over = read_active_focus().screen ? MENU_UI_OVER_MENU : 0;
+    uint64_t sm = get_screen_mgr(), arr = sm ? guest_u64(sm + EUI_SM_SCREENS) : 0;
+    int32_t n = sm ? (int32_t)guest_u32(sm + EUI_SM_COUNT) : 0;
+    if (n <= 0 || n > SCREENS_MAX) n = 0;
+    if (n && (arr != list || n != listed) && !guest_ptr_ok(arr, 8ull * (uint64_t)n)) n = 0;
+    list = n ? arr : 0, listed = n;
+    for (int32_t i = 0; i < n; i++) {
+        uint64_t scr = guest_u64(arr + 8ull * (uint64_t)i);
+        if (scr != was[i].scr) was[i].scr = scr, was[i].lyt = 0, was[i].kind = 0, was[i].ok = valid_eui_object(scr, EUI_SCR_REQ_BITS + 1);
+        if (!was[i].ok) continue;
+        uint64_t lyt = guest_u64(scr + EUI_SCR_LAYOUT);
+        if (lyt != was[i].lyt) was[i].lyt = lyt, was[i].kind = lyt ? over_kind(scr) : 0;
+        if (was[i].kind && guest_u8(scr + EUI_SCR_STATE)) over |= was[i].kind;
+    }
+    __atomic_store_n(&g_over, over, __ATOMIC_RELEASE);
+    __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
 }
 
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out) {

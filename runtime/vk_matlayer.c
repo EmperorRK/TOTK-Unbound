@@ -18,8 +18,12 @@
 #include "platform/platform.h"
 #include "vk.h"
 #include "vk_exec.h"
+#include "vk_game_ao.h"
 #include "vk_hwrt.h"
+#include "vk_itempick.h"
+#include "vk_itemtype.h"
 #include "vk_pass.h"
+#include "vk_shader_sel.h"
 
 enum { TAB = 16384 };   // slots, a power of two; fits thousands of outfit dye variants plus user overrides
 static struct {
@@ -34,6 +38,7 @@ typedef struct {
     VkImage img;
     VmaAllocation alloc;
     VkImageView view;
+    uint32_t kinds;  // a bit per kind on it, for the material view's legend; bit 31: parts of it leave the list's mark
     uint8_t state;   // 0 not tried, 1 ready, 2 failed
 } MatMap;
 static struct {
@@ -46,7 +51,7 @@ static void init(void *unused);
 static int survey_min;   // TOTK_MATL_SURVEY, 0 off
 static int matl_debug;   // live debug toggle (initialized from TOTK_MATL_DEBUG)
 
-// ---- Live per-material PBR profiles (32x3 RGBA32F GPU LUT + materials.ini)
+// ---- Live per-material PBR profiles (32x4 RGBA32F GPU LUT + materials.ini)
 
 static const char *const kKindKeys[VK_MATL_KIND_COUNT] = {
     [VK_MATL_KIND_KEEP] = "keep",         [VK_MATL_KIND_CLOTH] = "cloth",
@@ -123,6 +128,11 @@ static void load_materials_ini(void) {
         char *prop = dot;
         prop[strcspn(prop, " \t")] = 0;
         float val = strtof(eq, NULL);
+        if (!strncasecmp(s, "type_", 5) && vk_itemtype_key_of(s + 5) >= 0 && !strcasecmp(prop, "gloss")) {
+            vk_itemtype_set(vk_itemtype_key_of(s + 5), val);
+            loaded++;
+            continue;
+        }
         int k = -1;
         for (int i = 1; i < VK_MATL_KIND_COUNT; i++)
             if (!strcasecmp(s, kKindKeys[i])) { k = i; break; }
@@ -169,6 +179,9 @@ void vk_matlayer_profile_save(void) {
         #undef W
     }
     plat_mutex_unlock(&LUT.lock);
+    for (int t = 0; t < VK_ITEM_TYPES; t++)
+        if (vk_itemtype_gloss(t) != 0 && n + 64 < sizeof buf)
+            n += (size_t)snprintf(buf + n, sizeof buf - n, "type_%s.gloss = %.4f\n", vk_itemtype_key(t), vk_itemtype_gloss(t));
     plat_file_write_atomic(path, buf, n);
 }
 
@@ -204,6 +217,14 @@ void vk_matlayer_profile_reset(int kind) {
     vk_matlayer_profile_save();
 }
 
+void vk_matlayer_type_set(int type, float gloss) {
+    plat_once(&once, init, NULL);
+    vk_itemtype_set(type, gloss);
+    plat_mutex_lock(&LUT.lock);
+    LUT.dirty = 1;
+    plat_mutex_unlock(&LUT.lock);
+}
+
 int vk_matlayer_debug_get(void) {
     plat_once(&once, init, NULL);
     return __atomic_load_n(&matl_debug, __ATOMIC_RELAXED);
@@ -212,6 +233,58 @@ int vk_matlayer_debug_get(void) {
 void vk_matlayer_debug_set(int on) {
     plat_once(&once, init, NULL);
     __atomic_store_n(&matl_debug, on ? 1 : 0, __ATOMIC_RELAXED);
+}
+
+// ---- The material view's legend
+
+// The frame each kind was last drawn in, plus 1. Several threads record draws; each writes the same number.
+static uint64_t drawn[VK_MATL_KIND_COUNT];
+static _Thread_local int draw_marked;   // the thread's last draw has a mark from the list or a map
+
+static int view_live(void) { return __atomic_load_n(&matl_debug, __ATOMIC_RELAXED) && !vk_cel_enabled(); }
+
+static int kind_of(uint8_t mark) {   // material.glsl material_kind
+    if (mark >= VK_ITEM_MARK || (mark >= VK_ITEM_PICK_MARK && mark < VK_ITEM_PICK_MARK + 8)) return VK_MATL_KIND_KEEP;
+    return mark >= VK_MATL_FINE_SKIN ? VK_MATL_KIND_SKIN + (mark - VK_MATL_FINE_SKIN) / VK_MATL_FINE_LEVELS : mark >> 3;
+}
+
+static void note_kinds(uint32_t kinds) {
+    uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    for (int k = 0; k < VK_MATL_KIND_COUNT; k++)
+        if (kinds >> k & 1) __atomic_store_n(&drawn[k], now, __ATOMIC_RELAXED);
+}
+
+void vk_matlayer_debug_gloss(void) {
+    if (!draw_marked && view_live()) note_kinds(1u << VK_MATL_KIND_KEEP);
+}
+
+int vk_matlayer_debug_kinds(void) {
+    enum { FRAMES = 15 };   // a surface at the edge of the picture does not make its line flicker
+    plat_once(&once, init, NULL);
+    if (!view_live()) return -1;
+    uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
+    int kinds = 0;
+    for (int k = 0; k < VK_MATL_KIND_COUNT; k++) {
+        uint64_t at = __atomic_load_n(&drawn[k], __ATOMIC_RELAXED);
+        if (at && at + FRAMES >= now) kinds |= 1 << k;
+    }
+    return kinds;
+}
+
+uint32_t vk_matlayer_debug_color(int kind) {
+    static const float C[VK_MATL_KIND_COUNT][3] = {
+#define MATL_COLOR(k, r, g, b) [k] = {r, g, b},
+#include "shaders/matl_colors.glsl"
+#undef MATL_COLOR
+    };
+    if (kind < 0 || kind >= VK_MATL_KIND_COUNT) return 0;
+    uint32_t out = 0xff000000u;
+    for (int i = 0; i < 3; i++) {
+        float v = C[kind][i];
+        v = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1 / 2.4f) - 0.055f;
+        out |= (uint32_t)(v * 255.0f + 0.5f) << (8 * i);
+    }
+    return out;
 }
 
 static uint32_t slot_of(uint64_t id) { return (uint32_t)(id * 0x9E3779B97F4A7C15ull >> 50); }
@@ -255,6 +328,7 @@ static void add_map(uint64_t id, const char *path) {
 static void init(void *unused) {
     (void)unused;
     load_materials_ini();
+    vk_itempick_load();
     const char *dbg = cfg_get("TOTK_MATL_DEBUG");
     if (dbg && (*dbg == '1' || *dbg == 't' || *dbg == 'T' || *dbg == 'y' || *dbg == 'Y')) matl_debug = 1;
     matl_list_load(add);
@@ -294,9 +368,14 @@ static uint8_t survey_mark(const VkTexImage *img) {
     return i < 4096 ? (uint8_t)(i % 254 + 1) : 0;
 }
 
+int vk_matlayer_survey(void) {
+    plat_once(&once, init, NULL);
+    return survey_min > 0;
+}
+
 int vk_matlayer_on(void) {
     plat_once(&once, init, NULL);
-    return L.n > 0 || M.n > 0 || survey_min > 0 || LUT.custom || __atomic_load_n(&matl_debug, __ATOMIC_RELAXED);
+    return L.n > 0 || M.n > 0 || survey_min > 0 || LUT.custom || vk_itemtype_on() || __atomic_load_n(&matl_debug, __ATOMIC_RELAXED);
 }
 
 uint8_t vk_matlayer_map(uint64_t id) {
@@ -351,6 +430,19 @@ out:
     return px;
 }
 
+// The kinds on a map as MatMap.kinds. One that covers less than a thousandth of it is a stray texel of its painting.
+static uint32_t kinds_on(const uint8_t *px, size_t count) {
+    size_t n[32] = {0}, open = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (px[4*i + 3] < 128) open++;
+        else n[(px[4*i] * 31 + 127) / 255]++;
+    }
+    uint32_t kinds = open > count / 1000 ? 1u << 31 : 0;
+    for (int k = 0; k < VK_MATL_KIND_COUNT; k++)
+        if (n[k] > count / 1000) kinds |= 1u << k;
+    return kinds;
+}
+
 // Creates and uploads map k into an RGBA8 image left in GENERAL, the layout the texture descriptors name. M.lock held.
 static void load_map(MatMap *m) {
     VkCtx *c = vk_ctx();
@@ -361,6 +453,7 @@ static void load_map(MatMap *m) {
         rt_log("vk_matlayer: %s is not an uncompressed 24- or 32-bit TGA", m->path);
         return;
     }
+    m->kinds = kinds_on(px, (size_t)w * h);
     VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
                             .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {w, h, 1}, .mipLevels = 1, .arrayLayers = 1,
                             .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
@@ -404,13 +497,13 @@ static void load_map(MatMap *m) {
     if (m->state == 1) rt_log("vk_matlayer: material map %s, %ux%u", m->path, w, h);
 }
 
-// Create/upload the 32x3 RGBA32F live material profile LUT. LUT.lock held.
+// Create/upload the 32x4 RGBA32F live material profile LUT. LUT.lock held.
 static void sync_lut_locked(void) {
     VkCtx *c = vk_ctx();
     if (!c) return;
     if (LUT.state == 0) {
         VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
-                                .format = VK_FORMAT_R32G32B32A32_SFLOAT, .extent = {32, 3, 1}, .mipLevels = 1, .arrayLayers = 1,
+                                .format = VK_FORMAT_R32G32B32A32_SFLOAT, .extent = {32, 4, 1}, .mipLevels = 1, .arrayLayers = 1,
                                 .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
                                 .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT};
         VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
@@ -427,7 +520,9 @@ static void sync_lut_locked(void) {
         LUT.dirty = 1;
     }
     if (LUT.state != 1 || !LUT.dirty) return;
-    float data[3][32][4];
+    float data[4][32][4] = {0};
+    for (int t = 0; t < VK_ITEM_MARKS; t++) data[3][t][0] = survey_min ? 0 : vk_itemtype_gloss(t);
+    for (int l = 1; l < VK_PICK_LEVELS; l++) data[3][VK_ITEM_MARKS + l - 1][0] = vk_itempick_value(l);
     for (int i = 0; i < 32; i++) {
         const VkMatlProfile *p = &LUT.p[i];
         data[0][i][0] = p->rough;      data[0][i][1] = p->metallic;   data[0][i][2] = p->f0;        data[0][i][3] = p->coat;
@@ -447,7 +542,7 @@ static void sync_lut_locked(void) {
                                    .image = LUT.img, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
         VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
         vkCmdPipelineBarrier2(cb, &di);
-        VkBufferImageCopy r = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {32, 3, 1}};
+        VkBufferImageCopy r = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {32, 4, 1}};
         vkCmdCopyBufferToImage(cb, buf, LUT.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
         b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT, b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
         b.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
@@ -479,9 +574,13 @@ int vk_matlayer_own_view(int id, VkImageView *view, VkImage *image) {
         plat_mutex_unlock(&LUT.lock);
         return ok;
     }
+    if (id == VK_MATL_AO_ID) return vk_game_ao_view(view, image);
     if (id == VK_MATL_SUN_ID) return vk_hwrt_char_view(view, image);
-    int k = id - VK_MATL_OWN_ID;
-    if (k < 0 || k >= M.n) return 0;
+    if (id == VK_MATL_AMB_ID) return vk_hwrt_char_amb_view(view, image);
+    if (id < VK_MATL_TYPE_ID) return vk_itemtype_own_view(VK_ITEM_TYPES + id - VK_MATL_PICK_ID, view, image);
+    if (id < VK_MATL_MAP_ID) return vk_itemtype_own_view(id - VK_MATL_TYPE_ID, view, image);
+    int k = id - VK_MATL_MAP_ID;
+    if (k >= M.n) return 0;
     plat_mutex_lock(&M.lock);
     if (!M.m[k].state) load_map(&M.m[k]);
     int ok = M.m[k].state == 1;
@@ -689,9 +788,7 @@ out:
     return o;
 }
 
-// res with one more combined texture: binding nb at handle 70 (fragment slot 31, vk_cel.c MATL_RES does the same).
-// malloc'd; NULL when res has no texture list.
-static char *map_reflection(const char *res, uint32_t nb) {
+char *vk_matlayer_reflection(const char *res, uint32_t nb, int handle) {
     const char *t = strstr(res, "\"textures\"");
     const char *open = t ? strchr(t, '[') : NULL, *end = open ? strchr(open, ']') : NULL;
     if (!end) return NULL;
@@ -699,9 +796,9 @@ static char *map_reflection(const char *res, uint32_t nb) {
     while (last > open && (*last == ' ' || *last == '\n' || *last == '\r' || *last == '\t')) last--;
     char entry[200];
     int en = snprintf(entry, sizeof entry,
-                      "%s{\"binding\":%u,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":70,\"array\":1,"
+                      "%s{\"binding\":%u,\"type\":3,\"format\":\"Unknown\",\"cbuf_slot\":-1,\"handle\":%d,\"array\":1,"
                       "\"separate\":false,\"flags\":0}",
-                      last == open ? "" : ",", nb);
+                      last == open ? "" : ",", nb, handle);
     size_t head = (size_t)(end - res), rn = strlen(res);
     char *o = malloc(rn + (size_t)en + 1);
     if (!o) return NULL;
@@ -730,7 +827,7 @@ static const GfxShader *variant(const GfxShader *fs, uint8_t mark, uint32_t base
             for (int kind = 0; kind < GFX_RES_KINDS; kind++)
                 for (int j = 0, c = gfx_shader_resources(fs, kind, &r); j < c; j++)
                     if (r[j].binding + 1u > nb) nb = r[j].binding + 1u;
-            mres = map_reflection(res, nb);
+            mres = vk_matlayer_reflection(res, nb, 70);   // fragment slot 31, as vk_cel.c MATL_RES
             p = mres ? map_spirv(w, n, mark, base - 1, nb, &pn) : NULL;
             if (!p && !failed_map++) rt_log("vk_matlayer: a fragment shader could not sample its material map (marked as a whole instead)");
         }
@@ -791,7 +888,7 @@ static int matches(int slot, VkImage image) {
     return img && img->image == image && !has_view;
 }
 
-// CEL_OFF_RES uses combined handle 10 for the normal and 70 for the extra texture. gfx_shader.c handle_slot
+// CEL_OFF_RES uses combined handle 10 for the normal and 70 for the extra texture. gfx_reflect.c slot_of
 // converts these to fragment slots 1 and 31. Reuse the normal's sampler. If the scene or texture changed,
 // leave the original smooth composite in place.
 static void bind_marks(VkExec *ex, VkFxDraw *d) {
@@ -824,7 +921,16 @@ static void bind_marks(VkExec *ex, VkFxDraw *d) {
     vk_texture_unlock();
 }
 
+typedef struct {
+    // The first lookup each submission refreshes texels even when the slot token is unchanged.
+    uint32_t epoch;
+    uint64_t handle, token;
+    uint32_t gen;
+    uint8_t mark, map, valid;
+} MatlSlotCache;
+
 int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
+    draw_marked = 0;
     if (!vk_matlayer_on()) return 0;
     int geometry = gbuffer(ex);
     if (!d->has_fs || !d->fs) return 0;
@@ -832,25 +938,45 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
         if (ex->depth.format == VK_FORMAT_D16_UNORM && ex->pass_ncolor == 1) bind_marks(ex, d);
         return 0;
     }
+    if (!L.n && !M.n && !survey_min) return 0;
     const Slots *m = slots_of(d->fs);
     if (!m->n) return 0;
+    static _Thread_local MatlSlotCache cache[4096];
+    uint32_t epoch = vk_texture_epoch();
+    uint32_t gen = vk_texture_slots_gen();
     uint8_t mark = 0, map = 0;
-    int at = -1;
-    vk_texture_lock();
+    int at = -1, locked = 0;
     for (int i = 0; i < m->n && at < 0; i++) {
         uint64_t h = ex->tex[1][m->slot[i]];   // 1: NVN's fragment stage (vk_exec_draw.c NVN_STAGE_FS)
-        const VkTexImage *img = h ? vk_texture_by_id_locked((int)(h & 0xfffff), NULL, NULL) : NULL;
-        if (img) mark = survey_min ? survey_mark(img) : img->matl_mark, map = survey_min ? 0 : img->matl_map;
+        if (!h) continue;
+        int id = (int)(h & 0xfffff);
+        if (id >= VK_MATL_OWN_ID) continue;
+        if (!survey_min) {
+            MatlSlotCache *c = &cache[id & 4095];
+            if (c->valid && c->epoch == epoch && c->handle == h && !vks_moves(ex, h) && vks_still(&c->gen, c->token, h, gen)) {
+                mark = c->mark, map = c->map;
+            } else {
+                uint64_t token = vks_moves(ex, h) ? 0 : vks_token(h);
+                if (!locked) vk_texture_lock(), locked = 1;
+                const VkTexImage *img = vk_texture_by_id_locked(id, NULL, NULL);
+                mark = img ? img->matl_mark : 0, map = img ? img->matl_map : 0;
+                if (img && token) *c = (MatlSlotCache){epoch, h, token, gen, mark, map, 1};
+            }
+        } else {
+            if (!locked) vk_texture_lock(), locked = 1;
+            const VkTexImage *img = vk_texture_by_id_locked(id, NULL, NULL);
+            mark = img ? survey_mark(img) : 0, map = 0;
+        }
         if (mark || map) at = m->slot[i];
     }
-    vk_texture_unlock();
+    if (locked) vk_texture_unlock();
     if (at < 0) return 0;
     // A map is sampled through the texture it belongs to: its binding in the shader, and fragment slot 31 for the map
     // (free in the game's material shaders; a shader that uses it keeps the whole-texture mark).
     uint32_t base = 0;
     VkImageView mv;
     VkImage mi;
-    if (map && vk_matlayer_own_view(VK_MATL_OWN_ID + map - 1, &mv, &mi)) {
+    if (map && vk_matlayer_own_view(VK_MATL_MAP_ID + map - 1, &mv, &mi)) {
         const GfxShaderRes *r;
         int n = gfx_shader_resources(d->fs, GFX_RES_TEX, &r), free31 = 1;
         for (int k = 0; k < n; k++) {
@@ -864,9 +990,15 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
     const GfxShader *v = variant(d->fs, mark, base, &mapped);
     if (!v) return 0;
     d->fs = v;
+    draw_marked = 1;
+    if (!survey_min && view_live()) {
+        uint32_t kinds = mapped ? M.m[map - 1].kinds : 1u << 31;
+        if (mark && kinds >> 31) kinds |= 1u << kind_of(mark);
+        note_kinds(kinds);
+    }
     if (mapped) {
         d->texture_slot = 31;
-        d->texture = (ex->tex[1][at] & ~0xfffffull) | (uint64_t)(VK_MATL_OWN_ID + map - 1);   // the texture's sampler
+        d->texture = (ex->tex[1][at] & ~0xfffffull) | (uint64_t)(VK_MATL_MAP_ID + map - 1);   // the texture's sampler
     }
     return 0;
 }

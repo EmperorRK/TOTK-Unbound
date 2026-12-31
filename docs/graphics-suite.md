@@ -1,6 +1,6 @@
-# Custom graphics suite (SLOPPY ADDITIONS fork)
+# Custom graphics suite
 
-This fork of TotK Recomp (game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
+TOTK: Unbound (game **1.2.1** or **1.4.3**) adds a custom rendering suite on top of the stock
 port: scene-stage colour grading, a free camera with photo tools, screen-space AO/GI/reflections, hardware ray tracing,
 hardware MSAA, a GPU/CPU pipeline profiler, and a packaging tool for a self-contained custom setup.
 
@@ -127,10 +127,20 @@ Full-resolution **XeGTAO** horizon-based AO with a depth-aware bilateral denoise
   on the **Lighting** tab (Ambient occlusion).
 - **Cost:** 0.97 ms, 6 % of the custom cost.
 - **Caveat:** it is full resolution, unlike the half-resolution SSR/SSGI.
+- **The game's own occlusion** (`game_ao`, percent kept, 100 by default; Lighting tab, Ambient occlusion): the game
+  works out an occlusion of its own at quarter size, copies it into the blue of lighting target 0, and its composite
+  scales the ambient light of most surfaces with it. Players report dark edges and flicker on far buildings at high
+  resolutions from it (issue #435). The slider changes only the environment. At 0% its lighting shaders read full visibility,
+  and at 1–99% they read a scaled copy (`vk_game_ao.c`). Characters keep their self-shadows at every setting.
+  XeGTAO and ray-traced occlusion work independently.
 
 ### Anti-aliasing and downscaling
 
-- **SMAA 1x** run pre-HUD at full resolution, off/low/medium/high/ultra.
+- **SMAA 1x** run pre-HUD at full resolution, off/low/medium/high/ultra. Low and medium treat every flat or steep run of
+  an edge by itself. High and ultra also follow a staircase of one- and two-pixel steps (`smaa_diagonal` in
+  `smaa_weight.comp`), lay one line from its first to its last step and give each pixel the area that line cuts off.
+  Against 16x16 supersampled edges at all angles (RMS error of 255, high): 35 without SMAA, 9 with it; 3 to 15 between
+  38 and 52 degrees, where the runs alone reach 17 to 21.
 - **Sharp SSAA downscaler** for when the game resolution exceeds the window: bilinear, Catmull-Rom or **Lanczos-3**.
 - **On:** the **Anti-aliasing** tab (Anti-aliasing and Supersampling); keys `smaa`, `downscaler` and `sharpness`.
 - **Cost:** SMAA shares the 0.56 ms with colour and present; the downscaler only runs when the game resolution
@@ -208,6 +218,49 @@ Sunlit air between the shadows of trees, roofs and cliffs, read from the game's 
   make no beams. The game's own bloom is made before the beams, so they do not bloom. Looked at by day on the Lurelin
   beach, in Lurelin, Hateno and at a river; dusk, night and caves are not checked.
 
+### Wet surfaces
+
+In the rain, ground, stone and grass turn darker and glossier, puddles spread on level ground and mirror what stands
+around them, and drops draw rings on them (`runtime/vk_wet.c`, `runtime/shaders/wet_*.comp`).
+
+- The wetness and the rain come from the game's own frame data. A film on the surfaces builds up within half a minute of
+  rain and dries with the game's own wetness, in about a minute; the puddles take about a minute to fill and a few
+  minutes to dry.
+- **Under roofs and in caves it stays dry.** Each pixel climbs straight up through the game's shadow cascades and stops
+  where something solid is in the way; the game's own mask of interiors closes rooms.
+- What the water reflects is traced through the scene on screen at half size, with the game's environment cube where
+  the ray finds nothing. Characters, water and the sky are left as the game draws them.
+- **On:** *Wet surfaces* on the **Sky and weather** page, key `wet_surfaces` 0 to 100. `wet_puddles` sets how much of
+  the level ground turns into puddles, `wet_always` keeps the world at least that wet in any weather, for photos.
+  `wet_debug` shows film, puddles and open sky (1) or the reflections alone (2).
+- **Cost:** 0.23 ms on an RTX 4090 at 2560x1440 output (a 2133x1199 scene) with puddles at 100, nothing while the world
+  is dry.
+- **Caveats:** a roof the shadow maps do not hold (far away, or with the sun's side of it out of their reach) lets the
+  rain through. So can a spot the sun reaches at the mouth of a cave under a thick hill. Puddles lie where the ground is
+  level, not where the terrain has a hollow.
+
+### Realistic water
+
+The sea, lakes and rivers, each part with a strength of its own (`runtime/vk_water.c`, `runtime/shaders/water.comp`).
+The change is made in the G-buffer after the game drew its water and before it lights it, so the game's own reflections,
+sun glint and fog follow.
+
+- **Finer waves** (`water_waves`): fourteen sizes of waves from 6 m to 30 cm on top of the game's, each at the speed waves
+  of that length have; they also bend the view of the bed. Where they are too fine for a pixel, the surface turns a
+  little rougher instead, so far water sparkles less.
+- **Clear water** (`water_clarity`): the same water lets more light of the bed through.
+- **Water tint** (`water_tint`, `water_tint_color`): turquoise, blue, green, brown, violet or red, deeper with the depth.
+- **Light on the bed** (`water_caustics`): sunlight gathered by the waves, computed from their curvature, where the sun
+  reaches the water.
+- **Shore foam** (`water_foam`): a ragged rim where the water ends and lines that run in to it, also around rocks, posts
+  and legs standing in the water. It follows the depth of the water, up to 120 m from the camera. Still pools have none.
+- **Light through waves** (`water_glow`): the sun behind a wave shines through the side turned to the camera, the more
+  the lower it stands.
+- **Raindrops on water** (`water_rain`): rings around drops within 40 m while it rains, under an open sky.
+- **On:** the *Water* group on the **Sky and weather** page, each 0 to 100, all 0 by default. `water_debug` shows the
+  light through the water before (red) and now (green) with the depth (blue), the caustics alone (2), or the foam (red), the light through waves (green) and the roughness (blue) (3).
+- **Cost:** 0.09 ms on an RTX 4090 at 2560x1440 output (a 2133x1199 scene) with every part at 100.
+- **Caveats:** the shape of the surface stays the game's: the waves change how it is lit, not its outline.
 ### Volumetric fog
 
 Fog that lies over the ground and that light shines into (`runtime/vk_vfog.c`, shaders `vfog_march.comp` and
@@ -278,7 +331,7 @@ Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** pag
   and fade against the scene's depth. They are drawn before the bloom, so fireflies and embers glow.
 - **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
   Drops on the lens are drawn after the upscaler, since they stand still on the screen.
-- **Placed particles** (`emitters = 1`, off by default): up to eight spots that give off fireflies, butterflies, leaves,
+- **Placed particles** (`emitters = 1`, off by default): up to 32 spots that give off fireflies, butterflies, leaves,
   embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
   (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
   (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
@@ -291,22 +344,34 @@ Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** pag
 
 [See the Lighting controls](settings-gallery.md#placed-lights) · [Keyboard and controller shortcuts](controls.md)
 
-To hide the lights temporarily, turn off **Lighting → Placed lights**. This also disables the placement
+To hide the lights temporarily, turn off **Graphics → Placed lights → Placed lights**. This also disables the placement
 shortcut. Turn it back on to restore the saved lights.
 
-Up to four point lights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
+Up to 32 lamps and spotlights the player sets down in the world (`runtime/vk_wlight.c`, `runtime/shaders/wlight.comp`).
 They are anchored to the world: a light keeps its position while the player and the camera move, and the list is
 written to `world-lights.txt` beside `totk.exe`, so the lights are there again after a restart.
 
 - **Placing:** the *Place light key* (`world_light_key`, F3 by default) or its gamepad combo (`world_light_pad`,
   `none` by default) sets a light 2.5 m above the character's feet. A press within 2.5 m of a light's foot point
-  takes that one away instead; with four placed, a new one replaces the oldest. While the free camera is on, the
+  takes that one away instead; with all 32 placed, a new one replaces the oldest. While the free camera is on, the
   camera stands in for the character: the light goes where the camera is, and a press with the camera within 2.5 m
-  of a light takes that one away. The menu's *Place or remove a light here* row does the same as the key, and
-  *Remove all placed lights* empties the list.
-- **Each light keeps its own** colour (`world_light_color`: warm, white, cool, red, green, blue, purple), brightness
-  (`world_light_brightness`, 10 to 400 %), reach (`world_light_radius`, 2 to 30 m) and shadow choice
-  (`world_light_shadows`), taken from the settings at the moment it is placed.
+  of a light takes that one away. The menu's *Place a light here* row always sets one down, also close to
+  another, and *Remove all placed lights* empties the list.
+- **Changing a light:** a light just placed is selected, and *Light to change* selects any other; the chosen one blinks.
+  The settings then hold that light's look and every change goes to it at once. *Next light* selects none: the settings
+  are then the next one's.
+- **Each light keeps its own** colour (`world_light_color`, `#RRGGBB` or the colour field), brightness
+  (`world_light_brightness`, 5 to 1000 %), reach (`world_light_radius`, 1 to 100 m), shadows (`world_light_shadows`) and
+  whether the light itself shows as a glowing ball (`world_light_glow`).
+- **Spotlights** (`world_light_shape = spot`) shine in a beam of 5 to 170 degrees (`world_light_cone`) with a sharp or
+  soft edge (`world_light_softness`). A new one points where `world_light_aim` says: the way the camera looks (the
+  default), straight down, at the character, or as set. *Point where the camera looks* and *Point at the character*
+  turn the selected one, *Compass direction* (`world_light_heading`) and *Light tilt* (`world_light_tilt`) set it by
+  hand, and *Follow the character* (`world_light_follow`) keeps the beam on the character. In the
+  [volumetric fog](#volumetric-fog) the beam itself shows, fading out within 4 m of the camera so a light placed at the
+  free camera does not fill the picture.
+- **Position:** the selected light moves sideways, up and down, and closer or away in steps of 10 cm, or comes to the
+  character or the free camera with *Bring the light here*. *Copy the light* sets an equal one a metre beside it.
 - **Shading:** one compute pass in the scene stage, after the ambient occlusion and before the reflections. Each
   pixel's light falls off with the square of the distance and reaches zero at the light's reach. The surface comes
   from the G-buffer: albedo, the shading normal, and the material bits the game's own lighting reads. A light shows
@@ -325,21 +390,125 @@ written to `world-lights.txt` beside `totk.exe`, so the lights are there again a
 - **Ray-traced shadows:** with [hardware ray tracing](#hardware-ray-tracing-experimental) on (`hwrt`, any mode) and
   `hwrt_lights = 1` (the default, live), a light that casts shadows gets real ones too. The trace sends one ray
   from each surface point within the light's reach to the light, through the same scene the sun's rays use, and
-  leaves the answer in a half-size image, a channel a light (`hwrt_trace.comp` `u_lvis`). The pass filters it over
+  leaves the answer in a half-size image, a channel a light (`hwrt_trace.comp` `u_lvis`). It has four channels, so
+  the four lights nearest to the camera get them and the others keep the short shadows above. The pass filters it over
   5x5 of those pixels with a depth weight and takes the darker of it and the march above. These shadows reach as
   far as the light does, and a character or a pillar casts one whether or not the caster is in the picture, as
   long as the rays hold it (see the limits of the captured scene there). The edge is hard, softened by the filter
   over a few pixels. A light placed in the same frame as the trace gets its ray-traced shadows a frame later.
-- **On:** *Placed lights* on the **Lighting** tab, key `world_lights` (on by default; nothing runs until a light is
+- **On:** the **Graphics → Placed lights** page, key `world_lights` (on by default; nothing runs until a light is
   placed). `world_lights_debug = 1` shows the lights alone.
-- **Cost:** one compute pass at the scene's size: about 0.05 ms a frame with one light and up to 0.16 ms with four
-  on an RTX 4090 at a 1600x900 scene (the pipeline profiler's *Placed lights* row). Nothing runs while no light is
-  placed.
+- **Cost:** one compute pass at the scene's size (the pipeline profiler's *Placed lights* row). With 32 lights set out in
+  a grid 4 to 5 m apart, each reaching 12 m, on an RTX 4090: 0.17 ms a frame at a 1600x900 scene and 0.58 ms at 3200x1800.
+  In the volumetric fog the glow of the nearest eight adds up to 0.2 ms at 3200x1800. It grows with the lights that overlap in a
+  pixel: a light out of reach costs a distance test. Nothing runs while no light is placed.
 - **Caveats:** the pass runs before the game draws its water surface, particles and other transparents, so those
   are not lit. A light is not stopped by a wall the depth on screen does not show: its reach is the only limit
   there. The game's own bloom is made from the scene with the lights in it, so a bright light blooms. On sunlit
   sand or snow a light only tints the ground, which is near white already. Looked at on the Lurelin beach by day
   and at night on game 1.2.1 and by day on 1.4.3; caves, interiors, rain and the Depths are not checked.
+
+### Compare without effects
+
+One switch takes every picture effect of the port off and brings all of them back (`runtime/fx_bypass.c`).
+
+- **On:** *Compare without effects* on **F1 › Graphics › Effects**, or `effects_bypass_key` / `effects_bypass_pad` in
+  play and in the free camera (both `none` by default, on the **Keybinds** page).
+- While it is on, `cfg_value` (`runtime/cfg.c`, table `BYPASS`) gives each effect the value that turns it off. The
+  stored settings are not written, the menu keeps showing them, and the state ends with the run.
+- **Covers** colour grading and film looks, SMAA, MSAA, the no-cel look and eye light, ambient occlusion, reflections,
+  bounce light, hardware ray tracing, contact and soft shadows, sun rays, light beams, placed lights, live fog, motion
+  blur, depth of field and the hidden lens flare. Resolution, the upscaler, HDR output, the shadow maps' size and reach,
+  and the scenery options read at start stay as they are.
+- A new effect needs one row in `BYPASSED`.
+
+### Sharpening
+
+Sharpens the finished 3D picture before the HUD (`runtime/vk_post.c`, `sharpen.comp`), whatever makes that picture.
+
+- **On:** *Sharpening* on **Graphics › Image quality**, key `scene_sharpen` 0 to 100, live. `fsr_sharpness` (the scene
+  upscaler's own) and `sharpness` (the window's FSR 1) stay separate and add to it.
+- AMD's RCAS, one compute pass at the output's size: a pixel is sharpened only as far as its neighbours leave room, so
+  edges at full contrast get no halo. Colours are folded into 0..1 first, so HDR highlights are treated like the rest.
+- Runs at the end of the tonemap pass, after the colour grade and SMAA. Where an upscaler works after the tonemap it
+  waits for the upscaled picture. The game's FXAA comes after it.
+- **Cost:** 0.07 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Sharpening* row).
+
+### Watercolor
+
+Paints the finished 3D picture (`runtime/vk_post.c`, `watercolor.comp`): detail runs together, outlines stay.
+
+- **On:** *Watercolor* on **Graphics › Effects**, key `watercolor` 0 to 16: the brush's radius in pixels of a 1080-line
+  picture, scaled to the real size. *Edge sharpness* (`watercolor_edges`, 0 to 100) is how strongly the calmest side of an
+  edge wins. Both live.
+- A generalized Kuwahara filter with eight overlapping sectors, 81 taps at any radius. Colours are compared as the eye
+  sees them, in SDR and HDR.
+- Same place in the frame as the sharpening, and before it, so sharpening on top gives crisper strokes.
+- **Cost:** 4.3 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Watercolor* row).
+
+### Depth effects
+
+One compute pass on the finished 3D picture before the HUD (`runtime/vk_post.c`, `depth_fx.comp`), after the tonemap and
+the colour grade, so a colour set here reaches the screen as set, in SDR and HDR.
+
+- **Color only in focus** (`depth_color` 0 to 100): full colour within `depth_color_range` metres of the focus, greyed
+  out past it over `depth_color_blend` metres (0 = a hard edge) and darkened by `depth_color_darken`.
+- **Distance fog** (`depth_fog` 0 to 100, `depth_fog_color` "#RRGGBB"): from `depth_fog_start` to `depth_fog_end`
+  metres. `depth_fog_cutoff = 1` covers everything past the start at once: a green screen. `depth_fog_focus = 1` counts
+  from the focus, so the cutoff stays behind what is in focus. *Set up a green screen* sets all of it.
+- **The focus** is the depth of field's (`dof_focus_mode`, `dof_focus_dist`, the Camera page): the middle of the
+  picture, a set distance, or Link while the free camera flies. It works while the depth of field is off.
+- **Depth view** (`depth_view`): `distance` shows near as white and far as black (logarithmic, 1 m to 10 km); `ranges`
+  tints the kept range green and what the fog reaches red.
+- **With an upscaler** that has already run, the picture is steady while the depth carries the frame's jitter: the
+  shares are worked out at the four depth pixels around the right place and blended, so edges do not shake.
+- **Cost:** 0.11 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Depth Effects* row).
+- **Caveats:** water, glass and particles write no depth, so they take the share of what lies behind them.
+
+### Adaptive exposure
+
+The picture adapts to the scene's light over a second or two (`runtime/vk_exposure.c`, `exposure.comp`).
+
+- **On:** *Adaptive exposure* on **Graphics › Effects**, key `auto_exposure` 0 to 100: the share of the way to an even
+  brightness. `auto_exposure_time` is the seconds a change takes (95 % of it), `auto_exposure_darken` and
+  `auto_exposure_brighten` the limits in stops. All live.
+- The brightness is a mean of log luminance over 96 x 96 points, the middle counting more, measured and applied on the
+  GPU in the same frame. It works on linear light at the start of the game's bloom chain, so SDR and HDR get the same change
+  and highlights come back out of white when it darkens. After a gap of over half a second (a load, a pause) the new
+  exposure holds at once.
+- The automatic colour correction (`color_auto_*`) works on the finished SDR picture and is separate.
+- **Cost:** 0.14 ms at 3840x2160 on an RTX 4090 (the pipeline profiler's *Adaptive Exposure* row). The log names the exposure every 30 s.
+
+### Motion blur of moving objects
+
+*Blur moving objects* under *Motion blur* (`motion_blur_objects = 1`): every pixel is blurred along its own way, camera
+and object together (`runtime/vk_mblur.c`, `mblur_tiles.comp`, `mblur_objects.comp`).
+
+- The motion is the upscalers' (`vk_dlaa_scene_motion` in `runtime/vk_dlaa.c`): the camera's from the depth, with every
+  object that moved drawn over it, skinned characters included. An upscaler that runs later in the frame takes the same
+  vectors; without one they are made for the blur alone.
+- A pass finds the fastest motion in each tile and around it, so a still pixel beside a moving thing knows the smear
+  reaches it; the blur then weighs 14 taps by who is in front (after McGuire and others, 2012, written from the paper).
+  Link stands still on the screen while the camera follows him, so he stays sharp in front of a blurred ground.
+- `motion_blur` sets the strength for both, at most 4 % of the picture's width.
+- **Cost:** about 0.6 ms at 3840x2160 on an RTX 4090, most of it the motion vectors, which an upscaler would make anyway.
+- **Caveats:** water, particles and other transparents have no motion of their own and take that of what is behind.
+
+### TAA
+
+The port's own temporal anti-aliasing, for any GPU and without NVIDIA's or AMD's libraries (`runtime/vk_taa.c`,
+`taa.comp`).
+
+- **On:** *Upscaler* › *TAA (built in)* on **Graphics › Image quality**, `scene_upscaler = taa`, after a restart; off
+  again at once. It takes the place of DLSS and FSR, so one of them runs at a time.
+- It shares their inputs (`runtime/vk_dlaa.c`): the scene drawn a fraction of a pixel off each frame, the motion of the
+  camera and of every moving object, and the same place in the frame. Each output pixel mixes about a tenth of the new
+  frame into its history, which is read where the surface was last frame and held to the range of the colours seen now,
+  against trails.
+- With `dlss = quality` and the smaller modes the scene is scaled up on the way, softer than DLSS or FSR 4 do it.
+- *Sharpening* suits it: 30 to 60 %.
+- The effects bypass leaves it on, like the other upscalers.
+- **Cost:** 0.65 ms with its motion vectors at 3840x2160 on an RTX 4090 (the pipeline profiler's *Upscaler* rows).
 
 ### Camera motion blur
 
@@ -368,6 +537,9 @@ The picture smears along the way the camera moved it between two scenes, as film
 - **On:** *Hide lens flare* on the **Lighting** tab (Atmosphere), key `hide_lens_flare` 0|1, live.
 - **Cost:** none; nothing is drawn.
 - **Caveats:** only the flare goes; the haze around the sun is bloom. 1.4.3 is checked against the binary, not yet in play.
+- **Strength:** *Lens flare strength*, key `lens_flare` in percent (0 to 300, default 100), live. The `lens_flare`
+  patch set (1.2.1 main+0x12FA694, 1.4.3 main+0x13BDF0) replaces the 1.0 each flare element's brightness starts from.
+  No measurable GPU cost at any strength.
 
 ### Fog, light, bloom and clouds
 
@@ -399,7 +571,7 @@ The set of options follows [Hyrule Rebeautified](https://gamebanana.com/mods/605
   `Ground.beco`; the sky's area numbers are close to the land's but not the same). Great Sky Island and the skies that
   already follow their region (Hebra, Gerudo, the frost sky) keep their climates. On 1.2.1, 82 of the 107 sky areas
   change. The sky's table in Bootup (`Ecosystem/Sky.ecocat.byml`) gets a new string table for the land's climate
-  names and grows by about 4 KB, so the resource size table is raised for it and for Bootup (`runtime/romfs.c`,
+  names and grows by about 4 KB, so the resource size table is raised for it and for Bootup (`runtime/rom_sizes.c`,
   `Overlay.sized`).
 - **Caveats:** night light and cave light below 100 also darken the fog, so that it does not glow grey against a dark
   landscape. Raised clouds multiply the cloud layers' height; how it looks at every hour is not checked yet. Sky
@@ -431,8 +603,14 @@ is too coarse for.
   of the three shows as **Custom**. `rt_preset` in `totk.ini` is the menu's record of the level: the game reads the
   settings themselves (`vk_hwrt_preset_apply` and `vk_hwrt_preset_current` in `runtime/vk_hwrt.c`).
 - `hwrt = rtao | shadows | both`. Ray tracing is set up when the game starts, so turning it on from off needs a
-  restart; started with it on, the four values of `hwrt` and every level switch at once, and `off` idles it. The
-  strength, softness and shadow reach are live.
+  restart; started with it on, the four values of `hwrt` and every level switch at once. The strength, softness and
+  shadow reach are live.
+- **Memory:** ray tracing takes about 480 MiB of graphics memory at its first use, whatever the level. `off` gives it
+  back after 90 frames, and turning it on again in the same run sets it up anew (`free_when_off` in
+  `runtime/vk_hwrt.c`). When the system gives the game less than 6 GiB of graphics memory, or the full size would leave
+  less than 512 MiB of it, the buffers are smaller, about 290 MiB: room for 786,432 instead of 1,572,864 captured
+  triangles, and nine static cells instead of twelve. In the largest views the ground farthest away then casts nothing.
+  The log says which size a run has. `TOTK_VRAM_LIMIT_MIB` tries it on a large card.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
   `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_chars` (default **0**, live), `hwrt_lights` (default **1**,
   live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
@@ -496,7 +674,9 @@ is too coarse for.
   ambient light plus the diffuse light of the game's own lamps, times the surface's baked occlusion, into layer 0 of
   its third target, and one full-screen pass blends over it as `old * v + lamps * (1 - v)`. The lamp light is
   rebuilt from the quarter-size image the game renders its lights into (`vk_pass_is_lamp_light`) and the baked
-  occlusion from the G-buffer, so lamps, the sun, reflections and fog keep their light. Characters are left out: the
+  occlusion from the G-buffer. The game then blends the light of lanterns and fires near the camera straight into the
+  target (`vk_pass_is_light_volumes`); a copy made before the first of those volumes tells their light apart
+  (`hwrt_added.comp`) and gives it back in full. So lamps, the sun, reflections and fog keep their light. Characters are left out: the
   game lights them through another path. Interiors are left out as well: inside a house the game does not draw the
   roof over and behind the camera, so the camera's rays find sky where the walls and the floor in the picture find
   little, and a closed room in Hateno came out about a fifth darker than the game lights it. The game marks the places
@@ -548,13 +728,38 @@ is too coarse for.
   colour is held, magenta where none is). Limits: the rays only meet what the game has drawn in view, so after a
   turn the newly seen side takes about half a second to gather its light; the game's own lamps and placed lights
   do not bounce; characters are lit through another path and take up only a little of it (it reaches them where
-  the game adds its lamps' light to them). Uses 27 MiB of GPU memory. **Cost:** about
+  the game adds its lamps' light to them). Uses 46 MiB of GPU memory. **Cost:** about
   0.3 ms of GPU time a frame at any strength above 0 (RTX 4090, village and palm grove by day: the probes' rays
   and blends take 0.29 and 0.33 ms; the frame's GPU time went from 4.61 to 4.70 ms and from 4.20 to 4.62 ms);
   nothing at 0.
-- **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for up to four
+- **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for the four nearest
   [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
   the pixels within its reach and turned toward it. The lights' own pass reads the answer.
+- **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
+  above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
+  ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface
+  faces, wherever it stands. With this on the world light probes take that light's place: a ray that meets nothing
+  brings back what the cube shows in its direction, a ray that meets a surface brings back the light on it, and each
+  place gets the light that reaches it. The value is the share of the game's ambient light that is replaced. The sky's
+  light and the bounced light are kept apart (the irradiance image is twice as wide), so `rtgi` still scales the bounce
+  alone; with `rtgi` at 0 the bounce takes this setting's value. **Lamps and fires bounce too:** a second voxel cache
+  remembers how much of their light falls on each place (the lamp image plus the light volumes), and the player's placed
+  lights are traced directly, up to four. What has left the picture fades over about half a minute. It turns on
+  `rt_static_cache`, because the probes need what is behind the camera. The game keeps its own ambient light past 96 m
+  and where its mask marks a house. Caves and the Depths take part: there the environment cube shows the cave, so a ray
+  that slips through rock the game did not draw brings back the cave's light (`PROBE_CAVE` in `hwrt_probe.glsl`). Checked
+  by day, by night, at dawn and dusk, in rain and a storm, in a cave and in the Depths. Lamps and fires bounce 2.5 times the light they throw (`LAMP_BOUNCE` in
+  `hwrt_probe_trace.comp`), a choice for the look: the plain amount is hard to see.
+  **Characters:** the game gives them one ambient colour for the whole picture, a blend from the top of the screen to
+  the bottom, wherever they stand. `hwrt_char_ambient.comp` writes the light of each character pixel from the probes
+  instead, at the scene's size, and the composite's character draws read it through a changed copy of their shader
+  (`vk_cel_with_ambient`, own texture id `VK_MATL_AMB_ID`), with cel shading on or off. Their bounce light comes with
+  it, and they keep at least 85 % of the game's own brightness (`KEEP`), which holds them readable at night. The log line "characters' ambient
+  light from the probes" counts the frames and draws and shows the game's own two colours. `hwrt_debug = 30` shows the probes' sky light alone and
+  `hwrt_ab = noambient` switches the setting in the B blocks of an A/B run.
+  **Cost:** nothing measurable on top of the bounce light (Lookout Landing by night, 2560x1440, High, RTX 4090: five
+  views, GPU time within 0.3 ms either way; from -0.2 to +0.5 ms in caves, the Depths and bad weather); with `rtgi` at 0 it costs what the bounce light does. The probes hold
+  44 MiB.
 - **Detailed character shadows** (`hwrt_chars`, off by default, live; `hwrt_char_trace.comp`, `hwrt_char_filter.comp`,
   `char_frame` in `runtime/vk_hwrt.c`). The main trace works at half size and starts its rays 5 to 10 cm off a surface,
   its occlusion rays 30 cm off a character, so the shape of a body itself casts little. With this on, every full-size
@@ -658,7 +863,7 @@ runtime libs (v2 ISA-checked and v3), `totk_xlate` bundled, zero Nintendo assets
 
 Every key is documented in [`totk.ini.example`](../totk.ini.example) and [settings.md](settings.md); the F1 menu exposes
 them on the **Screen** tab and the **Lighting**, **Anti-aliasing**, **Color**, **Camera** and **Free camera** tabs, and
-[menu.md](menu.md) lists what every tab holds, row by row. Grouped summary of what this fork adds:
+[menu.md](menu.md) lists what every tab holds, row by row. Grouped summary:
 
 A fixed `shadow_res`, `grass_range` and texture heap extra are paid for out of one heap budget. On game 1.2.1 it is
 **37185536 KiB** of growth: a 4096 shadow map and a 400 % grass range at 3840x2160 plus a texture heap extra of 16384 MiB
@@ -683,20 +888,28 @@ the HeapDef, so the range itself is the only lever there is.
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_clarity_limit` `color_auto_black` `color_auto_white` `color_auto_mid` `color_auto_time` `color_bloom` `color_bloom_threshold` `color_bloom_width` `color_vignette` `color_grain` `color_chromatic` |
 | Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_even` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_player_look` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` `freecam_aim_height` `freecam_walls` `freecam_readout` `freecam_flight_smooth` |
-| Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clean` `screenshot_hide_hud` |
+| Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clips` `screenshot_clean` `screenshot_hide_hud` `pad_photo_full` |
 | Photo DoF | `dof_enable` `dof_style` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
-| AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` |
+| AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` `game_ao` |
 | AA / downscale | `smaa` `downscaler` `sharpness` |
 | Screen-space RT | `ssr_quality` `ssr_strength` `ssgi_quality` `ssgi_bounce` `ssrt_debug` |
 | Sun rays | `sun_shafts` `shafts_debug` |
 | Light beams | `light_beams` `light_beams_debug` |
+| Wet surfaces | `wet_surfaces` `wet_puddles` `wet_always` `wet_debug` |
+| Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_foam` `water_glow` `water_rain` `water_debug` |
 | Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
 | Cloud shadows | `cloud_shadows` |
 | Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
-| Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_key` `world_light_pad` `world_lights_debug` |
+| Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_glow` `world_light_shape` `world_light_cone` `world_light_softness` `world_light_follow` `world_light_heading` `world_light_tilt` `world_light_aim` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |
 | Placed particles | `emitters` `emitter_kind` `emitter_amount` `emitter_radius` `emitter_key` `emitter_pad` |
 | Camera motion blur | `motion_blur` `motion_blur_debug` |
+| Motion blur of moving objects | `motion_blur_objects` |
+| Adaptive exposure | `auto_exposure` `auto_exposure_time` `auto_exposure_darken` `auto_exposure_brighten` |
+| Depth effects | `depth_color` `depth_color_range` `depth_color_blend` `depth_color_darken` `depth_fog` `depth_fog_start` `depth_fog_end` `depth_fog_cutoff` `depth_fog_focus` `depth_fog_color` `depth_view` |
+| Watercolor | `watercolor` `watercolor_edges` |
+| Sharpening | `scene_sharpen` |
+| Compare without effects | `effects_bypass_key` `effects_bypass_pad` |
 | Scenery | `fog` `scenery_sky_fog` `_cave_fog` `_indoor_fog` `_bloom` `_day_light` `_night_light` `_cave_light` `_glow` `_cloud_density` `_cloud_opacity` `_cloud_size` `_cloud_speed` `_cloud_high` `_sky_biomes` |
 | Hardware RT | `hwrt` `hwrt_strength` `hwrt_softness` `hwrt_debug` `rt_static_cache` `rt_alpha_test` `rt_alpha_cut` `rt_mv` |
 | Hardware MSAA | `msaa` `msaa_shading` `msaa_debug` |

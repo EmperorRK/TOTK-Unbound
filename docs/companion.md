@@ -11,7 +11,7 @@ companion is a separate program, and nothing it does changes a frame of the game
 - **From the game:** F1 › Companion › **Open the Companion** (or jump straight to **Open map**, **Manage saves**,
   **Manage mods**, **Open wiki** or **Report a problem**). [See both shortcuts](settings-gallery.md#totk-companion).
 - **By hand:** `<install>\build-kit\python\pythonw.exe -m installer.companion [--page NAME]`, or
-  `./SLOPPY-ADDITIONS-1.5.0-linux-x86_64.AppImage --companion` on Linux.
+  `./TOTK-Unbound-2.0.0-linux-x86_64.AppImage --companion` on Linux.
 
 Opening it again while it runs shows the page you asked for in the window you already have; there is never a second
 window. Closing the window ends the companion about half a minute later.
@@ -27,10 +27,28 @@ It remembers where you put the window and how large it was. If that place is gon
 unplugged, the resolution dropped) the window opens in the middle of the main monitor instead. On Linux the window
 manager places the window; only its size is kept.
 
+The window wears the colours of the game's F1 menu: the **Menu theme** you picked there, your own colours included. Text
+too faint to read on its background is made lighter or darker. Change the theme in the game and the companion follows
+when you go back to it.
+
 ## Play and profiles
 
-The first page starts the game with **Play** and lists your profiles. A profile has its own saves and its own mod list
-(order, switches, options and the mods used without their code). Display, controls and every other setting are shared.
+The first page shows where you left Link, the picture the game keeps with your newest save, and starts the game with
+**Play**. Below it are your profiles, each with its own picture. A profile has its own saves, its own mod list (order,
+switches, options and the mods used without their code) and its own [start settings](#start-settings). Controls and every
+other setting are shared.
+
+### Before you start
+
+- **Mods:** says when a mod's code or a mod archive makes the game rebuild first. **Rebuild now** does it without
+  starting the game, so the next **Play** starts at once.
+- **Save backup:** when your save was last backed up, and **Back up now**.
+- **Update:** **Check for updates** asks GitHub for a newer release, only when you press it. **Download** gets it, and
+  **Install** closes the companion, updates and starts the game. Your saves, mods and settings stay.
+
+When the game closes with an error, the page says so and offers a [safe start](#safe-start) and the problem report.
+
+### Profiles
 
 - **New profile** asks for a name, whether to start a new game or copy the saves of the profile in use, and whether to
   keep its mods or turn them all off. The places you marked on the map belong to a profile too: a copy of the saves takes
@@ -51,10 +69,77 @@ profiles are in `profiles` in the install folder, and the `profile_dir` line of 
 wrote that line yourself with a folder that is not one of the profiles, or set `TOTK_PROFILE_DIR` in the environment,
 the page says so and does not switch.
 
+### Share your mods as a list
+
+**Share mods** beside a profile saves a small `.totkmods` file: the names of the mods that are on, their order, their
+options and, for mods you installed from GameBanana in the companion, where to get them. It holds no mod files, folders of
+your PC or saves.
+
+**Load a mod list** makes a new profile from such a file. The page first compares it with your mods and names the ones you
+miss or have in another version. **Download** gets a missing mod when the list knows its GameBanana page; it stays off in
+your other profiles. Mods still missing are left out: install them later and load the list again. A list made for another
+game version says so. The switches for ZGW's own patches are not part of the list.
+
+### Sync mods for a co-op room
+
+On **Servers**, the host chooses **Export co-op mod list** and shares the `.totkmods` file. Choose **Join in game**
+and load the file, or use **Sync mods from .totkmods** to prepare a profile first. An address alone carries no mod
+information. You can still join without checking a list.
+
+The comparison shows the game version (co-op requires 1.4.3), TOTK: Unbound version, ZGW, missing or different mods,
+options and load order. Older lists may omit version or texture information. A compact invitation can compare names
+and order, but you need the full export to check file fingerprints and find GameBanana downloads.
+
+Review the GameBanana mods and file numbers, tick the approval box and confirm. The companion installs a download
+only when it can identify one matching variant. It leaves new mods off in single-player and never replaces an existing
+mod folder. For ZGW and local-only mods, follow the manual steps and choose **Check again**. If the same folder holds
+a different version, use a separate install or agree on one version with the host.
+
+Once all required mods are available, the companion switches to a separate room profile. It uses the host's gameplay
+mod order and keeps your enabled texture packs unless you untick that option. The room has its own save folder.
+Close the game and choose **Leave co-op & restore** on Play or Servers to return to your original profile, saves and
+load order. This also clears the saved co-op mode so the next start does not reconnect.
+
+### Start a profile directly
+
+**Shortcut** puts a shortcut on your desktop that starts the game with that profile, without opening this window. It keeps
+working after you rename the profile. If it cannot start the game (the game is already running, or the profile was removed),
+the Play page opens and says why.
+
+Steam, Playnite and other launchers can use the shortcut, or this command as a non-Steam game. It runs until the game
+closes. Leave the name out for the profile in use:
+
+- Windows: `<install>\build-kit\python\pythonw.exe -m installer.companion --install "<install>" --play "Profile name"`
+- Linux: `./TOTK-Unbound-2.0.0-linux-x86_64.AppImage --companion --install "<install>" --play "Profile name"`
+
+### With a controller
+
+Press a button and the companion's window follows the controller: the D-pad or left stick moves between buttons, the bottom
+face button presses, the right one goes back, the shoulder buttons change the page and the right stick scrolls. Left and
+right change a list you stand on. It listens only while its window is in front. Typing a name, picking a file and the
+question before a removal still need a keyboard or mouse.
+
+## Start settings
+
+The settings most people choose before they play: resolution, upscaler, frame generation, ray tracing, HDR, draw distance,
+game language, button prompts and more. They belong to the profile in use, so one profile can look its best while another
+runs fast. Switching profiles switches them too; a profile made before this page existed takes over the settings in use at
+its first switch.
+
+A change counts after **Save**, from the next start. **Fill in for this PC** picks what the setup recommends for your
+graphics card and screen; look it over, then save it. Changing one of these settings in the F1 menu changes it for the
+profile in use as well. The page changes nothing while the game runs.
+
+### Safe start
+
+Starts the game once without mods and with plain picture settings (a 1920 × 1080 window, no upscaler, ray tracing or HDR), on a
+copy of your save. If the game works that way, a mod or a setting is the cause. Your save, mods and settings are not
+touched, and what you play in a safe start is not kept: the copy in the install's `safe-start` folder is replaced each time.
+
 ## Saves
 
-The **Saves** page shows the profile the companion uses, whether the game holds it right now, the slots of your
-committed save (when it was saved, rupees, hearts, the save layout) and every backup in the save backup store (the
+The **Saves** page shows the slots of your committed save, newest first, each with its picture (when it was saved, hearts,
+rupees, the save layout) and every backup in the save backup store (the
 game's own snapshots at each in-game save and at each start, and your own).
 
 - **Which profile:** the install the companion was started for (F1, the Start menu entry). Started without one, it
@@ -155,7 +240,7 @@ piece in **Outfits**, and a Compendium entry is turned on in **Objects**.
 **Map data** starts as **Vanilla map data**. To add ZGW's chests and names, choose **Add ZGW from its romfs
 folder…** and pick the `romfs` folder inside the ZGW mod, or the mod folder around it (folder names in any case,
 as Linux tells `romfs` and `RomFS` apart). If TKMM packed ZGW as a `.tkcl` file, choose **Add ZGW from its .tkcl
-file (TKMM)…** and pick that file: the companion reads the copy TotK Recomp Setup merged from it (under
+file (TKMM)…** and pick that file: the companion reads the copy TOTK: Unbound Setup merged from it (under
 `build-cache/mods-prepared`), so run the setup once after adding or updating the `.tkcl`, with the game in English.
 On Linux the companion opens the desktop's own file window (zenity, or kdialog on KDE) and falls back to Tk. When
 no file window can open, every page that picks a file or folder asks for the path as text; on the map `~` and Wine or
@@ -177,8 +262,9 @@ and the armor pieces owned. **Quests** lists the 253 quests of the
 adventure log by kind, with giver, region and steps; with a save it shows which are done, in progress (up to the
 current step, which also appears on the map as a Quest Objective) or can be started, and what a locked quest
 needs. **Outfits** lists every armor piece by set with its effect, the shops and Bargainer statues that sell it,
-the chests that hold it (click to show the chest) and the materials of the next upgrade, counted against your
-pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
+the chests that hold it (click to show the chest), who makes it from another piece (ZGW's Hylian Royal Hood is the
+Hylian Hood with the hood down, changed by Cece), the quest or challenge that gives it and the materials of the next
+upgrade, counted against your pouch. **Objects** shows where each Hyrule Compendium entry (creatures, monsters, materials, equipment) is
 placed: turn entries on to draw them as coloured dots.
 
 ### Hero's Path and live tracking
@@ -198,16 +284,17 @@ built) can bring its progress and settings over with **Import old map progress�
 `%APPDATA%`, in the old app's settings folder, not its install folder). Importing twice adds nothing, and marks for
 places this map does not show wait until they appear. The import does not add ZGW markers: those come from **Add ZGW
 from its romfs folder…** under **Map data**, which takes the ZGW mod's `romfs` folder (usually `mods/ZGW/romfs`).
-**Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TotK Recomp install with `index.json`
+**Choose RomFS…** takes only the vanilla game data, the `romfs` folder of a TOTK: Unbound install with `index.json`
 and `romfs.bin`. Without the old app there is nothing to import, so players on Linux can skip that card.
 
 A place's card shows its position as the game's minimap does: X, north (negative in the south) and the height above the
 sea. **Copy coordinates** copies the same numbers.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
-you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+you open the map. The game sends only x, y and z: the Companion works out the layer from Link's height above the
+ground and switches the map to it. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
-The independent **F1 › Companion › Coordinates feed** setting stays as you set it. Older builds need
+The independent **F1 › Companion › Live map › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.
 
 The companion renews a local request once a second next to the position file. On Windows this is
@@ -250,7 +337,8 @@ colour or a strength. **Options…** beside the archive shows them as the game's
 of* takes one option, a group marked *any of* any number, and a *required* group at least one. **Save options**
 stores the choice in `totk.ini` (`mods_options`), and the setup merges the archive with it at the next start, so the
 merged files are those of the options you chose. **Use the author's defaults** removes your choice. Choose the
-options before the first start after installing an archive to merge it only once.
+options before the first start after installing an archive to merge it only once. You can also choose and save them
+while the game runs: close it and start it again to merge them.
 
 A TKMM *project* folder (a `.tkproj` file or an `options` folder of option groups, as the TKMM editor saves a mod)
 is packed into a `.tkcl` archive when it is installed, so its options can be chosen the same way. One already in the
@@ -262,7 +350,7 @@ the Atmosphere layout or a bare RomFS), a TKMM archive or project, whose version
 as *untested*, and leaves to you, a mod with code modules (`subsdk`), ExeFS patches or a resource size table for
 another game version. The setup merges TKMM archives at the next start, a minute or two. It refuses UltraCam and WiiXLaunch,
 which are Switch plugins the port replaces with its own settings, folders with nothing the game reads, archives with
-paths that leave the folder, and links. Changes to the mods folder and `totk.ini` wait until the game is closed.
+paths that leave the folder, and links. Changes to the mods folder, the order and the switches wait until the game is closed.
 
 ## Builds
 
@@ -276,7 +364,7 @@ whose code passes shows here a few minutes later, and the ones staff marked Feat
 ## ZGW wiki
 
 The ZGW app carries the mod's wiki: install guides, troubleshooting, gameplay pages and the armour catalogue. The
-companion can show it in a tab of its own. On **Play**, **Choose the ZGW app…** asks for your copy of the app: the
+companion can show it in a tab of its own. On **Play**, under **Add to the companion**, **Choose the ZGW app…** asks for your copy of the app: the
 portable or setup `.exe` (1.0.8 or later), or the `app.asar` in an installed copy's `resources` folder. The companion
 copies the wiki pages, their pictures, scripts and styles (about 10 MB, a few seconds) into its data folder, and the
 **ZGW wiki** tab appears. Nothing is downloaded, and nothing of ZGW comes with the companion: without your copy of the
@@ -285,7 +373,7 @@ app there is no tab.
 The pages work as in the app. Search covers the wiki; armour pages and their search results stay hidden until you
 accept the spoiler notice, as in the app. A **Map** link beside a chest opens the **Compendium** tab at that chest
 (with ZGW map data chosen there), and links to other websites open in your default browser. The app's own menu (home, map,
-gallery, settings) is hidden. **Copy again from another ZGW app** replaces the copy after a ZGW update; the old copy
+gallery, settings) is hidden. **Change**, above the pages, has the rest: **Copy again from another ZGW app** replaces the copy after a ZGW update; the old copy
 stays until the new one is complete. **Remove the copy** deletes it and hides the tab.
 
 The `.exe` is read with the system's `tar`, like `.7z` mods. The pages run in a sandboxed frame: they cannot reach
@@ -329,5 +417,14 @@ setup's Python, one host for Windows and the AppImage, and the map uses the same
   `@server.route(method, path)` in a module `installer/companion/__init__` imports.
 - Tests: `python tests/companion_test.py` (no browser, no game files). `python -m installer.companion --selftest`
   starts the server, calls it with and without the token and stops.
+- For a room invitation, await `CoopSync.openJoinSync(c, { manifest, roomId, roomName })` and continue only if
+  `synced` is true. Use `CoopSync.panel(c, opts)` inline or `CoopSync.banner(c, opts)` for the leave action.
+  After the game closes, `await CoopSync.restore(c)` returns to the previous profile. Play Together discovers
+  `coop_mod_sync.analyze` and the `PlayTogetherHooks.registerModSync` provider. Incomplete invites need a full list.
+- Under `/api/coop/sync/`, GET `manifest` exports the active list and GET `status` reports the current room.
+  POST `check` with `{manifest, room_id, room_name, keep_textures}` for the diff and `approval_plan`. POST `apply`
+  with the same fields and `approved: true`. For downloads include `download_approved: true` and the reviewed
+  `download_names` in order. Resolve a returned `job` through `Companion.job` and check `ok` before joining.
+  POST `restore` with `{}` to leave. Examples are in `tests/companion_coop_sync_test.py`.
 - `TOTK_COMPANION_HOME` moves the data folder; `TOTK_COMPANION_BROWSER` picks the browser (a path, `default` for a
   tab, `none` for no window).

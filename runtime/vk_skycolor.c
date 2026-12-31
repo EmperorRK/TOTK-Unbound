@@ -15,7 +15,7 @@
 //   the environment block; the next frame's probe is lit by that and the cube is filtered from the probe. A cube that
 //   stayed changed was measured with the change in it, and at 200 % the picture went white within a second.
 // - That copy lands in the environment block in the middle of the frame, so a uniform copy taken at the start is
-//   dropped (vk_exec.c scan_drop) and an edit there does not reach the lighting.
+//   dropped (vk_chunks.c stale) and an edit there does not reach the lighting.
 // So as the first lighting pass starts, after the measurement, both are saved, changed in place, and where the bloom
 // chain starts, after everything they light is drawn, the saved ones go back. The probe is lit by the changed sunlight,
 // so half of the change is in the cube already: it gets the other half (the square root of the factors).
@@ -90,6 +90,11 @@ static void apply(const Recolor *r, float c[3]) {
 void vk_skycolor_sun(float rgb[3]) {
     Recolor r;
     if (settings(ENV, &r)) apply(&r, rgb);
+}
+
+void vk_skycolor_fog(float rgb[3]) {
+    Recolor r;
+    if (settings(SKY, &r)) apply(&r, rgb);
 }
 
 void vk_skycolor_light(float *c9) {

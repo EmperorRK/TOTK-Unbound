@@ -197,8 +197,8 @@ void ui_layout_frame(void) {
     static int read_once;
     static char name[UI_LAYOUT_NAME];
     int again = atomic_exchange(&reload, 0);
-    if ((!read_once || again || cfg_version() != seen) && ui_layout_available()) {
-        seen = cfg_version();
+    if ((!read_once || again || cfg_set_version() != seen) && ui_layout_available()) {
+        seen = cfg_set_version();
         const char *want = cfg_get("TOTK_UI_LAYOUT");
         if (!want || !cfg_bool("TOTK_INVENTORY_PLUS")) want = "";   // the page's switch turns it off with the rest
         if (again || (!read_once ? *want != 0 : strncmp(want, name, sizeof name - 1) != 0)) {
@@ -207,7 +207,7 @@ void ui_layout_frame(void) {
         }
         read_once = 1;
     }
-    // the rows are drawn over the grid's own place (menu.cpp armor_tab_draw); the editor needs the grid where it is
+    // the rows are drawn over the grid's own place (armor_screen.cpp); the editor needs the grid where it is
     atomic_store(&grid_home, inv_armor_rows() && !atomic_load(&editing));
     static uint64_t next;
     uint64_t now = plat_now_ms();

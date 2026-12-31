@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -75,6 +76,28 @@ inline int slot(const char *actor) {
     return -1;
 }
 
+// A name from the game's files as words: RedRibbon -> Red Ribbon.
+inline std::string spaced(const std::string &word) {
+    std::string result;
+    for (char c : word) {
+        if (c == '_') c = ' ';
+        if (!result.empty() && c >= 'A' && c <= 'Z' && result.back() >= 'a' && result.back() <= 'z')
+            result += ' ';
+        result += c;
+    }
+    return result;
+}
+
+// The name of a piece to show. A mod can leave a piece's name text at the actor's name (Armor_RedRibbon1_Upper): that
+// one becomes words, without the part and the number of its upgrade, which are shown beside it.
+inline std::string shown_name(const char *name) {
+    if (strncmp(name, "Armor_", 6)) return name;
+    std::string word = name + 6;
+    if (slot(name) >= 0) word.resize(word.rfind('_') == std::string::npos ? 0 : word.rfind('_'));
+    while (!word.empty() && word.back() >= '0' && word.back() <= '9') word.pop_back();
+    return word.empty() ? name : spaced(word);
+}
+
 // A shared whole-word prefix follows the active language and mod. Compare
 // distinct slots so duplicate copies cannot turn an item name into a set name.
 inline std::string title(const Group &g, const ArmorPiece *pieces) {
@@ -98,13 +121,12 @@ inline std::string title(const Group &g, const ArmorPiece *pieces) {
                 return prefix;
         }
     }
-    std::string result;
-    for (char c : g.title) {
-        if (c == '_') c = ' ';
-        if (!result.empty() && c >= 'A' && c <= 'Z' && result.back() >= 'a' && result.back() <= 'z')
-            result += ' ';
-        result += c;
-    }
+    const std::string result = spaced(g.title);
+    // The Lightning Helm breaks the shared prefix of the Gerudo Royal pieces.
+    if (result == "Thunder Helm" && count > 1)
+        for (int p : {ARMOR_UPPER, ARMOR_LOWER})
+            if (g.best[p] >= 0 && !strncmp(pieces[g.best[p]].name, "Gerudo Royal ", sizeof("Gerudo Royal ") - 1))
+                return "Gerudo Royal";
     if (result == "Climb") return "Climbing";
     if (result == "Rito") return "Snowquill";
     if (result == "Desert Sand") return "Desert Voe";
@@ -146,5 +168,53 @@ inline std::vector<Group> group(const ArmorPouch &pouch, const ArmorPiece *piece
     }
     std::sort(rows.begin(), rows.end(), [](const Group &a, const Group &b) { return a.title < b.title; });
     return rows;
+}
+
+// Distinct pieces in one slot of a group, keeping the highest-rank copy of each
+// piece (same shown name). Preserves pouch order, with the group's primary
+// piece for that slot first.
+inline std::vector<int> slot_variants(const Group &g, const ArmorPouch &pouch, const ArmorPiece *pieces,
+                                      int part, bool verified_slot = false) {
+    struct Entry { std::string key; int index; };
+    std::vector<Entry> seen;
+    for (int i : g.items) {
+        const ArmorPiece &pc = pieces[i];
+        const int p = verified_slot ? pc.slot_tag - 1 : (pc.slot_tag ? pc.slot_tag - 1 : slot(pouch.actor[i]));
+        if (p != part) continue;
+        const std::string key = shown_name(pc.name[0] ? pc.name : pouch.actor[i]);
+        auto it = std::find_if(seen.begin(), seen.end(), [&](const Entry &e) { return e.key == key; });
+        if (it == seen.end()) seen.push_back({key, i});
+        else if (pc.rank > pieces[it->index].rank) it->index = i;
+    }
+    std::vector<int> out;
+    out.reserve(seen.size());
+    for (const Entry &e : seen) out.push_back(e.index);
+    auto best = std::find(out.begin(), out.end(), g.best[part]);
+    if (best != out.end() && best != out.begin()) std::rotate(out.begin(), best, best + 1);
+    return out;
+}
+
+// Every combination of distinct pieces for a multi-part group (at least two
+// populated slots), starting with the primary (highest-rank) pieces and capped
+// at `limit` outfits so a degenerate mod series cannot flood the list.
+inline std::vector<std::array<int, ARMOR_PARTS>> variants(const Group &g, const ArmorPouch &pouch,
+                                                          const ArmorPiece *pieces, bool verified_slot = false,
+                                                          size_t limit = 16) {
+    std::vector<int> opts[ARMOR_PARTS];
+    int parts = 0;
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        opts[p] = slot_variants(g, pouch, pieces, p, verified_slot);
+        if (!opts[p].empty()) parts++;
+        else opts[p].push_back(-1);
+    }
+    std::vector<std::array<int, ARMOR_PARTS>> out;
+    if (parts < 2 || limit == 0) return out;
+    for (int h : opts[ARMOR_HEAD])
+        for (int u : opts[ARMOR_UPPER])
+            for (int l : opts[ARMOR_LOWER]) {
+                out.push_back({h, u, l});
+                if (out.size() >= limit) return out;
+            }
+    return out;
 }
 } // namespace wardrobe

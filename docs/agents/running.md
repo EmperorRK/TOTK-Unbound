@@ -35,7 +35,7 @@ results without flooding its context. Setting names and file formats live in [se
 - To look at one exact place, put Link and the free camera there by coordinates with the script lines `TELEPORT` and
   `CAMERA` (controls.md, "Scripted input") instead of flying or walking there: the result is the same view in every
   run, also with other games running on the machine.
-- Stick lines take raw axis values from -32767 to 32767 (`runtime/input.c`, script parser): `LSTICK 0 1` is a
+- Stick lines take raw axis values from -32767 to 32767 (`runtime/input_script.c`): `LSTICK 0 1` is a
   deflection too small to move. Positive y on the left stick walks forward, away from the camera. To see the player
   character from the front, walk toward the camera for a moment: `@4500 LSTICK 0 -32767 200` turns the character to face the
   camera with one step, and 400 ms brings it close to the lens. Without input the camera shows its back.
@@ -53,7 +53,8 @@ results without flooding its context. Setting names and file formats live in [se
 - `--quiet` waits until no other `totk.exe` or `ninja.exe` runs. Every timing you report comes from a `--quiet` run.
 - The log goes to `<dir>\logs\<tag>.log`; the tool prints `<log>: rc=<code>`.
 
-Run one game at a time: two instances share the GPU's memory and the CPU, and both runs' numbers are void.
+Run one game at a time for timings, memory and flicker: two instances share the GPU's memory and the CPU, and both runs'
+numbers are void. A check of what a feature does can run beside another one.
 
 Running `totk.exe` yourself: set `TOTK_ASSUME_FOCUS=1` (an unfocused window otherwise pauses the game),
 `TOTK_INPUT=none` (the user's keyboard and pad stay out) and `TOTK_BACKGROUND_WINDOW=1`. Stop only the process you
@@ -68,7 +69,7 @@ scene you expected. Title menus on a slow boot eat presses, and runs of one scri
 | You need | Use |
 |---|---|
 | pictures over a time span | `TOTK_SHOTS=w<lo>-<hi>:<step>` (world seconds) and `TOTK_SHOTS_DIR`; 480x270 by default |
-| the frames around a hitch or a one-frame glitch | `TOTK_FLIGHT=1`: keeps the last 600 frames with timings and thumbnails, dumps on F8, on a frame over `TOTK_FLIGHT_SPIKE_MS` or at `TOTK_FLIGHT_AT=<frame>`; `python tools/flight_view.py <dump dir>` lists the worst frames and writes a contact sheet |
+| the frames around a hitch or a one-frame glitch | `TOTK_FLIGHT=1`: keeps the last 600 frames with timings and thumbnails, dumps on F8, on a frame over `TOTK_FLIGHT_SPIKE_MS` or at `TOTK_FLIGHT_AT=<frame>`, and writes the frames without pictures to `<start>-crash` when the game crashes (empty when the run was killed); `python tools/flight_view.py <dump dir>` lists the worst frames and writes a contact sheet |
 | every render pass of one frame | `TOTK_DUMP=<frame>` (or `w<ms>`: the first frame at that world-clock time, which a scripted run reaches at another frame number each time; `TOTK_DUMP_LOG` takes the same form and then logs each frame's world time) and `TOTK_DUMP_DIR`: a PNG per pass target plus `passes.txt` (draws, bound textures with swizzles, storage buffers, copies, clears) and `images.txt`; `TOTK_DUMP_BUF` adds a guest buffer |
 | Vulkan misuse | `TOTK_VK_VALIDATION=1` (needs the Vulkan SDK), run into the world; compare the message kinds with a run without your change. The layer caps repeats, so counts are not totals |
 | which pass the GPU was in at a device lost | the `vk: pass marks` lines; on by default on AMD, `TOTK_PASS_CRUMBS=1` elsewhere |
@@ -100,10 +101,19 @@ its draw count or its targets, not by its number. RenderDoc cannot capture this 
 A single run proves little: runs of one script on one build spread by a third in their 1% lows. Compare medians of at
 least two whole runs per side, on a quiet machine.
 
+## Comparing a build with a baseline
+
+`python tools\scene_check.py` runs a fixed set of scenes from a JSON file and compares pictures, frame time and log with
+stored runs of an unchanged build (Windows only). `record` measures how much unchanged runs differ, `check` runs each
+scene once: exit 1 is a failure, exit 2 means pictures and log pass but the machine was not quiet enough to judge the
+frame time. The scene file and the store hold game content, so they stay outside the repository. The top of the script
+describes the scene file. A scene needs a view that is the same in every run, so a fight does not work: record refuses a
+baseline whose runs differ too much.
+
 ## Probes
 
-Each probe is a mode of `totk.exe`, run from the build folder; the list with what each covers is at the top of
-`runtime/main.c`. `--selftest` needs no game files. `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex` and
+Each probe is a mode of `totk.exe`, run from the build folder; `totk.exe --help` lists them with what each
+covers (`runtime/cmdline.c`). `--selftest` needs no game files. `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex` and
 `--probe-shader` cover most runtime changes and run in seconds: run them before any game run.
 
 ## Reading output without filling the context

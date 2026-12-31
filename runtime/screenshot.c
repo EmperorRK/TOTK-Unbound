@@ -1,5 +1,5 @@
-// Screenshots: a press of the screenshot key or gamepad combo (input.c input_screenshot_gate), or A while the free
-// camera flies (freecam_gate), asks for a picture, which gfx_present.c copies at a present and writes as
+// Screenshots: a press of the screenshot key or gamepad combo (hotkeys.c), or A while the free
+// camera flies (freecam_input.c), asks for a picture, which gfx_present.c copies at a present and writes as
 // screenshots/<time>.png next to totk.exe (the folder is made when needed). The settings are TOTK_SCREENSHOT_KEY (a key
 // name of input_map.c; none by default) and TOTK_SCREENSHOT_PAD (buttons by position joined with '+', as the free
 // camera's combo; guide by default), and what the picture is: TOTK_SCREENSHOT_TIMER, _HIDE_HUD, _CLEAN, _SIZE, _CROP.
@@ -9,6 +9,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "outfit_card.h"
 #include "platform/platform.h"
 #include "screenshot.h"
 #include "ui/menu.h"
@@ -28,10 +29,19 @@ static int g_told, g_hud_presents;     // presenting thread: the last second ann
 
 void screenshot_request(void) { plat_cas32(&g_state, SHOT_ASKED, SHOT_IDLE); }   // a press while one is under way is not another
 
+static volatile int32_t g_card;   // set with ASKED by screenshot_card_request, cleared once the picture is written
+int screenshot_card_request(void) {
+    if (plat_cas32(&g_card, 1, 0) != 0) return 0;
+    if (plat_cas32(&g_state, SHOT_ASKED, SHOT_IDLE) == SHOT_IDLE) return 1;
+    plat_xchg32(&g_card, 0);
+    return 0;
+}
+int screenshot_card(void) { return __atomic_load_n(&g_card, __ATOMIC_ACQUIRE); }
+
 int screenshot_taking(void) { return __atomic_load_n(&g_taking, __ATOMIC_ACQUIRE) != 0; }
 int screenshot_hides_hud(void) { return __atomic_load_n(&g_state, __ATOMIC_ACQUIRE) == SHOT_HUD_OUT; }
-int screenshot_clean(void) { return cfg_bool("TOTK_SCREENSHOT_CLEAN"); }
-int screenshot_full_size(void) { return !strcmp(cfg_value("TOTK_SCREENSHOT_SIZE"), "game"); }
+int screenshot_clean(void) { return screenshot_card() || cfg_bool("TOTK_SCREENSHOT_CLEAN"); }
+int screenshot_full_size(void) { return !screenshot_card() && !strcmp(cfg_value("TOTK_SCREENSHOT_SIZE"), "game"); }
 
 int screenshot_crop(int w, int h, int out[4]) {
     static const struct { const char *name; int rw, rh; } shapes[] = {
@@ -79,7 +89,7 @@ static int shot_due(void) {
     if (state == SHOT_IDLE) return 0;
     uint64_t now = plat_now_ns();
     if (state == SHOT_ASKED) {
-        double wait = cfg_double("TOTK_SCREENSHOT_TIMER");
+        double wait = screenshot_card() ? 0 : cfg_double("TOTK_SCREENSHOT_TIMER");
         g_due = now + (uint64_t)((wait > 0 ? wait < 10 ? wait : 10 : 0) * 1e9);
         g_told = 0;
         plat_xchg32(&g_state, state = SHOT_COUNTING);
@@ -90,7 +100,7 @@ static int shot_due(void) {
             if (left != g_told) menu_toast_value(UI_SCREENSHOT_COUNTDOWN, g_told = left, 1000);
             return 0;
         }
-        if (cfg_bool("TOTK_SCREENSHOT_HIDE_HUD")) {
+        if (screenshot_card() || cfg_bool("TOTK_SCREENSHOT_HIDE_HUD")) {
             g_hud_presents = HUD_PRESENTS;
             plat_xchg32(&g_state, state = SHOT_HUD_OUT);
         }
@@ -100,8 +110,7 @@ static int shot_due(void) {
     return 1;
 }
 
-int screenshot_pending(char *path, size_t cap) {
-    if (!shot_due()) return 0;
+int screenshot_path(char *path, size_t cap, const char *mark) {
     char dir[PLAT_PATH_MAX];
     shot_dir(dir, sizeof dir);
     plat_file_mkdir_p(dir);
@@ -109,15 +118,32 @@ int screenshot_pending(char *path, size_t cap) {
     struct tm tm;
     if (!plat_localtime((int64_t)(ns / 1000000000ull), &tm)) plat_local_time(&tm);
     unsigned ms = (unsigned)(ns / 1000000ull % 1000ull);
-    int n = snprintf(path, cap, "%s/%04d-%02d-%02d_%02d.%02d.%02d.%03u.png", dir, tm.tm_year + 1900,
-                     tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ms);
-    if (n <= 0 || (size_t)n >= cap) return 0;
+    int n = snprintf(path, cap, "%s/%04d-%02d-%02d_%02d.%02d.%02d.%03u%s.png", dir, tm.tm_year + 1900,
+                     tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ms, mark);
+    return n > 0 && (size_t)n < cap;
+}
+
+int screenshot_pending(char *path, size_t cap) {
+    if (!shot_due()) return 0;
+    if (!(screenshot_card() ? outfit_card_path(path, cap) : screenshot_path(path, cap, ""))) {
+        plat_xchg32(&g_card, 0);
+        return 0;
+    }
     __atomic_store_n(&g_taking, 1, __ATOMIC_RELEASE);
     return 1;
 }
 
 void screenshot_saved(int ok, const char *path) {
     __atomic_store_n(&g_taking, 0, __ATOMIC_RELEASE);
+    if (screenshot_card()) {
+        outfit_card_saved(ok, path);
+        plat_xchg32(&g_card, 0);
+        return;
+    }
+    screenshot_told(ok, path);
+}
+
+void screenshot_told(int ok, const char *path) {
     if (!ok) rt_log("screenshot: could not write %s", path);
     menu_toast(ok ? UI_SCREENSHOT_SAVED : UI_SCREENSHOT_FAILED, 2500);
 }

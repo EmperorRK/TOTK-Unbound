@@ -17,7 +17,7 @@
 // the call. A function without locks, atomics and barriers has that in a program without data races, and one with them is
 // not checked. docs/native-functions.md says what the check does not show.
 //
-// The store functions are those of clang's AddressSanitizer in its call mode (build_game.py CHECKED_FLAGS); its runtime is
+// The store functions are those of clang's AddressSanitizer in its call mode (tools/native_build.py CHECKED_FLAGS); its runtime is
 // not linked. They cover plain, vector and masked stores and memcpy, memmove and memset.
 #include <stdio.h>
 #include <stdlib.h>
@@ -275,7 +275,7 @@ static const char *no_copy(Check *k, uint64_t pc) {
     return k->text;
 }
 
-// The port's own memcpy (nvn_api_core.c ov_memcpy), which every module's memcpy goes to: the one host function whose
+// The port's own memcpy (nvn_pool.c ov_memcpy), which every module's memcpy goes to: the one host function whose
 // writes are known from its arguments. The first run makes the real call, once, with all it does for the renderer; the
 // later runs only copy. The call may wait and let other threads run on this host thread, so no check is current then.
 __attribute__((noinline)) static int host_memcpy(Check *k, Cpu *c) {

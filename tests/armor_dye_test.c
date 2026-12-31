@@ -153,6 +153,29 @@ int main(void) {
     armor_dye_look(ARMOR_LOOK_SKIN, 18, 0), frames(30);
     check(val(200, "Skin") == 2, "a number past the highest is refused");
 
+    const char shared[ARMOR_PARTS][ARMOR_ACTOR] = {"Armor_002_Head", "Armor_002_Upper", "Armor_022_Lower"};
+    armor_dye_outfit(shared, (int[]){4, 6, -1}, (int[]){-1, 3, 200, -1});
+    game.worn[1] = 3, frames(40);
+    check(val(100, "ColorVariation") == name_hash("White") && val(103, "ColorVariation") == name_hash("Purple"), "a shared outfit's dyes, once its pieces are on");
+    check(val(301, "Hair") == 3 && val(301, "OverrideHair") == 1 && val(200, "Hair") == 0, "its hair color is this outfit's own");
+    check(val(200, "Skin") == 2 && !s.own[ARMOR_LOOK_SKIN] && s.look[ARMOR_LOOK_EYE] == 0, "no color where it has none or this ZGW lacks it");
+    game.worn[1] = 1, frames(10);
+    const uint32_t before = val(101, "ColorVariation");
+    armor_dye_outfit(shared, (int[]){-1, 1, -1}, NULL), frames(40);
+    check(val(101, "ColorVariation") == before && val(103, "ColorVariation") == name_hash("Purple"), "a piece that is not there dyes no other");
+
+    // A shared outfit whose pieces are not worn must not overwrite ZGW body colors on unrelated worn pieces.
+    const char unowned[ARMOR_PARTS][ARMOR_ACTOR] = {"Armor_999_Head", "Armor_999_Upper", "Armor_999_Lower"};
+    armor_dye_outfit(unowned, (int[]){-1, -1, -1}, (int[]){11, 12, 13, 14}), frames(40);
+    check(val(301, "Hair") == 3 && val(300, "Skin") == 9 && val(300, "OverrideSkin") == 0, "an unowned outfit leaves worn pieces' ZGW colors alone");
+
+    // Partial match: only the worn piece belonging to the card gets its ZGW body color override.
+    const char partial[ARMOR_PARTS][ARMOR_ACTOR] = {"Armor_999_Head", "Armor_001_Upper", ""};
+    armor_dye_outfit(partial, (int[]){-1, -1, -1}, (int[]){8, -1, 9, -1}), frames(40);
+    check(val(300, "Skin") == 8 && val(300, "OverrideSkin") == 1 && val(301, "Eye") == 7 && val(301, "Skin") == 9,
+          "a partial outfit applies ZGW colors only to the pieces it owns");
+    game.worn[1] = 3, frames(10);
+
     zgw = 0, rereads[0] = 0, frames(30);
     int queued = nqueue;
     armor_dye_look(ARMOR_LOOK_HAIR, 3, 0), frames(30);

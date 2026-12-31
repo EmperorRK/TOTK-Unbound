@@ -1,6 +1,6 @@
 # Actor randomizer
 
-The Cheats tab's **Randomizer** group fills Hyrule with other enemies, bosses, items, weapons and sizes. Game 1.2.1 and
+The *Game › Cheats* page's **Randomizer** group fills Hyrule with other enemies, bosses, items, weapons and sizes. Game 1.2.1 and
 1.4.3, all off by default. The switches count from the next start.
 
 **Use a save you do not mind losing.** The game saves which enemy, plant or chest is gone, and it has no idea that they
@@ -30,7 +30,7 @@ A common enemy stays more common than a rare one.
 
 ## How it works
 
-At start `runtime/romfs.c` (randomizer_overlay) reads the placement files of `Banc/MainField` and `Banc/MinusField`, a
+At start `runtime/rom_made.c` (randomizer) reads the placement files of `Banc/MainField` and `Banc/MinusField`, a
 mod's copy first. `runtime/randomizer.c` counts what they place, then writes changed copies: another actor name, another
 weapon or content in the actor's own values, another `Scale`. The copies go to the `randomizer` folder of the profile, and
 the game loads them in place of its own. No game code changes. The choice depends on the seed and on the

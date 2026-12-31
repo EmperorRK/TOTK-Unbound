@@ -11,6 +11,8 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "hwrt_added_spv.h"
+#include "hwrt_char_ambient_spv.h"
 #include "hwrt_char_filter_spv.h"
 #include "hwrt_char_trace_spv.h"
 #include "hwrt_compact_spv.h"
@@ -41,7 +43,12 @@
 // 780,000 triangles in four outdoor scenes and 1,130,000 at the Lightning Temple's entrance (2026-12-16, the count
 // in the "vk_hwrt: casters" log line); the cascades add 500,000 or more. A draw that finds the buffer full is not
 // captured, and the terrain pass is the last camera pass, so an overflow takes the ground out first.
-#define HWRT_MAX_XFB_TRIS   1572864u
+//
+// That is the full size. A graphics card short of memory gets half (hwrt_short_of_memory): room for the camera's passes
+// in the four outdoor scenes above, too little at the Lightning Temple's entrance, where far ground then casts nothing.
+#define HWRT_FULL_TRIS      1572864u
+#define HWRT_SMALL_TRIS     786432u
+#define HWRT_MAX_XFB_TRIS   (H.max_tris)
 #define HWRT_XFB_BYTES      ((VkDeviceSize)HWRT_MAX_XFB_TRIS * 96ull)
 #define HWRT_XFB_STRIDE_MAX 32u
 #define HWRT_RT_UV_BYTES    ((VkDeviceSize)HWRT_MAX_BLAS_TRIS * 48ull)  // 3 x vec4: UV0 + packed normal
@@ -73,21 +80,23 @@ typedef struct {
     float sky;        // 0..1 how much of its ambient light a place with no sky loses (live, hwrt_sky percent)
     int gi;           // 0|1 the GI probe (hwrt_gi), which takes the sky visibility's channel while it is on
     float rtgi;       // the bounce light of the world probes as a factor (live, rtgi percent; 0: off)
+    float ambient;    // 0..1 how much of the game's ambient light the probes replace (live, rt_ambient percent)
 } HwrtSnap;
 
 // TOTK_HWRT_AB names one change the B blocks of an A/B run (TOTK_AB, perf.c rt_ab) make to the settings, so that one
 // start of the game measures or shows both sides in the same weather: "off" idles ray tracing (no capture, no trace),
 // "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test, "grass" lets ground
 // cover cast again (RT_DRAW_GROUND), "nochars" drops the detailed character shadows, "recapture" starts the capture over
-// at a second G-buffer of a frame. Read once; without TOTK_AB every frame is an A frame.
+// at a second G-buffer of a frame, "noambient" leaves the ambient light to the game (rt_ambient). Read once; without TOTK_AB every frame is an A frame.
 enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS, HWRT_AB_NOCHARS,
-       HWRT_AB_RECAPTURE };
+       HWRT_AB_RECAPTURE, HWRT_AB_NOAMBIENT };
 
 static int hwrt_test(void) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
     if (m >= 0) return m;
-    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars", "recapture"};
+    static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars", "recapture",
+                                        "noambient"};
     const char *v = cfg_get("TOTK_HWRT_AB");
     int want = HWRT_AB_NONE;
     for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
@@ -139,11 +148,12 @@ int vk_hwrt_preset_apply(const char *name) {
     return 0;
 }
 
+// From the player's own values, also during an effects bypass: the menu writes the answer to rt_preset.
 const char *vk_hwrt_preset_current(void) {
-    const char *m = cfg_value("TOTK_HWRT");
+    const char *m = cfg_own_value("TOTK_HWRT");
     if (!parse_mode(m)) return "off";
     const char *kv = cfg_value("TOTK_HWRT_SKY");
-    int sky = kv && *kv ? (int)(atof(kv) + 0.5) : 60, gi = (int)(cfg_double("TOTK_RTGI") + 0.5);
+    int sky = kv && *kv ? (int)(atof(kv) + 0.5) : 60, gi = (int)(cfg_own_double("TOTK_RTGI") + 0.5);
     for (size_t i = 0; i < sizeof RT_LEVELS / sizeof RT_LEVELS[0]; i++)
         if (!strcmp(m, RT_LEVELS[i].mode) && sky == RT_LEVELS[i].sky && gi == RT_LEVELS[i].gi) return RT_LEVELS[i].name;
     return "custom";
@@ -195,7 +205,7 @@ static HwrtSnap read_snap(void) {
             int dbg = (int)cfg_double("TOTK_HWRT_DEBUG");
             // 20, not 10: the temporal and GI diagnostics are numbered 12..17, and this clamp silently turned every one of them
     // into view 10 - which is why six attempts to look at a diagnostic showed a plausible picture of something else.
-    s->debug = dbg < 0 ? 0 : dbg > 29 ? 29 : dbg;
+    s->debug = dbg < 0 ? 0 : dbg > 30 ? 30 : dbg;
             const char *av = cfg_value("TOTK_RT_ALPHA_TEST");
             s->alpha_test = av && *av ? (atoi(av) != 0) : 1;
             s->alpha_cut = clampf((float)cfg_double("TOTK_RT_ALPHA_CUT"), 0.0f, 100.0f) / 100.0f;
@@ -230,6 +240,9 @@ static HwrtSnap read_snap(void) {
             s->gi = cfg_double("TOTK_HWRT_GI") > 0.5;
             // Light the sun puts on one surface and that surface passes on: the world light probes (vk_rt_probes.c)
             s->rtgi = clampf((float)cfg_double("TOTK_RTGI"), 0.0f, 300.0f) / 100.0f;
+            // The probes in the place of the game's ambient light (hwrt_skylight.frag). The game's own holds light off
+            // the ground too, so what replaces it always has the bounce light, at full strength when rtgi is off.
+            s->ambient = clampf((float)cfg_double("TOTK_RT_AMBIENT"), 0.0f, 100.0f) / 100.0f;
             __atomic_store_n(&P.cur, !P.cur, __ATOMIC_RELEASE);
             __atomic_store_n(&P.seen, v, __ATOMIC_RELEASE);
         }
@@ -244,6 +257,13 @@ static HwrtSnap read_snap(void) {
         else if (test == HWRT_AB_NOALPHA) s.alpha_test = 0;
         else if (test == HWRT_AB_GRASS) s.cover_casts = 1;
         else if (test == HWRT_AB_NOCHARS) s.chars = 0;
+        else if (test == HWRT_AB_NOAMBIENT) s.ambient = 0.0f;
+    }
+    if (s.ambient > 0.0f) {
+        if (s.rtgi <= 0.0f) s.rtgi = s.ambient;
+        // Without the scenery behind the camera a ray that way would see the sky, and the light would change with
+        // every turn of the camera
+        s.static_cache = 1;
     }
     if (s.debug == 29) s.debug = 0, s.char_view = 1;   // the picture in every pass but the last (denoise_composite)
     return s;
@@ -255,9 +275,12 @@ int vk_hwrt_wanted(void) {
     return s.mode != 0 && (s.strength > 0.0f || s.debug > 0);
 }
 
+static PlatMutex init_lock = PLAT_MUTEX_INIT;   // the first use sets ray tracing up once
+
 static struct {
-    PlatMutex lock;
     int tried, ok, logged_init, logged_world, logged_cells;
+    uint32_t max_tris;               // triangles the buffers have room for: HWRT_FULL_TRIS or HWRT_SMALL_TRIS
+    int no_memory;                   // init_hwrt stopped because an allocation failed
     int frame_started;
     // The frame has been traced and its triangles are still in the buffer: the game can draw more of its G-buffer after
     // the lighting pass and light again, and that second trace needs the first part of the scene as well.
@@ -279,7 +302,8 @@ static struct {
     // does not count them: the compactor numbers triangles by this and finds each one's bytes through its slice.
     uint32_t tri_cursor;
     uint32_t frame_draws;
-    uint32_t frame_overlay;   // camera-pass draws of the frame left out because they do not write depth
+    uint32_t frame_plants;    // camera-pass draws of the frame left out because they are grass or flowers
+    uint32_t frame_overlay;   // camera-pass draws of the frame left out because they are no solid surface
     // Triangles the frame's draws asked for, whether or not the capture buffer had room: [0..2] the first three camera
     // passes that captured (the last also takes any later one), [3] the cascades. The log line compares them with
     // what was captured, which is how an overflow shows and which pass it cut.
@@ -327,6 +351,16 @@ static struct {
     VkFormat sky_fmt;
     int sky_failed, sky_traced, sky_in;
     uint32_t sky_applied, sky_missed;
+    // What the game's light volumes add to the ambient target (hwrt_added.comp): an image of the target's size.
+    // ad_from: the target the copy in it was made of, in this frame; added_finish then sets ad_ready.
+    VkDescriptorSetLayout dsl_ad;
+    VkPipelineLayout l_ad;
+    VkPipeline p_ad;
+    VkImage ad_img, ad_from;
+    VmaAllocation ad_alloc;
+    VkImageView ad_view;
+    uint32_t ad_w, ad_h;
+    int ad_tried, ad_failed, ad_ready;
     uint32_t sky_masked;   // frames of sky_applied that had the game's interior mask (skylight_apply)
     float cam_sky;      // the share of the sky the camera itself sees, smoothed (trace_frame); cam_sky_ok: measured
     int cam_sky_ok;
@@ -362,6 +396,18 @@ static struct {
     VkImage ch_light;   // the game's lighting target the full-size copy was made from this frame; none: no copy
     uint64_t ch_frame;  // the frame (gfx_counters.frames) ch_ready is about: ray tracing can stop from one to the next
     uint32_t ch_frames, ch_draws;   // since the last log line
+    // The characters' ambient light from the probes (char_ambient): the scene's size, made while rt_ambient is on
+    VkDescriptorSetLayout dsl_ca;
+    VkPipelineLayout l_ca;
+    VkPipeline p_ca;
+    VkImage ca_img;
+    VmaAllocation ca_alloc;
+    VkImageView ca_view;
+    uint32_t ca_w, ca_h;
+    int ca_tried, ca_failed;
+    int ca_ready;       // this frame's light is in it, for the frame ca_frame as ch_ready is for ch_frame
+    uint64_t ca_frame;
+    uint32_t ca_frames, ca_draws;   // since the last log line
     VkImageView res_view;
     uint32_t sun_applied, sun_missed;   // since the last log line: frames in the sunlight term, frames that fell back
 
@@ -414,7 +460,7 @@ static struct {
     VmaAllocation raw_alloc;
     VkImageView raw_view;
     uint32_t hw, hh;
-} H = {.lock = PLAT_MUTEX_INIT};
+} H;
 
 static uint64_t buf_bda(VkCtx *c, VkBuffer b) {
     VkBufferDeviceAddressInfo ai = {.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = b};
@@ -553,8 +599,11 @@ static int ensure_raw_img(VkCtx *c, uint32_t w, uint32_t h) {
     return 1;
 }
 
-static int init_hwrt(VkCtx *c) {
+static void hwrt_free(VkCtx *c);
+
+static int init_hwrt(VkCtx *c, int small) {
     H.tried = 1;
+    H.max_tris = small ? HWRT_SMALL_TRIS : HWRT_FULL_TRIS;
     if (!vk_hwrt_supported()) return 0;
 
     H.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
@@ -599,6 +648,7 @@ static int init_hwrt(VkCtx *c) {
                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                   VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &H.rt_uv_buf, &H.rt_uv_alloc, NULL)) {
         rt_log("vk_hwrt: failed to allocate XFB/RT vertex buffers");
+        H.no_memory = 1;
         return 0;
     }
     if (H.readback_ptr) memset(H.readback_ptr, 0, HWRT_STATS_BYTES);
@@ -614,8 +664,9 @@ static int init_hwrt(VkCtx *c) {
     vk_rt_mv_init(c);
 
     // 2. Initialize persistent world-space static BLAS cache & multi-instance TLAS (vk_rt_scene.c)
-    if (!vk_rt_scene_init(c)) {
+    if (!vk_rt_scene_init(c, small ? RT_STATIC_CELLS_MIN : RT_STATIC_CELLS)) {
         rt_log("vk_hwrt: vk_rt_scene_init failed");
+        H.no_memory = 1;
         return 0;
     }
 
@@ -658,6 +709,7 @@ static int init_hwrt(VkCtx *c) {
                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                   VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, 0, &H.scratch_buf, &H.scratch_alloc, NULL)) {
         rt_log("vk_hwrt: failed to allocate BLAS/scratch buffers");
+        H.no_memory = 1;
         return 0;
     }
 
@@ -784,6 +836,38 @@ static int init_hwrt(VkCtx *c) {
            blas_sz.accelerationStructureSize / 1048576.0,
            (scratch_need + align) / 1048576.0, HWRT_XFB_BYTES / 1048576.0, HWRT_RT_UV_BYTES / 1048576.0);
     return H.ok = 1;
+}
+
+// Should ray tracing take the smaller buffers (about 290 instead of 480 MiB)? When the memory the system lets the game
+// use is small as a whole, since most of the game's textures are loaded after ray tracing is set up, or when the full
+// size would leave little of it now. A player's 8 GB card with other programs open had a budget of 4.7 GB, nearly all
+// of it in use, and long frames.
+#define HWRT_FULL_NEED   (480ull << 20)
+#define HWRT_ROOM_AFTER  (512ull << 20)
+#define HWRT_SMALL_UNDER (6144ull << 20)
+static int hwrt_short_of_memory(void) {
+    uint64_t used = 0, budget = 0;
+    int exact = 0;
+    if (!vk_mem_vram(&used, &budget, &exact)) return 0;
+    int small = budget < HWRT_SMALL_UNDER || used + HWRT_FULL_NEED + HWRT_ROOM_AFTER > budget;
+    rt_log("vk_hwrt: %.0f of %.0f MiB of graphics memory in use before ray tracing: %s buffers", used / 1048576.0,
+           budget / 1048576.0, small ? "the smaller" : "full-size");
+    return small;
+}
+
+// init_hwrt with the size that fits, and once more with the smaller one when the full size could not be allocated. A
+// failed attempt gives back what it had made; nothing recorded names it yet.
+static void hwrt_setup(VkCtx *c) {
+    int small = hwrt_short_of_memory();
+    if (init_hwrt(c, small)) return;
+    int again = H.no_memory && !small;
+    hwrt_free(c);
+    H.tried = 1;
+    if (!again) return;
+    rt_log("vk_hwrt: trying again with the smaller buffers");
+    if (init_hwrt(c, 1)) return;
+    hwrt_free(c);
+    H.tried = 1;
 }
 
 static void mem_barrier(VkCommandBuffer cb, VkPipelineStageFlags2 ss, VkAccessFlags2 sa,
@@ -954,10 +1038,42 @@ static void watch_hits(uint32_t hits, uint32_t far, uint32_t tris) {
     H.w_hits += (t - H.w_hits) * 0.2f;
 }
 
+// Ray tracing switched off in the menu gives its memory back; switched on again, the next G-buffer pass sets it up anew.
+// Only the player's own setting counts: the A/B switch and the effects bypass turn it off for moments. After OFF_FRAMES
+// frames without it no recording still names its objects, and once the GPU is past what was submitted by then, nothing
+// it runs does.
+#define OFF_FRAMES 90u
+static void free_when_off(void) {
+    static uint32_t off;
+    static uint64_t fence;
+    if (!H.tried || read_snap().mode || parse_mode(cfg_own_value("TOTK_HWRT"))) {
+        off = 0;
+        return;
+    }
+    if (off < OFF_FRAMES) {
+        if (++off == OFF_FRAMES) fence = vk_sync_issued() + 1;
+        return;
+    }
+    VkCtx *c = vk_ctx();
+    if (!c || vk_sync_fence_done() < fence) return;
+    uint64_t before = 0, after = 0, budget = 0;
+    int exact = 0;
+    vk_mem_vram(&before, &budget, &exact);
+    plat_mutex_lock(&init_lock);
+    hwrt_free(c);
+    plat_mutex_unlock(&init_lock);
+    off = 0;
+    vk_texture_own_changed();   // the replay's descriptor memos may hold a view that is gone
+    vk_mem_vram(&after, &budget, &exact);
+    rt_log("vk_hwrt: ray tracing is off: its memory is free again (graphics memory in use %.0f MiB, before %.0f MiB)",
+           after / 1048576.0, before / 1048576.0);
+}
+
 void vk_hwrt_frame_reset(uint32_t w, uint32_t h) {
     trail_add('r', w, h);
     H.frame_started = 0;
     H.cap_kept = 0;
+    free_when_off();
 }
 
 // Goes on with the capture of a frame that has been traced already (H.cap_kept): what its second G-buffer draws is added
@@ -1077,9 +1193,9 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
     VkCtx *c = vk_ctx();
     if (!c) return 0;
     if (!H.tried) {
-        plat_mutex_lock(&H.lock);
-        if (!H.tried) init_hwrt(c);
-        plat_mutex_unlock(&H.lock);
+        plat_mutex_lock(&init_lock);
+        if (!H.tried) hwrt_setup(c);
+        plat_mutex_unlock(&init_lock);
     }
     if (!H.ok) return 0;
     trail_add(cap == 1 ? 'g' : 'c', ex->pass_w, ex->pass_h);
@@ -1116,12 +1232,14 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
         H.tri_cursor = 0;
         H.frame_draws = 0;
         H.frame_overlay = 0;
+        H.frame_plants = 0;
         memset(H.want, 0, sizeof H.want);
         H.cam_pass = 0;
         H.frame_capped = 0;
         H.frame_started = 1;
         H.traced = H.in_light = H.sky_in = 0;
         H.ch_ready = 0, H.ch_light = VK_NULL_HANDLE;
+        H.ca_ready = 0;
         H.lvis_n = 0;
         memset(H.cas_draws, 0, sizeof H.cas_draws);
         memset(H.cas_tris, 0, sizeof H.cas_tris);
@@ -1133,12 +1251,22 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
 }
 
 void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances, uint32_t vs_ubo_mask,
-                        const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid) {
+                        const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid,
+                        int two_sided) {
     if (!ex || !ex->hwrt_pass_cap || !H.ok) return;
-    // Camera-pass draws without depth write are not captured (hwrt_begin in vk_exec_draw.c says why). The cascade
-    // passes hold casters only.
+    // Camera-pass draws that are no solid surface are not captured (hwrt_begin in vk_exec_draw.c says which and why).
+    // The cascade passes hold casters only.
     if (!solid && ex->hwrt_pass_cap == 1) {
         H.frame_overlay++;
+        return;
+    }
+    // Terrain, or what grows on it (vk_rt_scene.h RT_DRAW_GROUND). The ground is drawn from one side and plants from
+    // both, and plants cast nothing (hwrt_trace.comp says why), so they stay out of the capture: the blades near the
+    // camera, and the half-metre cards with blades painted on them farther away, which stood on the ground as walls
+    // and turned every patch of them black.
+    int ground = !(vs_ubo_mask & (1u << 5 | 1u << 6 | 1u << 7));
+    if (ground && two_sided && ex->hwrt_pass_cap == 1 && !read_snap().cover_casts) {
+        H.frame_plants++;
         return;
     }
     uint64_t tris = tri_upper_bound(prim, count, instances);
@@ -1176,7 +1304,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
     int alpha = (rt && rt->alpha) || alpha_state;
     uint32_t flags = is_skinned ? RT_DRAW_CHAR : RT_DRAW_STATIC;
     if (alpha) flags |= RT_DRAW_ALPHA;
-    if (!(vs_ubo_mask & (1u << 5 | 1u << 6 | 1u << 7))) flags |= RT_DRAW_GROUND;
+    if (ground) flags |= RT_DRAW_GROUND;
     H.draws_seen++;
     if (alpha_state) H.draws_alpha_state++;
     if (rt && rt->alpha) H.draws_scan_kill++;
@@ -1246,9 +1374,9 @@ static int hwrt_begin(const VkExecJob *j, HwrtSnap *out) {
     VkCtx *c = vk_ctx();
     if (!c) return 0;
     if (!H.tried) {
-        plat_mutex_lock(&H.lock);
-        if (!H.tried) init_hwrt(c);
-        plat_mutex_unlock(&H.lock);
+        plat_mutex_lock(&init_lock);
+        if (!H.tried) hwrt_setup(c);
+        plat_mutex_unlock(&init_lock);
     }
     if (!H.ok) return 0;
     *out = s;
@@ -1491,13 +1619,14 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
     if ((H.frame_idx % 600u) == 30u)
         rt_log("vk_hwrt: casters %s: cascade draws %u/%u/%u/%u, tris %u/%u/%u/%u, half-width %.0f/%.0f/%.0f/%.0f m, "
                "refused %u, table full %u; slices %u; xfb %u of %u tris, asked for %llu/%llu/%llu by the camera passes "
-               "and %llu by the cascades, %u draws cut at 131072; %u valid triangles the frame before; %u draws without "
-               "depth write left out",
+               "and %llu by the cascades, %u draws cut at 131072; %u valid triangles the frame before; %u draws that are no "
+               "solid surface and %u of plants left out",
                s.casters ? "on" : "off", H.cas_draws[0], H.cas_draws[1], H.cas_draws[2], H.cas_draws[3],
                H.cas_tris[0], H.cas_tris[1], H.cas_tris[2], H.cas_tris[3], (double)H.cas_extent[0],
                (double)H.cas_extent[1], (double)H.cas_extent[2], (double)H.cas_extent[3], H.cas_refused, H.cas_full,
                n_slices, raw_tris, HWRT_MAX_XFB_TRIS, (unsigned long long)H.want[0], (unsigned long long)H.want[1],
-               (unsigned long long)H.want[2], (unsigned long long)H.want[3], H.frame_capped, prev_stats[0], H.frame_overlay);
+               (unsigned long long)H.want[2], (unsigned long long)H.want[3], H.frame_capped, prev_stats[0], H.frame_overlay,
+               H.frame_plants);
 
     if (s.static_cache && (H.frame_idx % 600u) == 30u) {
         uint32_t cells = 0, tris = 0, fullest = 0, dropped = 0;
@@ -1752,6 +1881,13 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
                H.ch_frames, H.ch_draws);
         H.ch_frames = H.ch_draws = 0;
     }
+    if ((H.frame_idx % 600u) == 31u && s.ambient > 0.0f) {
+        const float *a = j->fr.char_amb;
+        rt_log("vk_hwrt: characters' ambient light from the probes: %u frames, %u character draws read it; the game's "
+               "own is %.3f %.3f %.3f to %.3f %.3f %.3f", H.ca_frames, H.ca_draws, (double)a[0], (double)a[1],
+               (double)a[2], (double)a[4], (double)a[5], (double)a[6]);
+        H.ca_frames = H.ca_draws = 0;
+    }
     if ((H.frame_idx % 600u) == 31u && sky_trace) {
         rt_log("vk_hwrt: sky light: %u frames with the sky visibility in the game's ambient light, %u without it; "
                "the camera sees %.0f %% of the sky; %u frames with the game's interior mask, where the ambient light "
@@ -1893,7 +2029,7 @@ static int make_sky_pipe(VkCtx *c, VkFormat fmt) {
         if (vkCreateImageView(c->device, &vi, NULL, &H.none_vox_view) != VK_SUCCESS) return 0;
         H.none_vox_fresh = 1;
     }
-    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 11, 5, 80, &cba, &H.dsl_sky, &H.l_sky,
+    if (!make_light_pipe(c, fmt, hwrt_skylight_spv, sizeof hwrt_skylight_spv, 12, 5, 80, &cba, &H.dsl_sky, &H.l_sky,
                          &H.p_sky))
         return 0;
     H.sky_fmt = fmt;
@@ -2037,7 +2173,7 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
     VkRect2D sc = {{0, 0}, {t->width, t->height}};
     vkCmdSetViewportWithCount(cb, 1, &vp);
     vkCmdSetScissorWithCount(cb, 1, &sc);
-    VkDescriptorImageInfo ii[11] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
+    VkDescriptorImageInfo ii[12] = {{H.near_samp, H.res_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.lin_samp, lamp_view ? lamp_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, norm_view ? norm_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
@@ -2047,26 +2183,28 @@ static int skylight_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int
                                    {H.lin_samp, pr ? pr->dist : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, pr ? pr->state : depth_view, VK_IMAGE_LAYOUT_GENERAL},
                                    {H.near_samp, pr ? pr->vox : H.none_vox_view, VK_IMAGE_LAYOUT_GENERAL},
-                                   {H.lin_samp, mask_view ? mask_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
+                                   {H.lin_samp, mask_view ? mask_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
+                                   {H.near_samp, H.ad_ready ? H.ad_view : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
     VkDescriptorBufferInfo ub = {pr ? pr->ubo : H.none_ubo, pr ? pr->ubo_off : 0, pr ? pr->ubo_bytes : 1024};
-    VkWriteDescriptorSet w[11];
-    for (uint32_t i = 0; i < 11; i++)
+    VkWriteDescriptorSet w[12];
+    for (uint32_t i = 0; i < 12; i++)
         w[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                       .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                       .pImageInfo = &ii[i]};
     w[5].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, w[5].pImageInfo = NULL, w[5].pBufferInfo = &ub;
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 11, w);
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, H.l_sky, 0, 12, w);
     // hwrt_skylight.frag PC: strength, debug view, the last pixel of the signal; far plane, the last pixel of the depth,
     // near plane; which of the optional inputs are bound, the camera's share of the sky; the game's occlusion curve;
-    // the bounce light's strength, 1 with the interior mask bound.
+    // the bounce light's strength, 1 with the interior mask bound, the share of the ambient light the probes replace, 1
+    // with the light volumes' light bound.
     float pc[20] = {sky ? s->sky : 0.0f, (float)s->debug, (float)H.hw - 1.0f, (float)H.hh - 1.0f,
                     j->pc[2], (float)j->depth.width - 1.0f, (float)j->depth.height - 1.0f, j->fr.znear,
-                    lamp_view ? 1.0f : 0.0f, norm_view ? 1.0f : 0.0f, class_view ? 1.0f : 0.0f,
+                    lamp_view ? 1.0f : 0.0f, norm_view ? 1.0f : 0.0f, class_view ? (H.ca_ready ? 2.0f : 1.0f) : 0.0f,
                     H.cam_sky_ok ? H.cam_sky : 1.0f,
                     j->fr.occ_curve[0], j->fr.occ_curve[1], j->fr.occ_curve[2], j->fr.occ_curve[3],
                     // View 25 shows the bounce light at full strength whatever the setting
-                    pr ? (s->debug >= 25 && s->rtgi <= 0.0f ? 1.0f : s->rtgi) : 0.0f, mask_view ? 1.0f : 0.0f, 0.0f,
-                    0.0f};
+                    pr ? (s->debug >= 25 && s->rtgi <= 0.0f ? 1.0f : s->rtgi) : 0.0f, mask_view ? 1.0f : 0.0f,
+                    pr ? s->ambient : 0.0f, H.ad_ready ? 1.0f : 0.0f};
     vkCmdPushConstants(cb, H.l_sky, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
     vkCmdEndRendering(cb);
@@ -2092,7 +2230,23 @@ typedef struct {
 typedef char char_ubo_size_check[(sizeof(CharUbo) == 400u) ? 1 : -1];
 #define CHAR_UBO_RING   8u     // as RT_MAT_META_RING
 #define CHAR_UBO_STRIDE 512u   // over every device's alignment of a uniform block's offset (256 at most)
-enum { CHAR_RAW, CHAR_COPY, CHAR_RES, CHAR_IMGS };   // the trace's output, the lighting target's copy, the filtered signal
+enum { CHAR_RAW, CHAR_COPY, CHAR_RES, CHAR_IMGS };   // the trace's output and in the end the filtered signal, the lighting
+                                                     // target's copy, the filter's first step
+
+// Close shadows on skin (hwrt_char_trace.comp SKIN). TOTK_CHAR_SKIN: 0 to 3, "cycle" for each in turn, a
+// second long, or "ab" for 0 against 2 in the blocks of an A/B run (perf.c rt_ab).
+static float char_skin(void) {
+    static int v = -1;
+    if (v < 0) {
+        const char *e = cfg_get("TOTK_CHAR_SKIN");
+        v = !e || !*e ? 2 : !strcmp(e, "cycle") ? 4 : !strcmp(e, "ab") ? 5 : atoi(e) & 3;
+        rt_log("vk_hwrt: close shadows on skin: %d (4: each in turn, 5: A/B)", v);
+    }
+    if (v < 4) return (float)v;
+    if (v == 5) return rt_ab() ? 2.0f : 0.0f;
+    int64_t w = frame_step_world_us();
+    return w < 0 ? 0.0f : (float)(w / 1000000 % 4);
+}
 
 static void char_free(VkCtx *c) {
     for (int i = 0; i < CHAR_IMGS; i++) {
@@ -2183,7 +2337,7 @@ static VkWriteDescriptorSet char_write(uint32_t b, VkDescriptorType t, const VkD
 
 // Traces the characters of the frame trace_frame has just built the scene of. light: 1 when the composite is still to
 // come and the sun shadows are asked for, so the lighting target's copy is wanted (H.ch_light). H.ch_ready: H.ch_view
-// [CHAR_RES] holds this frame's characters.
+// [CHAR_RAW] holds this frame's characters.
 static void char_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int light) {
     if (!s->chars || H.ch_failed || !H.traced || !H.tr_tris) return;
     VkCtx *c = vk_ctx();
@@ -2224,7 +2378,7 @@ static void char_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int li
                  .size = {(float)W, (float)Hh, s->shadow_dist, 1.6f},
                  .alpha = {s->alpha_cut, s->alpha_test ? 1.0f : 0.0f, H.tr_cells ? 1.0f : 0.0f, H.tr_rec_base},
                  .flags = {light ? 1.0f : 0.0f, occ ? 1.0f : 0.0f, shadow ? 1.0f : 0.0f, normal ? 1.0f : 0.0f},
-                 .fade = {18.0f, 28.0f, s->cover_casts ? 1.0f : 0.0f}};
+                 .fade = {18.0f, 28.0f, s->cover_casts ? 1.0f : 0.0f, char_skin()}};
     memcpy(u.vrow, cam->view, sizeof u.vrow);
     memcpy(u.sm, j->fr.shadow_m, sizeof u.sm);
     const uint32_t off = (H.frame_idx % CHAR_UBO_RING) * CHAR_UBO_STRIDE;
@@ -2269,16 +2423,24 @@ static void char_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int li
     mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     span = vk_prof_begin(cb, PROF_RT_DENOISE);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_ch[1]);
-    VkDescriptorImageInfo raw_in = {H.near_samp, H.ch_view[CHAR_RAW], G}, lit = {H.lin_samp, light ? sun : H.tr_depth, G},
-                          copy = {VK_NULL_HANDLE, H.ch_view[CHAR_COPY], G}, res = {VK_NULL_HANDLE, H.ch_view[CHAR_RES], G};
-    VkWriteDescriptorSet wf[5] = {char_write(0, S, &raw_in, NULL), char_write(1, S, &depth, NULL),
-                                  char_write(2, S, &lit, NULL), char_write(3, I, &copy, NULL),
-                                  char_write(4, I, &res, NULL)};
-    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_ch[1], 0, 5, wf);
-    float pc[8] = {(float)W, (float)Hh, j->pc[2], j->fr.znear, s->strength > 1.0f ? 1.0f : s->strength,
-                   light ? 1.0f : 0.0f, s->debug == 22 || s->debug >= 26 ? 1.0f : 0.0f, 0.0f};
-    vkCmdPushConstants(cb, H.l_ch[1], VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
-    vkCmdDispatch(cb, (W + 7u) / 8u, (Hh + 7u) / 8u, 1);
+    // Two steps: the trace's image to CHAR_RES, then back into it, which leaves the result in CHAR_RAW
+    for (int step = 0; step < 2; step++) {
+        VkDescriptorImageInfo raw_in = {H.near_samp, H.ch_view[step ? CHAR_RES : CHAR_RAW], G},
+                              lit = {H.lin_samp, light ? sun : H.tr_depth, G},
+                              copy = {VK_NULL_HANDLE, H.ch_view[CHAR_COPY], G},
+                              res = {VK_NULL_HANDLE, H.ch_view[step ? CHAR_RAW : CHAR_RES], G};
+        VkWriteDescriptorSet wf[5] = {char_write(0, S, &raw_in, NULL), char_write(1, S, &depth, NULL),
+                                      char_write(2, S, &lit, NULL), char_write(3, I, &copy, NULL),
+                                      char_write(4, I, &res, NULL)};
+        rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_ch[1], 0, 5, wf);
+        float pc[8] = {(float)W, (float)Hh, j->pc[2], j->fr.znear, s->strength > 1.0f ? 1.0f : s->strength,
+                       light && step ? 1.0f : 0.0f, s->debug == 22 || s->debug >= 26 ? 1.0f : 0.0f, (float)step};
+        vkCmdPushConstants(cb, H.l_ch[1], VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+        vkCmdDispatch(cb, (W + 7u) / 8u, (Hh + 7u) / 8u, 1);
+        if (!step)
+            mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS,
+                        VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    }
     vk_prof_end(cb, &span, 1);
     mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | CS,
                 VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -2290,15 +2452,137 @@ static void char_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, int li
     H.ch_frames++;
 }
 
+static void ca_free(VkCtx *c) {
+    if (H.ca_view) vkDestroyImageView(c->device, H.ca_view, NULL), H.ca_view = VK_NULL_HANDLE;
+    if (H.ca_img) vmaDestroyImage(c->vma, H.ca_img, H.ca_alloc), H.ca_img = VK_NULL_HANDLE;
+    H.ca_w = H.ca_h = 0;
+}
+
+// The pipeline once, the image whenever the scene's size changes
+static int ca_init(VkCtx *c, uint32_t w, uint32_t h) {
+    if (!H.ca_tried) {
+        H.ca_tried = 1;
+        VkDescriptorSetLayoutBinding b[9];
+        for (uint32_t i = 0; i < 9; i++)
+            b[i] = (VkDescriptorSetLayoutBinding){i, i == 4 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                                   : i == 8 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
+                                                            : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                                                  1, VK_SHADER_STAGE_COMPUTE_BIT, NULL};
+        VkDescriptorSetLayoutCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
+                                              .bindingCount = 9, .pBindings = b};
+        if (vkCreateDescriptorSetLayout(c->device, &di, NULL, &H.dsl_ca) != VK_SUCCESS) return 0;
+        VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 80};
+        VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
+                                         .pSetLayouts = &H.dsl_ca, .pushConstantRangeCount = 1,
+                                         .pPushConstantRanges = &pr};
+        if (vkCreatePipelineLayout(c->device, &li, NULL, &H.l_ca) != VK_SUCCESS) return 0;
+        H.p_ca = make_cs(c, H.l_ca, hwrt_char_ambient_spv, sizeof hwrt_char_ambient_spv);
+    }
+    if (!H.p_ca) return 0;
+    if (H.ca_w == w && H.ca_h == h) return 1;
+    vk_queue_lock();
+    vkDeviceWaitIdle(c->device);
+    vk_queue_unlock();
+    ca_free(c);
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                            .format = VK_FORMAT_B10G11R11_UFLOAT_PACK32, .extent = {w, h, 1}, .mipLevels = 1,
+                            .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT};
+    VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    if (vmaCreateImage(c->vma, &ii, &ai, &H.ca_img, &H.ca_alloc, NULL) != VK_SUCCESS) {
+        H.ca_img = VK_NULL_HANDLE;
+        return 0;
+    }
+    VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = H.ca_img,
+                                .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = VK_FORMAT_B10G11R11_UFLOAT_PACK32,
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    if (vkCreateImageView(c->device, &vi, NULL, &H.ca_view) != VK_SUCCESS) {
+        ca_free(c);
+        return 0;
+    }
+    H.ca_w = w, H.ca_h = h;
+    vk_texture_own_changed();   // as in char_images
+    return 1;
+}
+
+// The ambient light of the frame's characters from the probes (hwrt_char_ambient.comp), before the composite's
+// character draws read it (vk_hwrt_char_draw). H.ca_ready: H.ca_view holds it.
+static void char_ambient(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, const VkRtProbeOut *pr) {
+    VkCtx *c = vk_ctx();
+    if (!c || s->ambient <= 0.0f || s->debug >= 22 || H.ca_failed || !H.tr_depth || !j->fr.char_amb_ok) return;
+    VkImageView classes = vk_scene_normal_view(&j->obj_id, &j->scene), normal = vk_scene_normal_view(&j->normal, &j->scene);
+    if (!classes || !normal) return;
+    uint32_t W = j->scene.width, Hh = j->scene.height;
+    if (!ca_init(c, W, Hh)) {
+        H.ca_failed = 1;
+        rt_log("vk_hwrt: the characters' ambient light could not be set up; they keep the game's");
+        return;
+    }
+    const VkExecTarget *m = &j->interior;
+    VkImageView mask = VK_NULL_HANDLE;
+    if (m->img && m->samples == 1 && !m->is3d && !m->blocks && (m->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+        mask = vk_exec_target_view(m->img, m->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, m->level,
+                                   m->base_layer, 1, 0);
+    VkCommandBuffer cb = ex->cb;
+    const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+    const VkImageLayout G = VK_IMAGE_LAYOUT_GENERAL;
+    mem_barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    img_barrier(cb, H.ca_img, VK_IMAGE_LAYOUT_UNDEFINED, G, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    VkProfSpan span = vk_prof_begin(cb, PROF_RT_DENOISE);
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_ca);
+    VkDescriptorImageInfo ii[9] = {{H.near_samp, H.tr_depth, G}, {H.near_samp, normal, G}, {H.near_samp, classes, G},
+                                   {H.lin_samp, mask ? mask : H.tr_depth, G}, {0}, {H.lin_samp, pr->irr, G},
+                                   {H.lin_samp, pr->dist, G}, {H.near_samp, pr->state, G},
+                                   {VK_NULL_HANDLE, H.ca_view, G}};
+    VkDescriptorBufferInfo ub = {pr->ubo, pr->ubo_off, pr->ubo_bytes};
+    VkWriteDescriptorSet w[9];
+    for (uint32_t i = 0; i < 9; i++)
+        w[i] = i == 4 ? char_write(i, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, NULL, &ub)
+                      : char_write(i, i == 8 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
+                                             : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &ii[i], NULL);
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_ca, 0, 9, w);
+    const float *a = j->fr.char_amb, *t = j->fr.cave_tint;
+    float pc[20] = {(float)W, (float)Hh, j->pc[2], j->fr.znear, s->ambient, s->rtgi, vk_cel_enabled() ? 0.0f : 1.0f,
+                    mask ? 1.0f : 0.0f, a[0], a[1], a[2], 0.0f, a[4], a[5], a[6], 0.0f, t[0], t[1], t[2],
+                    j->fr.light_ok ? t[3] : 0.0f};
+    vkCmdPushConstants(cb, H.l_ca, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+    vkCmdDispatch(cb, (W + 7u) / 8u, (Hh + 7u) / 8u, 1);
+    vk_prof_end(cb, &span, 1);
+    mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    ex->recorded += 6;
+    ex->dirty = VK_EXEC_DIRTY_ALL;
+    H.ca_ready = 1;
+    H.ca_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    H.ca_frames++;
+}
+
 // The draw hook (vk_pass.c vk_fx_hooks): a character draw of the lighting composite reads the sun shadow from the
 // full-size copy instead of the game's half-size target. The binding is found by what it holds, the image the copy was
-// made from. (Ray tracing replays on one thread; a chunk that recorded this draw beside the trace's would have to wait
-// for it.)
+// made from. With the characters' ambient light made this frame it takes that too, bound in the place of the
+// environment mask its shader would tint the game's colour with. (Ray tracing replays on one thread; a chunk that
+// recorded this draw beside the trace's would have to wait for it.)
 int vk_hwrt_char_draw(VkExec *ex, VkFxDraw *d) {
-    enum { LIGHT_SLOT = 16 };   // texture handle 0x28 of the composite: the lighting pass's first target
-    if (!H.ch_ready || !H.ch_light || !d->has_fs || !d->fs) return 0;
+    enum { LIGHT_SLOT = 16,     // texture handle 0x28 of the composite: the lighting pass's first target
+           ENV_SLOT = 11 };     // 0x1e: the environment mask
+    const int sun = H.ch_ready && H.ch_light;
+    if ((!sun && !H.ca_ready) || !d->has_fs || !d->fs) return 0;
     if (ex->pass_ncolor != 1 || ex->depth.format != VK_FORMAT_D16_UNORM || !vk_cel_is_composite(d->fs)) return 0;
-    if (__atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - H.ch_frame > 1) return 0;
+    const uint64_t frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
+    const uint64_t env = ex->tex[1][ENV_SLOT];
+    if (H.ca_ready && env && frame - H.ca_frame <= 1) {
+        const GfxShader *fs = vk_cel_with_ambient(d->fs);
+        if (fs) {
+            d->fs = fs;
+            d->texture_slot4 = ENV_SLOT;
+            d->texture4 = (env & ~0xfffffull) | (uint64_t)VK_MATL_AMB_ID;
+            H.ca_draws++;
+        } else {
+            H.ca_failed = 1;   // vk_cel.c has logged it
+        }
+    }
+    if (!sun || frame - H.ch_frame > 1) return 0;
     uint64_t h = ex->tex[1][LIGHT_SLOT];   // 1: NVN's fragment stage (vk_exec_draw.c NVN_STAGE_FS)
     if (!h) return 0;
     vk_texture_lock();
@@ -2315,6 +2599,12 @@ int vk_hwrt_char_draw(VkExec *ex, VkFxDraw *d) {
 int vk_hwrt_char_view(VkImageView *view, VkImage *image) {
     if (!H.ch_view[CHAR_COPY]) return 0;
     *view = H.ch_view[CHAR_COPY], *image = H.ch_img[CHAR_COPY];
+    return 1;
+}
+
+int vk_hwrt_char_amb_view(VkImageView *view, VkImage *image) {
+    if (!H.ca_view) return 0;
+    *view = H.ca_view, *image = H.ca_img;
     return 1;
 }
 
@@ -2356,7 +2646,7 @@ static void denoise_composite(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp
         {H.near_samp, alb_view ? alb_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
         {VK_NULL_HANDLE, scene_view, VK_IMAGE_LAYOUT_GENERAL},
         {H.near_samp, mv_view ? mv_view : depth_view, VK_IMAGE_LAYOUT_GENERAL},
-        {H.near_samp, ch ? H.ch_view[CHAR_RES] : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
+        {H.near_samp, ch ? H.ch_view[CHAR_RAW] : depth_view, VK_IMAGE_LAYOUT_GENERAL}};
     VkWriteDescriptorSet w_den[7] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_den[6]},
@@ -2427,6 +2717,113 @@ int vk_hwrt_sunlight_wanted(void) {
            gi_applied_for(&s);
 }
 
+int vk_hwrt_lamps_wanted(void) {
+    if (!vk_hwrt_xfb_enabled() || H.ad_failed) return 0;
+    HwrtSnap s = read_snap();
+    if (!s.mode || (s.strength <= 0.0f && s.debug == 0)) return 0;
+    return sky_applied_for(&s) || (gi_applied_for(&s) && s.ambient > 0.0f);
+}
+
+static void added_free(VkCtx *c) {
+    if (H.ad_view) vkDestroyImageView(c->device, H.ad_view, NULL), H.ad_view = VK_NULL_HANDLE;
+    if (H.ad_img) vmaDestroyImage(c->vma, H.ad_img, H.ad_alloc), H.ad_img = VK_NULL_HANDLE;
+    H.ad_w = H.ad_h = 0;
+}
+
+// The pipeline once, the image whenever the target's size changes
+static int added_init(VkCtx *c, uint32_t w, uint32_t h) {
+    if (!H.ad_tried) {
+        H.ad_tried = 1;
+        VkDescriptorSetLayoutBinding b[2] = {
+            {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL},
+            {1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
+        VkDescriptorSetLayoutCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+                                              .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
+                                              .bindingCount = 2, .pBindings = b};
+        if (vkCreateDescriptorSetLayout(c->device, &di, NULL, &H.dsl_ad) != VK_SUCCESS) return 0;
+        VkPushConstantRange r = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 16};
+        VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
+                                         .pSetLayouts = &H.dsl_ad, .pushConstantRangeCount = 1,
+                                         .pPushConstantRanges = &r};
+        if (vkCreatePipelineLayout(c->device, &li, NULL, &H.l_ad) != VK_SUCCESS) return 0;
+        H.p_ad = make_cs(c, H.l_ad, hwrt_added_spv, sizeof hwrt_added_spv);
+        if (H.p_ad) rt_log("vk_hwrt: the light of the game's light volumes is kept apart from its ambient light");
+    }
+    if (!H.p_ad) return 0;
+    if (H.ad_w == w && H.ad_h == h) return 1;
+    vk_queue_lock();
+    vkDeviceWaitIdle(c->device);
+    vk_queue_unlock();
+    added_free(c);
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                            .format = VK_FORMAT_R16G16B16A16_SFLOAT, .extent = {w, h, 1}, .mipLevels = 1,
+                            .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT};
+    VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    if (vmaCreateImage(c->vma, &ii, &ai, &H.ad_img, &H.ad_alloc, NULL) != VK_SUCCESS) {
+        H.ad_img = VK_NULL_HANDLE;
+        return 0;
+    }
+    VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = H.ad_img,
+                                .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = VK_FORMAT_R16G16B16A16_SFLOAT,
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    if (vkCreateImageView(c->device, &vi, NULL, &H.ad_view) != VK_SUCCESS) {
+        added_free(c);
+        return 0;
+    }
+    H.ad_w = w, H.ad_h = h;
+    return 1;
+}
+
+// One dispatch of hwrt_added.comp over the ambient target t (GENERAL, as every target of the game)
+static int added_dispatch(VkExec *ex, const VkExecTarget *t, int mode) {
+    VkImageView v = vk_exec_target_view(t->img, t->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, t->level,
+                                        t->base_layer, 1, 0);
+    if (!v) return 0;
+    VkCommandBuffer cb = ex->cb;
+    const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+    mem_barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    img_barrier(cb, H.ad_img, mode ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, ALL,
+                VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    VkProfSpan span = vk_prof_begin(cb, PROF_RT_DENOISE);
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.p_ad);
+    VkDescriptorImageInfo src = {H.near_samp, v, VK_IMAGE_LAYOUT_GENERAL},
+                          dst = {VK_NULL_HANDLE, H.ad_view, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w[2] = {char_write(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &src, NULL),
+                                 char_write(1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &dst, NULL)};
+    rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_ad, 0, 2, w);
+    int32_t pc[4] = {mode, 0, 0, 0};
+    vkCmdPushConstants(cb, H.l_ad, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
+    vkCmdDispatch(cb, (H.ad_w + 7u) / 8u, (H.ad_h + 7u) / 8u, 1);
+    vk_prof_end(cb, &span, 1);
+    // The game blends into the target next, or our own passes read the image
+    mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    ex->recorded += 6;
+    ex->dirty = VK_EXEC_DIRTY_ALL;
+    return 1;
+}
+
+void vk_hwrt_lamps_begin(VkExec *ex, const VkExecJob *j) {
+    HwrtSnap s;
+    H.ad_from = VK_NULL_HANDLE;
+    VkCtx *c = vk_ctx();
+    const VkExecTarget *t = &j->amb;
+    if (!c || !t->img || t->samples != 1 || !(t->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !hwrt_begin(j, &s)) return;
+    if (!added_init(c, t->width, t->height)) {
+        if (!H.ad_failed) rt_log("vk_hwrt: the light volumes' light could not be kept apart from the ambient light");
+        H.ad_failed = 1;
+        return;
+    }
+    if (added_dispatch(ex, t, 0)) H.ad_from = t->image;
+}
+
+// Before the passes that read it: the copy becomes what the volumes added. Without one this frame they added nothing.
+static void added_finish(VkExec *ex, const VkExecJob *j) {
+    H.ad_ready = H.ad_from && H.ad_from == j->amb.image && H.ad_w == j->amb.width && H.ad_h == j->amb.height &&
+                 added_dispatch(ex, &j->amb, 1);
+    H.ad_from = VK_NULL_HANDLE;
+}
+
 // The frame's update of the world light probes (vk_rt_probes.c), after trace_frame has built the scene their rays
 // cross. 0 when the probes hold nothing to add.
 static int probes_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, VkRtProbeOut *out) {
@@ -2445,6 +2842,27 @@ static int probes_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *s, VkRtP
                       .full_h = j->depth.height, .shadow = shadow,
                       .rec_base = H.tr_rec_base, .cover_casts = s->cover_casts, .has_cells = H.tr_cells,
                       .cutout = s->alpha_test, .prev_stats = H.probe_stats};
+    if (s->ambient > 0.0f) {
+        in.ambient = 1, in.env_scale = j->fr.env_scale;
+        // The cube the game lights with
+        const VkTexImage *env = j->sky_cube.img;
+        if (env && env->view_type == VK_IMAGE_VIEW_TYPE_CUBE && env->layers == 6 && env->samples == 1 &&
+            env->levels >= 4 && (env->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+            for (uint32_t i = 0; i < 2; i++)
+                *(i ? &in.env_amb : &in.env) = vk_exec_target_view(env, env->format, VK_IMAGE_VIEW_TYPE_CUBE,
+                                                                   VK_IMAGE_ASPECT_COLOR_BIT, 2 + i, 0, 6, 0);
+        if (!in.env_amb) in.env = VK_NULL_HANDLE;
+        const VkExecTarget *l = &j->lamps;
+        if (l->img && l->samples == 1 && !l->is3d && !l->blocks && (l->img->usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+            in.lamps = vk_exec_target_view(l->img, l->format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, l->level,
+                                           l->base_layer, 1, 0);
+        in.added = H.ad_ready ? H.ad_view : VK_NULL_HANDLE;
+        in.lights = vk_wlight_bounce_list(&j->fr, in.lpos, in.lcol);
+        if (H.gi_applied % 1200u == 60u)
+            rt_log("vk_hwrt: ambient light from the probes at %.0f %%: cube %s x %.2f, lamp light %s, %d placed lights",
+                   (double)(100.0f * s->ambient), in.env ? "bound" : "missing", (double)in.env_scale,
+                   in.lamps ? "bound" : "missing", in.lights);
+    }
     VkCommandBuffer cb = ex->cb;
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
     // The trace's counters were copied out; the probes' rays count into the same buffer
@@ -2472,8 +2890,10 @@ void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j) {
     if ((!sun && !sky && !gi) || !trace_frame(ex, j, &s)) return;
     if (sun && sunlight_apply(ex, j, &s)) H.in_light = 1, H.sun_applied++;
     char_frame(ex, j, &s, sun);
+    added_finish(ex, j);
     VkRtProbeOut pr;
     gi = gi && probes_frame(ex, j, &s, &pr);
+    if (gi) char_ambient(ex, j, &s, &pr);
     if ((sky || gi) && skylight_apply(ex, j, &s, sky, gi ? &pr : NULL)) {
         if (sky) H.sky_in = 1, H.sky_applied++;
         if (gi) H.gi_applied++;
@@ -2503,9 +2923,9 @@ void vk_hwrt_alpha_stats(uint64_t *draws, uint64_t *alpha_state, uint64_t *scan_
     if (flagged) *flagged = H.draws_flagged;
 }
 
-void vk_hwrt_release(void) {
-    VkCtx *c = vk_ctx();
-    if (!c || !H.tried) return;
+// Destroys all of ray tracing's objects but the material heap, which other threads tell about released textures at any
+// time (vk_rt_mat_view_gone) and which is small. The GPU is done with them.
+static void hwrt_free(VkCtx *c) {
     free_raw_img(c);
     if (H.p_comp) vkDestroyPipeline(c->device, H.p_comp, NULL);
     if (H.p_trace) vkDestroyPipeline(c->device, H.p_trace, NULL);
@@ -2516,6 +2936,14 @@ void vk_hwrt_release(void) {
     if (H.p_sky) vkDestroyPipeline(c->device, H.p_sky, NULL);
     if (H.l_sky) vkDestroyPipelineLayout(c->device, H.l_sky, NULL);
     if (H.dsl_sky) vkDestroyDescriptorSetLayout(c->device, H.dsl_sky, NULL);
+    added_free(c);
+    if (H.p_ad) vkDestroyPipeline(c->device, H.p_ad, NULL);
+    if (H.l_ad) vkDestroyPipelineLayout(c->device, H.l_ad, NULL);
+    if (H.dsl_ad) vkDestroyDescriptorSetLayout(c->device, H.dsl_ad, NULL);
+    ca_free(c);
+    if (H.p_ca) vkDestroyPipeline(c->device, H.p_ca, NULL);
+    if (H.l_ca) vkDestroyPipelineLayout(c->device, H.l_ca, NULL);
+    if (H.dsl_ca) vkDestroyDescriptorSetLayout(c->device, H.dsl_ca, NULL);
     char_free(c);
     for (int i = 0; i < 2; i++) {
         if (H.p_ch[i]) vkDestroyPipeline(c->device, H.p_ch[i], NULL);
@@ -2546,9 +2974,15 @@ void vk_hwrt_release(void) {
     if (H.readback_buf) vmaDestroyBuffer(c->vma, H.readback_buf, H.readback_alloc);
     if (H.stats_buf) vmaDestroyBuffer(c->vma, H.stats_buf, H.stats_alloc);
     if (H.xfb_buf) vmaDestroyBuffer(c->vma, H.xfb_buf, H.xfb_alloc);
+    if (H.cam_buf) vmaDestroyBuffer(c->vma, H.cam_buf, H.cam_alloc);
     vk_rt_scene_release(c);
-    vk_rt_mat_release(c);
     vk_rt_mv_release(c);
     memset(&H, 0, sizeof H);
-    H.lock = (PlatMutex)PLAT_MUTEX_INIT;
+}
+
+void vk_hwrt_release(void) {
+    VkCtx *c = vk_ctx();
+    if (!c) return;
+    if (H.tried) hwrt_free(c);
+    vk_rt_mat_release(c);
 }

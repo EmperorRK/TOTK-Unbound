@@ -1,5 +1,7 @@
 // The pass layer: recognition of TotK's render passes and the table of effect hooks (vk_pass.h).
 #include "vk_pass.h"
+#include "vk_post.h"
+#include "vk_itemtype.h"
 #include "vk_matlayer.h"
 #include "vk_color_grade.h"
 #include "vk_dlaa.h"
@@ -13,6 +15,9 @@
 #include "vk_particles.h"
 #include "vk_rain_lens.h"
 #include "vk_scene.h"
+#include "vk_water.h"
+#include "vk_game_ao.h"
+#include "vk_wet.h"
 #include "vk_skycolor.h"
 
 // ---- Recognition
@@ -47,12 +52,48 @@ int vk_pass_is_lamp_light(const VkExec *ex, const VkExecTarget *scene) {
            ex->pass_w == scene->width / 2 / 2 && ex->pass_h == scene->height / 2 / 2;
 }
 
+int vk_pass_is_light_volumes(const VkExec *ex, const VkExecTarget *amb) {
+    const VkExecTarget *t = &ex->color[0];
+    return amb->image && ex->pass_ncolor == 3 && ex->depth.image && t->image == amb->image && t->level == amb->level &&
+           t->base_layer == amb->base_layer && ex->color[1].image == amb->image;
+}
+
 int vk_pass_is_interior_mask(const VkExec *ex, const VkExecTarget *scene) {
     const VkExecTarget *t = &ex->color[0];
     // An eighth of the scene, each halving rounded down
     return scene->image && ex->pass_ncolor == 1 && !ex->depth.image && t->image && t->img && !t->level &&
            !t->base_layer && t->format == VK_FORMAT_R8G8B8A8_UNORM && ex->pass_w == scene->width / 2 / 2 / 2 &&
            ex->pass_h == scene->height / 2 / 2 / 2;
+}
+
+int vk_pass_composite_textures(const GfxShader *s, int character) {
+    // Must bind UBO slots 4, 9, 13
+    const GfxShaderRes *ubos = NULL;
+    int nubos = gfx_shader_resources(s, GFX_RES_UBO, &ubos);
+    uint32_t cb_bits = 0;
+    for (int i = 0; i < nubos; i++)
+        if (ubos[i].slot >= 0 && ubos[i].slot < 32) cb_bits |= 1u << ubos[i].slot;
+    if ((cb_bits & ((1u << 4) | (1u << 9) | (1u << 13))) != ((1u << 4) | (1u << 9) | (1u << 13))) return 0;
+
+    // Both families bind eight PBR textures. Only characters also bind the environment mask at 0x1e.
+    const GfxShaderRes *texs = NULL;
+    int ntexs = gfx_shader_resources(s, GFX_RES_TEX, &texs);
+    uint32_t req = 0;
+    for (int i = 0; i < ntexs; i++) {
+        if (texs[i].cbuf_slot != -1 || texs[i].separate) continue;
+        switch (texs[i].handle) {
+        case 8:  req |= 1u << 0; break;  // tcb_8  (albedo)
+        case 10: req |= 1u << 1; break;  // tcb_A  (normal)
+        case 16: req |= 1u << 2; break;  // tcb_10 (linear depth)
+        case 18: req |= 1u << 3; break;  // tcb_12 (half linear depth)
+        case 30: req |= 1u << 4; break;  // tcb_1E (cel env/skin tint)
+        case 40: req |= 1u << 5; break;  // tcb_28 (shadow/AO)
+        case 42: req |= 1u << 6; break;  // tcb_2A (fog inscatter)
+        case 44: req |= 1u << 7; break;  // tcb_2C (fog trans/SSAO)
+        case 64: if (texs[i].type == 259) req |= 1u << 8; break; // tcb_40 (2DArray light prepass)
+        }
+    }
+    return req == (character ? 0x1ffu : 0x1efu);
 }
 
 int vk_pass_is_composite(const VkExec *ex, const VkExecTarget *scene) {
@@ -179,31 +220,42 @@ static int cel_draw(VkExec *ex, VkFxDraw *d) {
 // In replay order, indexed by the VK_FX_HOOK_* names. At a pass start contact shadows come before the scene effects,
 // which read the scene colour the march darkened, and DLAA's records last, as it copies the lit scene both finished. At
 // a draw: DLSS's skip, then cel shading's swap, the material layer's and the
-// ray-traced character shadows' textures, then the scene's tonemap mark (vk_scene.c), then the colour grade, which
+// ray-traced character shadows' textures (with the characters' ambient light, which swaps the shader once more), then the scene's tonemap mark (vk_scene.c), then the colour grade, which
 // sees the tonemap draw with the shader it is recorded with, then the HUD hide, which marks that draw too (the colour
 // grade's stand-in has the size of the target it replaces) and skips the HUD's draws after it.
 const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
+    // The water in the G-buffer, between its passes and the second lighting: before everything that reads the lit scene
+    [VK_FX_HOOK_WATER] = {.name = "realistic water", .plan = vk_water_plan, .exec = vk_water_exec, .revive = 1},
+    // A copy of the normals before the composite, for the wet surfaces among the scene effects after it
+    [VK_FX_HOOK_WET] = {.name = "wet surfaces' normals", .plan = vk_wet_plan, .exec = vk_wet_keep, .revive = 1},
     [VK_FX_HOOK_CONTACT] = {.name = "contact shadows", .plan = vk_contact_plan, .exec = vk_contact_exec, .at_flush = 1,
                             .revive = 1},
     [VK_FX_HOOK_SCENE] = {.name = "scene effects", .plan = vk_scene_plan, .exec = vk_scene_exec,
                           .flush_prep = vk_msaa_flush, .at_flush = 1, .revive = 1},
+    // After scene effects so VK_JOB_SCENE_SUN writes ray-traced sun shadows into lighting target 0 before we copy it
+    [VK_FX_HOOK_GAME_AO] = {.name = "the game's ambient occlusion", .plan = vk_game_ao_plan, .exec = vk_game_ao_exec,
+                            .draw = vk_game_ao_draw, .at = VK_FX_AT_COMPOSITE, .revive = 1},
     [VK_FX_HOOK_DLSS] = {.name = "DLSS", .plan = dlaa_plan, .exec = vk_dlaa_exec, .pass_prep = vk_dlaa_pass_prep,
-                         .draw = dlaa_draw, .scan_draw = dlaa_scan_draw},
-    [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw},
-    [VK_FX_HOOK_MATL] = {.name = "material layer", .draw = vk_matlayer_draw, .scan_draw = vk_matlayer_scan_draw},
-    [VK_FX_HOOK_CHAR_SUN] = {.name = "character sun shadows", .draw = vk_hwrt_char_draw},
-    [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw},
+                         .draw = dlaa_draw, .at = VK_FX_AT_SINGLE, .scan_draw = dlaa_scan_draw},
+    [VK_FX_HOOK_CEL] = {.name = "cel shading", .draw = cel_draw, .at = VK_FX_AT_COLOR},
+    [VK_FX_HOOK_MATL] = {.name = "material layer", .draw = vk_matlayer_draw, .at = VK_FX_AT_MATERIAL, .scan_draw = vk_matlayer_scan_draw},
+    // After the material layer: it changes the shader that row gave a marked draw, and marks only what has no mark
+    [VK_FX_HOOK_ITEMTYPE] = {.name = "gloss per type of item", .draw = vk_itemtype_draw, .at = VK_FX_AT_GBUFFER},
+    [VK_FX_HOOK_CHAR_SUN] = {.name = "character sun shadows and ambient light", .draw = vk_hwrt_char_draw, .at = VK_FX_AT_COMPOSITE},
+    [VK_FX_HOOK_TONEMAP] = {.name = "tonemap mark", .draw = vk_scene_tonemap_draw, .at = VK_FX_AT_TONEMAP},
     // The game's tonemap draw renders into a stand-in, graded before the HUD once its pass ends (SDR only).
-    [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .pass_end = vk_color_grade_exec},
+    [VK_FX_HOOK_COLOR_GRADE] = {.name = "colour grade", .draw = vk_color_grade_draw, .at = VK_FX_AT_TONEMAP, .scan_draw = vk_color_grade_scan_draw, .pass_end = vk_color_grade_exec},
+    // After the grade's row, so that its pass_end sees the graded picture
+    [VK_FX_HOOK_POST] = {.name = "finished picture", .draw = vk_post_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_post_tonemap_end},
     // The sky lookup, recoloured once its pass ends, before anything reads it. The environment is changed as the
     // lighting starts and put back after the late effects of the scene stage's row, which are lit by it too.
-    [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .pass_end = vk_skycolor_pass_end},
+    [VK_FX_HOOK_SKYCOLOR] = {.name = "sky colour", .draw = vk_skycolor_draw, .at = VK_FX_AT_COLOR, .pass_end = vk_skycolor_pass_end},
     [VK_FX_HOOK_ENVCOLOR] = {.name = "environment colour", .plan = vk_envcolor_plan, .exec = vk_envcolor_exec},
-    [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .scan_draw = vk_gamelights_scan_draw},
+    [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_gamelights_scan_draw},
     // Drops on the lens over the graded picture, before the HUD.
-    [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .pass_end = vk_rain_lens_pass_end},
-    [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw},
-    [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .scan_draw = vk_hud_hide_scan_draw},
+    [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_rain_lens_pass_end},
+    [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_pad_photo_pass_end},
+    [VK_FX_HOOK_HUD_HIDE] = {.name = "HUD hide", .draw = vk_hud_hide_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_hud_hide_scan_draw},
 };
 const int vk_fx_nhooks = VK_FX_HOOKS;
 
@@ -226,9 +278,58 @@ void vk_fx_flush(VkExec *ex) {
     }
 }
 
-int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
+// A whole-target clear outside a pass (vk_passes.c passes_clear_color, passes_clear_depth) clears the image directly without calling
+// vk_exec_pass_begin, so the effects waiting for the pass after the composite did not run first. The cleared target can
+// share pool memory with an image they read: right after the lighting composite the game clears a half-size RGBA16F
+// target that lies over the full-size RGBA8 shading normal, and the clear zeroed its first 384 rows (issue #376: no
+// contact shadows above a line at scene row 384, with the camera turned down toward the sun). The flush-time rows plan
+// here as at a pass start, as a chunked replay's scan does at every clear (vk_chunks.c scan_op); a plan that sees the
+// composite's own targets still waits.
+void vk_fx_before_clear(VkExec *ex) {
+    if (ex->chunked) return;
     for (int i = 0; i < vk_fx_nhooks; i++) {
-        int r = vk_fx_hooks[i].draw ? vk_fx_hooks[i].draw(ex, d) : 0;
+        const VkFxHook *k = &vk_fx_hooks[i];
+        if (!k->at_flush || !k->plan) continue;
+        VkExecJob j;
+        if (k->plan(ex, 1, &j)) {
+            if (k->flush_prep) k->flush_prep(ex);
+            k->exec(ex, &j);
+        }
+    }
+}
+
+// The rows with a draw hook, bit i for row i: those this pass's draws are asked, and those only the tonemap draw is.
+typedef struct { uint32_t draws, tonemap; } DrawRows;
+
+static DrawRows rows_of_pass(const VkExec *ex) {
+    const uint32_t n = ex->pass_ncolor;
+    const int composite = n == 1 && ex->depth.format == VK_FORMAT_D16_UNORM;
+    const int asked[] = {
+        [VK_FX_AT_ANY] = 1, [VK_FX_AT_COLOR] = n > 0, [VK_FX_AT_SINGLE] = n == 1, [VK_FX_AT_COMPOSITE] = composite,
+        [VK_FX_AT_GBUFFER] = n >= 4, [VK_FX_AT_MATERIAL] = n >= 4 || composite, [VK_FX_AT_TONEMAP] = 0,
+    };
+    _Static_assert(VK_FX_HOOKS <= 32, "a bit for each row");
+    DrawRows rows = {0};
+    for (int i = 0; i < VK_FX_HOOKS; i++) {
+        const VkFxHook *hook = &vk_fx_hooks[i];
+        if (!hook->draw) continue;
+        if (asked[hook->at]) rows.draws |= 1u << i;
+        if (hook->at == VK_FX_AT_TONEMAP && n) rows.tonemap |= 1u << i;
+    }
+    return rows;
+}
+
+int vk_fx_draw(VkExec *ex, VkFxDraw *d) {
+    // By the pass's shape, not its number: contexts take turns on a thread, and a chunk starts with a copied number
+    static _Thread_local struct { DrawRows rows; uint32_t ncolor, known; VkFormat depth; } last;
+    if (!last.known || last.ncolor != ex->pass_ncolor || last.depth != ex->depth.format) {
+        last.rows = rows_of_pass(ex);
+        last.ncolor = ex->pass_ncolor, last.depth = ex->depth.format, last.known = 1;
+    }
+    uint32_t left = last.rows.draws;
+    if (last.rows.tonemap && d->has_fs && gfx_shader_is_tonemap(d->fs)) left |= last.rows.tonemap;
+    for (; left; left &= left - 1) {
+        int i = __builtin_ctz(left), r = vk_fx_hooks[i].draw(ex, d);
         if (r & VK_FX_DRAW_PASS_END) ex->fx_end |= 1u << i;
         if (r & VK_FX_DRAW_SKIP) return 1;
     }
@@ -257,6 +358,9 @@ static void revive_opt(VkExecTarget *t) {
 int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->sun);
     revive_opt(&j->amb);
+    revive_opt(&j->fog_in);
+    revive_opt(&j->fog_t);
+    revive_opt(&j->half_depth);
     revive_opt(&j->lamps);
     revive_opt(&j->interior);
     revive_opt(&j->albedo);

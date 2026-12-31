@@ -7,7 +7,9 @@ With two programs, both also get the same 600 random lines from three players, a
 import itertools, os, random, re, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
-HELLO = b'~proto 11 m=73bcb694 p=0000000000000000\n'
+from coop_wire import Wire
+
+HELLO = b'~proto 13 m=73bcb694'
 SHRINE = 0xfd3fb810ac5d6516      # an enemy placed in a shrine (coop_lists.h)
 _ports = itertools.count(20000 + os.getpid() % 9000 * 3, 3)     # the game's, the status and the control port
 
@@ -24,8 +26,8 @@ class Server:
             except OSError: time.sleep(.05)
         self.players = []
 
-    def join(self, hello=HELLO, wait=True):
-        p = Player(self.port, hello)
+    def join(self, hello=HELLO, wait=True, password=b""):
+        p = Player(self.port, hello, password)
         self.players.append(p)
         if wait: p.until(b'c ')
         return p
@@ -55,12 +57,15 @@ class Server:
 
 
 class Player:
-    def __init__(self, port, hello):
+    def __init__(self, port, hello, password=b""):
         self.s = socket.create_connection(('127.0.0.1', port), 5)
         self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.buf, self.got, self.open = b'', [], True
         self.id = None
-        if hello:
+        if hello and hello.startswith(b'~proto 13'):
+            self.s = Wire(self.s, hello, password)
+            self.id = self.s.id
+        elif hello:
             self.s.sendall(hello)
             first = self.until(b'')
             if first.startswith(b'I '): self.id = int(first.split()[1])
@@ -74,7 +79,7 @@ class Player:
         except OSError: b = b''
         if not b: self.open = False; return
         *full, self.buf = (self.buf + b).split(b'\n')
-        self.got += full
+        self.got += [l for l in full if not l.startswith(b'u ')]      # the key for datagrams: tests/coop_bad_link_test.py
 
     def until(self, start, seconds=5):
         """The next line that begins with start; the ones before it stay in self.seen."""
@@ -127,23 +132,27 @@ def handshake(exe, d):
     with Server(exe, d) as s:
         a = s.join()
         eq(a.id, 1)
-        old = Player(s.port, b'~proto 9\n'); eq(old.until(b'X'), b'X version 11'); assert old.closed()
-        none = Player(s.port, b'G 1 2\n'); eq(none.until(b'X'), b'X version 11'); assert none.closed()
+        old = Player(s.port, b'~proto 9\n'); eq(old.until(b'X'), b'X version 13 encrypted'); assert old.closed()
+        none = Player(s.port, b'G 1 2\n'); eq(none.until(b'X'), b'X version 13 encrypted'); assert none.closed()
         mods = Player(s.port, HELLO.replace(b'73bcb694', b'00000001')); eq(mods.until(b'X'), b'X mods 73bcb694'); assert mods.closed()
         b, c, e = s.join(), s.join(), s.join()
         eq([b.id, c.id, e.id], [2, 3, 4])
         full = Player(s.port, None); eq(full.until(b''), b'X full'); assert full.closed()
         b.close(); c.until(b'c 1 0 0 3')
         eq(s.join().id, 2)
+    for most in 2, 8:   # the limit is the host's to set
+        with Server(exe, d, '--players', str(most)) as s:
+            all_in = [s.join() for _ in range(most)]
+            eq([p.id for p in all_in], list(range(1, most + 1)))
+            full = Player(s.port, None); eq(full.until(b''), b'X full'); assert full.closed()
+            all_in[-1].send(b'E 1 last'); assert all_in[0].until(b'E')
     with Server(exe, d, '--password', 'Tears', '--mods-hash', 'any') as s:
         bad = Player(s.port, HELLO); eq(bad.until(b'X'), b'X password'); assert bad.closed()
-        h = 14695981039346656037
-        for ch in b'totk-coop-pw:Tears': h = (h ^ ch) * 1099511628211 % 2**64
-        good = s.join(b'~proto 11 m=whatever p=%016x\n' % h); eq(good.id, 1)
-        eq(s.join(b'~proto 11 p=%016x\n' % h).id, 2)
+        good = s.join(b'~proto 13 m=whatever', password=b'Tears'); eq(good.id, 1)
+        eq(s.join(password=b'Tears').id, 2)
     with Server(exe, d, '--mods-hash', 'abcd0123') as s:
         bad = Player(s.port, HELLO); eq(bad.until(b'X'), b'X mods abcd0123')
-        assert s.join(b'~proto 11 m=abcd0123\n').id
+        assert s.join(b'~proto 13 m=abcd0123\n').id
 
 
 def silent(exe, d):
@@ -331,7 +340,7 @@ def status(exe, d):
     with Server(exe, d) as s:
         a = s.join(); b = s.join(); a.send(b'W\t1\tRyn\ta\tb\tc\tZelda\tx', b'B 1 MainField'); heard(a, b)
         rows = [l.split('\t') for l in s.status().splitlines()]
-        eq(rows[0][:3], ['S', '11', '4']); me = next(r for r in rows if r[:2] == ['p', '1'])
+        eq(rows[0][:3], ['S', '13', '4']); me = next(r for r in rows if r[:2] == ['p', '1'])
         eq(me[3:], ['127.0.0.1', 'MainField', 'Ryn', 'Zelda']); assert ['r', '1', '0', '0'] in rows
         ev = [r[2] for r in rows if r[0] == 'e']; assert any('player 2 connected' in e for e in ev), ev
 
@@ -344,6 +353,15 @@ def not_yet_checked(exe, d):
         a.send(b'E 1 secret', b'!1 secret'); heard(a, b); spy.pump(.3); eq(spy.got, [])
 
 
+def not_shared(exe, d):
+    """The first player does not share progress: the world starts with the next one's."""
+    with Server(exe, d) as s:
+        a, b = s.join(), s.join(); a.until(b'G?'); a.send(b'G-'); seed(b, b'G a0 1')
+        c = s.join(); c.until(b'G!'); assert b'G a0 1' in c.seen, c.seen
+    with tempfile.TemporaryDirectory() as alone, Server(exe, alone) as s:   # nobody else is there yet
+        a = s.join(); a.until(b'G?'); a.send(b'G-', b'?00000001'); a.until(b'=00000001'); b = s.join(); b.until(b'G?')
+
+
 def kept_whole(exe, d):
     """Long lines and pins at negative places are kept as they came."""
     pin, reward = b'Q 2 1 -120.5 30 -7', b'q 0 1 2 ' + b'Item' * 40 + b' 3'
@@ -351,7 +369,7 @@ def kept_whole(exe, d):
         a = s.join(); seed(a, pin, reward); b = s.join(); b.until(b'G!'); eq(heard(a, b), [pin, reward])
 
 
-CHECKS = [not_yet_checked, kept_whole, handshake, silent, pinned_mods_end, routing, hits, reference, pings, talk, bad_input, world, first_leaves, held_rewards, backups, areas, status]
+CHECKS = [not_yet_checked, not_shared, kept_whole, handshake, silent, pinned_mods_end, routing, hits, reference, pings, talk, bad_input, world, first_leaves, held_rewards, backups, areas, status]
 
 
 def random_lines(exe, d, seed_no=7):

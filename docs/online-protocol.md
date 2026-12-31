@@ -1,16 +1,27 @@
 # The co-op's lines
 
-What games and servers of a session say to each other, and what the room (`runtime/coop_relay.c`) does with it. The room runs in a hosting game, which is player 0 and has guests 1 to 3, or as the server program (`server/`), which has players 1 to 4 and keeps a world (`runtime/coop_world.c`).
+What games and servers of a session say to each other, and what the room (`runtime/coop_relay.c`) does with it. The room runs in a hosting game, which is player 0 and has guests 1 to 7, or as the server program (`server/`), which has players 1 to 8 and keeps a world (`runtime/coop_world.c`).
 
-A connection is TCP. Everything on it is lines of at most 8189 bytes that end in a newline; a tab is the only control character. The first character is the line's type. A type the room does not know is not passed on.
+A connection is TCP, with [datagrams](#datagrams) beside it where they get through. Everything on it is lines of at most 8189 bytes that end in a newline; a tab is the only control character. The first character is the line's type. A type the room does not know is not passed on.
 
 ## Coming in
 
-1. The room says `I <number> - v11`: the player's number. When all places are taken it says `X full` and ends the connection.
-2. The game says `~proto 11 m=<mods> p=<password>` within five seconds. `mods` is a hash of the enabled mods. `password` is the FNV-1a 64 of `totk-coop-pw:` and the password, in hex, or 0.
-3. The room refuses with `X version 11`, `X password` or `X mods <hash it wants>`, or lets the player in. Only then does the player get other players' lines, and they get theirs.
+1. The room generates an ephemeral X25519 keypair and sends `I <number> - v13 e=x25519:<64-hex>`: the player's number, protocol version, and ephemeral public key. When all places are taken it says `X full` and ends the connection.
+2. The game verifies `v13` and `e=x25519:...` (if the server is an older unencrypted v12 build, the client stops immediately without sending its password and reports the version mismatch). It generates its own ephemeral X25519 keypair, sends `~kx x25519:<64-hex>` in cleartext, and both sides derive four directional 256-bit keys (`c2s_tcp`, `s2c_tcp`, `c2s_udp`, `s2c_udp`) via HKDF-SHA256 over the shared secret and handshake transcript (`runtime/coop_crypto.c`, backed by Monocypher CC0-1.0).
+3. All following TCP traffic is framed as ChaCha20-Poly1305 AEAD records: a 2-byte little-endian plaintext length (`1..16384`, passed as AAD), ciphertext, and 16-byte Poly1305 tag, using a monotonic per-direction 96-bit nonce (`0(4) || seq(8 LE)`). Any failed tag check disconnects the peer immediately. An older unencrypted client that sends cleartext `~proto ...` instead of `~kx ...` receives `X version 13 encrypted` and is disconnected.
+4. Inside the encrypted TCP stream, the game sends `~proto 13 m=<mods> p=<proof>` within five seconds. `mods` is a hash of the enabled mods. When a room password is set, `proof` is a 128-bit transcript-bound HMAC-SHA256 proof derived from `SHA256("totk-coop-pw-v13:" || password)` and the session's X25519 public keys and player number (or `0` when no password is set).
+5. The room refuses (over the encrypted stream) with `X version 13`, `X password` or `X mods <hash it wants>`, or accepts the player by sending `~ready <server-proof>` (mutually proving the room knows the password before the guest transmits chat, voice, or game state). Only then does the player get other players' lines, and they get theirs.
 
-The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off. The password hash keeps strangers out of a room; it is not encryption, and neither is anything else here.
+The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off.
+
+## Room codes, STUN, hole punching and blind relay
+
+Optional room discovery (`runtime/coop_discovery.c`, `server/coop_broker.c`, default port `5580` TCP+UDP) lets players connect using `WORD-NNNN` room codes (such as `HYRULE-4829`) without sharing IP addresses:
+
+- **UDP (RFC 5389 STUN):** The broker responds to standard STUN Binding Requests with `XOR-MAPPED-ADDRESS` so hosts and guests discover their NAT-mapped public UDP endpoints.
+- **TCP control channel:** Encrypted with the same X25519 + HKDF-SHA256 + ChaCha20-Poly1305 framing (`B v1 e=x25519:<hex>` / `~bkx x25519:<hex>`).
+- **Registration & lookup:** A host keeps a control connection open and registers (`HOST ...`), receiving `CODE <HYRULE-4829> ...`. A guest sends `JOIN <CODE> ...`; the broker notifies the host with `PUNCH <token> ...` and returns `FOUND <token> ...` to the guest so both sides send simultaneous UDP hole-punch probes (`tkp1`/`tkp2`) to open direct P2P UDP for movement and voice.
+- **Blind TCP relay fallback:** If direct TCP fails (for example behind home NAT without port forwarding or CGNAT) and the broker has relay enabled, the guest sends `RJOIN <token>` and the host connects outbound with `RHOST <token>`. After `OK`, the broker drops its control encryption and splices raw bytes blindly between both sockets, so the v13 X25519 + ChaCha20-Poly1305 session runs end-to-end between host and guest; the broker cannot read chat, voice, passwords, or world state.
 
 ## Versions
 
@@ -22,9 +33,18 @@ Everyone in a session has the same version (`COOP_PROTO`). Raise it when an olde
 | --- | --- |
 | `c <player> <moons> <rests> <players>` | whose clock and weather count (-1: nobody's), its Blood Moons and rests so far, how many play. After every arrival and departure. |
 | `~world <id>` | a server's world, 8 hex digits, before the world itself. A reset gives a new one. |
-| `G?` | a server to its first player: send all your progress. It ends in `G!`. |
+| `~host <player> <address> <port>` | in a player-hosted room: which guest has been there longest, and at what address and port. It opens the next room when the host is gone ([online.md](online.md), "When the host leaves"). |
+| `G?` | a server to its first player: send all your progress. It ends in `G!`. A game with Shared progress off answers `G-`, and the next player is asked. |
 | `a ...` | the areas where everyone plays alone (`runtime/coop_areas.c`). |
 | `?<8 hex digits>`, `=<the same>` | a ping and its answer. Both sides ask; at most 8 a second are answered, before the lines around them. |
+
+## Datagrams
+
+In TCP one lost packet holds up everything behind it. So poses (`P`) and voice (`@`), which are only worth something while they are new, also go by UDP (`runtime/coop_fast.h`), on the room's own port. Everything that happened stays with TCP.
+
+After letting a player in, the room says `u <16 hex digits>` over the encrypted TCP stream: a random 64-bit routing token for that player's datagrams. A datagram is `tkf2`, then a byte each for its kind (0 a beat, 1 a line), the player, the part of the line and 0, then its monotonic 32-bit number and the 64-bit token (20-byte header passed as AAD), then ChaCha20-encrypted text (at most 1164 bytes) and a 16-byte Poly1305 tag using the directional UDP key and nonce `token(8 LE) || number(4 LE)`. A 64-packet sliding anti-replay window rejects replayed or forged datagrams before they update peer state. A line longer than 1164 bytes goes in up to four parts and counts only when all have come.
+
+Each side sends a beat four times a second with what it has received, so the other knows the round trip, the loss, and that datagrams come through. After two seconds without that, everything goes by TCP until they do again: a router or firewall that stops UDP costs nothing but smoothness. A side sends between 16 and 512 KB a second and lowers that when more than an eighth is lost or the round trip grows by 150 ms. What does not fit is left out, poses without bones first. Whole bones go both ways, since the changes after them count from them. A pose older than the newest one is dropped.
 
 ## From players
 
@@ -108,6 +128,7 @@ What a player lets go of, drops, throws or shoots is that player's (`runtime/coo
 | `i b <owner> <id> <actor> <x y z> <turn>` | the light a Bright Bloom seed left |
 | `i h`, `i f` | a hit that is another player's to feel; what was fused to a weapon or shield went off |
 | `i y <player> <kind> <x y z>` | a disguised Yiga gave himself away there (0 a traveler, 1 a heap of leaves): for everybody within 150 m he does (`runtime/coop_ambush.c`) |
+| `i m <player> <key> <place> <x y z> <qx qy qz qw> <sk_clip> <sk_frame> <mt_clip> <mt_frame> <active>` | ZGW chest mimic animation clip, frame and facing while a player triggers or is caught by one (`runtime/coop_mimic.c`) |
 
 ## The lines of broken things
 
@@ -152,7 +173,7 @@ while it stands. `<ms>` is the sender's clock, by which the copy is held a momen
 | 1, 2 | the player's number; when the pose is from, in ms of the sender's clock |
 | 3 to 6 | x, y, z; the rotation as a quaternion `x,y,z,w` |
 | 7, 8 | the animation and its frame `<name>:<frame>`; the most stamina |
-| 9, 10 | `R<8 hex digits>`: rescues are on, and the number of this fall. The hosting game's answers to players 1 to 4, left out while there are none |
+| 9, 10 | `R<8 hex digits>`: rescues are on, and the number of this fall. The hosting game's answers to players 1 to 8, 8 hex digits each, left out while there are none |
 | 11 | Link's 127 bones, or empty: every second pose has them |
 | 12 | `weapon,bow,shield,charge,arrow,device,device,energy,most energy`; 1 drawn, 2 put away, 3 thrown |
 | 13 | the horse: `name,colour,feet,nature,mane,reins,saddle,ridden,x,y,z,x,y,z,w,47,<bones>,<place on the saddle>,<hands on the reins>` |
@@ -182,6 +203,7 @@ The status port (the game's plus 1) answers every connection with lines of tab-s
 | Line | Fields |
 | --- | --- |
 | `S` | version, places, started, now (Unix seconds) |
+| `C` | active room code (when registered with a broker) |
 | `p` | number, since, address, map, name, figure |
 | `r` | reference, Blood Moons, rests |
 | `k` | progress values, beaten enemies, 1 when the world is whole |

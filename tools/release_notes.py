@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = 'https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS'
+REPO = 'https://github.com/EmperorRK/TOTK-Unbound'
 
 
 def section(text, version):
@@ -101,15 +101,15 @@ def main(argv):
     # installer/updatecheck.py release_changes cuts the in-game notes at this heading, so a new name goes there too.
     print(f'# {version}\n\n{body}\n\n'
           f'## Install or update\n\n'
-          f'Download `SLOPPY-ADDITIONS-{version}-windows.zip`. It installs and updates.\n\n'
-          f'- **From the game (already playing):** *F1 › General › Updates* downloads only the files that changed '
+          f'Download `TOTK-Unbound-{version}-windows.zip`. It installs and updates.\n\n'
+          f'- **From the game (already playing):** *F1 › General › Updates* (from 1.9.0 on *F1 › System › General*) downloads only the files that changed '
           f'and installs them; *What\'s new* there lists the changes of every release you skipped.\n'
           f'- **With the download:** unpack it into a new folder, run its `TotK-Setup.exe` '
           f'([README]({REPO}#installing)) and pick your existing install folder to update it, or a new one.\n\n'
           f'On 1.3.7 or earlier the in-game update asks for the full setup: use the download once. '
           f'Saves, settings and mods are kept ([updating]({REPO}#updating)). '
           f'All releases: [CHANGELOG.md]({REPO}/blob/main/CHANGELOG.md).\n\n'
-          f'**Linux (experimental, untested):** `SLOPPY-ADDITIONS-{version}-linux-x86_64.AppImage`. In-game updates, '
+          f'**Linux (experimental, untested):** `TOTK-Unbound-{version}-linux-x86_64.AppImage`. In-game updates, '
           f'FSR 4, the DLSS download and AMD GPU readings do not work there; to update, run the new AppImage on your '
           f'install folder. Details and requirements: [Linux (experimental)]({REPO}#linux-experimental).')
     return 0

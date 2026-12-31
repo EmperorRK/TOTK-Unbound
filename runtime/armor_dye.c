@@ -41,7 +41,8 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static ArmorDyeState state;   // under lock, with the wishes below
 static int known;
 static int want_dye[ARMOR_PARTS] = {-1, -1, -1};
-static struct { int set, value, own; } want_look[ARMOR_LOOKS];
+static struct { int set, value, own, outfit; } want_look[ARMOR_LOOKS];
+static char look_actor[ARMOR_PARTS][ARMOR_ACTOR];   // a card must leave unrelated pieces alone
 static int want_shared;
 static _Atomic uint64_t asked_ns;
 static _Atomic int used, wishes;
@@ -99,10 +100,27 @@ void armor_dye_look(int look, int value, int own) {
     if (look < 0 || look >= ARMOR_LOOKS) return;
     plat_mutex_lock(&lock);
     if (known && state.zgw && value >= 0 && value <= state.most[look]) {
-        want_look[look].set = 1, want_look[look].value = value, want_look[look].own = own;
+        want_look[look] = (__typeof__(*want_look)){.set = 1, .value = value, .own = own};
         state.look[look] = value, state.own[look] = own;
         atomic_store(&wishes, 1);
     }
+    plat_mutex_unlock(&lock);
+}
+
+void armor_dye_outfit(const char actor[ARMOR_PARTS][ARMOR_ACTOR], const int dye[ARMOR_PARTS], const int look[ARMOR_LOOKS]) {
+    atomic_store(&used, 1);
+    plat_mutex_lock(&lock);
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        if (!actor[p][0] || dye[p] < 0 || dye[p] >= ARMOR_DYES) continue;
+        memcpy(state.actor[p], actor[p], ARMOR_ACTOR);   // armor_dye_apply drops the wish when Link wears another piece
+        want_dye[p] = state.dye[p] = dye[p];
+    }
+    if (look) {
+        memcpy(look_actor, actor, sizeof look_actor);
+        for (int k = 0; k < ARMOR_LOOKS; k++)
+            if (look[k] >= 0) want_look[k] = (__typeof__(*want_look)){.set = 1, .value = look[k], .own = 1, .outfit = 1};
+    }
+    atomic_store(&wishes, 1);
     plat_mutex_unlock(&lock);
 }
 
@@ -195,13 +213,13 @@ static void read_all(Cpu *c, const ArmorDyeGame *g, ArmorDyeState *s) {
     }
 }
 
-static void write_look(Cpu *c, const ArmorDyeGame *g, const ArmorDyeState *s, int k, int value, int own) {
+static void write_look(Cpu *c, const ArmorDyeGame *g, const ArmorDyeState *s, int k, int value, int own, unsigned parts) {
     char name[32];
     snprintf(name, sizeof name, "Override%s", look_names[k]);
     if (!own && value >= 0) put(c, g, g->set_int, SHARED, look_names[k], (uint32_t)value);
     for (int p = 0; p < ARMOR_PARTS; p++) {
         uint32_t v = 0;
-        if (!(look_parts[k] >> p & 1) || !family(c, g, s, p) || !get(c, g, g->get_bool, FAMILY, name, &v)) continue;
+        if (!(parts >> p & 1) || !family(c, g, s, p) || !get(c, g, g->get_bool, FAMILY, name, &v)) continue;
         if (own) put(c, g, g->set_int, FAMILY, look_names[k], (uint32_t)value);
         if (!!v != own) put(c, g, g->set_bool, FAMILY, name, (uint32_t)own);
     }
@@ -211,12 +229,15 @@ void armor_dye_apply(Cpu *c, const ArmorDyeGame *g) {
     static ArmorDyeState s;
     read_all(c, g, &s);
     int dye[ARMOR_PARTS], shared;
+    unsigned matched = 0;
     __typeof__(want_look) look;
     plat_mutex_lock(&lock);
     memcpy(dye, want_dye, sizeof dye), memcpy(look, want_look, sizeof look), shared = want_shared;
     // the clothes changed between the pick and now: the dye was meant for the piece worn then
-    for (int p = 0; p < ARMOR_PARTS; p++)
+    for (int p = 0; p < ARMOR_PARTS; p++) {
         if (strcmp(s.actor[p], state.actor[p])) dye[p] = -1;
+        if (s.actor[p][0] && !strcmp(s.actor[p], look_actor[p])) matched |= 1u << p;
+    }
     memset(want_dye, -1, sizeof want_dye), memset(want_look, 0, sizeof want_look), want_shared = 0;
     atomic_store(&wishes, 0);
     plat_mutex_unlock(&lock);
@@ -228,9 +249,12 @@ void armor_dye_apply(Cpu *c, const ArmorDyeGame *g) {
         rt_log("armor dye: %s: %s -> %s", s.actor[p], dye_names[s.dye[p]], dye_names[dye[p]]);
     }
     for (int k = 0; k < ARMOR_LOOKS; k++) {
-        if (shared) write_look(c, g, &s, k, -1, 0), settle = SETTLE_FRAMES;
-        if (!look[k].set || !s.zgw) continue;
-        write_look(c, g, &s, k, look[k].value, look[k].own), settle = SETTLE_FRAMES;
+        if (shared) write_look(c, g, &s, k, -1, 0, look_parts[k]), settle = SETTLE_FRAMES;
+        if (!look[k].set || !s.zgw || look[k].value > s.most[k]) continue;   // a shared outfit can ask for a color this ZGW lacks
+        unsigned parts = look_parts[k];
+        if (look[k].outfit) parts &= matched;
+        if (!parts) continue;
+        write_look(c, g, &s, k, look[k].value, look[k].own, parts), settle = SETTLE_FRAMES;
         rt_log("armor dye: ZGW %s %d for %s", look_names[k], look[k].value, look[k].own ? "this outfit" : "every outfit");
     }
     for (int p = 0; p < ARMOR_PARTS; p++) {

@@ -1,7 +1,7 @@
 """Native .tkcl mod merger orchestration: discovery, pre-merge inspection/time preview, and atomic merge execution.
 
 Wraps tools/tkmerge (totk_tkmerge[.exe], MIT TKMM-Team/TkSharp) behind a clean Python API used by
-installer/steps.py (MergeMods step) and installer/gui.py (pre-merge preview screen + live EWMA ETA).
+the Merge part of the setup (installer/core/modparts.py).
 
 Each archive is prepared once: merged alone onto the game into its own folder, which stays until the archive changes
 or leaves the mods folder. Switching archives on or off or reordering them then merges again only the files two
@@ -44,7 +44,7 @@ INDEX_NAME = 'index.tsv'
 OPTIONS_NAME = 'options.tsv'
 STAMP_FORMAT = '3'
 # The game's resource size table: every prepared archive writes one, and the game merges all the tables it is given
-# (runtime/romfs.c restbl_overlay), so it is never a shared file.
+# (runtime/rom_sizes.c rom_sizes_build), so it is never a shared file.
 RESTBL_PREFIX = 'System/Resource/ResourceSizeTable.'
 # The game reads one message archive, Mals/<locale>.Product.<n>.sarc.zs for the chosen language (game_locale,
 # text_target). That archive is the base layer of the mods' text: a folder mod that ships message archives for other
@@ -52,8 +52,8 @@ RESTBL_PREFIX = 'System/Resource/ResourceSizeTable.'
 # message changes on it, so its added menus and lines reach every language, in the mod's closest language where it
 # has no translation (text_base_needed, folder_conflicts).
 # Optional imported 1.4.3 Brazilian Portuguese text archive on a 1.2.1 install (tools/import_ptbr.py). With Portuguese
-# chosen, 1.2.1 reads Mals/EUen (runtime/ov_system.c ov_language) and the game serves this file in its place
-# (runtime/romfs.c pt_br_overlay_init), under every mod: it is then the text base, and every folder mod's messages are
+# chosen, 1.2.1 reads Mals/EUen (runtime/sys_text.c ov_language) and the game serves this file in its place
+# (runtime/rom_patches.c portuguese), under every mod: it is then the text base, and every folder mod's messages are
 # merged onto it (ptbr_base), as texture packs sit under the mods.
 PTBR_REL = Path('romfs-pt-br') / 'Mals' / 'EUen.Product.121.sarc.zs'
 PTBR_TARGET = 'Mals/EUen.Product.121.sarc.zs'
@@ -64,10 +64,12 @@ def ptbr_pack_path(dest: Path) -> Path:
     return dest / PTBR_REL
 
 # RomFS file suffixes that TkSharp merges semantically (SARC/pack/BYML/MSBT/EventFlow). Non-mergeable assets
-# (textures, audio, shaders) are served directly by runtime/romfs.c in load order without copying into build-cache.
+# (textures, audio, shaders) are served directly by runtime/rom_mods.c in load order without copying into build-cache.
 MERGEABLE_EXTS = (
     '.pack.zs', '.sarc.zs', '.blarc.zs', '.bfarc.zs', '.byml.zs', '.bgyml.zs', '.msbt.zs', '.bfevfl.zs',
     '.pack', '.sarc', '.blarc', '.bfarc', '.byml', '.bgyml', '.msbt', '.bfevfl',
+    # The tables of every sound and effect (tools/tkmerge/LinkTables.cs)
+    '.bslnk.zs', '.belnk.zs', '.bslnk', '.belnk',
 )
 
 # Switch TOTK_LANG (installer/ini.py LANGUAGES) -> TotK Mals locale code (runtime/ui_text.c ui_text_game_langs).
@@ -106,7 +108,7 @@ def game_language(dest: Path) -> str | None:
 
 def game_before_140(dest: Path) -> bool:
     """True when <dest> is built from an update before 1.4.0 (an install that records no version is 1.2.1,
-    installer/steps.py game_version). Those have no Portuguese text of their own."""
+    the version of its files). Those have no Portuguese text of their own."""
     try:
         version = (statefile.load(dest) or {}).get('version') or '1.2.1'
         return tuple(int(x) for x in str(version).split('.')[:2]) < (1, 4)
@@ -116,7 +118,7 @@ def game_before_140(dest: Path) -> bool:
 
 def game_locale(dest: Path) -> str:
     """The Mals locale the game reads for <dest>'s language (game_language, default USen). Portuguese on a build before
-    1.4.0 reads EUen (runtime/ov_system.c ov_language), which the imported Portuguese archive replaces when present."""
+    1.4.0 reads EUen (runtime/sys_text.c ov_language), which the imported Portuguese archive replaces when present."""
     lang = game_language(dest)
     if lang and lang.strip() in PTBR_LANGS and game_before_140(dest):
         return 'EUen'
@@ -124,7 +126,7 @@ def game_locale(dest: Path) -> str:
 
 
 def ptbr_base(dest: Path) -> Path | None:
-    """The imported Portuguese archive when the game serves it (runtime/ov_system.c ov_pt_br_pack_active): present, a
+    """The imported Portuguese archive when the game serves it (runtime/sys_text.c ov_pt_br_pack_active): present, a
     build before 1.4.0, and Portuguese chosen. The mods' text merges onto it then; else None. A player of another
     language keeps the mods' text on the game's own archive, even with the import present."""
     pack = ptbr_pack_path(dest)
@@ -140,7 +142,7 @@ def ptbr_base(dest: Path) -> Path | None:
 
 def mals_locale(rel_posix: str) -> str | None:
     """The locale of a message archive path (Mals/USen.Product.121.sarc.zs -> USen), else None. Four letters, as
-    runtime/mods.c is_mals_path reads them."""
+    runtime/mods_merge.c is_mals_path reads them."""
     if not rel_posix.startswith('Mals/'):
         return None
     name = rel_posix[5:]
@@ -175,7 +177,7 @@ def text_target(dest: Path) -> str:
 
 def folder_needs_text_base(romfs: Path, locale: str) -> bool:
     """True when a folder mod ships message archives (romfs/Mals) but none for <locale>: served as it is, the game never
-    reads its messages, so they are merged onto the game's archive for <locale> (runtime/mods.c folder_needs_text_base).
+    reads its messages, so they are merged onto the game's archive for <locale> (runtime/mods_merge.c folder_needs_text_base).
     A mod that ships its own archive for the language replaces it whole, as before."""
     try:
         names = [n for n in os.listdir(romfs / 'Mals') if mals_locale(f'Mals/{n}')]
@@ -205,7 +207,7 @@ def text_layer_path(rel_posix: str, target: str) -> str:
 
 
 def is_mergeable_path(rel_posix: str) -> bool:
-    """True when a RomFS-relative path is a TkSharp-mergeable container or data file (excluding RESTBL and TexToGo)."""
+    """True when a RomFS-relative path is a container or data file the merge combines (excluding RESTBL and TexToGo)."""
     low = rel_posix.lower()
     if low.startswith('textogo/') or rel_posix.startswith(RESTBL_PREFIX):
         return False
@@ -379,13 +381,15 @@ def read_ini_mod_options(dest: Path) -> dict[str, str]:
 
 
 def runtime_key(dest: Path, inputs: list[TkclInput], folders: bool) -> str:
-    """Hash the settings and interleaved load order visible to runtime/mods.c resolve_merged_archives,
+    """Hash the settings and interleaved load order visible to runtime/mods_merge.c mods_merge_resolve,
     plus the imported 1.4.3 PT-BR base Mals size when present on a 1.2.1 install."""
     order, _, _ = read_ini_mods(dest)
     pos = {name: i for i, name in enumerate(order)}
     sources = {m.name: str(m.size) for m in inputs}
     if folders:
-        sources.update((f.name, 'folder') for f in discover_folder_mods(dest))
+        # Keep the old key for romfs. Other roots may have been skipped by the helper in 2.0.0.
+        for f in discover_folder_mods(dest):
+            sources[f.name] = 'folder' if f.romfs.name == 'romfs' else f.romfs.name
     parts = list(merge_settings(dest))
     for name in sorted(sources, key=lambda n: (0, pos[n]) if n in pos else (1, n)):
         parts.extend((name, sources[name]))
@@ -400,7 +404,7 @@ def runtime_key(dest: Path, inputs: list[TkclInput], folders: bool) -> str:
 
 
 def resolve_folder_romfs(mod_dir: Path) -> Path | None:
-    """Locate a loose folder mod's RomFS root (matching runtime/mods.c and FolderModAdapter.cs)."""
+    """Locate a loose folder mod's RomFS root in the same order as runtime/mods.c mods_find_romfs."""
     title = '0100F2C0115B6000'
     for part in ('romfs', 'RomFS', 'romfslite'):
         for prefix in ('', f'atmosphere/contents/{title}', f'contents/{title}', title):

@@ -1,15 +1,18 @@
-"""Unit tests for installer/merge.py (discovery, FNV-1a stamp key, calibration) and guilogic.Model live ETA."""
+"""Unit tests for installer/merge.py (discovery, FNV-1a stamp key, calibration)."""
 import os
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from installer import merge  # noqa: E402
-from installer.guilogic import Catalog, Model  # noqa: E402
+from installer.core import buildparts, modparts  # noqa: E402
 
 
 class MergeDiscoveryTest(unittest.TestCase):
@@ -52,7 +55,7 @@ class MergeDiscoveryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             k = merge.runtime_key(Path(td), inputs, False)
         self.assertEqual(len(k), 8)
-        # Recompute independently matching runtime/mods.c resolve_merged_archives()
+        # Recompute independently matching runtime/mods_merge.c mods_merge_resolve()
         h = 0x811C9DC5
         for b in b'\0\0ZGW-1.0.8.tkcl\x002680077376\x00':
             h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
@@ -124,6 +127,57 @@ class MergeDiscoveryTest(unittest.TestCase):
             self.assertNotEqual(before, merge.folder_conflicts(dest, indexes)[2])
             (dest / 'totk.ini').write_text('[mods]\nmods_disabled = B\n')
             self.assertFalse(merge.folder_conflicts(dest, indexes)[0])
+
+    def test_merge_uses_discovered_roots_and_replaces_old_folder_stamp(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            pack = 'Pack/Actor/Shared.pack.zs'
+            roots = {'ZGW': dest / 'mods/ZGW/RomFS',
+                     'DOTK': dest / 'mods/DOTK/contents/0100F2C0115B6000/romfslite'}
+            for name, root in roots.items():
+                (root / pack).parent.mkdir(parents=True)
+                (root / pack).write_text(name)
+            (dest / 'totk.ini').write_text('[mods]\nmods_order = ZGW|DOTK\n')
+            part = modparts.Merge(buildparts.Kit(ROOT), '1.4.3')
+
+            def helper(job, out, mods, options, flag, wanted):
+                self.assertEqual(list(mods.items()), list(roots.items()))
+                self.assertEqual((flag, wanted.read_text().splitlines()), ('--only', [pack]))
+                (out / 'romfs' / pack).parent.mkdir(parents=True)
+                (out / 'romfs' / pack).write_text('+'.join((p / pack).read_text() for p in mods.values()))
+
+            job = SimpleNamespace(folder=dest)
+            with mock.patch.object(part, 'run', side_effect=helper) as run:
+                part.make(job)
+                self.assertEqual((merge.merged_root(dest) / 'romfs' / pack).read_text(), 'ZGW+DOTK')
+                self.assertTrue(part.ready(dest))
+                part.make(job)
+                self.assertEqual(run.call_count, 1)
+                # 2.0.0 passed the mod folder to the helper, which missed nested romfslite and case-sensitive RomFS.
+                stamp = merge.stamp_path(dest)
+                old = merge.fnv32(b'\0\0ZGW\0folder\0DOTK\0folder\0')
+                stamp.write_text(stamp.read_text().replace(merge.runtime_key(dest, [], True), f'{old:08X}'))
+                self.assertFalse(part.ready(dest))
+                part.make(job)
+                self.assertEqual(run.call_count, 2)
+                self.assertTrue(part.ready(dest))
+
+    def test_sound_and_effect_tables_are_shared_files(self):
+        # Two folder mods with sounds or effects of their own each ship the game's whole table; the merge combines them.
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            paths = ['ELink2/elink2.Product.110.belnk.zs', 'SLink2/slink2.Product.110.bslnk.zs']
+            for name in ('A', 'B'):
+                for rel in paths:
+                    f = dest / 'mods' / name / 'romfs' / rel
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(name.encode())
+            self.assertEqual(merge.folder_conflicts(dest)[0], paths)
+
+    def test_mergeable_types_match_the_game(self):
+        source = (ROOT / 'runtime/mods_merge.c').read_text(encoding='utf-8')
+        table = source.split('merge_exts[] = {', 1)[1].split('};', 1)[0]
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', table)), merge.MERGEABLE_EXTS)
 
     def test_calibration_ema(self):
         with tempfile.TemporaryDirectory() as td:
@@ -309,40 +363,13 @@ class TextBaseLayerTest(unittest.TestCase):
             self.assertEqual(merge.folder_conflicts(dest)[0], [])
 
     def test_runtime_key_matches_c_with_language(self):
-        # runtime/mods.c merge_runtime_key hashes TOTK_LANG first; a language switch changes the key the stamp holds
+        # runtime/mods_merge.c merge_runtime_key hashes TOTK_LANG first; a language switch changes the key the stamp holds
         with tempfile.TemporaryDirectory() as td:
             dest = self.make(td, 'es')
             h = 0x811C9DC5
             for b in b'es\0\0ZGW\0folder\0':
                 h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
             self.assertEqual(merge.runtime_key(dest, [], True), f'{h:08X}')
-
-
-class LiveEtaTest(unittest.TestCase):
-    def test_byte_weighted_eta_progression(self):
-        cat = Catalog('en')
-        m = Model()
-        m.apply({'type': 'step', 'step': 'merge_mods', 'state': 'started', 't': 0.0})
-        m.apply({'type': 'progress', 'step': 'merge_mods', 'phase': 'merge',
-                 'done': 10, 'total': 1000, 'unit': 'files',
-                 'bytes_done': 10_000_000, 'bytes_total': 1_000_000_000, 'est_s': 50.0, 't': 0.5})
-        # Early (<2.5s and <3%): estimating
-        self.assertEqual(m.eta_text(cat), cat('ui.eta_estimating'))
-
-        # Advance smoothly at 20 MB/s (50s total)
-        m.apply({'type': 'progress', 'step': 'merge_mods', 'phase': 'merge',
-                 'done': 200, 'total': 1000, 'unit': 'files',
-                 'bytes_done': 200_000_000, 'bytes_total': 1_000_000_000, 'est_s': 50.0, 't': 10.0})
-        eta = m.eta_seconds()
-        self.assertIsNotNone(eta)
-        self.assertGreater(eta, 30.0)
-        self.assertLess(eta, 50.0)
-        self.assertIn('remaining', m.eta_text(cat).lower())
-
-        # Done clears ETA
-        m.apply({'type': 'step', 'step': 'merge_mods', 'state': 'done', 'seconds': 48.0, 't': 48.0})
-        self.assertIsNone(m.eta_seconds())
-        self.assertEqual(m.eta_text(cat), '')
 
 
 if __name__ == '__main__':

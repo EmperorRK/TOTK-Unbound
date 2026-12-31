@@ -1,0 +1,283 @@
+"""Run a local totk-coop-server and track bookmarked servers ('My servers') from the Companion launcher."""
+import concurrent.futures
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+from .. import ini
+from .api_mods import _guard, _install
+from .server import route
+
+_HOST_RE = re.compile(r'^[A-Za-z0-9._:\-\[\]]{1,128}$')
+
+
+def _server_exe(install):
+    if not install:
+        return None
+    for name in ('totk-coop-server.exe', 'totk-coop-server'):
+        p = Path(install) / name
+        if p.is_file():
+            return p
+    return None
+
+
+def _book_path(app):
+    return Path(app.state) / 'coop-servers.json'
+
+
+def _load_book(app):
+    p = _book_path(app)
+    if not p.is_file():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding='utf-8'))
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_book(app, items):
+    p = _book_path(app)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
+
+
+def parse_invite(text):
+    """Parse 'totk-coop://host:port', 'host:port', or bare 'host' (defaults to port 5578)."""
+    s = (text or '').strip()
+    if s.lower().startswith('totk-coop://'):
+        s = s[len('totk-coop://'):].strip().rstrip('/')
+    if not s:
+        raise ValueError('Enter a server address or invite link (for example 100.64.0.5:5578).')
+    if ':' in s and not (s.startswith('[') and s.endswith(']')):
+        host, port_s = s.rsplit(':', 1)
+        try:
+            port = int(port_s)
+        except ValueError as e:
+            raise ValueError('Port must be a number from 1 to 65535.') from e
+    else:
+        host, port = s, 5578
+    host = host.strip()
+    if not _HOST_RE.match(host):
+        raise ValueError('Invalid host address.')
+    if port < 1 or port > 65535:
+        raise ValueError('Port must be a number from 1 to 65535.')
+    return host, port
+
+
+def probe_server(host, port, timeout=1.0):
+    """Query status port (port + 1) and measure connect latency. Never raises."""
+    out = {'online': False, 'ping_ms': None, 'players': [], 'limit': None, 'proto': None}
+    t0 = time.monotonic()
+    try:
+        with socket.create_connection((host, port + 1), timeout=timeout) as sock:
+            out['ping_ms'] = int((time.monotonic() - t0) * 1000)
+            sock.settimeout(timeout)
+            chunks = []
+            while True:
+                b = sock.recv(8192)
+                if not b:
+                    break
+                chunks.append(b)
+                if sum(len(c) for c in chunks) > 65536:
+                    break
+        text = b''.join(chunks).decode('utf-8', errors='replace')
+        for line in text.splitlines():
+            parts = line.split('\t')
+            if parts[0] == 'S' and len(parts) >= 3:
+                out['online'] = True
+                out['proto'] = int(parts[1])
+                out['limit'] = int(parts[2])
+            elif parts[0] == 'p' and len(parts) >= 6:
+                out['players'].append({'id': int(parts[1]), 'name': parts[5] or f'Player {parts[1]}', 'map': parts[4]})
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def _way_out(target):
+    """The address this PC would send from to reach target, or None. Asks the system's routes; nothing is sent."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((target, 9))
+            return ipaddress.ip_address(s.getsockname()[0])
+    except (OSError, ValueError):
+        return None
+
+
+def my_address():
+    """The address friends use for this PC: Tailscale's (100.64.0.0/10) when it has one, else the home network's."""
+    try:
+        found = [ipaddress.ip_address(a[4][0]) for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+    except (OSError, ValueError):
+        found = []
+    # Many Linux systems know their own name only as 127.0.1.1. The first is Tailscale's own service, the second any address outside
+    found += [a for a in map(_way_out, ('100.100.100.100', '192.0.2.1')) if a]
+    found = [a for a in found if not a.is_loopback and not a.is_link_local and not a.is_unspecified]
+    tailscale = [a for a in found if a in ipaddress.ip_network('100.64.0.0/10')]
+    return str((tailscale or found or [ipaddress.ip_address('127.0.0.1')])[0])
+
+
+def _local_state(app):
+    proc = app.data.get('coop_server')
+    cfg = app.data.get('coop_server_cfg') or {}
+    running = bool(proc and proc.poll() is None)
+    if not running and proc is not None:
+        app.data['coop_server'] = None
+    info = {
+        'running': running,
+        'name': cfg.get('name', 'My Co-op Server'),
+        'port': cfg.get('port', 5578),
+        'players': cfg.get('players', 4),
+        'has_password': bool(cfg.get('has_password')),
+        'invite': f"totk-coop://{cfg.get('host', '127.0.0.1')}:{cfg.get('port', 5578)}" if running else '',
+        'status': probe_server('127.0.0.1', cfg.get('port', 5578), timeout=0.5) if running else None,
+    }
+    return info
+
+
+@route('GET', '/api/servers')
+@_guard
+def _view(app, query, body):
+    install = _install(app)
+    exe = _server_exe(install)
+    book = _load_book(app)
+    probe_flag = (query.get('probe') or ['1'])[0] != '0'
+    enriched = []
+    if book and probe_flag:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(book))) as ex:
+            futs = [ex.submit(probe_server, e['host'], int(e['port']), 1.0) for e in book]
+            for e, f in zip(book, futs):
+                enriched.append(dict(e, probe=f.result()))
+    else:
+        enriched = [dict(e, probe=None) for e in book]
+    return 200, {
+        'available': exe is not None,
+        'local': _local_state(app),
+        'servers': enriched,
+    }
+
+
+@route('POST', '/api/servers/start')
+@_guard
+def _start(app, query, body):
+    install = _install(app)
+    exe = _server_exe(install)
+    if not exe:
+        return 400, {'error': 'totk-coop-server is not in this install folder.'}
+    proc = app.data.get('coop_server')
+    if proc and proc.poll() is None:
+        return 400, {'error': 'Your server is already running.'}
+    name = str(body.get('name', 'My Co-op Server')).strip()[:48] or 'My Co-op Server'
+    try:
+        port, players = int(body.get('port', 5578)), int(body.get('players', 4))
+    except (TypeError, ValueError):
+        return 400, {'error': 'Port and player limit must be numbers.'}
+    password = str(body.get('password', ''))
+    mods_hash = str(body.get('mods_hash', '')).strip()[:16]
+    if port < 1 or port > 65533:   # the status and control ports are the next two
+        return 400, {'error': 'Port must be between 1 and 65533.'}
+    if players < 2 or players > 8:
+        return 400, {'error': 'Player limit must be between 2 and 8.'}
+    state_dir = Path(install) / 'coop-server-world'
+    state_dir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    if password:
+        env['TOTK_COOP_PASSWORD'] = password
+    else:
+        env.pop('TOTK_COOP_PASSWORD', None)
+    if mods_hash:
+        env['TOTK_COOP_MODS_HASH'] = mods_hash
+    cmd = [
+        str(exe),
+        '--port', str(port),
+        '--players', str(players),
+        '--state-dir', str(state_dir),
+        '--stdin-control',
+    ]
+    creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(install),
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=creationflags,
+    )
+    app.data['coop_server'] = proc
+    app.data['coop_server_cfg'] = {
+        'name': name,
+        'port': port,
+        'players': players,
+        'has_password': bool(password),
+        'host': my_address(),
+    }
+    return 200, {'ok': True, 'local': _local_state(app)}
+
+
+@route('POST', '/api/servers/stop')
+@_guard
+def _stop(app, query, body):
+    proc = app.data.get('coop_server')
+    if proc and proc.poll() is None:
+        try:
+            if proc.stdin:
+                proc.stdin.write(b'stop\n')
+                proc.stdin.flush()
+                proc.stdin.close()
+            proc.wait(timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            proc.terminate()
+    app.data['coop_server'] = None
+    return 200, {'ok': True, 'local': _local_state(app)}
+
+
+@route('POST', '/api/servers/add')
+@_guard
+def _add(app, query, body):
+    try:
+        host, port = parse_invite(str(body.get('address', '')))
+    except ValueError as e:
+        return 400, {'error': str(e)}
+    name = str(body.get('name', '')).strip()[:48] or f'{host}:{port}'
+    book = _load_book(app)
+    sid = f'{host}:{port}'
+    book = [e for e in book if e.get('id') != sid]
+    book.insert(0, {'id': sid, 'name': name, 'host': host, 'port': port})
+    _save_book(app, book[:32])
+    return 200, {'ok': True, 'id': sid}
+
+
+@route('POST', '/api/servers/remove')
+@_guard
+def _remove(app, query, body):
+    sid = str(body.get('id', ''))
+    book = [e for e in _load_book(app) if e.get('id') != sid]
+    _save_book(app, book)
+    return 200, {'ok': True}
+
+
+@route('POST', '/api/servers/use')
+@_guard
+def _use(app, query, body):
+    install = _install(app)
+    if not _server_exe(install):   # the page is hidden there too: its game has no online co-op
+        return 400, {'error': 'This install has no online co-op.'}
+    try:
+        host, port = parse_invite(str(body.get('address', '')))
+    except ValueError as e:
+        return 400, {'error': str(e)}
+    ini_path = Path(install) / 'totk.ini'
+    text = ini_path.read_text(encoding='utf-8') if ini_path.is_file() else ''
+    text = ini.set_key(text, 'online_tab', '1', section='online')
+    text = ini.set_key(text, 'coop_mode', 'join', section='online')
+    text = ini.set_key(text, 'coop_host', host, section='online')
+    text = ini.set_key(text, 'coop_port', str(port), section='online')
+    ini_path.write_text(text, encoding='utf-8', newline='\n')
+    return 200, {'ok': True, 'host': host, 'port': port}

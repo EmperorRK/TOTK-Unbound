@@ -29,7 +29,7 @@ Use the issue form. Include the port version and game update from the General ta
 
 ## Suggesting features
 
-Ideas and feature requests are welcome: use the [Feature request](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues/new?template=5-feature.yml) issue form. Check [ROADMAP.md](ROADMAP.md) and [open feature requests](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/issues?q=is%3Aissue+label%3Aenhancement) first to see whether the idea is already tracked.
+Ideas and feature requests are welcome: use the [Feature request](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml) issue form. Check [ROADMAP.md](ROADMAP.md) and [open feature requests](https://github.com/EmperorRK/TOTK-Unbound/issues?q=is%3Aissue+label%3Aenhancement) first to see whether the idea is already tracked.
 
 ## Pull requests
 
@@ -60,25 +60,39 @@ Run every row that matches your diff and list the results in the description. Co
 | You changed | Run |
 |---|---|
 | anything | `python tools/check_content.py --staged`; `build\<ver>\totk.exe --selftest` |
-| `recomp/`, `runtime/cpu.h`, `runtime/simd.h` | the differential tests against Unicorn: `tests\diff\lift.py`, `simd.py`, `atomic.py`, `func.py`, `tests\flags_check.py`, `tests\excl_mt.py`; the same with a `--cpu v2` build |
+| `recomp/`, `runtime/cpu.h`, `runtime/simd.h` | the differential tests against Unicorn: `tests\diff\lift.py`, `simd.py`, `atomic.py`, `func.py`, `tests\flags_check.py`, `tests\fp_ops_check.py`, `tests\excl_mt.py`; the same with a `--cpu v2` build |
 | `recomp/jumptables.py` | `tests\jumptables_check.py`: 0 disagreements on 1.2.1 and 1.4.3 |
-| `runtime/` | `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex`, `--probe-shader`, plus the probe for the file you touched (list at the top of `runtime/main.c`) |
-| settings | `totk.exe --probe-cfg`; `python tests\settings_doc_check.py` |
+| `runtime/` | `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex`, `--probe-shader`, plus the probe for the file you touched (`totk.exe --help` lists them) |
+| `tools/tkformats/Xlink*.cs`, `tools/tkmerge/LinkTables.cs` (sound and effect tables) | `dotnet run --project tests/xlink_check -- <game file> [<mod file>...]` for `SLink2` and for `ELink2` |
+| `tools/tkformats/` (the merger's archive, data and message files) | `dotnet run -c Release --project tests/tkformats_check -- <extracted RomFS>`; `python tests\mod_system_check.py`; a ZGW merge before and after with `--index`, compared line by line |
+| sound, movies, the console's services, controller calls, menu texts | `python tests\services_test.py --cc <clang>`: 14 s, needs neither the game nor a build |
+| settings | `python tests\settings_test.py --cc clang --mutants`; `totk.exe --probe-cfg`; `python tests\settings_doc_check.py` |
+| `runtime/ui/`, `runtime/ui_text.c` | `python tests\menu_parts_test.py --out build\menu-parts`; `python tests\ui_text_user_check.py` |
 | button prompts | `.venv-py314\Scripts\python tests\romfs_prompts_test.py` |
+| `tools/modcode.py`, `tools/cheats.py` (cheats that write code) | `.venv\Scripts\python tests\modcode_test.py` and `tests\cheats_vm_check.py` |
 | mods, ExeFS patches | `.venv\Scripts\python tests\exefs_patches_test.py`; `totk.exe --probe-mods` |
-| `installer/` | `python tests\installer_test.py`; `python tests\installer_gui_test.py` |
+| `installer/` | `python tests\setup_core_engine_test.py`, and the other `tests\setup_core_*_test.py`; `python tests\companion_test.py` |
 | `tools/ground_bands.py` (4K pack ground colours) | `python tests\ground_bands_test.py`; a run with the pack above open snow, screenshots before and after |
 | `tools/txtg.py`, `tools/imgops.py`, `tools/zgw_skin.py` (ZGW clean skin) | `python tests\zgw_skin_check.py`; a run with the generated mod above ZGW, cel shading off, screenshots before and after |
-| `runtime/quick_travel.c` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
+| `runtime/quick_travel.c`, `runtime/event_flow.h` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
+| `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |
+| `runtime/quicksave.c`, `runtime/quicksave_save.c`, `runtime/quickload.c` (quick save and quick load) | `clang -std=gnu11 -Iruntime tests/quicksave_test.c runtime/quicksave.c runtime/quicksave_save.c runtime/quickload.c -o <out>` (a file `layout.h` with `#define MOD_MAIN_BASE 0x7000000000ull` on the include path), then run it |
+| `runtime/tex_astc.c` (ASTC textures on the CPU) | `clang -std=gnu11 -Iruntime tests/tex_astc_test.c runtime/tex_astc.c -o <out>`, then run it |
+| `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
+| `runtime/tap_sprint.c` (tap to sprint) | `python tests\tap_sprint_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
+| `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |
+| `runtime/outfit_code.c` (outfit codes and cards) | `clang -std=gnu11 -Iruntime tests/outfit_code_test.c -o <out>`, then run it; a card made in the game, read back after a JPEG copy |
 | `runtime/heap_meter.c` (texture heap meter) | `python tests\heap_meter_check.py --clang <clang>` |
+| `runtime/nvn_*.c`, `nvn_*.h` (graphics front end) | `totk.exe --probe-nvn`, `--probe-nvn-tex`; `python tests\nvn_maps_check.py --clang <clang>` |
 | `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
-| `runtime/dream_home.c`, `runtime/house_schema.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14) |
+| `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
 | `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` (`--cc` names Clang when it is not on PATH; opens the AVI with ffprobe when it is on PATH) |
 | `runtime/redact.c`, `installer/companion/report.py` (private details in reports) | `python tests\redact_check.py` (`--cc` names Clang when it is not on PATH) and `python tests\companion_report_test.py` |
+| `tools/scene_check.py` (scenes against a baseline) | `python tests\scene_check_test.py` (Windows; needs NumPy and Pillow) |
 | shader translator | `tools\xlate_smoke.py`; `tools\shader_census.py --version <ver> --translate` with no new failure groups |
 | rendering | a run in a scene where the change acts, with `TOTK_VK_VALIDATION=1`: no new validation messages; screenshots before and after |
 | frame path, timing, scheduling | the measurements below |
@@ -125,7 +139,7 @@ Accepted work merges into `main` and reaches players with the next tagged releas
 
 ## Releases
 
-A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_custom_setup.py`. Build the native `.tkcl` merger helper first: `python tools/build_tkmerge.py` reads `refs/TkSharp` (`tools/fetch_refs.sh`) and writes `build/tkmerge/totk_tkmerge.exe` and its `.id`, which the packer copies into the setup's `bin/` and stops without. Write its [CHANGELOG.md](CHANGELOG.md) entry first, under `## <version> — <date>`, and start the GitHub release notes from it: `python tools/release_notes.py <version> > notes.md`, then `gh release create v<version> --title <version> --notes-file notes.md` (or `gh release edit`). Players download one file, `SLOPPY-ADDITIONS-<version>-windows.zip`; it must carry `release-files.json`, which the in-game update reads to fetch only the files that changed ([docs/installer.md](docs/installer.md), "Updating the port"). Attach no other Windows zip: RecompLauncher picks a release's download by the words in its file name, and with the old `-update-windows.zip` beside the full one (1.3.7.1) it installed the update download, which cannot set up a game. Add known issues to the changelog entry, not only to the release page, so the two never disagree. Open the entry with an **In short:** for players, one sentence of 25 words or less, follow it with a **Highlights:** line and five to eight one-line items saying what the player gets and where (*F1 › Tab*); the release page shows those two and links to the rest (`tools/check_release_docs.py` requires both), and put file names, addresses and other developer detail under a `<details>` *Technical detail* block. Keep player-facing feature explanations focused on additions from 1.3.3.5 onward.
+A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_custom_setup.py`. Build the native `.tkcl` merger helper first: `python tools/build_tkmerge.py` reads `refs/TkSharp` (`tools/fetch_refs.sh`) and writes `build/tkmerge/totk_tkmerge.exe` and its `.id`, which the packer copies into the setup's `bin/` and stops without. Write its [CHANGELOG.md](CHANGELOG.md) entry first, under `## <version> — <date>`, and start the GitHub release notes from it: `python tools/release_notes.py <version> > notes.md`, then `gh release create v<version> --title <version> --notes-file notes.md` (or `gh release edit`). Players download one file, `TOTK-Unbound-<version>-windows.zip`; it must carry `release-files.json`, which the in-game update reads to fetch only the files that changed ([docs/installer.md](docs/installer.md), "Updating the port"). Attach no other Windows zip: RecompLauncher picks a release's download by the words in its file name, and with the old `-update-windows.zip` beside the full one (1.3.7.1) it installed the update download, which cannot set up a game. Add known issues to the changelog entry, not only to the release page, so the two never disagree. Open the entry with an **In short:** for players, one sentence of 25 words or less, follow it with a **Highlights:** line and five to eight one-line items saying what the player gets and where (*F1 › Tab*); the release page shows those two and links to the rest (`tools/check_release_docs.py` requires both), and put file names, addresses and other developer detail under a `<details>` *Technical detail* block. Keep player-facing feature explanations focused on additions from 1.3.3.5 onward.
 
 For each release, match `VERSION` to the newest dated changelog entry and the README's “What's in” heading and links.
 Keep the player-facing text short; the changelog entry carries the detail:
@@ -137,9 +151,9 @@ Keep the player-facing text short; the changelog entry carries the detail:
   full changelog entry, about 1,500 characters in all.
 Update “Current features” for the release notes, the README highlights and the feature table when behaviour changes.
 Refresh affected [gallery](docs/settings-gallery.md) captures with `menu_test` over black and review for private data.
-Each release also carries an experimental Linux AppImage, `SLOPPY-ADDITIONS-<version>-linux-x86_64.AppImage`, built on
+Each release also carries an experimental Linux AppImage, `TOTK-Unbound-<version>-linux-x86_64.AppImage`, built on
 Linux (WSL Ubuntu works) from the same commit: `.venv/bin/python tools/make_release_linux.py --out build/release/linux
---appimage build/release/SLOPPY-ADDITIONS-<version>-linux-x86_64.AppImage`. It needs `generated/v121` (or `v143`),
+--appimage build/release/TOTK-Unbound-<version>-linux-x86_64.AppImage`. It needs `generated/v121` (or `v143`),
 `build/pgo`, `refs/MacNativeGames` and `refs/TkSharp`, make, pkg-config, readelf and the .NET 10 SDK; it downloads
 its own LLVM, sysroot and Python ([docs/installer.md](docs/installer.md), "Linux release"). Attach it beside the
 Windows zip. It is untested: the release notes and the README's "Linux (experimental)" section list what does not
@@ -147,6 +161,14 @@ work there, so update that list when a Linux gap closes or a new Windows-only fe
 
 Run `python tools/menu_map.py --check docs/settings-menu.md` and `python tools/check_release_docs.py` before publishing.
 Publishing the release runs `.github/workflows/release-tools.yml`, which attaches the ZGW tool zips.
+
+The releases page shows every release of the newest line (1.8.0, 1.8.1, ...) and only the last release of each older
+line from 1.3 on. When a new line starts (1.9.0), hide the earlier releases of the line before it by turning them into
+drafts: `gh api --method PATCH repos/<owner>/<repo>/releases/<id> -F draft=true`. Never delete a release or its tag: a
+draft keeps its files and notes. Hide a release only after its replacement is published, link to its changelog entry
+instead of its release page, and check that `releases/latest` still names the newest version, because the in-game update
+reads it. Publishing a draft again runs `release-tools.yml`, which rebuilds that release's tool zips: disable the
+workflow first (`gh workflow disable release-tools.yml`) and enable it afterwards.
 
 ## Coding agents
 

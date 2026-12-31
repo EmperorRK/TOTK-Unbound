@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "armor_splits.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -42,10 +44,16 @@ typedef struct {
     int dyeable;            // the actor has a ColorVariationParam: the dye shop takes it
     int nfx;
     char fx[ARMOR_FX][48];  // the piece's effects in the game's words (ResistCold); armor_fx_text shows them
+    uint64_t splits[ARMOR_SPLIT_WORDS];   // the parts of it another piece can hide, a bit per armor_split
+    uint64_t hides[ARMOR_SPLIT_WORDS];    // the parts of other pieces it hides
 } ArmorPiece;
 
-#define ARMOR_ICON 128
-int armor_icon(const char *actor, uint8_t *out, int pitch);
+int armor_icon_name(const char *actor, char out[ARMOR_ACTOR]);   // exact served icon stem or its declared ActorInfo alias
+int armor_icon_elixir(const char *actor);                        // canonical elixir and ready-made aliases without a direct icon
+int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
+int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
+// A level-0 texture in an NVN format (linear rows of pixels or compressed blocks), decoded and scaled to size x size RGBA.
+int armor_picture_nvn(int nvn_format, const uint8_t *src, int w, int h, uint8_t *out, int size);
 // The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
 // clear around the icon. An icon without colours of its own is white. Returns how many pixels a side of
 // the icon has, 0 when the files have none.
@@ -88,19 +96,30 @@ typedef struct {
 
 const char *armor_profile(void);
 void armor_pouch_wear(const char names[ARMOR_PARTS][ARMOR_ACTOR]);
+void armor_pouch_remove(int part, const char *expected);
 int armor_pouch_snapshot(ArmorPouch *out);
 int armor_sets_live(void);                       // the feature is on and the build has its patch set
 void armor_sets_state(ArmorState *out);          // a copy, from any thread
 void armor_sets_refresh(void);                   // read the inventory again on the next game frame
 void armor_sets_pins(void);                      // put the pieces pinned in the inventory on (armor_preview.c)
 void armor_sets_pins_save(void);                 // save them, with the pieces worn next to them, as the first empty set
+// A shared outfit (ui/outfits_page.cpp). Wear: the pieces the inventory has go on, with the colors armor_dye_outfit takes.
+// Import: they become a set; its number, or the set that holds the same pieces already, -1 when all are used.
+void armor_sets_outfit(const char names[ARMOR_PARTS][ARMOR_ACTOR], const int dye[ARMOR_PARTS], const int look[4]);
+int armor_sets_import(const char names[ARMOR_PARTS][ARMOR_ACTOR], const char *name);
+// Which of the pieces the inventory has: 0 while that is not known yet (it is read on a later game frame).
+int armor_sets_owned(const char names[ARMOR_PARTS][ARMOR_ACTOR], int owned[ARMOR_PARTS]);
 int armor_hood_available(void);                  // this build can put the worn headgear's hood up and down
 void armor_hood_request(void);                   // input.c, TOTK_HOOD_KEY / _PAD: the hood the other way
+void armor_hood_put(int up);        // up or down by itself: nothing when it is that way already, or without a hood
+int armor_cold(void);                // 1 where Link is cold without protection, by the last reading
 void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
 void armor_sets_clear(int set);
 void armor_sets_move(int set, int step);         // the menu: swap set with set + step (-1 up, +1 down)
+// Set `set` becomes these pieces ("" leaves that part as it is) with that name; when it goes on by itself is kept.
+void armor_sets_put(int set, const char actor[ARMOR_PARTS][ARMOR_ACTOR], const char *utf8);
 int armor_sets_free(void);                       // the first empty set, -1 when all are used
 void armor_sets_name(int set, const char *utf8); // "" back to the name the pieces give
 void armor_sets_auto(int set, int when);         // ARMOR_AUTO_*

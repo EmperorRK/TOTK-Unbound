@@ -99,7 +99,7 @@ def order_and_disabled(install):
 
 
 def _entries(folder):
-    """Mod names in the folder, as runtime/mods.c scan_cb takes them: folders and .tkcl files."""
+    """Mod names in the folder, as runtime/mods.c read_entry takes them: folders and .tkcl files."""
     out = []
     try:
         it = list(os.scandir(folder))
@@ -195,7 +195,7 @@ def _patch_build(p):
 
 
 def same_build(hexid, bid):
-    """As runtime/mods.c same_build: hex names bid, trailing zeros left out or not."""
+    """As runtime/mods_exefs.c names_this_build: hex names bid, trailing zeros left out or not."""
     if not bid:
         return True
     if not hexid or len(hexid) > 64 or any(c not in '0123456789abcdef' for c in hexid):
@@ -485,9 +485,9 @@ def _clean_name(name):
     return re.sub(r'\s+', ' ', name)[:120] or 'Mod'
 
 
-def stage(install, archive, game_version, title=None):
+def stage(install, archive, game_version, title=None, source=None):
     """Unpack archive into a staging folder and describe what it holds. Returns the stage id and the candidates;
-    nothing is in the mods folder yet."""
+    nothing is in the mods folder yet. source: the GameBanana mod and file it is, for modlist.py."""
     archive = Path(archive)
     folder = mods_dir(install)
     if not archive.is_file():
@@ -524,7 +524,7 @@ def stage(install, archive, game_version, title=None):
             verdict, reasons = recognise(r, install, game_version)
             cands.append({'root': str(r.relative_to(work)), 'inside': rel, 'name': name, 'verdict': verdict,
                           'reasons': reasons, 'parts': describe(r)['parts']})
-        paths.write_json(work / 'stage.json', {'archive': str(archive), 'candidates': cands})
+        paths.write_json(work / 'stage.json', {'archive': str(archive), 'candidates': cands, 'source': source})
         return {'stage': sid, 'candidates': cands, 'installed': sorted(_entries(folder))}
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)
@@ -532,10 +532,11 @@ def stage(install, archive, game_version, title=None):
         raise
 
 
-def install_staged(install, sid, index, name=None, replace=False, keep=False):
+def install_staged(install, sid, index, name=None, replace=False, keep=False, on=True, *, append_off=False):
     """Move candidate index of a stage into the mods folder (only an 'ok' one). replace moves an installed mod of the
-    same name to mods-removed first. The new mod goes to the top of the order, switched on. keep leaves the rest of
-    the stage for another candidate (a package with several variants). A TKMM project is packed into a .tkcl."""
+    same name to mods-removed first. The new mod goes to the top of the order, switched on unless on is False (a mod
+    fetched for another profile's list). keep leaves the rest of the stage for another candidate (a package with several
+    variants). A TKMM project is packed into a .tkcl."""
     folder = mods_dir(install)
     if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}', sid or ''):
         raise Refused('no such stage')
@@ -560,6 +561,16 @@ def install_staged(install, sid, index, name=None, replace=False, keep=False):
             raise Refused(f'a mod named {name} is installed; choose Replace or another name')
         removed = remove(install, name)
     dest = folder / name
+    if append_off:
+        # Co-op shares the folder with single-player. Record the new mod last and off before publishing it,
+        # so even a failed write or interrupted install cannot enable it in the current profile.
+        from . import play
+        state = play.mod_list(install)
+        text, bom = play._read_ini(install)
+        for key in ('mods_order', 'mods_disabled'):
+            names = [n for n in _split(state[key]) if n != name] + [name]
+            text = play._put(text, key, '|'.join(names), 'mods')
+        play._write_ini(install, text, bom)
     if project:
         pack_project(install, src, dest)
     else:
@@ -567,10 +578,13 @@ def install_staged(install, sid, index, name=None, replace=False, keep=False):
     if not keep:
         shutil.rmtree(work, ignore_errors=True)
         _drop_if_empty(work.parent)
-    order, disabled = order_and_disabled(install)
-    names = set(_entries(folder))
-    order = [name] + [n for n in sort_like_game(names, order) if n != name]
-    set_state(install, order, [n for n in disabled if n in names and n != name])
+    if not append_off:
+        order, disabled = order_and_disabled(install)
+        names = set(_entries(folder))
+        order = [name] + [n for n in sort_like_game(names, order) if n != name]
+        set_state(install, order, [n for n in disabled if n in names and n != name] + ([] if on else [name]))
+    from . import modlist
+    modlist.remember_source(install, name, st.get('source'))
     return {'name': name, 'replaced': removed}
 
 
@@ -622,15 +636,23 @@ def pack_project(install, src, dest):
         tmp.unlink(missing_ok=True)
 
 
-def _mod_options(install):
-    """{archive name: [option ids]} of totk.ini [mods] mods_options (A.tkcl=id1,id2|B.tkcl=), as installer/merge.py
+def parse_options(value):
+    """{archive name: [option ids]} of a mods_options value (A.tkcl=id1,id2|B.tkcl=), as installer/merge.py
     read_ini_mod_options; an archive not named uses its author's defaults."""
     out = {}
-    for item in (_mods_keys(install).get('mods_options') or '').split('|'):
+    for item in (value or '').split('|'):
         name, sep, values = item.partition('=')
         if sep and name.strip():
             out[name.strip()] = [x.strip() for x in values.split(',') if x.strip()]
     return out
+
+
+def join_options(options):
+    return '|'.join(f'{name}={",".join(ids)}' for name, ids in options.items())
+
+
+def _mod_options(install):
+    return parse_options(_mods_keys(install).get('mods_options'))
 
 
 def options(install, name):
@@ -649,7 +671,8 @@ def options(install, name):
     stored = _mod_options(install).get(name)
     chosen = effective(groups, stored)
     return {'name': name, 'title': mod.get('name') or name, 'version': mod.get('version') or '',
-            'groups': groups, 'custom': stored is not None, 'chosen': chosen}
+            'groups': groups, 'custom': stored is not None, 'chosen': chosen,
+            'rebuild': (_mods_keys(install).get('mods_rebuild') or '').lower() != 'off'}
 
 
 def effective(groups, stored):
@@ -672,7 +695,8 @@ def effective(groups, stored):
 
 def set_options(install, name, chosen):
     """Store the chosen options of one archive in mods_options; chosen None restores the author's defaults. Refuses
-    ids the archive does not have, two in a single-choice group and none in a required group."""
+    ids the archive does not have, two in a single-choice group and none in a required group. Works while the game
+    runs: it reads the key only at its start."""
     info = options(install, name)
     if any(ch in name for ch in '|=,\r\n'):
         raise Refused(f'{name} contains a separator of mods_options. Rename it first')
@@ -694,17 +718,41 @@ def set_options(install, name, chosen):
                 raise Refused(f'"{g["name"]}" needs an option')
         stored[name] = [i for i in dict.fromkeys(chosen)]
     have = set(_entries(mods_dir(install)))
-    value = '|'.join(f'{n}={",".join(ids)}' for n, ids in stored.items() if n in have)
-    path = ini_path(install)
-    try:
-        text = path.read_text(encoding='utf-8')
-    except FileNotFoundError:
-        text = ''
-    text = ini.set_key(text, 'mods_options', value, section='mods')
-    tmp = path.with_name(path.name + '.companion-tmp')
-    tmp.write_text(text, encoding='utf-8', newline='')
-    os.replace(tmp, path)
+    value = join_options({n: ids for n, ids in stored.items() if n in have})
+    _store_shared(install, 'mods_options', value)
+    # The game does not start the same rebuild twice after a failed or cancelled one (runtime/mods_rebuild.c
+    # mods_rebuild_start). Saving options asks for the merge, so let the next start try it.
+    (Path(install) / 'build-cache' / 'rebuild.skip').unlink(missing_ok=True)
     return options(install, name)
+
+
+def _store_shared(install, key, value, tries=5, settle=0.1):
+    """Write one [mods] key while the game may be running. The game writes only the keys changed in its own menu, each
+    time into the file as it is then (runtime/cfg.c cfg_save_to), so both can write it. Only two writes at the same
+    moment could undo each other: start again when the file changed before ours, and look again after it."""
+    path = ini_path(install)
+    tmp = path.with_name(path.name + '.companion-tmp')
+
+    def read():
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return b''
+    for _ in range(tries):
+        try:
+            before = read()
+            text = ini.set_key(before.decode('utf-8'), key, value, section='mods')
+            tmp.write_text(text, encoding='utf-8', newline='')
+            if read() != before:
+                continue
+            os.replace(tmp, path)
+            time.sleep(settle)
+            if (_mods_keys(install).get(key) or '') == value:
+                return
+        except PermissionError:   # Windows: the game has the file open at this moment
+            time.sleep(settle)
+    tmp.unlink(missing_ok=True)
+    raise Refused('totk.ini could not be written. Try again')
 
 
 def pack_installed(install, name):

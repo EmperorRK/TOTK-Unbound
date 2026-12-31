@@ -1,0 +1,35 @@
+# Run totk-coop-server on a NAS or home server with Docker Compose.
+# Start from the repository root:
+#   docker compose -f server/docker-compose.yml up -d
+# Stop:
+#   docker compose -f server/docker-compose.yml down
+services:
+  totk-coop:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: totk-coop-server
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "5578:5578/tcp"
+      - "5578:5578/udp"
+      # Optional read-only status port for coop_server_view.py --watch:
+      # - "127.0.0.1:5579:5579/tcp"
+    environment:
+      TOTK_COOP_SERVER_PORT: "5578"
+      TOTK_COOP_PLAYER_LIMIT: "4"       # 2 to 8
+      TOTK_COOP_PASSWORD: ""            # strongly recommended when exposing beyond Tailscale/LAN
+      TOTK_COOP_MODS_HASH: ""           # leave empty to match the first player, or "any"
+      TOTK_COOP_BROKER: ""              # optional room-code broker host[:port] (default 5580)
+      TOTK_COOP_ROOM_CODE: ""           # optional requested room code when TOTK_COOP_BROKER is set
+    volumes:
+      - totk_coop_world:/data
+
+volumes:
+  totk_coop_world:

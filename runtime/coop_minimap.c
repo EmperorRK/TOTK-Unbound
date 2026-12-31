@@ -217,7 +217,7 @@ static void put_dot(const Dot *d, float x, float y, float unzoom, float pixels, 
 
 // For a friend who chose no colour: far apart from each other, the same in every game.
 static uint32_t color_of(const CoopTag *t) {
-    static const uint32_t by_player[COOP_PLAYERS] = {0xffffc24d, 0xff4da6ff, 0xff7be06a, 0xffd98cff, 0xff5ce1ff};
+    static const uint32_t by_player[COOP_PLAYERS] = {0xffffc24d, 0xff4da6ff, 0xff7be06a, 0xffd98cff, 0xff5ce1ff, 0xff7a7aff, 0xffd8d85a, 0xffb4c8ff, 0xffe0e0e0};
     return t->color ? t->color : by_player[(unsigned)t->id % COOP_PLAYERS];
 }
 

@@ -313,8 +313,14 @@ void main() {
     // smudges. The shadows are in tcb_28.w. Of the term only its dark end stays, as a guard where it says that no sun
     // reaches the pixel at all.
     if (sun_full()) pre28.z = textureLod(fp_t_tcb_28, uv_pix, 0.0).w;
-    float sun_hard = clamp(min(pre28.z, pre28.x * c13.m[33].z), 0.0, 1.0);
-    float sun_vis = soft_sun(uv_half, sun_hard, z_lin) * smoothstep(0.0, 0.10, pre2C.x);
+    // On skin (material type 12, see type_f below) both of the game's terms bring its shadow map's coarse shadow along,
+    // which would lie beside the traced one as a second, blurred shadow. Up to where the traced detail fades out
+    // (hwrt_char_trace.comp fade) its answer stands alone there: it has the map's shadow of the world in it, and the sun's
+    // angle comes from the normal below. Hair keeps the terms: without them light breaks through its strands in stripes.
+    bool on_skin = abs(gl_FragCoord.z * 255.0 - 223.5) < 2.4;
+    float traced = sun_full() && on_skin ? 1.0 - smoothstep(18.0, 28.0, z_lin) : 0.0;
+    float sun_hard = clamp(min(pre28.z, mix(pre28.x * c13.m[33].z, 1.0, traced)), 0.0, 1.0);
+    float sun_vis = soft_sun(uv_half, sun_hard, z_lin) * mix(smoothstep(0.0, 0.10, pre2C.x), 1.0, traced);
 
     // Direct sun vectors
     float sun_scale = c13.m[2].w;
@@ -385,6 +391,10 @@ void main() {
     int mark = int(round(texelFetch(fp_t_class, ao_px, 0).b * 255.0));
     if (hair > 0.0 || abs(type_f - 13.0) < 0.3 || (skin_type > 0.0 && (nw_bits & 252) == 252)) mark = 0;
     int kind = material_kind(mark);
+    // A type of item without a material of its own: where the painted smoothness was replaced above, the type's gloss
+    // starts from that satin; elsewhere the smoothness itself was changed as it was drawn (vk_itemtype.c gloss_spirv).
+    if (material_item_mark(mark) && skin_type == 0.0 && m_val == 0.0 && is_sss == 0.0 && (nw_bits & 252) != 252)
+        rough = material_item_rough(rough, material_item_gloss(fp_t_matl_lut, mark));
     MatProfile mp = material_profile_lut(fp_t_matl_lut, mark, rough, metallic);
     if (mark != 0) rough = mp.rough;
     if (kind != 0) {
@@ -695,24 +705,10 @@ void main() {
     float alpha = float(aw_bits & 1) * fog_t * fog_t;
 #ifdef MATERIAL_DEBUG
     if (mark != 0) {
-        vec3 dbg = vec3(0.5);
-        if (kind == 1) dbg = vec3(0.08, 0.25, 0.90);       // cloth: blue
-        else if (kind == 2) dbg = vec3(0.75, 0.28, 0.02);  // leather: orange
-        else if (kind == 3) dbg = vec3(0.88, 0.12, 0.45);  // silk: pink
-        else if (kind == 4) dbg = vec3(0.95, 0.70, 0.03);  // metal: yellow
-        else if (kind == 5) dbg = vec3(0.08, 0.65, 0.20);  // fur: green
-        else if (kind == 6) dbg = vec3(0.90, 0.50, 0.35);  // skin: peach
-        else if (kind == 7) dbg = vec3(0.90, 0.10, 0.10);  // thin skin: red
-        else if (kind == 8) dbg = vec3(0.28, 0.32, 0.40);  // rubber: slate
-        else if (kind == 9) dbg = vec3(0.60, 0.10, 0.90);  // latex: purple
-        else if (kind == 10) dbg = vec3(0.15, 0.75, 0.85); // plastic: sky cyan
-        else if (kind == 11) dbg = vec3(0.95, 0.20, 0.80); // gem: magenta-violet
-        else if (kind == 12) dbg = vec3(0.60, 0.95, 1.00); // glass: ice white-cyan
-        else if (kind == 13) dbg = vec3(0.05, 0.58, 0.48); // scales: emerald teal
-        else if (kind == 14) dbg = vec3(0.10, 0.45, 0.95); // wet: glossy azure
-        else if (kind == 15) dbg = vec3(0.55, 0.53, 0.50); // stone: cool grey
-        else if (kind == 16) dbg = vec3(0.88, 0.84, 0.72); // bone: warm ivory
-        else if (kind == 17) dbg = vec3(1.00, 0.98, 0.55); // emissive: bright cream
+        vec3 dbg = vec3(0.02);
+#define MATL_COLOR(k, r, g, b) if (kind == k) dbg = vec3(r, g, b);
+#include "matl_colors.glsl"
+#undef MATL_COLOR
         float sh = 0.35 + 0.65 * clamp(NdotL * 0.75 + 0.25, 0.0, 1.0);
         final_rgb = dbg * sh;
     }

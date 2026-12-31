@@ -22,6 +22,11 @@ int cfg_bool(const char *name) { return strcmp(name, "TOTK_ARMOR_PREVIEW") ? 0 :
 void rt_log(const char *f, ...) { (void)f; }
 static int asked;
 void armor_sets_pins(void) { asked++; }
+static int compare;
+int inv_look_compare(void) { return compare; }
+int inv_armor_drawn(void) { return 0; }
+static int context = INPUT_CAM_FREE_ROAM;
+int input_camera_context(void) { return context; }
 uint64_t inv_doll(void) { return alive ? (uint64_t)(uintptr_t)&doll : 0; }
 static _Atomic uint64_t *flags(void) { return (_Atomic uint64_t *)(void *)(eu.b + EU_FLAGS); }
 
@@ -57,13 +62,13 @@ static void frames(int ms, int part, const char *name, const Names rows, const c
     calls[0] = 0;
     for (int t = 0; t < ms; t += 10, now += 10000000ull) {
         if (name) armor_preview_hover((uint64_t)(uintptr_t)&doll, part, name, entry);
-        if (rows) armor_preview_rows(rows);
+        if (rows) armor_preview_rows(rows, ARMOR_PARTS);
         atomic_fetch_and(flags(), ~EU_COSTUME);   // the game clears the bit every frame
         ArmorPick want[ARMOR_PARTS];
         if (!armor_preview_due(want)) continue;
         for (int p = 0; p < ARMOR_PARTS; p++) {   // armor_sets.c preview_step: worn pieces out, dyes in
             if (!strcmp(want[p].actor, worn[p])) memset(&want[p], 0, sizeof want[p]);
-            else if (want[p].actor[0]) want[p].dye = want[p].entry == 7 ? 6 : ARMOR_DYE_NONE;
+            else if (want[p].actor[0] && !want[p].fixed) want[p].dye = want[p].entry == 7 ? 6 : ARMOR_DYE_NONE;
         }
         armor_preview_apply(&cpu, &game, want);
     }
@@ -100,6 +105,10 @@ int main(void) {
     frames(1000, 1, "B_Upper", NULL, "-9 +10:B_Upper/-1 ", "the piece under the cursor wins its slot");
     frames(1000, 1, "A_Upper", NULL, "+10:A_Upper/-1 ", "back on the pinned piece");
     frames(1000, -1, "", NULL, "", "the pin stays on in the other tabs");
+    compare = 1;
+    frames(1000, -1, "", NULL, "-10 ", "comparing shows what Link wears");
+    compare = 0;
+    frames(1000, -1, "", NULL, "+10:A_Upper/-1 ", "and the pin comes back after it");
     frames(1000, 0, "Costume_Head", NULL, "+9:Costume_Head/-1 ", "a costume goes on over the pin");
     frames(1000, 2, "A_Lower", NULL, "-9 -10 -11 +10:A_Upper/-1 +11:A_Lower/-1 ", "after it the pin is put on again");
     frames(1000, 1, "A_Upper", NULL, "-11 ", "the cursor on the pin");
@@ -154,6 +163,30 @@ int main(void) {
     frames(1000, 2, "A_Lower", NULL, "+11:A_Lower/-1 ", "other clothes");
     frames(1000, 1, "A_Upper", NULL, "-9 -10 -11 +10:A_Upper/-1 ", "are looked at again");
     frames(1000, 2, "A_Lower", NULL, "-10 +11:A_Lower/-1 ", "and read slot by slot");
+    frames(1000, -1, NULL, NULL, "-11 ", "closed again");
+    ArmorPick offer[ARMOR_PARTS] = {{.actor = "A_Head", .entry = -1, .dye = 2, .fixed = 1}, {.actor = "B_Upper", .entry = -1, .dye = ARMOR_DYE_NONE}};
+    armor_preview_offer(offer);
+    frames(1000, -1, "", NULL, "+9:A_Head/2 +10:B_Upper/-1 ", "a shared outfit goes on when the inventory opens, in its dyes");
+    Names look = {"Hat_Head", "Shirt_Upper", "Boots_Lower"};
+    int dye[ARMOR_PARTS] = {9, 9, 4};
+    checks++;
+    if (!armor_preview_look(look, dye) || strcmp(look[0], "A_Head") || dye[0] != 3 || strcmp(look[1], "B_Upper") || dye[1] != 0 ||
+        strcmp(look[2], "Boots_Lower") || dye[2] != 4) fails++, puts("FAIL the outfit he shows is told");
+    else puts("PASS the outfit he shows is told");
+    context = INPUT_CAM_DISABLED, alive = 0;
+    frames(3000, -1, NULL, NULL, "", "the inventory falls silent inside it: its Link is gone for a while");
+    alive = 1;
+    frames(1000, -1, "", NULL, "+9:A_Head/2 +10:B_Upper/-1 ", "the outfit goes on again when it is back");
+    context = INPUT_CAM_FREE_ROAM;
+    frames(1000, -1, NULL, NULL, "-9 -10 -11 ", "it ends with the inventory");
+    checks++;
+    if (armor_preview_look(look, dye)) fails++, puts("FAIL nothing is shown then");
+    else puts("PASS nothing is shown then");
+    frames(1000, 0, "Costume_Head", NULL, "+9:Costume_Head/-1 ", "and is not there the next time");
+    checks++;
+    if (!armor_preview_look(look, dye) || strcmp(look[0], "Costume_Head") || look[1][0] || look[2][0]) fails++, puts("FAIL a costume is the whole outfit");
+    else puts("PASS a costume is the whole outfit");
+    frames(1000, 2, "A_Lower", NULL, "-9 -10 -11 +11:A_Lower/-1 ", "a piece after it");
     setting = 0;
     frames(1000, 1, "A_Upper", NULL, "-11 ", "switching the setting off restores");
     checks++;

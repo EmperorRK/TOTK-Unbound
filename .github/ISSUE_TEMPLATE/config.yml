@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Roadmap
-    url: https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/blob/main/ROADMAP.md
+    url: https://github.com/EmperorRK/TOTK-Unbound/blob/main/ROADMAP.md
     about: See what is already planned or in progress before suggesting a feature.
   - name: Upstream port issues
     url: https://github.com/valentderah/totk-pc-recomp/issues
-    about: Bugs that also happen on the upstream port with every fork option off belong there.
+    about: Bugs that also happen on the upstream port with every added option off belong there.

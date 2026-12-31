@@ -1,7 +1,7 @@
 // Problem reports (problem_report.h).
 //
 // Three rings run while the game does, so a report holds the seconds before the key press:
-// - video (only with TOTK_PROBLEM_REC=1): gfx_present.c blits the picture into its small ring PROBLEM_VID_FPS times a
+// - video (for problem reports or standalone clips): gfx_present.c blits the picture into its small ring PROBLEM_VID_FPS times a
 //   second (problem_rec_due); the encoder thread here turns each frame into a JPEG and keeps the last KEEP_S seconds.
 //   The JPEG quality follows the frame sizes so that KEEP_S seconds fit VIDEO_BUDGET, Discord's upload limit for the
 //   whole zip being 10 MiB.
@@ -12,8 +12,8 @@
 // reports/totk-report-<local time>.zip beside totk.exe from memory in one go.
 //
 // Privacy: the log, the mod names, the system text and the settings go through redact(), which replaces the install and
-// home folders, the user and computer names, key files, key-length hex values and e-mail addresses (redact.h). No saves,
-// keys or game files are read.
+// home folders, user and computer names, key files, key-length hex values, e-mail addresses and private co-op details
+// (redact.h). No saves, keys or game files are read.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +47,8 @@
 
 // ---------------------------------------------------------------- the setting (present thread)
 static volatile int g_rec_on;
+// Each opt-in starts its own window, even while the other one keeps the encoder running.
+static uint64_t g_report_since, g_clip_since;
 static unsigned g_cfg_seen = ~0u;
 static uint64_t g_next_ns;
 static volatile int g_enc_started;
@@ -59,8 +61,13 @@ int problem_rec_due(uint64_t now_ns) {
     unsigned v = cfg_version();
     if (v != g_cfg_seen) {
         g_cfg_seen = v;
-        int on = cfg_bool("TOTK_PROBLEM_REC");
-        if (on != g_rec_on) rt_log("report: problem recorder %s", on ? "on (last 20 s of video and audio kept)" : "off");
+        int reports = cfg_bool("TOTK_PROBLEM_REC"), clips = cfg_bool("TOTK_SCREENSHOT_CLIPS");
+        int on = reports || clips;
+        if (reports != !!__atomic_load_n(&g_report_since, __ATOMIC_RELAXED))
+            __atomic_store_n(&g_report_since, reports ? now_ns : 0, __ATOMIC_RELEASE);
+        if (clips != !!__atomic_load_n(&g_clip_since, __ATOMIC_RELAXED))
+            __atomic_store_n(&g_clip_since, clips ? now_ns : 0, __ATOMIC_RELEASE);
+        if (on != g_rec_on) rt_log("recorder: %s", on ? "on (last 20 s of video and audio kept)" : "off");
         __atomic_store_n(&g_rec_on, on, __ATOMIC_RELEASE);
         if (on && !g_enc_started) {
             g_enc_started = 1;
@@ -107,15 +114,25 @@ static void vid_push(const VidFrame *f) {
     plat_mutex_unlock(&g_vid_lock);
 }
 
-// Moves the ring's frames out (oldest first) and leaves it empty. Returns the count; *out is malloc'd.
-static int vid_take(VidFrame **out) {
+// Copy a window in one allocation. The encoder can evict frames while either writer packs
+// its AVI, and neither a clip nor a report consumes the history needed by the next request.
+static int vid_snapshot(VidFrame **out, uint64_t since, uint64_t end) {
+    *out = NULL;
+    if (!since) return 0;
     plat_mutex_lock(&g_vid_lock);
-    int n = g_vid_n;
-    VidFrame *v = n ? malloc(sizeof *v * (size_t)n) : NULL;
-    if (v)
-        for (int i = 0; i < n; i++) v[i] = g_vid[(g_vid_head + i) % VID_MAX], g_vid[(g_vid_head + i) % VID_MAX].jpg = NULL;
-    else n = 0;
-    if (v || !g_vid_n) g_vid_head = g_vid_n = 0, g_vid_bytes = 0;
+    VidFrame *v = g_vid_n ? malloc(sizeof *v * (size_t)g_vid_n + g_vid_bytes) : NULL;
+    int n = 0;
+    if (v) {
+        uint8_t *p = (uint8_t *)(v + g_vid_n);
+        for (int i = 0; i < g_vid_n; i++) {
+            VidFrame f = g_vid[(g_vid_head + i) % VID_MAX];
+            if (f.t_ns < since || f.t_ns > end || end - f.t_ns > KEEP_NS) continue;
+            memcpy(p, f.jpg, f.n);
+            f.jpg = p;
+            p += f.n;
+            v[n++] = f;
+        }
+    }
     plat_mutex_unlock(&g_vid_lock);
     *out = v;
     return n;
@@ -271,10 +288,9 @@ static void enc_main(void *arg) {
     for (;;) {
         plat_sleep_ms(15);
         if (!__atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE)) {   // off: the memory goes back, the next report has no video
-            VidFrame *v;
-            int n = vid_take(&v);
-            for (int i = 0; i < n; i++) free(v[i].jpg);
-            free(v);
+            plat_mutex_lock(&g_vid_lock);
+            while (g_vid_n) vid_drop_oldest_locked();
+            plat_mutex_unlock(&g_vid_lock);
             aud_clear();
             done = vk_recvid_newest();
             continue;
@@ -307,6 +323,10 @@ typedef struct { uint64_t t_ns, buttons; int32_t sl[2], sr[2]; } InRec;
 
 static PlatMutex g_ft_lock = PLAT_MUTEX_INIT, g_in_lock = PLAT_MUTEX_INIT;
 static FtRec g_ft[FT_MAX];
+// The meter belongs to the render thread. Copy its latest sample under the frame lock so the report writer
+// can see pressure after the two startup measurements in the log, even with video recording off.
+typedef struct { uint64_t used, peak, size; } TextureSample;
+static TextureSample g_textures;
 static uint64_t g_ft_n;   // written so far
 static InRec g_in[IN_MAX];
 static uint64_t g_in_n;
@@ -328,6 +348,7 @@ void problem_report_frame(uint64_t frame, uint64_t now_ns, uint64_t interval_ns,
     r->frame = frame, r->t_ns = now_ns, r->interval_us = (uint32_t)(interval_ns / 1000);
     r->pipe_us = wait_ns ? (uint32_t)(wait_ns[PERF_PIPE] / 1000) : 0;
     r->xlate_us = wait_ns ? (uint32_t)(wait_ns[PERF_XLATE] / 1000) : 0;
+    heap_meter_tex(&g_textures.used, &g_textures.peak, &g_textures.size);
     g_ft_n++;
     plat_mutex_unlock(&g_ft_lock);
 }
@@ -407,7 +428,7 @@ static void put_str(void *out, const char *text, size_t n) { s_put(out, text, n)
 static void redact(Str *out, const char *text, size_t n) { redact_text(put_str, out, text, n); }
 
 // The log: whole up to LOG_WHOLE bytes, else its first LOG_HEAD (the start: GPU, mods, settings) and last LOG_TAIL bytes,
-// cut at line ends. The log is open for writing all the while (main.c log_open), so it is read through a shared handle.
+// cut at line ends. The log is open for writing all the while (logfile.c log_file_open), so it is read through a shared handle.
 static void read_log(Str *out) {
     enum { LOG_WHOLE = 3 << 20, LOG_HEAD = 256 << 10, LOG_TAIL = (3 << 20) - (256 << 10) };
     const char *path = rt_log_path();
@@ -478,14 +499,120 @@ void problem_report_shot(uint8_t *rgba, int w, int h) {
     plat_mutex_unlock(&g_shot_lock);
 }
 
-void problem_report_folder(char *out, size_t cap) {
+static void capture_folder(char *out, size_t cap, const char *name) {
     char exe[PLAT_PATH_MAX];
     char *cut = plat_exe_path(exe, sizeof exe) ? plat_last_sep(exe) : NULL;
     if (cut) {
         *cut = 0;
-        snprintf(out, cap, "%s/reports", exe);
+        snprintf(out, cap, "%s/%s", exe, name);
     } else {
-        snprintf(out, cap, "reports");
+        snprintf(out, cap, "%s", name);
+    }
+}
+
+void problem_report_folder(char *out, size_t cap) { capture_folder(out, cap, "reports"); }
+
+// Both writers use the same local timestamp and leave earlier files from the same second intact.
+static int save_capture(const char *dir, const char *prefix, const char *ext, const struct tm *now,
+                        const void *data, size_t size, char *path, size_t cap) {
+    char stamp[32];
+    strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", now);
+    plat_file_mkdir_p(dir);
+    for (int attempt = 1; attempt <= 20; attempt++) {
+        char suffix[16] = "";
+        if (attempt > 1) snprintf(suffix, sizeof suffix, "-%d", attempt);
+        if (snprintf(path, cap, "%s/%s%s%s.%s", dir, prefix, stamp, suffix, ext) >= (int)cap) return 0;
+        if (!plat_file_exists(path)) return plat_file_write_atomic(path, data, size);
+    }
+    return 0;
+}
+
+// AVI uses a constant frame rate. Hold the last picture over missed presents and fill
+// gaps in the game audio with silence so a pause does not move the rest of the sound.
+static uint8_t *clip_avi(const VidFrame *vid, int n, const AudSnap *aud, uint64_t since, uint64_t end, size_t *size) {
+    const VidFrame *last = &vid[n - 1];
+    // A change of aspect ratio can change the encoded size. Keep the newest continuous run.
+    int first = n - 1;
+    while (first && vid[first - 1].w == last->w && vid[first - 1].h == last->h) first--;
+    uint64_t start = vid[first].t_ns;
+    // The first present can fall just after the window boundary. Keep a full 300 frames
+    // when recording has warmed up, even if the request fell between presents.
+    if (!first && end >= KEEP_NS && start - (end - KEEP_NS) < VID_PERIOD_NS &&
+        since <= end - KEEP_NS) start = end - KEEP_NS;
+    PackBlob frames[KEEP_S * PROBLEM_VID_FPS];
+    int count = (int)(((end - start) * PROBLEM_VID_FPS + 500000000ull) / 1000000000ull);
+    if (!count) count = 1;
+    if (count > KEEP_S * PROBLEM_VID_FPS) count = KEEP_S * PROBLEM_VID_FPS;
+    int at = first;
+    for (int i = 0; i < count; i++) {
+        uint64_t t = start + (uint64_t)i * 1000000000ull / PROBLEM_VID_FPS;
+        while (at + 1 < n && vid[at + 1].t_ns <= t + VID_PERIOD_NS / 2) at++;
+        frames[i] = (PackBlob){vid[at].jpg, vid[at].n};
+    }
+    size_t samples = (size_t)count * (size_t)aud->rate / PROBLEM_VID_FPS;
+    int16_t *pcm = samples ? calloc(samples, sizeof *pcm) : NULL;
+    if (samples && !pcm) return NULL;
+    size_t pos = 0;
+    int has_audio = 0;
+    for (size_t i = 0; i < aud->nchunks; i++) {
+        const AudChunk *c = &aud->chunks[i];
+        if (c->t_ns < start || c->t_ns >= end) continue;
+        size_t time = (size_t)((c->t_ns - start) * (uint64_t)aud->rate / 1000000000ull);
+        // Keep adjacent 5 ms chunks contiguous despite scheduling jitter.
+        if (!has_audio || time > pos + (size_t)aud->rate / 20) pos = time;
+        if (pos >= samples) break;
+        size_t len = c->n < samples - pos ? c->n : samples - pos;
+        memcpy(pcm + pos, aud->pcm + c->pos, len * sizeof *pcm);
+        pos += len;
+        has_audio = 1;
+    }
+    PackAudio audio = {pcm, samples, aud->rate, 1};
+    uint8_t *avi = pack_avi_mjpeg(frames, count, last->w, last->h, (uint32_t)((VID_PERIOD_NS + 500) / 1000),
+                                  has_audio ? &audio : NULL, size);
+    free(pcm);
+    return avi;
+}
+
+static volatile int32_t g_clip_busy;
+static uint64_t g_clip_end;   // set before starting the sole clip writer
+
+static void clip_main(void *arg) {
+    (void)arg;
+    plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
+    uint64_t since = __atomic_load_n(&g_clip_since, __ATOMIC_ACQUIRE);
+    VidFrame *vid;
+    int n = vid_snapshot(&vid, since, g_clip_end);
+    if (n) {
+        AudSnap aud;
+        aud_snapshot(g_clip_end, &aud);
+        size_t size = 0;
+        uint8_t *avi = clip_avi(vid, n, &aud, since, g_clip_end, &size);
+        free(aud.pcm);
+        free(aud.chunks);
+        struct tm now;
+        plat_local_time(&now);
+        char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64] = "";
+        capture_folder(dir, sizeof dir, "clips");
+        int ok = avi && save_capture(dir, "clip-", "avi", &now, avi, size, path, sizeof path);
+        free(avi);
+        rt_log("clip: %s %s", ok ? "saved" : "could not save", path);
+        menu_toast(ok ? UI_CLIP_SAVED : UI_CLIP_FAILED, 3500);
+    } else {
+        menu_toast(UI_CLIP_EMPTY, 3000);
+    }
+    free(vid);
+    plat_xchg32(&g_clip_busy, 0);
+}
+
+void gameplay_clip_request(void) {
+    if (plat_cas32(&g_clip_busy, 1, 0)) {
+        menu_toast(UI_CLIP_BUSY, 2500);
+        return;
+    }
+    g_clip_end = kern_now_ns();
+    if (!plat_thread_spawn(clip_main, NULL, "gameplay clip", 0)) {
+        plat_xchg32(&g_clip_busy, 0);
+        menu_toast(UI_CLIP_FAILED, 3500);
     }
 }
 
@@ -508,28 +635,31 @@ static const char g_readme[] =
     "update-fail.log   why in-game updates failed, when one ever did (logs/update-fail.log)\n\n"
     "Privacy: in the text files the game folder, your home folder, your user name, the computer name, key files, 32-digit\n"
     "hex values and e-mail addresses are replaced by <install>, <home>, <user>, <computer>, <keys>, <hex32> and <email>.\n"
+    "Co-op passwords, names in settings and connection details are marked <private>.\n"
     "The report holds no keys, saves or game files. The video and the screenshot show the game as you saw it.\n";
 
 static void report_main(void *arg) {
     (void)arg;
     uint64_t t0 = kern_now_ns(), w0 = plat_now_ms();
     plat_thread_priority(PLAT_PRIO_BELOW_NORMAL);
-    int from_menu = g_from_menu, rec_on = __atomic_load_n(&g_rec_on, __ATOMIC_ACQUIRE);
+    uint64_t since = __atomic_load_n(&g_report_since, __ATOMIC_ACQUIRE);
+    int from_menu = g_from_menu, rec_on = since && problem_rec_active() && cfg_bool("TOTK_PROBLEM_REC");
     // the moment of the request: the video, audio, frame times and input up to now
     VidFrame *vid;
-    int nvid = vid_take(&vid);
-    AudSnap aud;
-    aud_snapshot(t0, &aud);
+    int nvid = vid_snapshot(&vid, rec_on ? since : 0, t0);
+    AudSnap aud = {0};
+    if (nvid) aud_snapshot(t0, &aud);
     FtRec *ft = malloc(sizeof *ft * FT_MAX);
     InRec *in = malloc(sizeof *in * IN_MAX);
     int nft = 0, nin = 0;
+    plat_mutex_lock(&g_ft_lock);
+    TextureSample textures = g_textures;
     if (ft) {
-        plat_mutex_lock(&g_ft_lock);
         uint64_t first = g_ft_n > FT_MAX ? g_ft_n - FT_MAX : 0;
         for (uint64_t i = first; i < g_ft_n; i++)
             if (t0 - g_ft[i % FT_MAX].t_ns <= KEEP_NS) ft[nft++] = g_ft[i % FT_MAX];
-        plat_mutex_unlock(&g_ft_lock);
     }
+    plat_mutex_unlock(&g_ft_lock);
     if (in) {
         plat_mutex_lock(&g_in_lock);
         uint64_t first = g_in_n > IN_MAX ? g_in_n - IN_MAX : 0;
@@ -564,9 +694,6 @@ static void report_main(void *arg) {
     collect_secrets();
     struct tm now;
     plat_local_time(&now);
-    char stamp[32];
-    snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour,
-             now.tm_min, now.tm_sec);
 
     // report.txt
     Str rep = {0}, sys = {0};
@@ -575,6 +702,9 @@ static void report_main(void *arg) {
     s_printf(&rep, "build: %s\ngame_version: %d.%d.%d\ntrigger: %s\n", rt_port_version, rt_game_version / 100,
              rt_game_version / 10 % 10, rt_game_version % 10, from_menu ? "settings menu" : "Ctrl+F8");
     s_printf(&rep, "problem_recorder: %s\n", rec_on ? "on" : "off (no video: turn it on in F1 > Advanced)");
+    if (textures.size)
+        s_printf(&rep, "texture_heap: %llu of %llu MiB used, peak %llu MiB\n", (unsigned long long)(textures.used >> 20),
+                 (unsigned long long)(textures.size >> 20), (unsigned long long)(textures.peak >> 20));
     if (has_pos) s_printf(&rep, "player_position: %.2f %.2f %.2f\n", pos[0], pos[1], pos[2]);
     else s_printf(&rep, "player_position: unavailable\n");
     if (world_us >= 0) s_printf(&rep, "world_clock_s: %.1f\n", world_us / 1e6);
@@ -678,15 +808,7 @@ static void report_main(void *arg) {
 
     char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64] = "";
     problem_report_folder(dir, sizeof dir);
-    plat_file_mkdir_p(dir);
-    int ok = 0;
-    for (int attempt = 0; zip && attempt < 20 && !ok; attempt++) {
-        if (attempt) snprintf(path, sizeof path, "%s/totk-report-%s-%d.zip", dir, stamp, attempt + 1);
-        else snprintf(path, sizeof path, "%s/totk-report-%s.zip", dir, stamp);
-        if (plat_file_exists(path)) continue;
-        ok = plat_file_write_atomic(path, zip, zip_n);
-        break;
-    }
+    int ok = zip && save_capture(dir, "totk-report-", "zip", &now, zip, zip_n, path, sizeof path);
     if (ok) {
         rt_log("report: saved %s (%.1f MB: %d video frames over %.1f s, %s, %d frame times, %d input changes) in %llu ms",
                path, zip_n / 1048576.0, avi ? nb : 0, vid_s, jpg_n ? "screenshot" : "no screenshot", nft, nin,
@@ -696,7 +818,6 @@ static void report_main(void *arg) {
         rt_log("report: could not write the problem report%s%s", path[0] ? " " : "", path);
         menu_toast(UI_REPORT_TOAST_FAILED, 6000);
     }
-    for (int i = 0; i < nvid; i++) free(vid[i].jpg);
     free(vid), free(aud.pcm), free(aud.chunks), free(blobs), free(avi), free(jpg), free(zip), free(ft), free(in);
     free(rep.p), free(sys.p), free(fts.p), free(ins.p), free(vfs.p), free(log.p), free(upd.p);
     plat_xchg32(&g_busy, 0);

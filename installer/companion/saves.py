@@ -1,13 +1,13 @@
 """Shared save access for every companion page: the profile lock, a consistent copy of the committed save, the save
 file reader and the backup store listing. Read-only; writers (the save manager, the editor) build on lock().
 
-The lock: the game holds <profile>/.totk.lock from its start to its exit (runtime/platform/win32.c and linux.c
+The lock: the game holds <profile>/.totk.lock from its start to its exit (runtime/platform/plat_file.c
 plat_profile_lock): Windows LockFileEx on one byte at offset 0x7ffffffffffffffe, Linux flock. The companion takes the
 very same lock, so the game and a companion write can never run together: a busy lock means the game (or another
 companion write) runs. Only whether the lock is free is a fact; whether the file exists says nothing.
 
 A consistent copy while the game runs (PLAN-companion 3b item 3): the game swaps a finished commit in with renames
-(runtime/fs_host.c "save transactions"), so save/<uid> is always one whole commit, but a copy could straddle a swap.
+(runtime/save_store.h), so save/<uid> is always one whole commit, but a copy could straddle a swap.
 snapshot() records every file's identity (file id, size, modification time) and the folder's, copies, and checks them
 again; any change, or a file that vanished, means a commit landed: it tries again. save-tx/ (the working copy and
 staging) is never read.
@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 MAGIC = 0x01020304
+MAX_CAPTION = 1 << 20   # caption.sav is about 11 KB
 # progress.sav layout versions seen in the game's own saves; the game upgrades an older save when it loads it
 LAYOUTS = {0x47e0f4: '1.2.1', 0x49e946: '1.4.x'}
 SECTIONS = ('bool', 'bool[]', 'int', 'int[]', 'float', 'float[]', 'enum', 'enum[]', 'vec2', 'vec2[]', 'vec3',
@@ -276,12 +277,49 @@ def read_progress(path):
     return Progress(Path(path).read_bytes())
 
 
+def picture(slot_dir):
+    """The small picture the game keeps of the moment a slot was saved: the JPEG inside caption.sav, its length in the
+    four bytes before it. None without one, or while the game swaps the save."""
+    try:
+        with open(Path(slot_dir) / 'caption.sav', 'rb') as f:
+            data = f.read(MAX_CAPTION)
+    except OSError:
+        return None
+    at = data.find(b'\xff\xd8\xff')
+    if at < 4:
+        return None
+    jpeg = data[at:at + struct.unpack_from('<I', data, at - 4)[0]]
+    return jpeg if jpeg.endswith(b'\xff\xd9') else None
+
+
+def last_slot(profile):
+    """(slot folder, time saved) of the newest slot of the user who plays the profile; (None, None) without a save."""
+    users = users_of(profile)
+    slots = []
+    for progress in (save_dir(profile, users[0]).glob('slot_*/progress.sav') if users else ()):
+        try:
+            slots.append((progress.stat().st_mtime, progress.parent))
+        except OSError:
+            pass   # swapped away by a save that lands now
+    if not slots:
+        return None, None
+    saved, slot = max(slots)
+    return slot, int(saved)
+
+
+def users_of(profile):
+    """The users with saves in a profile, the one who plays first."""
+    from . import profiles
+    active = profiles.active_user(profile)
+    return sorted(profiles.users_in(profile), key=lambda u: u != active)
+
+
 def slot_summary(slot_dir):
     p = Path(slot_dir) / 'progress.sav'
     out = {'slot': Path(slot_dir).name}
     try:
         st = p.stat()
-        out.update(size=st.st_size, modified=int(st.st_mtime))
+        out.update(size=st.st_size, modified=int(st.st_mtime), picture=picture(slot_dir) is not None)
         prog = read_progress(p)
         out.update(layout=prog.layout, version=f'{prog.version:#x}', known=prog.known)
         if prog.known:
@@ -303,7 +341,7 @@ def save_summary(root):
     return [slot_summary(d) for d in sorted(root.glob('slot_*')) if (d / 'progress.sav').is_file()]
 
 
-# ---- the backup store (runtime/fs_host.c "save backup store")
+# ---- the backup store (runtime/save_backup.h)
 
 REASONS = ('commit', 'boot', 'manual', 'pre-edit', 'pre-import', 'pre-restore', 'pre-update')
 
@@ -357,7 +395,7 @@ def backups(profile):
 
 
 def tree_hash(root):
-    """runtime/fs_host.c hash_tree: SHA-256 over sorted relative paths and contents, the root manifest.json and
+    """runtime/dirtree.c tree_hash: SHA-256 over sorted relative paths and contents, the root manifest.json and
     label.txt left out, so a companion copy and the game's own snapshot of one save hash alike."""
     s = hashlib.sha256()
     files = size = 0

@@ -13,7 +13,6 @@
 #include "coop_core.h"
 
 enum {
-    FRIENDS = COOP_MAX_PLAYERS - 1,
     AREA_POOL_MIB = 1024,   // per friend: what an area maps outside the heaps (streaming, map sections)
     AREA_TEX_MIB = 512,     // per friend, with the game's own textures; a far area measured 146 MiB, a town needs more
 };
@@ -25,18 +24,32 @@ static int is_on(const char *key) {   // a switch that is on unless it is set to
 
 static int areas_shared(void) {
     const char *v = cfg_get("TOTK_COOP");
-    return v && (!strncmp(v, "host:", 5) || !strncmp(v, "join:", 5)) && is_on("TOTK_PEER_CENTRES");
+    if (!v || (strncmp(v, "host:", 5) && strncmp(v, "join:", 5)) || !is_on("TOTK_PEER_CENTRES")) return 0;
+    return coop_far_areas();
 }
 
-uint64_t res_coop_pool_extra_bytes(void) { return areas_shared() ? (uint64_t)FRIENDS * AREA_POOL_MIB << 20 : 0; }
+int coop_far_areas(void) {
+    const char *v = cfg_get("TOTK_COOP_FAR_AREAS");
+    int n = v && *v ? atoi(v) : COOP_FAR_AREAS;
+    return n < 0 ? 0 : n > COOP_FAR_AREAS ? COOP_FAR_AREAS : n;
+}
+
+int coop_player_limit(void) {
+    const char *v = cfg_get("TOTK_COOP_PLAYER_LIMIT");
+    int n = v && *v ? atoi(v) : 4;
+    return n < 2 ? 2 : n > COOP_MAX_PLAYERS ? COOP_MAX_PLAYERS : n;
+}
+
+uint64_t res_coop_pool_extra_bytes(void) { return (uint64_t)areas_shared() * AREA_POOL_MIB << 20; }
 
 // Room for the actors of each friend's area: a whole shipped heap per friend.
 uint64_t coop_actor_heap_kib(uint64_t shipped_kib) {
     static int told;
-    uint64_t kib = areas_shared() ? FRIENDS * shipped_kib : 0;
+    int n = areas_shared();
+    uint64_t kib = (uint64_t)n * shipped_kib;
     if (kib && !told++)
-        rt_log("coop: room for %d friends' areas: actors +%llu MiB, memory pool +%d MiB", FRIENDS, (unsigned long long)(kib >> 10),
-               FRIENDS * AREA_POOL_MIB);
+        rt_log("coop: room for %d friends' areas: actors +%llu MiB, memory pool +%d MiB", n, (unsigned long long)(kib >> 10),
+               n * AREA_POOL_MIB);
     return kib;
 }
 
@@ -45,10 +58,11 @@ uint64_t coop_actor_heap_kib(uint64_t shipped_kib) {
 // that size the game never lets old textures go, so the graphics card's memory filled up. TOTK_COOP_TEX_AREAS (test) sets how many.
 uint64_t coop_tex_heap_kib(uint64_t own_kib, uint64_t shipped_kib) {
     static int told;
-    if (!areas_shared()) return 0;
+    int n = areas_shared();
+    if (!n) return 0;
     const char *v = getenv("TOTK_COOP_TEX_AREAS");
     int areas = v ? atoi(v) : 1;
-    areas = areas < 1 ? 1 : areas > FRIENDS ? FRIENDS : areas;
+    areas = areas < 1 ? 1 : areas > n ? n : areas;
     uint64_t kib = (uint64_t)areas * (AREA_TEX_MIB << 10) * (shipped_kib + own_kib) / shipped_kib;
     if (!told++) rt_log("coop: room for %d friend's area: textures +%llu MiB", areas, (unsigned long long)(kib >> 10));
     return kib;

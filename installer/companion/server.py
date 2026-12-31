@@ -29,11 +29,11 @@ WEB = Path(__file__).resolve().parent / 'web'
 IDLE_EXIT = 20
 FIRST_WINDOW = 90
 TITLE = 'TotK Companion'
-PAGES = ('home', 'saves', 'report', 'mods', 'map', 'editor', 'wiki')
+PAGES = ('home', 'start', 'saves', 'report', 'mods', 'map', 'editor', 'wiki', 'builds', 'servers', 'benchmarks')
 MAX_BODY = 1 << 20
 
 ROUTES = {}
-PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds')   # each registers its calls with @route when imported
+PAGE_MODULES = ('api_play', 'api_saves', 'api_report', 'api_manager', 'api_mods', 'api_map', 'api_wiki', 'api_builds', 'api_servers', 'api_benchmarks', 'api_coop_sync')   # each registers its calls with @route when imported
 
 
 def version():
@@ -83,6 +83,7 @@ class App:
         self.httpd = None
         self.opener = None        # callable(page) that opens a new window; set by __main__
         self.data = {}            # per-page caches and state
+        self.closing = False      # an update waits for this process to end
         load_pages()
 
     @property
@@ -117,6 +118,11 @@ class App:
 
     def should_exit(self):
         now = time.monotonic()
+        if self.closing:
+            return True
+        server = self.data.get('coop_server')   # api_servers.py: friends play on it, and it ends with this process
+        if server and server.poll() is None:
+            return False
         with self.lock:
             if self.clients:
                 return False
@@ -179,6 +185,9 @@ def _handler(app):
             self._dispatch('POST')
 
         def _dispatch(self, method):
+            # A rejected POST may leave unread bytes on the connection.
+            if method == 'POST':
+                self.close_connection = True
             if not self._host_ok():
                 return self._json(403, {'error': 'host'})
             parts = urlsplit(self.path)
@@ -191,9 +200,13 @@ def _handler(app):
                 return self._events()
             body = None
             if method == 'POST':
-                if not self.headers.get('Content-Type', '').startswith('application/json'):
+                if self.headers.get_content_type() != 'application/json':
                     return self._json(415, {'error': 'json only'})
-                n = int(self.headers.get('Content-Length') or 0)
+                lengths = self.headers.get_all('Content-Length', [])
+                if ('Transfer-Encoding' in self.headers or len(lengths) != 1 or
+                        not lengths[0].isascii() or not lengths[0].isdecimal() or len(lengths[0]) > 20):
+                    return self._json(400, {'error': 'bad length'})
+                n = int(lengths[0])
                 if n > MAX_BODY:
                     return self._json(413, {'error': 'too large'})
                 try:
@@ -222,6 +235,9 @@ def _handler(app):
             self._send(200, data, r.ctype, extra)
 
         def _static(self, path):
+            if path == '/theme.css':
+                from . import theme
+                return self._send(200, theme.css(app.install).encode(), 'text/css; charset=utf-8')
             rel = 'index.html' if path in ('/', '/index.html') else path.lstrip('/')
             target = (WEB / rel).resolve()
             if WEB not in target.parents or not target.is_file():
@@ -317,9 +333,11 @@ def _info(app, query, body):
         profile = current_profile(app)[0] or profile
     except (ImportError, OSError):
         pass
+    from . import theme
     from ..updatecheck import display_version      # players see the bare number; version stays for reports
     full = version()
     return 200, {'version': full, 'label': display_version(full) if full else None,
                  'install': str(app.install) if app.install else None,
                  'profile': str(profile) if profile else None, 'state': str(app.state),
+                 'theme': theme.css(app.install),   # the page loads theme.css again when this changes
                  'install_ok': bool(app.install and paths.is_install(app.install))}

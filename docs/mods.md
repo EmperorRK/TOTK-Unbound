@@ -1,6 +1,6 @@
 # Mods
 
-TotK Recomp loads the mods players make for the Switch emulators (Ryujinx, yuzu and its forks): texture and model
+TOTK: Unbound loads the mods players make for the Switch emulators (Ryujinx, yuzu and its forks): texture and model
 packs, gameplay and text changes from GameBanana and similar sites, TKMM's merged output, code patches (`.ips`,
 `.pchtxt`) and Atmosphère cheat files. No mod or cheat file ships with the port.
 
@@ -17,9 +17,12 @@ delete it. The places are in `teleports.txt` next to `totk.exe`, one a line: eas
 ## Bigger dream home
 
 *F1 › Game › Quality of life › Building › Bigger dream home* (`dream_home = 1`, off by default) gives your house in
-Tarrey Town room for 128 rooms instead of 15, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is needed.
+Tarrey Town room for 32 rooms instead of 15, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is needed.
 Restart the game after changing it.
 
+- Buy rooms, take them out of storage and place them as in the game; the shopkeeper says the house is full at 32.
+  With more, the game loses rooms or stops while you build. A house that already has more, from a save editor or a
+  mod, loads as it is; do not start building on it.
 - The shop stocks 99 of most rooms. The racks, the stable and the picture room keep the game's numbers, because what
   you put there is saved separately. A mod that changes the shop keeps its own stock.
 - **Keep it on once your house has more than 15 rooms.** With it off, the game reads only the first 15 and the next
@@ -28,7 +31,7 @@ Restart the game after changing it.
 - A mod that changes the same game code or the house's save data wins: the row is then grey, says so, and the house
   keeps 15 rooms for that start. Turn that mod off before you load a house with more rooms.
 
-How it works is described at the top of `runtime/dream_home.c` and `runtime/house_schema.c`.
+How it works is described at the top of `runtime/dream_home.c`, `runtime/house_schema.c` and `runtime/house_flow.c`.
 
 ## Install a mod
 
@@ -92,7 +95,10 @@ Mods kept apart in `mods` are combined the way a TKMM merge combines them. When 
 `.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
 start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
 merge, the same background merge as for a new archive. The setup combines the changes of every mod to those files;
-the higher mod wins only where both change the same value. Files such as audio, models and textures still use the
+the higher mod wins only where both change the same value. That includes the game's one table of all sounds
+(`SLink2`) and its one table of all effects (`ELink2`), so several mods with sounds or effects of their own work
+together; TKMM itself keeps only the highest mod's table, so keep such mods apart in `mods` instead of merging them in
+TKMM first. Files such as audio, models and textures still use the
 higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
 it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
@@ -132,6 +138,52 @@ A patch records the size and SHA-256 of every file of the mod it was made from (
 one of those files changes, the game leaves the patch out, logs which file changed, and greys out its switch; the next
 setup run makes it again from the new files.
 
+### ZGW poses on the ability wheel
+
+A change to how ZGW plays, built into the port: it needs no files from the setup and works as soon as you switch it on.
+It is listed under the mod that holds ZGW's pose menu, which can also be a merged TKMM folder, and is off by default
+(`zgw-pose-wheel` in `mod_patches_on`). When several mods hold it, only the one that is used lists it.
+
+The ability wheel's Map slot is then called ZGW and shows ZGW's logo, made at start from the title screen in your own ZGW
+files (without one, the first pose picture). Choosing it closes the wheel, keeps your current ability, and opens ZGW's
+pose menu, the one that otherwise opens while you hold the whistle button (D-pad down). You do not need to hold
+anything: `A` picks the pose and `B` leaves. ZGW's own buttons work as before: ZL and ZR change between poses,
+expressions and options, L and R turn the page. ZGW shows a body pose in the Purah Pad's selfie camera only; the next
+patch shows it in play too. Where Link cannot whistle, the menu does not open. The map still opens with Minus.
+
+### ZGW poses in normal play
+
+A second change of the same kind (`zgw-pose-play` in `mod_patches_on`), listed in the same places and off by default. Your
+character holds the body pose you picked in ZGW's pose menu whenever you stand still with nothing in your hands. Walk, jump,
+crouch or draw a weapon and the game's own animations take over; stand still and the pose returns. ZGW keeps a pose
+until you pick it again, which ends it here too. It works however you opened the pose menu. An animation started on the
+Poses page (*F1 › Camera › Poses*, [poses.md](poses.md)) goes before it.
+
+### More ZGW patches
+
+These are listed in the same places, off by default, and work at once unless noted. The names in brackets are the ones
+`mod_patches_on` uses.
+
+- **ZGW expressions in normal play** (`zgw-face-play`): your character keeps the expression you picked in ZGW's pose menu,
+  also in conversations and cutscenes. Pick it again to stop.
+- **Poses when left alone** (`zgw-idle-poses`): after 20 seconds of standing without a button pressed she takes one of ZGW's
+  poses at random, holds it for 12 seconds, and takes another one 15 seconds later. A button or a step ends it.
+- **Gear hides by itself** (`zgw-auto-gear`): weapon, bow, shield, sheaths, pouch and battery are not drawn while you explore. They
+  return when you draw a weapon, bow or shield or an enemy comes within 20 metres (a chest mimic does not give itself
+  away), and hide again 5 seconds after that. What you hid in ZGW's own menu stays hidden, and your choice there is not
+  changed. This works with ZGW 1.0.8.
+- **Hood follows the weather** (`zgw-auto-hood`): the Hylian Hood goes up in rain and snow and wherever Link is cold
+  without protection, and down when that is over. Each change of the weather moves it once, so the hood key
+  ([controls.md](controls.md)) keeps its say in between. The change is part of your save, as with the key.
+- **Zora Royal Sash climbs waterfalls** (`zgw-zora-waterfall`, applies at the next start): adds waterfall climbing to
+  ZGW's Zora Royal Sash across all upgrade ranks, matching the Zora Armor.
+- **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
+  that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
+  mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.
+
+A key or controller combo can also step through ZGW's poses in play, all of them or your favorites:
+[poses.md](poses.md#zgws-poses).
+
 ### Recomp no-cel-shading changes for ZGW's Zelda
 
 Zelda's model and textures are the work of the ZGW team. With cel shading off, the port lights her from the mesh, so
@@ -139,9 +191,8 @@ lines and highlights painted into her textures for the cel look show as pen stro
 lighting. The setup makes them on your PC from your own ZGW files, whether ZGW is a folder mod or a `.tkcl` archive;
 nothing from ZGW is downloaded or shipped. The game uses them only when it starts with Cel shading off (Screen tab),
 so with cel shading on Zelda looks exactly as ZGW made her; switching Cel shading takes them in or out at the next
-start. The setup makes them whenever ZGW is installed: untick them under Options & details
-in the setup (or run it with `--zgw-skin off`, or set `zgw_clean_skin = 0` in `totk.ini`), or switch them off in the
-game's Mods tab under ZGW.
+start. The setup makes them whenever ZGW is installed: switch them off in the game's
+Mods tab under ZGW, or set `zgw_clean_skin = 0` in `totk.ini`.
 
 What changes: Zelda's skin from ZGW without the painted anatomy lines (ribs, hips and the other line groups), with the highlights
 painted into the colour map removed, the blush stripes on the cheeks smoothed and mipmaps added to the ZGW maps that
@@ -282,11 +333,11 @@ Notes:
   with no language set the game follows Windows' language, but the setup and that check take US English, so pick
   the language in the menu to get the mod's text in it.
 - **Brazilian Portuguese on game 1.2.1:** game 1.2.1 has no `USpt` text of its own, but you can import `Mals/USpt` from
-  your own 1.4.3 files either in-game under **F1 → General → Language → Import 1.4.3 Portuguese (Brazil)** (pick
+  your own 1.4.3 files either in-game under **F1 → System → Language → Import 1.4.3 Portuguese (Brazil)** (pick
   `USpt.Product.*.sarc.zs`, a 1.4.3 `romfs.bin`, or a 1.4.3 update `.nsp`/`.xci`) or from the command line with
   `python tools/import_ptbr.py --dest "<1.2.1 folder>" --source "<1.4.3 install, USpt.Product.142.sarc.zs, or 1.4.3
   update NSP>"` (add `--keys "<prod.keys>"` for an NSP/XCI; `--remove` undoes it). The port then offers **Português
-  (Brasil)** in **F1 → General → Game language** on 1.2.1 and keeps Celsius and English default voices. The imported
+  (Brasil)** in **F1 → System → Language → Game language** on 1.2.1 and keeps Celsius and English default voices. The imported
   text is a base layer under every mod, as texture packs are: with Portuguese chosen, the setup merges each mod's
   message changes (a `.tkcl` archive or a folder such as `mods\ZGW`, whichever languages it ships) onto the Portuguese
   text. Lines a mod leaves alone stay Portuguese; lines it adds or changes appear as the mod wrote them, in English
@@ -294,7 +345,8 @@ Notes:
   game asks for that merge at its next start after you pick Portuguese, add the import or change a mod; in another
   language the mods' text merges onto the game's own text for that language instead (see above).
 - The setup's merger (`bin\totk_tkmerge.exe`) is built from
-  [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`).
+  [TkSharp](https://github.com/TKMM-Team/TkSharp), TKMM's library (MIT licence; see `THIRD_PARTY_NOTICES.md`), with our
+  own code for the archive, data and message files (`tools/tkformats`).
 
 ## Code patches (ExeFS)
 
@@ -335,8 +387,9 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions (Master Cycle Zero's
-plugin does): only one version of an instruction can run, and Descend with a piece missing would misbehave. The
+same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
+Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
+The game can run only one version of each instruction, and Descend needs all of its hooks. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
 
@@ -397,7 +450,7 @@ the folder `sdcard` in the game's profile folder in its place.
 
 ## Cheats
 
-A cheat file is part of a mod: `mods\<mod>\cheats\<build id>.txt`, switched cheat by cheat on the Cheats tab. Cheats
+A cheat file is part of a mod: `mods\<mod>\cheats\<build id>.txt`, switched cheat by cheat on the Cheats page. Cheats
 that change the game's code need the same rebuild as code patches. [cheats.md](cheats.md) explains the file names for
 each game update, the rebuild and which cheats cannot run.
 
@@ -413,7 +466,7 @@ Rename mod folders before you set them up in the menu, not after.
 
 ## HD texture packs
 
-1. Open **F1 → Texture packs → Get it on Nexus Mods**. Sign in with a free account and download the full HDPacks
+1. Open **F1 → Mods → Texture packs → Get it on Nexus Mods**. Sign in with a free account and download the full HDPacks
    4K archive. The port links to the official page. It does not download or bundle the textures.
 2. Choose **Import a downloaded pack** and select a ZIP, 7z or RAR. Allow 8.1 GiB free for HDPacks v1.0. Windows
    uses its own tar.exe and Linux uses bsdtar. The importer looks for one RomFS with TexToGo textures and a heap
@@ -452,6 +505,11 @@ memory pool by the applied increase, plus the 13 % ZGW adds to it. It serves the
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
 pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and page file, against about 15 GB with the pack alone.
 
+On 1.4.3, **Extended** draw distance loads more scenery at once. Some content mods supply a heap table but leave the
+texture heap at its original size. To reduce the risk of repeated panic Blood Moons, the port requests 128 MiB extra
+when `mod_heap_room` is on and the startup budget permits it. The low-memory guard can reduce this amount. Setting
+`app_pool` or any other texture heap increase (a pack, patch, co-op area or manual increase) skips this automatic request.
+
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
@@ -465,7 +523,8 @@ you and the game starts anyway. `tex_heap_guard = 0` under `[mods]` in `totk.ini
 
 The next line says how much of that memory textures use now, and the most they used since the start: set
 **Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or
-not. The log has the same numbers as `heap: texture heap at frame ...`.
+not. The log has the same numbers as `heap: texture heap at frame ...`. In a problem report, `texture_heap` in
+`report.txt` gives the latest sample and the peak even when the last log entry was early in the run.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

@@ -39,7 +39,7 @@ typedef struct {
     float frame;                  // NAN not said
     int stamina;                  // the most they can have, 0 not said
     int rescue;                   // rescues are on there
-    unsigned down, approval[4];   // whose fall this is; the hosting game's yes to players 1..4
+    unsigned down, approval[8];   // whose fall this is; the hosting game's yes to players 1..8
     CoopVitals vitals;
     int teleport;                 // the travel effect plays
     CoopNet net;

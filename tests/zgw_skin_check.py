@@ -229,6 +229,26 @@ class Strokes(unittest.TestCase):
         out = zgw_skin.fill(skin, m)
         self.assertLess(np.abs(out[280:345, 880:1170] - (160, 120, 95)).max(), 3)
 
+    def test_navel_moves_into_its_hollow(self):
+        import zgw_skin
+        y, x = np.mgrid[:2048, :2048]
+        for tone in ((157, 121, 93), (67, 78, 78)):
+            skin = np.full((2048, 2048, 3), tone, np.float32)
+            skin[((x - 1024) / 8.0) ** 2 + ((y - 641) / 6.5) ** 2 <= 1] += 6            # the pale patch
+            skin[((x - 1024) / 4.5) ** 2 + ((y - 636) / 6.0) ** 2 <= 1] = np.array(tone) * 0.66   # the dot
+            m, hits = zgw_skin.find_paint(skin, 20)
+            self.assertEqual(hits, 1)
+            clean = zgw_skin.fill(skin, m)
+            self.assertLess(np.abs(clean[600:670, 990:1060] - tone).max(), 3)
+            out = zgw_skin.shade_navel(clean)
+            lum = out[600:670, 990:1060].mean(2)
+            row, col = np.unravel_index(lum.argmin(), lum.shape)
+            self.assertLessEqual(abs(row + 600 - 627), 1)     # deepest where the mesh and the normal map are
+            self.assertLessEqual(abs(col + 990 - 1024), 1)
+            self.assertEqual(int(out[627, 1024].argmax()), int(np.argmax(tone)))        # the tone keeps its hue
+            self.assertLess(np.abs(out[641:670, 990:1060] - clean[641:670, 990:1060]).max(), 1)   # nothing below it
+            self.assertLess(np.abs(np.diff(lum, axis=0)).max(), 0.2 * np.mean(tone))    # a soft edge
+
     def test_fill_stays_on_the_island(self):
         import zgw_skin
         img = np.zeros((128, 128, 3), np.float32)
@@ -240,6 +260,31 @@ class Strokes(unittest.TestCase):
         out = zgw_skin.fill(img, area, sigma=6, skin=skin)
         self.assertTrue((out[:, :40] == 0).all())                               # the background stays black
         self.assertLess(np.abs(out[50:70, 40:60] - (160, 120, 95)).max(), 3)    # no black pulled into the skin
+
+    def test_a_pattern_keeps_its_edge_under_a_stroke(self):
+        import zgw_skin
+        skin = np.zeros((400, 400), np.float32)
+        skin[20:380, 20:380] = 1
+        area = np.zeros((400, 400), np.float32)
+        area[150:250, 60:340] = 1   # strokes found on the plain tone, lying across the pattern's edge
+        plain = np.full((400, 400, 3), 120, np.float32) * skin[..., None]
+        plain[195:203, 80:320] -= 8
+        got, patterned = zgw_skin.clean_colour(plain, area, [], skin)
+        self.assertFalse(patterned)
+        self.assertTrue(np.array_equal(got, zgw_skin.fill(plain, area, skin=skin)))
+
+        clean = np.full((400, 400, 3), 200, np.float32)
+        clean[:, 200:] = 32
+        clean[:, 199:201] = (150, 150, 150), (80, 80, 80)   # the soft edge as drawn
+        clean *= skin[..., None]
+        drawn = clean.copy()
+        drawn[195:203, 80:320] -= 8
+        got, patterned = zgw_skin.clean_colour(drawn, area, [], skin)
+        self.assertTrue(patterned)
+        self.assertTrue(np.array_equal(got[:, 198:202], drawn[:, 198:202]))   # the edge is untouched
+        away = np.ones((400, 400), bool)
+        away[:, 196:204] = False
+        self.assertLess(np.abs(got - clean)[away].max(), 1)                   # and the stroke is gone on both colours
 
     def test_finds_the_blush_hatching(self):
         import zgw_skin
@@ -501,7 +546,10 @@ class FaceModels(unittest.TestCase):
         self.assertEqual(mc[:8], b'MCPK\x01\x01\x00\x00')
         flags = struct.unpack_from('<I', mc, 8)[0]
         self.assertEqual((flags >> 5) << (flags & 15), 0x13000)   # rounded up to 4 KiB
-        self.assertEqual(self.z.mc_decompress(mc), raw)
+        # Arbitrary bytes can round-trip through the container, but are not a model.
+        self.assertEqual(self.z._decode_model_frame(mc), (raw, b''))
+        with self.assertRaisesRegex(ValueError, 'invalid BFRES'):
+            self.z.mc_decompress(mc)
 
     def test_normals_turn_toward_the_mesh_and_keep_their_frame(self):
         raw, p, n, _ = face_bfres()
@@ -536,6 +584,95 @@ class FaceModels(unittest.TestCase):
 
 
 class MaterialMaps(unittest.TestCase):
+    def test_hylian_clasp_buckles_and_gloves(self):
+        import zgw_outfit_maps as outfits
+        cases = {
+            # Metal fittings and adjacent fabric or leather on the same UV sheet.
+            'Armor_1152_Mant_Alb': (1, [(267, 25), (300, 85), (480, 40), (480, 95)], [(400, 180)]),
+            'Armor_001_Belt_A_Alb': (2, [(201, 140), (400, 240)], [(140, 180), (245, 280)]),
+            'Armor_001_Belt_B_Alb': (2, [(323, 135), (450, 66), (384, 60), (403, 100)], [(85, 250), (460, 250), (268, 180), (300, 228)]),
+            'Armor_001_Belt_C_Alb': (2, [(248, 145), (264, 320), (435, 460), (430, 490)], [(180, 268)]),
+            'Armor_001_Upper_Alb': (2, [(103, 375), (141, 369), (125, 342)], [(120, 375), (183, 395), (388, 461)]),
+        }
+        for base, (kind, fittings, backing) in cases.items():
+            px = outfits.hylian_map(base)
+            for x, y in fittings + backing:
+                self.assertEqual(px[y, x, 0], round(kind * 255 / 31), (base, x, y))
+                self.assertEqual(px[y, x, 3], 0 if (x, y) in fittings else 255, (base, x, y))
+
+    def test_hylian_cutouts_ship_with_matching_metal_marks(self):
+        from tests.matl_index_check import texture
+        import zgw_outfit_maps as outfits
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder)
+            out = src / 'maps'
+            for i, base in enumerate(outfits.HYLIAN_HARDWARE):
+                for dye in range(2):
+                    data = texture(32, 16, 1, [(0, 0, bytes([2*i + dye + 1]) * 512)])
+                    (src / f'{base}.{dye}.txtg').write_bytes(data)
+            stats = outfits.make([src], out)
+            self.assertEqual(stats['map_ids'], 2 * len(outfits.HYLIAN_HARDWARE))
+            ids = {line.split()[0] for line in (out / 'zgw-outfits.maps').read_text().splitlines()[1:]}
+            marks = set((out / 'zgw-outfits.marks').read_text().splitlines()[1:])
+            self.assertEqual(marks, {f'{cid} metal 4' for cid in ids})
+
+    def test_gerudo_trim_and_shoes(self):
+        import zgw_outfit_maps as outfits
+        alb = np.full((512, 512, 3), [25, 23, 25], dtype=np.float32)
+        alb[10, 10] = alb[460, 480] = [121, 92, 25]
+        alb[12, 12] = [32, 45, 80]
+        cloth = outfits.gerudo_map('Armor_115_Cloth_Alb', alb)
+        accs = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        for px in (cloth, accs):
+            self.assertEqual(px[10, 10, 3], 0)  # gold selects the metal mark
+            self.assertEqual(px[10, 11, 3], 255)
+            self.assertEqual(px[10, 10, 0], px[10, 11, 0])  # filtering cannot invent silk at the border
+            self.assertEqual(px[12, 12, 0], round(1 * 255 / 31))  # blue inlay
+            self.assertEqual(px[50, 50, 0], round(1 * 255 / 31))  # fabric
+        self.assertEqual(cloth[460, 10, 0], round(2 * 255 / 31))  # shoe
+        self.assertEqual(cloth[460, 480, 0], round(2 * 255 / 31))  # heel
+        self.assertEqual(cloth[460, 480, 3], 255)
+        self.assertEqual(accs[460, 480, 3], 0)  # separate accessory sheet
+        self.assertTrue((cloth[399:401, 330:370, 3] == 0).all())  # continuous inner seam
+
+    def test_gerudo_rubies_are_gem(self):
+        import zgw_outfit_maps as outfits
+        gem = round(outfits.KIND_ID['gem'] * 255 / 31)
+        alb = np.full((512, 512, 3), [25, 23, 25], dtype=np.float32)
+        alb[90:111, 90:111] = [121, 92, 22]       # gold frame
+        alb[95:106, 95:101] = [111, 51, 62]       # lit facet
+        alb[95:106, 101:106] = [47, 15, 18]       # shaded facet
+        alb[400:410, 400:410] = [170, 90, 100]    # pink fabric
+        px = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        self.assertTrue((px[95:106, 95:106, 0] == gem).all())
+        self.assertTrue((px[95:106, 95:106, 3] == 255).all())
+        # Under the gold next to the stone the mark is gem too, so the filtered rim never passes through cloth.
+        self.assertEqual(px[93, 100, 0], gem)
+        self.assertEqual(px[93, 100, 3], 0)
+        self.assertEqual(px[90, 100, 0], round(1 * 255 / 31))
+        self.assertEqual(px[405, 405, 0], round(1 * 255 / 31))
+
+    def test_gerudo_inlays_are_polished_stone_and_insole_is_leather(self):
+        import zgw_outfit_maps as outfits
+        code = lambda name: round(outfits.KIND_ID[name] * 255 / 31)
+        alb = np.full((512, 512, 3), [121, 92, 22], dtype=np.float32)
+        alb[260:380, 5:45] = [32, 45, 80]
+        px = outfits.gerudo_map('Armor_115_Accs_Alb', alb)
+        self.assertEqual(px[300, 20].tolist(), [code('stone'), round(6 * 255 / 7), 0, 255])
+        self.assertEqual(px[300, 46].tolist(), [code('stone'), round(6 * 255 / 7), 0, 0])  # under the gold rim
+        self.assertEqual(px[300, 49, 3], 0)
+        alb[14:74, 256:319] = [84, 26, 22]
+        px = outfits.gerudo_map('Armor_115_Cloth_Alb', alb)
+        self.assertTrue((px[21:32, 286:291, 0] == code('leather')).all())
+        self.assertEqual(px[40, 300, 0], code('gem'))
+        self.assertEqual(px[116, 218].tolist(), [code('stone'), round(6 * 255 / 7), 0, 255])  # painted highlight
+
+    def test_hylian_hood_chain_is_metal(self):
+        import zgw_outfit_maps as outfits
+        px = outfits.build_map('cloth', outfits.OUTFIT_REGIONS['Armor_001_Hood_Alb'], None)
+        self.assertEqual(px[40, 167, 0], round(outfits.KIND_ID['metal'] * 255 / 31))
+        self.assertEqual(px[200, 100, 0], round(outfits.KIND_ID['cloth'] * 255 / 31))
+
     def test_setup_writes_outfits_and_prefers_patch_textures(self):
         import matl_index
         import zgw_skin
@@ -614,11 +751,14 @@ class MaterialMaps(unittest.TestCase):
 
 
 class InstallerStep(unittest.TestCase):
+    SKIN_FILE = 'ZeldaV3_RaulSkin_Alb.0.txtg'
+
     def setUp(self):
-        from installer import steps
-        self.steps = steps
+        from installer.core import buildparts, modparts
+        self.modparts = modparts
         self.tmp = tempfile.TemporaryDirectory()
         self.dest = Path(self.tmp.name)
+        self.part = modparts.Zgw(buildparts.Kit(ROOT), '1.4.3', 'en-US', self.dest)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -627,127 +767,49 @@ class InstallerStep(unittest.TestCase):
         (self.dest / 'totk.ini').write_text(text, encoding='utf-8')
 
     def test_setting_is_on_unless_switched_off(self):
-        s = self.steps.zgw_skin_setting
-        self.assertEqual(s(self.dest), 2048)   # no totk.ini yet: a first install
+        self.assertEqual(self.part.size(), 2048)
         for text, want in (('zgw_clean_skin = 1\n', 2048), ('[mods]\nZGW_CLEAN_SKIN=4096\n', 4096),
-                           ('zgw_clean_skin = 0\n', None), ('# zgw_clean_skin = 0\n', 2048),
-                           ('zgw_clean_skin = 1\nzgw_clean_skin = off\n', None)):
+                           ('zgw_clean_skin = 0\n', 0), ('# zgw_clean_skin = 0\n', 2048),
+                           ('zgw_clean_skin = 1\nzgw_clean_skin = off\n', 0)):
             self.ini(text)
-            self.assertEqual(s(self.dest), want, text)
-        self.ini('zgw_clean_skin = 0\n')
-        self.assertEqual(s(self.dest, 'on'), 2048)
-        self.ini('zgw_clean_skin = 4096\n')
-        self.assertEqual(s(self.dest, 'on'), 4096)
-        self.assertIsNone(s(self.dest, 'off'))
+            self.assertEqual(self.part.size(), want, text)
 
-    def test_the_setup_switch_is_kept_in_totk_ini(self):
-        save = self.steps.zgw_skin_save_choice
-        self.ini('[graphics]\ncel_shading = 0\n')
-        save(self.dest, 'off')
-        self.assertIsNone(self.steps.zgw_skin_setting(self.dest))
-        save(self.dest, 'on')
-        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 2048)
-        self.ini('zgw_clean_skin = 4096\n')
-        save(self.dest, 'on')
-        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
-        save(self.dest, None)
-        self.assertEqual(self.steps.zgw_skin_setting(self.dest), 4096)
-
-    def test_outfit_inputs_and_missing_lists_invalidate_setup(self):
-        from types import SimpleNamespace
-        step = self.steps.ZgwSkin()
-        ctx = SimpleNamespace(dest=self.dest, layout=SimpleNamespace(tools=ROOT / 'tools'), keys={})
+    def test_outfit_inputs_change_key(self):
         tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
         tex.mkdir(parents=True)
-        (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
-        before = step.key(ctx)
+        (tex / self.SKIN_FILE).write_bytes(b'x')
+        before = self.part.key()
         (tex / 'Armor_Test_Alb.txtg').write_bytes(b'x')
-        after = step.key(ctx)
+        after = self.part.key()
         self.assertNotEqual(before, after)
         (tex / 'Armor_Test_Spm.txtg').write_bytes(b'x')
-        ctx.keys[step.id] = step.key(ctx)
-        self.assertNotEqual(after, ctx.keys[step.id])
-        out = self.dest / 'mod-patches' / self.steps.ZGW_SKIN_PATCH
-        maps = out / 'material-maps'
-        maps.mkdir(parents=True)
-        (out / self.steps.ZGW_SKIN_STAMP).touch()
-        (out / 'patch.txt').touch()
-        for name in ('zgw-outfits.maps', 'zgw-outfits.marks'):
-            self.assertFalse(step.current(ctx, {}))
-            (maps / name).touch()
-        self.assertTrue(step.current(ctx, {}))
+        self.assertNotEqual(after, self.part.key())
 
-    def test_source_needs_an_enabled_zgw_folder(self):
+    def test_source_finds_zgw_folder_and_tkcl(self):
+        import shutil
+        from installer import merge
         tex = self.dest / 'mods' / 'ZGW' / 'romfs' / 'TexToGo'
         tex.mkdir(parents=True)
-        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
-        (tex / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
-        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW', self.dest / 'mods' / 'ZGW'))
-        self.ini('[mods]\nmods_disabled = ZGW\n')
-        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
-
-    def test_source_reads_a_tkcl_through_its_prepared_merge(self):
-        from installer import merge
-        (self.dest / 'mods').mkdir()
-        (self.dest / 'mods' / 'ZGW-1.0.8.tkcl').write_bytes(b'tkcl')
-        (self.dest / 'romfs').mkdir()
-        (self.dest / 'romfs' / 'romfs.bin').write_bytes(b'game')
+        self.assertIsNone(self.part.mod())
+        (tex / self.SKIN_FILE).write_bytes(b'x')
+        self.assertEqual(self.part.mod(), ('ZGW', self.dest / 'mods' / 'ZGW' / 'romfs'))
+        shutil.rmtree(self.dest / 'mods' / 'ZGW')
         pid = '0123456789abcdef'
         folder = merge.prepared_dir(self.dest, pid)
         (folder / 'romfs' / 'TexToGo').mkdir(parents=True)
-        (folder / merge.INDEX_NAME).write_text('')
-        (folder / merge.PREPARE_STAMP).write_text(f'game={merge.game_key(self.dest)}\n')
         stamp = merge.stamp_path(self.dest)
         stamp.parent.mkdir(parents=True, exist_ok=True)
         stamp.write_text(f'format=3\nprepared=ZGW-1.0.8.tkcl\t{pid}\n')
-        self.assertIsNone(self.steps.zgw_skin_source(self.dest))   # an archive without ZGW's skin
-        (folder / 'romfs' / 'TexToGo' / self.steps.ZGW_SKIN_FILE).write_bytes(b'x')
-        self.assertEqual(self.steps.zgw_skin_source(self.dest), ('ZGW-1.0.8.tkcl', folder))
-        self.ini('[mods]\nmods_disabled = ZGW-1.0.8.tkcl\n')
-        self.assertIsNone(self.steps.zgw_skin_source(self.dest))
+        self.assertIsNone(self.part.mod())
+        (folder / 'romfs' / 'TexToGo' / self.SKIN_FILE).write_bytes(b'x')
+        self.assertEqual(self.part.mod(), ('ZGW-1.0.8.tkcl', folder / 'romfs'))
 
-    def test_patch_text_lists_the_files_it_replaces(self):
-        import hashlib
-        src, made = self.dest / 'mods' / 'ZGW', self.dest / 'made'
-        (src / 'romfs' / 'TexToGo').mkdir(parents=True)
-        (made / 'romfs' / 'TexToGo').mkdir(parents=True)
-        (src / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'abc')
-        (made / 'romfs' / 'TexToGo' / 'a.txtg').write_bytes(b'new')
-        (made / 'romfs' / 'TexToGo' / 'b.txtg').write_bytes(b'added')
-        text = self.steps.mod_patch_text('ZGW', self.steps.ZGW_SKIN_LABEL, made, src)
-        lines = [ln for ln in text.splitlines() if not ln.startswith('#')]
-        self.assertEqual(lines, ['target=ZGW', f'label={self.steps.ZGW_SKIN_LABEL}',
-                                 'source=TexToGo/a.txtg\t3\t' + hashlib.sha256(b'abc').hexdigest()])
-        text = self.steps.mod_patch_text('ZGW', 'x', made, src, when='cel_off')
-        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:3],
-                         ['target=ZGW', 'label=x', 'when=cel_off'])
-        text = self.steps.mod_patch_text('ZGW', 'x', made, src, desc='What it does', order=2, default_off=True)
-        self.assertEqual([ln for ln in text.splitlines() if not ln.startswith('#')][:5],
-                         ['target=ZGW', 'label=x', 'desc=What it does', 'order=2', 'default=off'])
-
-    def test_remove_output_takes_only_what_the_setup_wrote(self):
-        old = self.dest / 'mods' / self.steps.ZGW_SKIN_MOD
-        old.mkdir(parents=True)
-        (old / self.steps.ZGW_SKIN_STAMP).write_text('k')
-        patch = self.dest / 'mod-patches' / self.steps.ZGW_SKIN_PATCH
+    def test_players_own_patch_folder_stays(self):
+        patch = self.dest / self.part.target
         patch.mkdir(parents=True)
-        self.ini(f'[mods]\nmods_order = {self.steps.ZGW_SKIN_MOD}|ZGW\n')
-        ctx = type('Ctx', (), {'dest': self.dest})()
-        self.steps.ZgwSkin().remove_output(ctx)
-        from installer import merge
-        self.assertFalse(old.exists())
-        self.assertEqual(merge.read_ini_mods(self.dest)[0], ['ZGW'])
-        self.assertTrue(patch.exists())   # no stamp: the player's folder
-        (patch / self.steps.ZGW_SKIN_STAMP).write_text('k')
-        self.steps.ZgwSkin().remove_output(ctx)
-        self.assertFalse(patch.exists())
-
-    def test_order_is_written_in_the_mods_section(self):
-        self.ini('[graphics]\ncel_shading = 0\n')
-        self.steps.zgw_skin_set_order(self.dest, ['ZGW Clean Skin', 'ZGW'])
-        from installer import merge
-        order, _, _ = merge.read_ini_mods(self.dest)
-        self.assertEqual(order, ['ZGW Clean Skin', 'ZGW'])
+        self.assertTrue(self.part.theirs(patch))
+        (patch / self.part.MARK).write_text('', encoding='utf-8')
+        self.assertFalse(self.part.theirs(patch))
 
 
 if __name__ == '__main__':

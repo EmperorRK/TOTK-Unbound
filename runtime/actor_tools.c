@@ -7,7 +7,8 @@
 //     (ears, cloth, necklaces), so it holds its pose; the rest goes on, so it is still drawn. Hits
 //     do nothing to it, also not after it is let go. The game's own way to stop an actor (BaseProc's pause request) also
 //     stops drawing it.
-//   - Hide: the model component's "drawn" byte with its "changed" bit, as fuse_hide.c show(). The game sets it again on
+//   - Hide: the model component's "drawn" byte with its "changed" bit, as the game sets them at
+//     main+0x157bba4 on 1.2.1 and main+0x1b87b50 on 1.4.3. The game sets it again on
 //     its own, so what is hidden is hidden anew at every pad read, with what the actor holds.
 //   - Move: the call the free camera's teleport uses (freecam.c warp_move), with the actor's own rotation.
 //   - Delete: BaseProc::requestDelete, as spawner.c. It comes back when the game places it again.

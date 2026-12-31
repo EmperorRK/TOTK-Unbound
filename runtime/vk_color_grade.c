@@ -99,6 +99,10 @@ static struct {
 } P = {.seen = ~0u, .lock = PLAT_MUTEX_INIT};
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+// A setting that is still in totk.ini under its former name alone, with no look preset over it (look_presets.c).
+static int old_name_counts(const char *now, const char *old) {
+    return !cfg_is_set(now) && !cfg_overlaid(now) && cfg_is_set(old);
+}
 
 // A tint of split toning: the pure colour of hue_deg (0 red, 120 green, 240 blue) less its own brightness, at amount
 // (0..1). Full strength moves a channel by up to about a third of the range.
@@ -164,13 +168,13 @@ static ColorSnap read_snap(void) {
             s->sdr_mono = cfg_bool("TOTK_COLOR_SDR_MONO");
 
             // Legacy migration: if old TOTK_COLOR_* keys are set and the new SDR keys are not, honour the legacy values
-            if (!cfg_is_set("TOTK_COLOR_SDR_BRIGHTNESS") && cfg_is_set("TOTK_COLOR_BRIGHTNESS"))
+            if (old_name_counts("TOTK_COLOR_SDR_BRIGHTNESS", "TOTK_COLOR_BRIGHTNESS"))
                 s->sdr_bright = clampf((float)cfg_double("TOTK_COLOR_BRIGHTNESS"), -30.0f, 30.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_CONTRAST") && cfg_is_set("TOTK_COLOR_CONTRAST"))
+            if (old_name_counts("TOTK_COLOR_SDR_CONTRAST", "TOTK_COLOR_CONTRAST"))
                 s->sdr_contrast = clampf((float)cfg_double("TOTK_COLOR_CONTRAST"), 50.0f, 200.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_SATURATION") && cfg_is_set("TOTK_COLOR_SATURATION"))
+            if (old_name_counts("TOTK_COLOR_SDR_SATURATION", "TOTK_COLOR_SATURATION"))
                 s->sdr_sat = clampf((float)cfg_double("TOTK_COLOR_SATURATION"), 0.0f, 200.0f) / 100.0f;
-            if (!cfg_is_set("TOTK_COLOR_SDR_GAMMA") && cfg_is_set("TOTK_COLOR_GAMMA"))
+            if (old_name_counts("TOTK_COLOR_SDR_GAMMA", "TOTK_COLOR_GAMMA"))
                 s->sdr_gamma = clampf((float)cfg_double("TOTK_COLOR_GAMMA"), 0.50f, 2.00f);
 
             // HDR profile
@@ -860,9 +864,16 @@ int vk_color_lut_info(int *size, float dmin[3], float dmax[3], char *err, size_t
 
 // ---- Alias public API
 
+int vk_color_alias_active(void) {
+    return __atomic_load_n(&G.alias_read, __ATOMIC_ACQUIRE) ||
+           __atomic_load_n(&G.alias_write, __ATOMIC_ACQUIRE);
+}
+
 void vk_color_alias_begin_frame(void) {
+    plat_mutex_lock(&G.lock);
     __atomic_store_n(&G.alias_read, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&G.alias_write, 0, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&G.lock);
 }
 
 int vk_color_alias_arm(const VkTexImage *tm_src) {
@@ -937,12 +948,18 @@ static VkComponentSwizzle alias_swz_vk(uint8_t s) {
 }
 
 VkImageView vk_color_alias_sample_view(VkImageViewType vt, const uint8_t sw[4]) {
-    if (!G.a_img || !G.a_view) return VK_NULL_HANDLE;
-    if (vt != VK_IMAGE_VIEW_TYPE_2D && vt != VK_IMAGE_VIEW_TYPE_2D_ARRAY) vt = VK_IMAGE_VIEW_TYPE_2D;
-    if (vt == VK_IMAGE_VIEW_TYPE_2D && sw[0] == 2 && sw[1] == 3 && sw[2] == 4 && sw[3] == 5)
-        return G.a_view;
-    uint32_t key = (uint32_t)sw[0] | ((uint32_t)sw[1] << 8) | ((uint32_t)sw[2] << 16) | ((uint32_t)sw[3] << 24);
     plat_mutex_lock(&G.lock);
+    if (!G.a_img || !G.a_view) {
+        plat_mutex_unlock(&G.lock);
+        return VK_NULL_HANDLE;
+    }
+    if (vt != VK_IMAGE_VIEW_TYPE_2D && vt != VK_IMAGE_VIEW_TYPE_2D_ARRAY) vt = VK_IMAGE_VIEW_TYPE_2D;
+    if (vt == VK_IMAGE_VIEW_TYPE_2D && sw[0] == 2 && sw[1] == 3 && sw[2] == 4 && sw[3] == 5) {
+        VkImageView out = G.a_view;
+        plat_mutex_unlock(&G.lock);
+        return out;
+    }
+    uint32_t key = (uint32_t)sw[0] | ((uint32_t)sw[1] << 8) | ((uint32_t)sw[2] << 16) | ((uint32_t)sw[3] << 24);
     AliasSlot *s = (G.alias_cur >= 0 && G.alias_cur < ALIAS_CACHE) ? &G.alias[G.alias_cur] : NULL;
     if (!s || !s->a_img) { plat_mutex_unlock(&G.lock); return VK_NULL_HANDLE; }
     for (int i = 0; i < s->a_swz_n; i++) {
@@ -1089,25 +1106,38 @@ static void cs_mem_barrier(VkCommandBuffer cb, VkAccessFlags2 src, VkAccessFlags
 
 // The colour grade's draw hook (vk_pass.c): at the game's tonemap draw in SDR, its target is swapped for the stand-in
 // (the pass ends and begins again with the stand-in resolved in its place), and the grade runs when that pass ends.
+void vk_color_grade_scan_draw(VkExec *s, const GfxShader *fs) {
+    if (!fs || !gfx_shader_is_tonemap(fs) || s->pass_ncolor < 1 || !s->color[0].img || vk_hdr_wanted()) return;
+    vk_exec_alias_scanned(s);
+}
+
 int vk_color_grade_draw(VkExec *ex, VkFxDraw *d) {
     if (!d->has_fs || !gfx_shader_is_tonemap(d->fs) || ex->pass_ncolor < 1 || !ex->color[0].img || vk_hdr_wanted())
         return 0;
-    if (!vk_color_is_alias(ex->color[0].image) && vk_color_alias_arm(ex->color[0].img)) {
-        vk_exec_pass_end(ex);
-        ex->rt_resolved = 0;
-        vk_exec_pass_begin(ex);
+    if (!vk_color_is_alias(ex->color[0].image)) {
+        // The global alias must not change while an earlier chunk is still recording.
+        if (ex->chunked) vk_exec_chunk_settle();
+        if (vk_color_alias_arm(ex->color[0].img)) {
+            vk_exec_pass_end(ex);
+            ex->rt_resolved = 0;
+            vk_exec_pass_begin(ex);
+        }
     }
     return vk_color_is_alias(ex->color[0].image) ? VK_FX_DRAW_PASS_END : 0;
 }
 
 void vk_color_grade_exec(VkExec *ex) {
-    if (!ex || vk_hdr_wanted() || !__atomic_load_n(&G.alias_write, __ATOMIC_ACQUIRE) || !G.ok || !G.a_img || !G.c_img)
+    if (!ex || vk_hdr_wanted() || !__atomic_load_n(&G.alias_write, __ATOMIC_ACQUIRE))
         return;
-    // Tonemap draw has finished writing A: subsequent passes now read A instead of tm_src.
-    __atomic_store_n(&G.alias_read, 1, __ATOMIC_RELEASE);
     ColorSnap s = read_snap();
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
+    if (!__atomic_load_n(&G.alias_write, __ATOMIC_ACQUIRE) || !G.ok || !G.a_img || !G.c_img) {
+        plat_mutex_unlock(&G.lock);
+        return;
+    }
+    // Tonemap draw has finished writing A: subsequent passes now read A instead of tm_src.
+    __atomic_store_n(&G.alias_read, 1, __ATOMIC_RELEASE);
     maybe_load_lut(c, &s);
     int smaa_on = vk_smaa_wanted();
     if (!s.stage2_active && !smaa_on) {
@@ -1445,18 +1475,6 @@ static int list_ext(const char *dir, const char *ext, char names[][128], int max
 int vk_color_lut_list(char names[][128], int max_names) { return list_ext("color-luts", ".cube", names, max_names); }
 int vk_color_preset_list(char names[][128], int max_names) { return list_ext("color-presets", ".ini", names, max_names); }
 
-// SDR keys added after presets were first saved to files: a preset that names none of them was made without them
-#define K_NEWER_SDR_KEYS \
-    "COLOR_RED_HUE", "COLOR_RED_SAT", \
-    "COLOR_YELLOW_HUE", "COLOR_YELLOW_SAT", \
-    "COLOR_GREEN_HUE", "COLOR_GREEN_SAT", \
-    "COLOR_CYAN_HUE", "COLOR_CYAN_SAT", \
-    "COLOR_BLUE_HUE", "COLOR_BLUE_SAT", \
-    "COLOR_MAGENTA_HUE", "COLOR_MAGENTA_SAT", \
-    "COLOR_SPLIT_SHADOW_HUE", "COLOR_SPLIT_SHADOWS", "COLOR_SPLIT_HIGHLIGHT_HUE", "COLOR_SPLIT_HIGHLIGHTS", \
-    "COLOR_SPLIT_BALANCE", "COLOR_FADE"
-static const char *const k_newer_sdr_keys[] = {K_NEWER_SDR_KEYS};
-
 static const char *const k_sdr_keys[] = {
     "COLOR_CURVE", "COLOR_GAME_GRADE", "COLOR_SDR_EXPOSURE", "COLOR_SDR_SCENE_TEMP", "COLOR_SDR_SCENE_TINT",
     "COLOR_SDR_BLACK", "COLOR_SDR_WHITE", "COLOR_SDR_CONTRAST", "COLOR_SDR_PIVOT",
@@ -1468,7 +1486,14 @@ static const char *const k_sdr_keys[] = {
     "COLOR_AUTO_BLACK", "COLOR_AUTO_WHITE", "COLOR_AUTO_MID", "COLOR_AUTO_TIME",
     "COLOR_BLOOM", "COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM_WIDTH",
     "COLOR_VIGNETTE", "COLOR_GRAIN", "COLOR_CHROMATIC",
-    K_NEWER_SDR_KEYS,
+    "COLOR_RED_HUE", "COLOR_RED_SAT",
+    "COLOR_YELLOW_HUE", "COLOR_YELLOW_SAT",
+    "COLOR_GREEN_HUE", "COLOR_GREEN_SAT",
+    "COLOR_CYAN_HUE", "COLOR_CYAN_SAT",
+    "COLOR_BLUE_HUE", "COLOR_BLUE_SAT",
+    "COLOR_MAGENTA_HUE", "COLOR_MAGENTA_SAT",
+    "COLOR_SPLIT_SHADOW_HUE", "COLOR_SPLIT_SHADOWS", "COLOR_SPLIT_HIGHLIGHT_HUE", "COLOR_SPLIT_HIGHLIGHTS",
+    "COLOR_SPLIT_BALANCE", "COLOR_FADE",
     "COLOR_BRIGHTNESS", "COLOR_CONTRAST", "COLOR_SATURATION", "COLOR_GAMMA",
 };
 
@@ -1533,6 +1558,46 @@ void vk_color_apply_builtin_preset(const char *name, int hdr_profile) {
             cfg_set("TOTK_COLOR_BLOOM_WIDTH", "30");
             cfg_set("TOTK_FXAA", "1");
             cfg_set("TOTK_SMAA", "high");
+        } else if (!strcmp(name, "daydream")) {
+            cfg_set("TOTK_COLOR_SDR_EXPOSURE", "-0.25");
+            cfg_set("TOTK_COLOR_SDR_SCENE_TEMP", "10");
+            cfg_set("TOTK_COLOR_SDR_SCENE_TINT", "20");
+            cfg_set("TOTK_COLOR_SDR_BLACK", "20");
+            cfg_set("TOTK_COLOR_SDR_CONTRAST", "94");
+            cfg_set("TOTK_COLOR_SDR_SHADOWS", "50");
+            cfg_set("TOTK_COLOR_SDR_HIGHLIGHTS", "30");
+            cfg_set("TOTK_COLOR_SDR_SCURVE", "72");
+            cfg_set("TOTK_COLOR_SDR_BRIGHTNESS", "-12");
+            cfg_set("TOTK_COLOR_SDR_SATURATION", "68");
+            cfg_set("TOTK_COLOR_SDR_VIBRANCE", "14");
+            cfg_set("TOTK_COLOR_SDR_CHROMA", "94");
+            cfg_set("TOTK_COLOR_SDR_TEMP", "14");
+            cfg_set("TOTK_COLOR_SDR_GAIN_R", "1.2");
+            cfg_set("TOTK_COLOR_SDR_GAIN_G", "1.07");
+            cfg_set("TOTK_COLOR_SDR_GAIN_B", "1.1");
+            cfg_set("TOTK_COLOR_CLARITY", "80");
+            cfg_set("TOTK_COLOR_CLARITY_RADIUS", "1");
+            cfg_set("TOTK_COLOR_CLARITY_THRESH", "0");
+            cfg_set("TOTK_COLOR_CLARITY_LIMIT", "3.5");
+            cfg_set("TOTK_COLOR_AUTO_BLACK", "100");
+            cfg_set("TOTK_COLOR_AUTO_WHITE", "100");
+            cfg_set("TOTK_COLOR_AUTO_MID", "50");
+            cfg_set("TOTK_COLOR_BLOOM", "50");
+            cfg_set("TOTK_COLOR_VIGNETTE", "5");
+            cfg_set("TOTK_COLOR_GRAIN", "40");
+            cfg_set("TOTK_COLOR_RED_HUE", "1");
+            cfg_set("TOTK_COLOR_RED_SAT", "130");
+            cfg_set("TOTK_COLOR_YELLOW_HUE", "8");
+            cfg_set("TOTK_COLOR_GREEN_HUE", "20");
+            cfg_set("TOTK_COLOR_CYAN_HUE", "1");
+            cfg_set("TOTK_COLOR_BLUE_HUE", "10");
+            cfg_set("TOTK_COLOR_BLUE_SAT", "105");
+            cfg_set("TOTK_COLOR_MAGENTA_SAT", "155");
+            cfg_set("TOTK_COLOR_SPLIT_SHADOW_HUE", "210");
+            cfg_set("TOTK_COLOR_SPLIT_SHADOWS", "65");
+            cfg_set("TOTK_COLOR_SPLIT_HIGHLIGHT_HUE", "30");
+            cfg_set("TOTK_COLOR_SPLIT_BALANCE", "-45");
+            cfg_set("TOTK_COLOR_FADE", "5");
         }
     } else {
         if (!strcmp(name, "neutral")) {
@@ -1553,20 +1618,20 @@ void vk_color_apply_builtin_preset(const char *name, int hdr_profile) {
 }
 
 void vk_color_copy_sdr_to_hdr(void) {
-    cfg_set("TOTK_COLOR_HDR_EXPOSURE", cfg_value("TOTK_COLOR_SDR_EXPOSURE"));
-    cfg_set("TOTK_COLOR_HDR_TEMP", cfg_value("TOTK_COLOR_SDR_TEMP"));
-    cfg_set("TOTK_COLOR_HDR_TINT", cfg_value("TOTK_COLOR_SDR_TINT"));
-    cfg_set("TOTK_COLOR_HDR_CONTRAST", cfg_value("TOTK_COLOR_SDR_CONTRAST"));
-    cfg_set("TOTK_COLOR_HDR_PIVOT", cfg_value("TOTK_COLOR_SDR_PIVOT"));
-    cfg_set("TOTK_COLOR_HDR_GAMMA", cfg_value("TOTK_COLOR_SDR_GAMMA"));
-    cfg_set("TOTK_COLOR_HDR_SATURATION", cfg_value("TOTK_COLOR_SDR_SATURATION"));
-    cfg_set("TOTK_COLOR_HDR_VIBRANCE", cfg_value("TOTK_COLOR_SDR_VIBRANCE"));
-    cfg_set("TOTK_COLOR_HDR_CHROMA", cfg_value("TOTK_COLOR_SDR_CHROMA"));
-    cfg_set("TOTK_COLOR_HDR_HUE", cfg_value("TOTK_COLOR_SDR_HUE"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_R", cfg_value("TOTK_COLOR_SDR_GAIN_R"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_G", cfg_value("TOTK_COLOR_SDR_GAIN_G"));
-    cfg_set("TOTK_COLOR_HDR_GAIN_B", cfg_value("TOTK_COLOR_SDR_GAIN_B"));
-    cfg_set("TOTK_COLOR_HDR_MONO", cfg_value("TOTK_COLOR_SDR_MONO"));
+    cfg_set("TOTK_COLOR_HDR_EXPOSURE", cfg_stored("TOTK_COLOR_SDR_EXPOSURE"));
+    cfg_set("TOTK_COLOR_HDR_TEMP", cfg_stored("TOTK_COLOR_SDR_TEMP"));
+    cfg_set("TOTK_COLOR_HDR_TINT", cfg_stored("TOTK_COLOR_SDR_TINT"));
+    cfg_set("TOTK_COLOR_HDR_CONTRAST", cfg_stored("TOTK_COLOR_SDR_CONTRAST"));
+    cfg_set("TOTK_COLOR_HDR_PIVOT", cfg_stored("TOTK_COLOR_SDR_PIVOT"));
+    cfg_set("TOTK_COLOR_HDR_GAMMA", cfg_stored("TOTK_COLOR_SDR_GAMMA"));
+    cfg_set("TOTK_COLOR_HDR_SATURATION", cfg_stored("TOTK_COLOR_SDR_SATURATION"));
+    cfg_set("TOTK_COLOR_HDR_VIBRANCE", cfg_stored("TOTK_COLOR_SDR_VIBRANCE"));
+    cfg_set("TOTK_COLOR_HDR_CHROMA", cfg_stored("TOTK_COLOR_SDR_CHROMA"));
+    cfg_set("TOTK_COLOR_HDR_HUE", cfg_stored("TOTK_COLOR_SDR_HUE"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_R", cfg_stored("TOTK_COLOR_SDR_GAIN_R"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_G", cfg_stored("TOTK_COLOR_SDR_GAIN_G"));
+    cfg_set("TOTK_COLOR_HDR_GAIN_B", cfg_stored("TOTK_COLOR_SDR_GAIN_B"));
+    cfg_set("TOTK_COLOR_HDR_MONO", cfg_stored("TOTK_COLOR_SDR_MONO"));
     cfg_save();
 }
 
@@ -1584,12 +1649,12 @@ int vk_color_preset_save(const char *name) {
     for (size_t i = 0; i < sizeof k_sdr_keys / sizeof *k_sdr_keys; i++) {
         char fk[96];
         snprintf(fk, sizeof fk, "TOTK_%s", k_sdr_keys[i]);
-        fprintf(f, "%s = %s\n", k_sdr_keys[i], cfg_value(fk));
+        fprintf(f, "%s = %s\n", k_sdr_keys[i], cfg_stored(fk));
     }
     for (size_t i = 0; i < sizeof k_hdr_keys / sizeof *k_hdr_keys; i++) {
         char fk[96];
         snprintf(fk, sizeof fk, "TOTK_%s", k_hdr_keys[i]);
-        fprintf(f, "%s = %s\n", k_hdr_keys[i], cfg_value(fk));
+        fprintf(f, "%s = %s\n", k_hdr_keys[i], cfg_stored(fk));
     }
     fclose(f);
     return 1;
@@ -1602,9 +1667,9 @@ int vk_color_preset_load(const char *name) {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     char line[256];
-    // An older file leaves these at what the last preset set, which is not the look it was saved with: they go back to
-    // their defaults first
-    cfg_reset(k_newer_sdr_keys, (int)(sizeof k_newer_sdr_keys / sizeof *k_newer_sdr_keys));
+    // The file names only part of the grade (a look from Setup is a LUT, an older file lacks the newer settings): the rest
+    // goes back to its defaults first, or it would keep what the last preset set
+    cfg_reset(k_sdr_keys, (int)(sizeof k_sdr_keys / sizeof *k_sdr_keys));
     while (fgets(line, sizeof line, f)) {
         char *eq = strchr(line, '=');
         if (!eq) continue;
@@ -1622,7 +1687,7 @@ int vk_color_preset_load(const char *name) {
         cfg_set(fk, v);
     }
     fclose(f);
-    cfg_set("TOTK_COLOR_PRESET", "custom");
+    cfg_set("TOTK_COLOR_PRESET", name);
     cfg_save();
     return 1;
 }
@@ -1646,7 +1711,7 @@ void vk_color_look_next(void) {
         menu_toast(UI_LOOK_NO_FILES, 2500);
         return;
     }
-    const char *cur = cfg_value("TOTK_COLOR_LUT");
+    const char *cur = cfg_stored("TOTK_COLOR_LUT");
     for (int i = 0; i < n; i++)
         if (!strcasecmp(cur, names[i])) next = i + 1;
     char show[128];

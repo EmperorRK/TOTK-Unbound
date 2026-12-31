@@ -8,8 +8,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// A player's number: 0 a hosting game, 1..3 its guests; on a server 1..4. COOP_PLAYERS: the size of a table of them.
-enum { COOP_PLAYERS = 5, COOP_MAX_PLAYERS = 4, COOP_NAME = 32, COOP_SEND_MS = 50 };   // COOP_SEND_MS: the slow tick of the send loops
+// A player's number: 0 a hosting game, 1..7 its guests; on a server 1..8. COOP_PLAYERS: the size of a table of them. How many may
+// play is the host's to say (coop_player_limit), at most COOP_MAX_PLAYERS: a number is one digit in the lines.
+enum { COOP_PLAYERS = 9, COOP_MAX_PLAYERS = 8, COOP_FAR_AREAS = 3, COOP_NAME = 32, COOP_SEND_MS = 50 };   // COOP_SEND_MS: the slow tick of the send loops
 void coop_player_start(void);                              // once, when co-op is on
 void coop_player_connected(void);                          // a connection began: the next lines say everything again
 size_t coop_player_lines(char *out, size_t cap, int id);   // the network thread: this game's Link as player id; 0 nothing to say
@@ -83,6 +84,8 @@ int coop_battery_own(float out[2]);   // coop_figures.c: Link's battery as shown
 // the session, this one included (0 when not known).
 enum { COOP_NET_NONE, COOP_NET_OFFLINE, COOP_NET_CONNECTING, COOP_NET_ONLINE };
 int coop_net_state(int *players);
+int coop_player_limit(void);   // the setting: how many may play in this game's room, its own player included
+int coop_far_areas(void);      // the setting: how many far friends' areas this game keeps loaded (0..COOP_FAR_AREAS)
 int coop_link_status(int id, char *out, size_t cap);
 CoopNet coop_net_own(void);          // coop_link.c: this game's connection to the room
 CoopNet coop_net_guest(int id);      // coop_link.c: the host's own measurement of a guest
@@ -98,7 +101,7 @@ void coop_player_own_state(int kb, int pass_ms, int menu);   // this game's part
 int coop_player_fps(void);                           // this game's frames in the last whole second
 // The connection details (coop_link.c). Player id's row; in_kbs .. voice only where this game has the connection itself (direct:
 // the host its guests', a guest its own as id = this game's), in KB a second, KB, and counts a second.
-typedef struct { char name[COOP_NAME]; int self, direct, fps, in_kbs, out_kbs, waiting_kb, replaced, voice, tcp_ms, resent_kb, pass_ms, menu;
+typedef struct { char name[COOP_NAME]; int self, direct, fps, in_kbs, out_kbs, waiting_kb, replaced, voice, tcp_ms, resent_kb, fast, lost, pass_ms, menu;
     CoopNet net; CoopSeen seen; } CoopDiag;
 int coop_diag(int id, CoopDiag *out);
 void coop_diag_advice(int id, const CoopDiag *d, char *out, size_t cap);   // the likeliest cause of a delay, "" none

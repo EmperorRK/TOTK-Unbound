@@ -17,6 +17,10 @@ extern "C" {
 #include "platform/platform.h"
 }
 
+static bool favorites_open;
+bool pose_favorites_drawer_open(void) { return favorites_open; }
+void pose_favorites_drawer(float, float) {}
+
 static std::map<std::string, std::string> g_cfg;
 static const CfgMeta kMetas[] = {{"TOTK_FPS_LIMIT", "60", nullptr, 1}, {"TOTK_VOLUME", "100", nullptr, 1},
                                  {"TOTK_SHARP", "1", nullptr, 1}};
@@ -39,6 +43,12 @@ const char *cfg_value(const char *key) {
 double cfg_double(const char *key) { return atof(cfg_value(key)); }
 int cfg_int(const char *key) { return atoi(cfg_value(key)); }
 int cfg_bool(const char *key) { return strcmp(cfg_value(key), "0") != 0; }
+// The player's own values, which the menu shows (ui/own_cfg.h): here nothing is laid over them
+const char *cfg_stored(const char *key) { return cfg_value(key); }
+int cfg_stored_int(const char *key) { return cfg_int(key); }
+double cfg_stored_double(const char *key) { return cfg_double(key); }
+int cfg_stored_bool(const char *key) { return cfg_bool(key); }
+int cfg_overlaid(const char *) { return 0; }
 void cfg_set(const char *key, const char *value) { g_cfg[key] = value; }
 int cfg_reset(const char *const *keys, int n) {
     for (int i = 0; i < n; i++) g_cfg.erase(keys[i]);
@@ -124,6 +134,12 @@ int main(void) {
     frame();
     frame();
 
+    CHECK(!opt_list_open());
+    favorites_open = true;
+    CHECK(opt_list_open());
+    favorites_open = false;
+    CHECK(!opt_list_open());
+
     // digits typed on the selected row
     focus("##fps");
     key(ImGuiKey_9);
@@ -195,19 +211,21 @@ int main(void) {
     key(ImGuiKey_Enter);
     CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "120"));
 
-    // moving to another row, or to another page, ends it
+    // moving to another row sets the number, and turning to another page drops it
     focus("##fps");
-    key(ImGuiKey_3);
+    key(ImGuiKey_9);
+    key(ImGuiKey_0);
     CHECK(opt_entry_active());
     key(ImGuiKey_DownArrow);
     CHECK(!opt_entry_active());
+    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "90"));
     focus("##fps");
     key(ImGuiKey_3);
     g_page = 1;
     frame();
     frame();
     CHECK(!opt_entry_active());
-    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "120"));
+    CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "90"));
 
     ImGui::DestroyContext();
     printf("menu_entry_test: %d checks, %d failures\n", g_checks, g_failed);

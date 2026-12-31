@@ -238,6 +238,13 @@ class MapTest(unittest.TestCase):
         hood = next(p for p in pieces if p['id'] == 'Armor_001_Head')
         self.assertEqual((hood['set'], len(hood['levels'])), ('Hylian set', 5))
         self.assertTrue(any(src['type'] == 'shop' for src in hood['sources']))
+        # The game's two Hylian Hoods share a name, so the lowered one is listed only when a mod renames it.
+        self.assertFalse(any(src['type'] == 'convert' for p in pieces for src in p['sources']))
+        by_id = {p['id']: p for p in pieces}
+        self.assertEqual([(s['type'], s['name']) for s in by_id['Armor_006_Upper']['sources']], [('quest', 'Restoring the Zora Armor')])
+        self.assertIn('RepairArmor', [q['id'] for q in book['quests']['quests']])
+        self.assertEqual([(s['type'], s['place']) for s in by_id['Armor_115_Head']['sources']], [('prize', 'Yiga Clan Hideout')])
+        self.assertEqual([p['name'] for p in pieces if not p['sources']], [])
         self.assertTrue(any(src['type'] == 'chest' for p in pieces for src in p['sources']))
         objects = api_map.object_route(app, {}, {'v': view['fingerprint']})[1]['objects']
         self.assertGreater(len(objects), 300)              # Hyrule Compendium entries placed on the map
@@ -549,6 +556,27 @@ class MapTest(unittest.TestCase):
                                                              'materials': {'Item_Ore_F': 7}})
         self.assertEqual(book.save_position(save), [10.5, 20.0, -30.0])
 
+    def test_renamed_hood_says_who_makes_it(self):
+        book = api_map.map_catalog
+        row = lambda a, other, **more: {'__RowId': a, 'PouchCategory': 'Armor', 'BuyingPrice': 70, 'ConversionTargetActor': other, **more}
+        rows = [row('Armor_001_Head', 'Armor_1152_Head'), row('Armor_1152_Head', 'Armor_001_Head', FakeActorName='Armor_001_Head')]
+        rf = SimpleNamespace(files={}, find=lambda *a: [])
+        town = {'name': 'Hateno Village', 'kind': 'City', 'x': 0, 'y': 0, 'z': 0}
+        for lowered in ('Hylian Royal Hood', 'Hylian Hood'):
+            names = {'ActorMsg/PouchContent.msbt': {'Armor_001_Head_Name': 'Hylian Hood', 'Armor_1152_Head_Name': lowered},
+                     'ActorMsg/Npc.msbt': {book.CONVERTER + '_Name': 'Cece'}}
+            with patch.object(book, '_table', return_value=rows), patch.object(book, '_names', lambda m, path: names.get(path, {})):
+                sets = book.outfits(rf, None, [town], {book.CONVERTER: [(10, 0, 10)]})['sets']
+            pieces = {p['id']: p for s in sets for p in s['pieces']}
+            self.assertEqual((pieces['Armor_001_Head']['price'], pieces['Armor_001_Head']['sources']), (70, []))
+            if lowered == 'Hylian Hood':
+                self.assertEqual(list(pieces), ['Armor_001_Head'])
+                continue
+            hood = pieces['Armor_1152_Head']
+            self.assertIsNone(hood['price'])
+            self.assertEqual(hood['sources'], [{'type': 'convert', 'who': 'Cece', 'place': 'Hateno Village',
+                                                'points': [[10.0, 0.0, 10.0]], 'of': 'Armor_001_Head', 'ofName': 'Hylian Hood'}])
+
     def test_place_cache_follows_map(self):
         app = self.isolated()
         atlas = unittest.mock.Mock(view={'fingerprint': 'f', 'markers': []}, places_key='k1', places=None, folder=self.folder,
@@ -661,6 +689,186 @@ class MapTest(unittest.TestCase):
             self.assertEqual(api_map.open_map(app, {}, {'source': 'zgw'})[1]['source'], 'ZGW')
             __import__('shutil').rmtree(zgw)
             self.assertEqual(api_map.open_map(app, {}, {})[1]['vanilla'], True)     # a vanished folder: no search
+
+    def test_renamed_install_vanilla_retry_saves_folder_and_keeps_zgw_choice(self):
+        app = self.isolated()
+        old_install = self.root / 'old-install'
+        old_romfs = old_install / 'romfs'
+        old_romfs.mkdir(parents=True)
+        for name in ('index.json', 'romfs.bin'):
+            (old_romfs / name).touch()
+        old_mod = old_install / 'mods' / 'chosen-mod' / 'romfs'
+        (old_mod / 'Mals').mkdir(parents=True)
+
+        class Fake:
+            def __init__(self, folder, mod=None):
+                self.folder, self.zgw = folder, mod
+                self.view = {'source': 'ZGW' if mod else 'vanilla'}
+
+        config = self.state / 'map-source.json'
+        with patch.object(api_map, 'Atlas', Fake):
+            self.assertEqual(api_map.open_map(app, {}, {'folder': str(old_romfs)})[0], 200)
+            self.assertEqual(api_map.open_map(app, {}, {'zgw': str(old_mod)})[0], 200)
+            old_romfs_resolved, old_mod_resolved = str(old_romfs.resolve()), str(old_mod.resolve())
+
+            # Rename the install: both the saved RomFS and ZGW paths now point to the old name.
+            new_install = self.root / 'new-install'
+            old_install.rename(new_install)
+            new_romfs = new_install / 'romfs'
+            new_mod = new_install / 'mods' / 'chosen-mod' / 'romfs'
+
+            # Without app.install, startup asks for RomFS; picking new_romfs fails on the stale ZGW path.
+            self.assertEqual(api_map.open_map(app, {}, {})[0], 422)
+            status, reply = api_map.open_map(app, {}, {'folder': str(new_romfs)})
+            self.assertEqual((status, reply.get('vanilla')), (422, True))
+            self.assertEqual(paths.read_json(config)['folder'], old_romfs_resolved)
+            self.assertEqual(paths.read_json(config)['zgw'], old_mod_resolved)
+
+            # Retrying vanilla with the newly picked RomFS opens vanilla, saves the new RomFS, and keeps the ZGW choice.
+            status, reply = api_map.open_map(app, {}, {'folder': str(new_romfs), 'source': 'vanilla', 'remember': False})
+            self.assertEqual((status, reply['source']), (200, 'vanilla'))
+            self.assertEqual(app.data['atlas'].folder, new_romfs)
+            stored = paths.read_json(config)
+            self.assertEqual(stored['folder'], str(new_romfs.resolve()))
+            self.assertEqual(stored['zgw'], old_mod_resolved)
+            self.assertEqual(stored['zgw_folder'], old_mod_resolved)
+
+            # Choosing the moved ZGW folder from the map now works against the saved new RomFS.
+            status, reply = api_map.open_map(app, {}, {'zgw': str(new_mod)})
+            self.assertEqual((status, reply['source']), (200, 'ZGW'))
+            self.assertEqual(paths.read_json(config)['zgw'], str(new_mod.resolve()))
+
+            # When launched from the renamed install, a stale stored RomFS falls back to app.install/romfs
+            # without overriding an explicit bad folder choice, and heals stored['folder'] on vanilla retry.
+            state2 = self.root / 'state2'
+            paths.write_json(state2 / 'map-source.json', {
+                'folder': old_romfs_resolved, 'zgw': old_mod_resolved, 'zgw_folder': old_mod_resolved,
+            })
+            app2 = server.App(state2, install=new_install)
+            status, reply = api_map.open_map(app2, {}, {})
+            self.assertEqual((status, reply.get('vanilla')), (422, True))
+            status, reply = api_map.open_map(app2, {}, {'folder': str(self.root / 'missing')})
+            self.assertEqual((status, reply.get('vanilla')), (422, None))
+            status, reply = api_map.open_map(app2, {}, {'source': 'vanilla', 'remember': False})
+            self.assertEqual((status, reply['source']), (200, 'vanilla'))
+            stored2 = paths.read_json(state2 / 'map-source.json')
+            self.assertEqual(stored2['folder'], str(new_romfs.resolve()))
+            self.assertEqual(stored2['zgw'], old_mod_resolved)
+
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_vanilla_retry_retains_newly_chosen_folder(self):
+        """page-map.js passes the newly chosen RomFS folder to Open vanilla map after a ZGW load failure."""
+        page_path = (ROOT / 'installer/companion/web/page-map.js').as_posix()
+        script = f'''
+const fs = require('fs');
+const vm = require('vm');
+let registered = null;
+const picked = [];
+function makeEl(tag, attrs, kids) {{
+  const el = {{
+    tag, attrs: Object.assign({{}}, attrs), children: [], listeners: {{}},
+    hidden: !!(attrs && attrs.hidden), disabled: false, textContent: '',
+    addEventListener(ev, fn) {{ this.listeners[ev] = fn; }},
+    setAttribute(k, v) {{ this.attrs[k] = v; }},
+    append(...xs) {{ for (const x of xs) this.children.push(x); }},
+    replaceChildren(...xs) {{ this.children = xs; }},
+    querySelector() {{ return null; }},
+  }};
+  for (const [k, v] of Object.entries(attrs || {{}})) {{
+    if (k.startsWith('on')) el.listeners[k.slice(2)] = v;
+  }}
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.children.push(k);
+  return el;
+}}
+const sandbox = {{
+  Companion: {{
+    page(name, def) {{ registered = def; }},
+    async pickPath() {{ return picked.shift() || null; }},
+  }},
+  document: {{
+    createElementNS: (ns, tag) => makeEl(tag, {{}}, []),
+    createTextNode: s => String(s),
+  }},
+  MapIcons: {{ groups: [], defaults: [] }},
+  L: {{ Layer: {{ extend: x => x }} }},
+  location: {{ hash: '#/map' }},
+  console, Promise, Set, Map, Object, Array, Error, RegExp, URLSearchParams,
+}};
+vm.runInNewContext(fs.readFileSync({json.dumps(page_path)}, 'utf8'), sandbox);
+const flush = () => new Promise(r => setImmediate(r));
+function findButtons(node, out = []) {{
+  if (!node || typeof node !== 'object') return out;
+  if (node.tag === 'button') out.push(node);
+  for (const c of node.children || []) findButtons(c, out);
+  return out;
+}}
+(async () => {{
+  const calls = [];
+  const replies = [
+    {{ err: 'Choose the vanilla romfs folder containing index.json and romfs.bin.' }},
+    {{ err: 'Cannot load ZGW from old/mods/ZGW/romfs. old/mods/ZGW/romfs does not exist.' }},
+    {{ err: 'stop-after-retry' }},
+  ];
+  const root = registered.render({{
+    h: (tag, attrs, ...kids) => makeEl(tag, attrs, kids),
+    get: async () => ({{}}),
+    post: async (path, body) => {{
+      calls.push([path, body]);
+      const next = replies.shift();
+      if (next && next.err) throw new Error(next.err);
+      return next;
+    }},
+    withToken: p => p,
+    stale: () => false,
+  }});
+  await flush(); await flush();
+  let [choose, vanilla] = findButtons(root);
+  const hiddenInitial = vanilla.hidden;
+  picked.push('renamed/romfs');
+  await choose.listeners.click();
+  await flush(); await flush();
+  [choose, vanilla] = findButtons(root);
+  const hiddenAfterZgwError = vanilla.hidden;
+  await vanilla.listeners.click();
+  await flush(); await flush();
+  // A subsequent startup ZGW error without a chosen folder must not carry over a stale folder.
+  const calls2 = [];
+  const replies2 = [
+    {{ err: 'Cannot load ZGW from old/mods/ZGW/romfs. old/mods/ZGW/romfs does not exist.' }},
+    {{ err: 'stop-after-retry' }},
+  ];
+  const root2 = registered.render({{
+    h: (tag, attrs, ...kids) => makeEl(tag, attrs, kids),
+    get: async () => ({{}}),
+    post: async (path, body) => {{
+      calls2.push([path, body]);
+      const next = replies2.shift();
+      if (next && next.err) throw new Error(next.err);
+      return next;
+    }},
+    withToken: p => p,
+    stale: () => false,
+  }});
+  await flush(); await flush();
+  const [, vanilla2] = findButtons(root2);
+  await vanilla2.listeners.click();
+  await flush(); await flush();
+  console.log(JSON.stringify({{ calls, hiddenInitial, hiddenAfterZgwError, calls2 }}));
+}})();
+'''
+        out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True).stdout
+        result = json.loads(out)
+        self.assertTrue(result['hiddenInitial'])
+        self.assertFalse(result['hiddenAfterZgwError'])
+        self.assertEqual(result['calls'], [
+            ['/api/map/open', {}],
+            ['/api/map/open', {'folder': 'renamed/romfs'}],
+            ['/api/map/open', {'folder': 'renamed/romfs', 'source': 'vanilla', 'remember': False}],
+        ])
+        self.assertEqual(result['calls2'], [
+            ['/api/map/open', {}],
+            ['/api/map/open', {'source': 'vanilla', 'remember': False}],
+        ])
 
     @unittest.skipUnless(os.environ.get('COMPANION_TEST_ROMFS') and os.environ.get('COMPANION_TEST_ZGW'),
                          'no private RomFS and ZGW romfs specified')
@@ -927,6 +1135,48 @@ print(json.dumps({'replies': replies, 'seen': seen}))
         self.assertEqual(api_map.live_position(feed, now)['z'], -3)
         self.assertIsNone(api_map.live_position(feed, now + 6))
 
+    def test_live_names_the_layer_the_game_leaves_out(self):
+        """The game writes only x, y and z; the map can follow Link between the layers only with a layer named."""
+        app = self.isolated()
+        feed = self.root / 'live-position.json'
+        atlas = object.__new__(api_map.Atlas)
+        atlas.folder, atlas.stamp, atlas.reading, atlas.heights = self.root, ('same',), threading.Lock(), {}
+        flat = struct.pack('<4I', 100, 100, 0, 0) + struct.pack('<2f', 100, 1) * 10000      # ground 100 high
+        opened = []
+
+        class Rom:
+            def __init__(self, folder):
+                opened.append(folder)
+                self.files = {'UI/Map/HeightMap/G_06-05.bhtmp.zs': None}
+            __enter__ = lambda rom: rom
+            __exit__ = lambda rom, *a: None
+            read = lambda rom, path: flat
+
+        def layer(x, y, z, **more):
+            feed.write_text(json.dumps(dict(version=1, t=1, x=x, y=y, z=z, **more)), encoding='utf-8')
+            status, reply = api_map.live(app, {}, None)
+            self.assertEqual(status, 200)
+            return reply['position']['layer']
+
+        with patch.object(api_map, 'live_paths', return_value=(feed, feed)), \
+                patch.object(api_map, 'stamp', return_value=('same',)), patch.object(api_map.formats, 'Romfs', Rom):
+            self.assertIsNone(layer(500, 110, 500))                     # no map open yet
+            app.data['atlas'] = atlas
+            self.assertEqual(layer(500, 110, 500), 'Surface')
+            self.assertEqual(layer(500, 290, 500), 'Surface')
+            self.assertEqual(layer(500, 310, 500), 'Sky')
+            self.assertEqual(layer(500, 290, 500), 'Sky')               # no switching back and forth at the line
+            self.assertEqual(layer(500, 250, 500), 'Surface')
+            self.assertEqual(layer(500, 290, 500), 'Surface')
+            self.assertEqual(layer(500, -500, 500), 'Depths')
+            self.assertEqual(layer(500, 40, 500), 'Surface')            # a cave
+            self.assertEqual(len(opened), 1)                            # the heights are read once
+            self.assertEqual(layer(-3000, 900, 500), 'Sky')             # no height data there
+            self.assertEqual(layer(99999, 100, 500), 'Surface')         # off the map
+            self.assertEqual(layer(500, 110, 500, layer='Depths'), 'Depths')    # a feed that names it is right
+            atlas.stamp, atlas.heights = ('older',), {}
+            self.assertIsNone(layer(500, 110, 500))                     # a replaced RomFS: the position still works
+
     def test_live_requires_opt_in_and_renews_until_last_detach(self):
         app = self.isolated()
         feed = self.root / 'live-position.json'
@@ -1038,7 +1288,7 @@ class ZgwSourceTest(unittest.TestCase):
         return path
 
     def prepared(self, install, archive, locale='USen', name='a1b2'):
-        """A prepared merge as installer/steps.py MergeMods leaves it."""
+        """A prepared merge as installer/core/modparts.py Merge leaves it."""
         folder = install / 'build-cache' / 'mods-prepared' / name
         self.write(folder / 'romfs' / 'Mals' / f'{locale}.Product.121.sarc.zs')
         self.write(folder / 'romfs' / 'Banc' / 'MainField' / 'x.bcett.byml.zs')
@@ -1094,7 +1344,7 @@ class ZgwSourceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'has not merged'):
             api_map.zgw_overlay(elsewhere)
         newer = self.write(install / 'mods' / 'ZGW-1.0.8.tkcl', b'tkcl, updated')   # a new size: merged again first
-        with self.assertRaisesRegex(ValueError, 'run TotK Recomp Setup once'):
+        with self.assertRaisesRegex(ValueError, 'run TOTK: Unbound Setup once'):
             api_map.zgw_overlay(newer)
         fresh = self.prepared(install, newer, name='c3d4')
         self.assertEqual(api_map.zgw_overlay(newer), fresh)
@@ -1143,30 +1393,30 @@ class ZgwSourceTest(unittest.TestCase):
             tkcl.write_bytes(b'updated')
             status, reply = api_map.open_map(app, {}, {})
             self.assertEqual((status, reply['vanilla']), (422, True))
-            self.assertIn('run TotK Recomp Setup once', reply['error'])
+            self.assertIn('run TOTK: Unbound Setup once', reply['error'])
 
 
 class PickTest(unittest.TestCase):
     def test_a_picker_that_cannot_open_says_why(self):
         from installer.companion import api_manager
-        p = patch.object(api_manager, 'native_dialogs', return_value=[])   # Tk alone; the desktop dialogs are below
+        from installer.core import pickers
+        p = patch.object(api_manager, 'native_dialogs', return_value=[])
         p.start()
         self.addCleanup(p.stop)
-        failed = SimpleNamespace(returncode=1, stdout='', stderr='Traceback ...\n_tkinter.TclError: no display name '
-                                 'and no $DISPLAY environment variable\n')
-        with patch.object(api_manager.subprocess, 'run', return_value=failed):
+        with patch.object(api_manager.sys, 'platform', 'linux'):
             status, reply = api_manager._pick(None, {}, {'kind': 'zgwtkcl'})
-        self.assertEqual((status, reply['path']), (200, None))
-        self.assertIn('no $DISPLAY', reply['error'])
-        with patch.object(api_manager.subprocess, 'run', side_effect=FileNotFoundError('python3')):
-            self.assertIn('could not open', api_manager._pick(None, {}, {'kind': 'zgw'})[1]['error'])
-        cancelled = SimpleNamespace(returncode=0, stdout='', stderr='')
-        with patch.object(api_manager.subprocess, 'run', return_value=cancelled):
-            self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgw'})[1], {'path': None})
-        chose = SimpleNamespace(returncode=0, stdout='/home/me/mods/ZGW.tkcl\n', stderr='')
-        with patch.object(api_manager.subprocess, 'run', return_value=chose) as run:
-            self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgwtkcl'})[1]['path'], '/home/me/mods/ZGW.tkcl')
-            self.assertEqual(run.call_args[0][0][-1], 'zgwtkcl')
+            self.assertEqual((status, reply['path']), (200, None))
+            self.assertIn('zenity', reply['error'])
+        with patch.object(api_manager.sys, 'platform', 'win32'):
+            with patch.object(pickers, 'files', side_effect=pickers.NoPicker('dialog failed')):
+                status, reply = api_manager._pick(None, {}, {'kind': 'zgwtkcl'})
+                self.assertEqual((status, reply['path']), (200, None))
+                self.assertIn('dialog failed', reply['error'])
+            with patch.object(pickers, 'folder', return_value=[]):
+                self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgw'})[1], {'path': None})
+            with patch.object(pickers, 'files', return_value=['C:\\mods\\ZGW.tkcl']) as fn:
+                self.assertEqual(api_manager._pick(None, {}, {'kind': 'zgwtkcl'})[1]['path'], 'C:\\mods\\ZGW.tkcl')
+                self.assertFalse(fn.call_args.kwargs['multiple'])
 
     def test_linux_desktop_dialogs_come_before_tk(self):
         from installer.companion import api_manager

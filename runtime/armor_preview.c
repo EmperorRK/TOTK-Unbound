@@ -28,11 +28,24 @@
 #include "cfg.h"
 #include "cpu.h"
 #include "host.h"
+#include "input.h"
 #include "inv_cam.h"
+#include "inv_look.h"
 #include "platform/platform.h"
 
 #define SETTLE_NS 200000000ull   // the cursor rests this long before the doll changes
+#define ROWS_SETTLE_NS 30000000ull   // the rows show one piece at a time: fast response while still skipping held repeats
 #define GONE_NS 400000000ull     // no word from the inventory for this long: it is closed
+// The inventory camera also falls silent for seconds inside the inventory (the weapon tabs, while the game dresses its
+// Link anew). The pins end once the game's camera is back in play, or after this long without a word.
+#define PINS_GONE_NS 10000000000ull
+static int in_play(void) {
+    switch (input_camera_context()) {
+    case INPUT_CAM_FREE_ROAM: case INPUT_CAM_AIM: case INPUT_CAM_LOCK_ON: case INPUT_CAM_ABILITY:
+    case INPUT_CAM_ULTRAHAND_OBJECT: case INPUT_CAM_VEHICLE: return 1;
+    default: return 0;
+    }
+}
 #define ROWS_NS 250000000ull     // the same for the browser's rows
 #define SLOT_HEAD 9
 #define EU_OWNER 0x18
@@ -43,10 +56,15 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static struct {
     uint64_t doll, hover_ns, rows_ns;
     Names hover, rows;
+    int row;               // the part the rows' pick is about
     int entry;
     ArmorPick pin[ARMOR_PARTS];
     int newest;            // the part pinned last
-} wish;
+    ArmorPick offer[ARMOR_PARTS];
+    int offered;           // offer waits for the inventory
+    ArmorPick shown[ARMOR_PARTS];   // now_on.shown for other threads (tell)
+    int costume, worn_costume;      // the shown piece that is a costume, -1 none; Link wears one
+} wish = {.costume = -1};
 
 // The main thread's: what the doll was given.
 static struct {
@@ -78,24 +96,20 @@ void armor_preview_hover(uint64_t doll, int part, const char *actor, int entry) 
     plat_mutex_unlock(&lock);
 }
 
-void armor_preview_rows(const Names names) {
+void armor_preview_rows(const Names names, int part) {
     plat_mutex_lock(&lock);
+    wish.row = part;
     memcpy(wish.rows, names, sizeof wish.rows);
     wish.rows_ns = plat_now_ns();
     plat_mutex_unlock(&lock);
 }
 
-static int rows_up(uint64_t t) { return wish.rows_ns && t - wish.rows_ns < ROWS_NS; }
+// A slow frame is no closed screen, so the inventory is asked, too.
+static int rows_up(uint64_t t) { return wish.rows_ns && (t - wish.rows_ns < ROWS_NS || inv_armor_drawn()); }
 
 int armor_preview_row_part(void) {
     plat_mutex_lock(&lock);
-    int part = -1;
-    if (rows_up(plat_now_ns())) {
-        int n = 0;
-        for (int p = 0; p < ARMOR_PARTS; p++)
-            if (wish.rows[p][0]) part = p, n++;
-        if (n > 1) part = ARMOR_PARTS;
-    }
+    int part = rows_up(plat_now_ns()) ? wish.row : -1;
     plat_mutex_unlock(&lock);
     return part;
 }
@@ -132,6 +146,29 @@ void armor_preview_unpin(void) {
     plat_mutex_unlock(&lock);
 }
 
+void armor_preview_offer(const ArmorPick pick[ARMOR_PARTS]) {
+    plat_mutex_lock(&lock);
+    memcpy(wish.offer, pick, sizeof wish.offer);
+    wish.offered = 1;
+    plat_mutex_unlock(&lock);
+}
+
+int armor_preview_look(char actor[ARMOR_PARTS][ARMOR_ACTOR], int dye[ARMOR_PARTS]) {
+    int any = 0;
+    plat_mutex_lock(&lock);
+    for (int p = 0; p < ARMOR_PARTS; p++) any |= wish.shown[p].actor[0] != 0;
+    for (int p = 0; any && p < ARMOR_PARTS; p++) {
+        // a costume dresses all three slots: on for show it covers the worn pieces, and a worn one is left out
+        if (wish.costume >= 0 ? p != wish.costume : !wish.shown[p].actor[0]) {
+            if (wish.costume >= 0 || wish.worn_costume) memset(actor[p], 0, ARMOR_ACTOR), dye[p] = 0;
+            continue;
+        }
+        memcpy(actor[p], wish.shown[p].actor, ARMOR_ACTOR), dye[p] = wish.shown[p].dye + 1;
+    }
+    plat_mutex_unlock(&lock);
+    return any;
+}
+
 int armor_preview_pinned(ArmorPick out[ARMOR_PARTS]) {
     int n = 0;
     plat_mutex_lock(&lock);
@@ -159,7 +196,7 @@ unsigned armor_preview_pins(int *here) {
 static struct { char actor[16][ARMOR_ACTOR]; unsigned n; } costumes;
 int armor_preview_is_costume(const char *actor) {
     for (int i = 0; i < 16; i++)
-        if (!strcmp(costumes.actor[i], actor)) return 1;
+        if (*actor && !strcmp(costumes.actor[i], actor)) return 1;
     return 0;
 }
 
@@ -170,6 +207,15 @@ static void one_outfit(void) {
     for (int p = 0; p < ARMOR_PARTS; p++)
         if (p != wish.newest && wish.pin[p].actor[0] && (alone || armor_preview_is_costume(wish.pin[p].actor)))
             memset(&wish.pin[p], 0, sizeof wish.pin[p]);
+}
+
+static void tell(void) {
+    plat_mutex_lock(&lock);
+    memcpy(wish.shown, now_on.shown, sizeof wish.shown);
+    wish.costume = -1, wish.worn_costume = now_on.worn_costume;
+    for (int p = 0; p < ARMOR_PARTS; p++)
+        if (now_on.shown[p].actor[0] && armor_preview_is_costume(now_on.shown[p].actor)) wish.costume = p;
+    plat_mutex_unlock(&lock);
 }
 
 static _Atomic int held;
@@ -189,12 +235,25 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
     ArmorPick want[ARMOR_PARTS];
     memset(want, 0, sizeof want);   // the picks are compared whole
     plat_mutex_lock(&lock);
-    int open = wish.hover_ns && t - wish.hover_ns < GONE_NS;
+    int open = wish.hover_ns && (t - wish.hover_ns < GONE_NS || inv_armor_drawn());
     doll = open ? wish.doll : 0;
-    int rows = rows_up(t), on = open && cfg_bool("TOTK_ARMOR_PREVIEW"), last = on && !rows ? hover_part() : -1;
-    if (!on) memset(wish.pin, 0, sizeof wish.pin);
+    int rows = rows_up(t), on = open && (rows || cfg_bool("TOTK_ARMOR_PREVIEW"));
+    int last = !on ? -1 : !rows ? hover_part() : wish.row < ARMOR_PARTS && wish.rows[wish.row][0] ? wish.row : -1;
+    const int setting = cfg_bool("TOTK_ARMOR_PREVIEW"), quiet = open || !setting || !wish.hover_ns || in_play() ||
+                                                                t - wish.hover_ns >= PINS_GONE_NS;
+    if (!on && quiet && any(wish.pin)) {
+        rt_log("armor preview: pins end, %s", !wish.hover_ns ? "no inventory yet" : !setting ? "try on is off" : "the inventory is closed");
+        memset(wish.pin, 0, sizeof wish.pin);
+    }
+    if (on && wish.offered) {
+        memcpy(wish.pin, wish.offer, sizeof wish.pin);
+        wish.offered = 0;
+        for (int p = 0; p < ARMOR_PARTS; p++)
+            if (wish.pin[p].actor[0]) wish.newest = p;
+    }
     one_outfit();
-    for (int p = 0; on && p < ARMOR_PARTS; p++) {
+    // Y held in Look mode shows what Link wears; the pins and the piece under the cursor come back with the wish
+    for (int p = 0; on && !inv_look_compare() && p < ARMOR_PARTS; p++) {
         const char *name = rows ? wish.rows[p] : wish.hover[p];
         if (!rows && p != last && wish.pin[p].actor[0] && (last < 0 || !armor_preview_is_costume(wish.pin[p].actor))) want[p] = wish.pin[p];
         if (!name[0]) continue;
@@ -210,11 +269,13 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
             memcpy(out, now_on.want, sizeof now_on.want);
             return now_on.due = 1;
         }
+        if (any(now_on.shown) || doll) rt_log("armor preview: the inventory's Link is %s", doll ? "new" : "gone");
         memset(&now_on.shown, 0, sizeof now_on.shown);
         atomic_store(&held, 0);
         memset(&now_on.want, 0, sizeof now_on.want);
         now_on.doll = doll, now_on.since = t, now_on.due = 0;
         now_on.costume = now_on.known = now_on.worn_costume = 0;
+        tell();
     }
     if (!doll) return 0;
     if (memcmp(want, now_on.want, sizeof want)) {
@@ -222,7 +283,7 @@ int armor_preview_due(ArmorPick out[ARMOR_PARTS]) {
         now_on.since = t, now_on.due = 1, now_on.last = last;
     }
     memcpy(out, now_on.want, sizeof now_on.want);
-    return now_on.due && t - now_on.since >= SETTLE_NS;
+    return now_on.due && t - now_on.since >= (rows ? ROWS_SETTLE_NS : SETTLE_NS);
 }
 
 static int same(const ArmorPick *a, const ArmorPick *b) { return !strcmp(a->actor, b->actor) && a->dye == b->dye; }
@@ -246,6 +307,7 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         now_on.told = doll;
         memset(now_on.shown, 0, sizeof now_on.shown);
         atomic_store(&held, 0);
+        tell();
         return;
     }
     if (memcmp(now_on.worn, g->worn, sizeof now_on.worn)) {
@@ -259,7 +321,10 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         change |= !same(&want[p], &now_on.shown[p]);
     }
     if ((now_on.costume && change) || (back && (!now_on.known || now_on.worn_costume)))
-        if (reread_all(c, g, eu, flags) && any(want)) return;
+        if (reread_all(c, g, eu, flags) && any(want)) {
+            tell();
+            return;
+        }
     for (int p = 0; p < ARMOR_PARTS; p++)
         if (now_on.shown[p].actor[0] && !want[p].actor[0]) {
             rt_call(c, g->eu_reread, 2, eu, (uint64_t)(SLOT_HEAD + p));
@@ -286,5 +351,6 @@ void armor_preview_apply(Cpu *c, const ArmorPreviewGame *g, const ArmorPick want
         }
     }
     atomic_store(&held, any(now_on.shown));
+    tell();
     if (had && !any(now_on.shown)) rt_log("armor preview: back to the worn outfit");
 }

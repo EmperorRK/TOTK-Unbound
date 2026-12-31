@@ -22,6 +22,7 @@ extern "C" {
 #include "ui_text.h"
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
+#include "ui/own_cfg.h"   // the rows show and edit the player's own values
 
 // ---- Theme-reactive palette ----
 
@@ -346,8 +347,10 @@ void opt_long_desc_next(const char *text) {
     g_ui.long_desc_pending = (text && *text) ? text : nullptr;
 }
 
+bool pose_favorites_drawer_open(void);
+void pose_favorites_drawer(float anchor, float scale);
 bool opt_list_open(void) {
-    return g_ui.drawer.open || g_ui.drawer.close_frame == ImGui::GetFrameCount();
+    return g_ui.drawer.open || g_ui.drawer.close_frame == ImGui::GetFrameCount() || pose_favorites_drawer_open();
 }
 
 bool opt_entry_active(void) {
@@ -695,7 +698,7 @@ void opt_text_str(const char *text, bool warn) {
 bool opt_toggle(const char *key, UiTextId label, UiTextId desc, bool inverted) {
     if (host_skips(key)) return false;
     const CfgMeta *meta = cfg_meta(key);
-    bool cur_set = cfg_bool(key) != 0;
+    bool cur_set = cfg_stored_bool(key) != 0;
     bool def_set = meta && strcmp(meta->def, "0") != 0;
     bool shown_on = cur_set != inverted;
     RowDisplay disp = {menu_text(shown_on ? UI_MENU_ON : UI_MENU_OFF), cur_set == def_set, false, nullptr};
@@ -720,6 +723,11 @@ int opt_text_row(const char *id, const char *label, const char *value, const cha
     return draw_option_row(id, label, desc, disp, movable);
 }
 
+int opt_swatch_row(const char *id, const char *label, const char *value, const char *desc, ImU32 color) {
+    RowDisplay disp = {value, false, false, nullptr, color, true};
+    return draw_option_row(id, label, desc, disp, false);
+}
+
 bool opt_toggle_text(const char *id, const char *label, const char *desc, bool on, const char *value) {
     RowDisplay disp = {value ? value : menu_text(on ? UI_MENU_ON : UI_MENU_OFF), !on, false, on ? nullptr : ""};
     return draw_option_row(id, label, desc, disp, false) != ROW_ACT_NONE;
@@ -729,7 +737,7 @@ static bool draw_choice_common(const char *key, const char *label, const char *d
                                const char *const *names, int n, int cur, const char *note) {
     if (host_skips(key)) return false;
     const CfgMeta *meta = cfg_meta(key);
-    const char *live_val = cfg_value(key);
+    const char *live_val = cfg_stored(key);
     if (cur < 0) {
         for (int i = 0; i < n; i++) {
             if (!strcmp(values[i], live_val)) {
@@ -882,7 +890,7 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     const CfgMeta *meta = cfg_meta(src_key);
     if (fallback && meta && !meta->def[0]) meta = cfg_meta(fallback);
 
-    double cur_val = cfg_double(src_key);
+    double cur_val = cfg_stored_double(src_key);
     double def_val = (meta && meta->def[0]) ? strtod(meta->def, nullptr) : lo;
     char shown[48];
     snprintf(shown, sizeof shown, fmt, cur_val);
@@ -923,7 +931,7 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
     char buf[32];
     if (step >= 1.0f) snprintf(buf, sizeof buf, "%d", (int)lround(next_val));
     else snprintf(buf, sizeof buf, "%.4g", next_val);
-    bool match_fallback = fallback && fabs(next_val - cfg_double(fallback)) < step * 0.01;
+    bool match_fallback = fallback && fabs(next_val - cfg_stored_double(fallback)) < step * 0.01;
     write_cfg_value(key, match_fallback ? "" : buf);
     return true;
 }
@@ -972,7 +980,7 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
     if (host_skips(key)) return false;
     const char *raw = cfg_get(key);
     bool is_word = word && *word && raw && !strcasecmp(raw, word);
-    double cur_val = is_word ? hi : (cur >= 0.0f ? cur : cfg_double(key));
+    double cur_val = is_word ? hi : (cur >= 0.0f ? cur : cfg_stored_double(key));
     const CfgMeta *meta = cfg_meta(key);
     double def_val = (meta && meta->def[0]) ? strtod(meta->def, nullptr) : lo;
 
@@ -1210,6 +1218,7 @@ static void host_desc(DescEntry &d, const char *key, const char *label, const ch
     snprintf(d.value, sizeof d.value, "%s", disp.value ? disp.value : "");
     if (disabled) snprintf(d.note, sizeof d.note, "%s", disabled);
     else if (cfg_from_env(key)) snprintf(d.note, sizeof d.note, "%s %s", menu_text(UI_MENU_SET_BY_ENV), key);
+    else if (cfg_overlaid(key)) snprintf(d.note, sizeof d.note, "%s", menu_text(UI_MENU_LOOK_OVERLAID));
     else snprintf(d.note, sizeof d.note, "%s", disp.sub_note ? disp.sub_note : "");
     snprintf(d.def_text, sizeof d.def_text, "%s", !changed ? "" : disp.def_text ? disp.def_text : meta->def);
     d.restart = meta && !meta->live && !disabled;
@@ -1434,6 +1443,10 @@ void opt_host_desc(ImVec2 size) {
 }
 
 void opt_host_choices(void) {
+    if (pose_favorites_drawer_open()) {
+        pose_favorites_drawer(g_host.pop_at.x, g_ui.scale);
+        return;
+    }
     DrawerState &d = g_ui.drawer;
     if (!d.open) return;
     if (g_host.pop_new) {

@@ -15,8 +15,10 @@
 #include "coop_math.h"
 #include "coop_puppet.h"
 #include "host.h"
+#include "loadtime.h"
 #include "coop_core.h"
 #include "mods.h"
+#include "platform/platform.h"
 
 #define MAIN 0x7000000000ull
 
@@ -209,21 +211,64 @@ int coop_battery_own(float out[2]) {   // any thread; 0: he has none, or it was 
 // ---- the world around them
 
 // The game keeps the world alive around six places: 0 is Link, 1 its own, 2..5 it never uses. Each other player is one of
-// those, while both of us are in the open: coordinates from a shrine or a cave are another map's.
+// those, while both of us are in the open: coordinates from a shrine or a cave are another map's. There are memory and places for
+// COOP_FAR_AREAS of them. With more players those go to the nearest who need one: whoever stands by this Link has his. Farther
+// ones have no world here, only a name and a sign on the map, until somebody comes nearer than one who has a place.
 static uint64_t centre_holder(void) {
     uint64_t h = STEPS(MAIN, 0x3ad7450, 0);
     return h && coop_get64(h + 8) == MAIN + 0x36cce88 ? h + 8 : 0;
 }
 static int in_the_open(int id) { return coop_ground_own() > COOP_GROUND_NONE && coop_ground_of(id) > COOP_GROUND_NONE; }
-static void centre(Cpu *c, int slot, const float *pos) {   // NULL: none
-    static int on[SLOTS];
+#define BESIDE_M 60.0f     // so near, this Link's own area is theirs too
+#define NEARER_M 100.0f    // by so much, to take another's place
+static struct { int slot; float far; } g_place[COOP_FAR_AREAS];   // slot + 1; 0: free
+static int place_of(int slot, int limit) {
+    for (int i = 0; i < limit; i++) if (g_place[i].slot == slot + 1) return i;
+    return -1;
+}
+static int place_free(float far, int limit) {   // -1: none, and nobody gives his up; else free, or whose it is until now
+    int most = -1;
+    for (int i = 0; i < limit; i++) {
+        if (!g_place[i].slot) return i;
+        if (g_place[i].far < BESIDE_M && far > BESIDE_M * 1.5f) return i;
+        if (most < 0 || g_place[i].far > g_place[most].far) most = i;
+    }
+    return most >= 0 && far > BESIDE_M && g_place[most].far > far + NEARER_M ? most : -1;
+}
+// While this game's own loading screen is up, and for a moment after, the places of the world kept alive stay as they are: no
+// one is given one, moved or let go. The game rebuilds that world then, and never changes a centre in the middle of it itself.
+// A precaution: the crash it was first written for (2026-12-27 00:52) came again without a loading screen, and its cause was the
+// ground asked for around another player and dropped under this Link (coop_ground.c, coop_ground_tick).
+#define SETTLE_MS 2000   // real time: the world's clock (coop_now) stands still and starts again around a load
+static int world_settled(void) {   // the game's thread
+    static uint64_t fade_seen;
+    static int told;
+    uint64_t now = plat_now_ms();
+    if (loadtime_active()) fade_seen = now;
+    if (now - fade_seen > SETTLE_MS) return told = 0, 1;
+    if (!told++) rt_log("peer: the places of the world kept alive stay as they are until this game's loading screen is over");
+    return 0;
+}
+static void centre(Cpu *c, int slot, const float *pos, float far) {   // NULL: none
     static float at[3];
-    uint64_t h = pos || on[slot] ? centre_holder() : 0;
-    if ((pos != NULL) != on[slot]) on[slot] = pos != NULL, rt_log("peer: the world around player %d is %s", id_of(slot), pos ? "kept alive" : "left to itself");
+    if (!world_settled()) return;
+    int limit = coop_far_areas();
+    if (limit <= 0) { coop_ground_area(slot, id_of(slot), NULL); return; }
+    int place = place_of(slot, limit), had = place >= 0;
+    if (pos && !had && (place = place_free(far, limit)) >= 0) {
+        if (g_place[place].slot) rt_log("peer: the world around player %d is left to itself: player %d is nearer", id_of(g_place[place].slot - 1), id_of(slot)),
+                                 coop_ground_area(g_place[place].slot - 1, id_of(g_place[place].slot - 1), NULL);
+        g_place[place].slot = slot + 1;
+    }
+    if (place < 0) { coop_ground_area(slot, id_of(slot), NULL); return; }
+    uint64_t h = centre_holder();
+    g_place[place].far = far;
+    if ((pos != NULL) != had) rt_log("peer: the world around player %d is %s", id_of(slot), pos ? "kept alive" : "left to itself");
+    if (!pos) g_place[place].slot = 0;
     coop_ground_area(slot, id_of(slot), h ? pos : NULL);
     if (!h) return;
-    if (pos) memcpy(at, pos, sizeof at), rt_call(c, 0x7001f35ba0ull, 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + slot));
-    else rt_call(c, 0x7001f35c28ull, 2, h, (uint64_t)(2 + slot));
+    if (pos) memcpy(at, pos, sizeof at), rt_call(c, 0x7001f35ba0ull, 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + place));
+    else rt_call(c, 0x7001f35c28ull, 2, h, (uint64_t)(2 + place));
 }
 
 // ---- dressing
@@ -475,14 +520,15 @@ static void figure_drop(Cpu *c, int slot, const char *why) {
     g_their_battery[slot].actor = 0;
     memset(&g_figure[slot], 0, sizeof g_figure[slot]);
 }
-void figures_away(Cpu *c, int slot) { centre(c, slot, NULL); }
+void figures_away(Cpu *c, int slot) { centre(c, slot, NULL, 0); }
 void figures_tick(Cpu *c, int slot, const float me[3], double t) {
     static CoopFigure now;
     Puppet *p = &g_puppet[PUPPET_FIGURE][slot];
     Figure *f = &g_figure[slot];
     int id = id_of(slot), have = coop_player_figure(id, &now);
     const char *centres = cfg_get("TOTK_PEER_CENTRES");
-    centre(c, slot, have && in_the_open(id) && !(centres && *centres == '0') ? now.body.pos : NULL);
+    const float *at = have && in_the_open(id) && !(centres && *centres == '0') ? now.body.pos : NULL;
+    centre(c, slot, at, at ? hypotf(hypotf(at[0] - me[0], at[2] - me[2]), at[1] - me[1]) : 0);
     if (puppet_gone(PUPPET_FIGURE, slot)) figure_drop(c, slot, "the game took it");
     if (!have || !near_enough(now.body.pos, me) || strcmp(f->who, now.looks.character)) {
         if (p->actor || p->watch) figure_drop(c, slot, !have ? "gone" : strcmp(f->who, now.looks.character) ? "someone else now" : "far away");

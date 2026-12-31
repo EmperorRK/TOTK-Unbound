@@ -6,10 +6,14 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
 (docs/agents/symptoms.md). This tool reads the player's ZGW files and writes a small mod that loads above ZGW:
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
-  edge, which also takes the light rim beside each stroke), the same mask in every variant; then the painted light
+  edge, which also takes the light rim beside each stroke), the same mask in every variant (a patterned one is filled
+  one colour at a time, so the pattern's edges stay sharp); then the painted light
   goes the same way (groups 10 to 12): the highlight ovals on the breasts, the light spots on the buttocks and what
   the stroke fill leaves at the collarbones and the breast fold are removed, and the shade painted under the breasts
   is halved, since the port's lighting, ambient occlusion and ray tracing light those shapes from the mesh;
+- navel: ZGW draws it as a grey-brown dot over a pale patch, on the lower edge of the hollow the body mesh and the
+  normal map have, so smooth lighting shows two marks; group 20 fills both and shades the hollow itself, in each skin
+  tone's own hue;
 - normal map, ambient occlusion and specular: scaled to the colour's size with a Lanczos filter, which keeps their
   edges sharp (no smoothing on top); --shape N also draws the removed strokes into the normal map as soft grooves
   and ridges (off by default);
@@ -94,7 +98,14 @@ PAINT = {
     11: ("stroke leftovers at the collarbones and the breast fold", [(935, 140, 1115, 240), (990, 446, 1058, 490)],
          "any", 1.0, 4),
     12: ("shade under the breasts", [(852, 404, 1018, 474), (1030, 404, 1196, 474)], "any", 0.5, 6),
+    20: ("navel drawn below its hollow", [(1008, 622, 1040, 656)], "any", 1.0, 4),
 }
+# Group 20: ZGW draws the navel as a hard grey-brown dot (rows 630-641) over a pale patch (to row 647), for the cel look.
+# The hollow itself, in the body mesh and in the normal map, is deepest at rows 626 to 628, so with smooth shading the dot
+# lies on the hollow's lower edge, about 9 mm too low, and reads as a second mark. Both go (PAINT), and a soft shade
+# goes where the hollow is: its centre (x, y), its half width and half height, how soft its edge is (texels), and how
+# dark its middle gets. The shade keeps each skin tone's own hue and deepens it, as light that bounced off skin does.
+NAVEL = (20, (1024.0, 627.0), (3.0, 4.5), 1.8, 0.62)
 
 
 def find_strokes(rgb: np.ndarray, groups: list[int]) -> dict[int, tuple[np.ndarray, int]]:
@@ -240,13 +251,13 @@ def nail_islands(xy: np.ndarray) -> np.ndarray:
     return (~np.isin(lab, list(outside))).astype(np.uint8)
 
 
-def soften_nails(xy: np.ndarray) -> np.ndarray:
+def soften_nails(xy: np.ndarray, detail: float = NAILS[3]) -> np.ndarray:
     m = nail_islands(xy)
     mf = m.astype(np.float32)[..., None]
     v = xy.astype(np.float32) / 127.5 - 1
     # the blur weighted by the nail mask: no flat map is averaged into a nail's edge
     low = imgops.gaussian(v * mf, NAILS[2]) / np.maximum(imgops.gaussian(mf, NAILS[2]), 1e-3)
-    soft = low + NAILS[3] * (v - low)
+    soft = low + detail * (v - low)
     # texels from the outline inward (1 on the outline), and the outline's direction
     depth = np.zeros(m.shape, np.float32)
     cur = m
@@ -408,6 +419,22 @@ def find_paint(rgb: np.ndarray, g: int) -> tuple[np.ndarray, int]:
     return (imgops.dilate_disk(m, grow) if m.any() else m).astype(np.float32), hits
 
 
+def shade_navel(rgb: np.ndarray) -> np.ndarray:
+    """rgb (2048 layout, the drawn navel filled) with NAVEL's shade in the hollow."""
+    _, (cx, cy), (rx, ry), soft, dark = NAVEL
+    r = int(np.ceil(max(rx, ry) + 4 * soft)) + 1
+    x0, y0 = int(cx) - r, int(cy) - r
+    ys, xs = np.mgrid[y0:y0 + 2 * r + 1, x0:x0 + 2 * r + 1].astype(np.float32) + 0.5
+    # texels outside the ellipse, measured along its narrow side; a smooth fall-off from the rim both ways
+    d = (np.hypot((xs - cx) / rx, (ys - cy) / ry) - 1) * rx
+    w = (0.5 - 0.5 * np.tanh(d / soft))[..., None]
+    out = rgb.copy()
+    c = out[y0:y0 + 2 * r + 1, x0:x0 + 2 * r + 1]
+    hue = np.sqrt(c / np.maximum(c.max(2, keepdims=True), 1))   # 1 for the tone's strongest channel, less for the rest
+    c *= 1 + w * (dark * hue - 1)
+    return out
+
+
 def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14, skin: np.ndarray | None = None) -> np.ndarray:
     """img with area (float, 1 inside) replaced by the Gaussian-weighted mean of the pixels around it (wider
     kernels where the first finds too few), blended in over a feathered edge. With skin (float, 1 on the UV islands),
@@ -425,10 +452,47 @@ def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14, skin: np.ndarray 
             break
         num = np.where(thin, imgops.gaussian(src, s), num)
         den = np.where(thin, imgops.gaussian(keep, s)[..., None], den)
-    soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1)
+    soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1) * (den > 1e-4)   # nothing near to fill from: left
     if skin is not None:
         soft = soft * skin[..., None]
     return img * (1 - soft) + num / np.maximum(den, 1e-4) * soft
+
+
+# A skin tone is patterned when a plain fill would move more than this many of its texels (2048 layout) by more than
+# PATTERN_STEP levels: the fill then mixes two colours of a pattern. ZGW's two-coloured skin has about 5900 such texels,
+# its plain ones at most 260 (the navel and the darkest strokes).
+PATTERN_STEP, PATTERN_TEXELS = 40, 1500
+
+
+def clean_colour(rgb: np.ndarray, area: np.ndarray | None, paint: list[tuple[np.ndarray, float]],
+                 skin: np.ndarray) -> tuple[np.ndarray, bool]:
+    """(rgb with the strokes in area filled and each of paint's (mask, share) blended out, whether it is patterned).
+    The strokes are found on tone 0 and lie across a patterned tone's pattern; filled in one go they smear its edges
+    into grey spots (down the spine, under the breasts, at the collarbones). So such a tone's light and dark parts are
+    filled apart, without the two texels along the edge between them: each stroke takes the colour it lies on and the
+    edges stay as ZGW drew them."""
+    def run(img, part):
+        if area is not None:
+            img = fill(img, area, skin=part)
+        for m, share in paint:
+            img = img + share * (fill(img, m, skin=part) - img)
+        return img
+
+    plain = run(rgb, skin)
+    if (np.abs(plain - rgb).max(2) > PATTERN_STEP).sum() < PATTERN_TEXELS:
+        return plain, False
+    # the split between the two colours: the level that parts the skin's brightness best (Otsu)
+    lum = rgb.mean(2)
+    on = skin > 0.5
+    hist = np.bincount(np.clip(lum[on], 0, 255).astype(np.uint8), minlength=256).astype(np.float64)
+    n = np.cumsum(hist)
+    total = np.cumsum(hist * np.arange(256))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        between = (total[-1] * n - total * n[-1]) ** 2 / (n * (n[-1] - n))
+    light = lum >= int(np.argmax(np.nan_to_num(between, posinf=0))) + 1
+    for part in (light, ~light):
+        rgb = run(rgb, (on & ~(imgops.dilate_disk((on & ~part).astype(np.uint8), 2) > 0)).astype(np.float32))
+    return rgb, True
 
 
 # ---- mips and colour space -------------------------------------------------------------------------------------
@@ -632,9 +696,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--zgw", required=True, help="the ZGW mod folder (holding romfs/TexToGo)")
     ap.add_argument("--out", required=True, help="the mod folder to write")
     ap.add_argument("--previous", type=Path, help="reuse textures from the previous Setup patch")
-    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
+    ap.add_argument("--groups", default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20",
                     help="what to do: 1-9 remove strokes, 10-12 painted light, 13 blush hatching; 14 redraw the eyes "
-                         "at 4x, 18 the face models' shading, 19 the material maps (default: all)")
+                         "at 4x, 18 the face models' shading, 19 the material maps, 20 the navel (default: all)")
     ap.add_argument("--size", type=int, default=2048, choices=[2048, 4096], help="texture size (default 2048)")
     ap.add_argument("--shape", type=float, default=0.0, help="draw the removed strokes into the normal map as grooves "
                     "and ridges of this height (default 0: left out; 6 is a soft shape)")
@@ -671,7 +735,7 @@ def main(argv: list[str] | None = None) -> int:
     need_body_masks = any(p.name not in reused for p in albs) or (
         nrm.is_file() and nrm.name not in reused and a.shape > 0)
     skin = area = None
-    masks, paint = {}, []
+    masks, paint, navel = {}, [], False
     if need_body_masks:
         ref = txtg.decode(txtg.Txtg.parse(alb0.read_bytes()))
         if ref.shape[:2] != (2048, 2048):
@@ -706,6 +770,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {g} {PAINT[g][0]}: {hits} of {len(PAINT[g][1])} areas{'' if ok else ', too few: left in'}")
             if ok:
                 paint.append((m, PAINT[g][3]))
+                navel = navel or g == NAVEL[0]
 
     def albedo(path: Path) -> str:
         t = txtg.Txtg.parse(path.read_bytes())
@@ -713,15 +778,14 @@ def main(argv: list[str] | None = None) -> int:
         if img.shape[:2] != (2048, 2048):
             return f"{path.name}: {img.shape[1]}x{img.shape[0]}, left as ZGW has it"
         rgb = img[..., :3].astype(np.float32)
-        if area is not None:
-            rgb = fill(rgb, area, skin=skin)
-        for m, share in paint:
-            rgb = rgb + share * (fill(rgb, m, skin=skin) - rgb)
+        rgb, patterned = clean_colour(rgb, area, paint, skin)
+        if navel:
+            rgb = shade_navel(rgb)
         new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
         if a.size != 2048:
             new = np.clip(imgops.resize_up(new, a.size, a.size, "lanczos") + 0.5, 0, 255).astype(np.uint8)
         write(t, mips_rgba(new), out / path.name, a.quality)
-        return path.name
+        return path.name + (": patterned, each colour cleaned on its own" if patterned else "")
 
     with ThreadPoolExecutor(a.jobs) as ex:
         for r in ex.map(albedo, (p for p in albs if p.name not in reused)):

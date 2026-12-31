@@ -8,7 +8,7 @@ The review below describes the menu as it was; the plan has been carried out on 
 
 | Item | State |
 |---|---|
-| P0: present modes paired by value, colour profile list and arrows through one handler, Reset all over the whole table with Dream Home kept, confirmations with Continue first and Esc / B closing, TKMM *Restore author defaults* on a deliberate press | Done; `tests/menu_reset_bindings_test.py` covers the reset scope |
+| P0: present modes paired by value, colour profile list and arrows through one handler, Reset all over the whole table with Dream Home kept, confirmations with Continue first and Esc / B closing, TKMM *Restore author defaults* on a deliberate press | Done; `tests/settings_menu_test.py` covers the reset scope |
 | P1: quick save greyed out off game 1.4.3, its keys shown and opening their Keybinds cells | Done |
 | The 16 pages in four groups (Graphics, Play, Content, System), rows moved as proposed; old names still found by search | Done; `tools/menu_map.py`, the settings-menu pages, gallery, `docs/menu.md` and README updated |
 | Link rows with the current value (`›`), Back over jumps, per-page row memory, **Jump to section** on long pages | Done |
@@ -35,7 +35,7 @@ below come from screenshots and source inspection. The proposed player tests hav
   and the help pane leaves the setting visible while explaining it. Keep the typography, palette, and adjustable split.
 - [Menu backgrounds](images/focus/background.png) keep the image outside the reading area. The dark panel still
   works on a bright background. Keep **Continue** prominent and separated from Restart and Quit.
-- [Descend](images/focus/descend-conflict.png) is still selectable when blocked. Its help names the conflicting
+- Descend is still selectable when blocked. Its help names the conflicting
   mod and explains the remedy. Use this pattern for missing hardware, game versions and prerequisites.
 - Free camera displays its current shortcut and links to the binding. Use the same
   pattern wherever a feature and its shortcut live apart.
@@ -59,7 +59,7 @@ players jump straight to a section such as Presets, Tone or Clarity.
 
 These routes follow [menu.cpp](../runtime/ui/menu.cpp) functions `tab_screen`, `tab_general`, `mods_builtin_rows`,
 `tab_color`, `tab_controls`, `tab_keybinds`, `tab_freecam`, `tab_sound` and `tab_texpacks`. See also
-[freecam.c](../runtime/freecam.c) `freecam_hide_hud_active` and [romfs.c](../runtime/romfs.c) `mod_prio`.
+[freecam.c](../runtime/freecam.c) `freecam_hide_hud_active` and [overlay.c](../runtime/overlay.c) `overlay_beats`.
 
 ## Fix misleading behavior first
 
