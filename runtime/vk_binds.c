@@ -369,8 +369,7 @@ void vkb_draw(VkBinds *b, VkExec *ex, const VkPipeInfo *info, uint32_t base_inst
     uint64_t made[MOST / 64], before = b->c.made;
     take_marks(b, ex);
     if (base_instance != b->base_instance) b->stale[0].w[0] |= C0_CELL, b->stale[1].w[0] |= C0_CELL;
-    // In a chunk a handle may name another texture from one op to the next; the traffic census wants every use counted
-    int keep = !ex->chunked && !vk_mem_counting ? b->keep : 0;
+    int keep = vk_mem_counting ? 0 : b->keep;       // the traffic census wants every use counted
     if (keep == 2) memset(made, 0, sizeof made);
     if (!keep) memset(b->stale, 0xff, sizeof b->stale);
     for (uint32_t i = 0; i < p->first; i++) {
