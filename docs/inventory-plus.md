@@ -33,7 +33,7 @@ With **New inventory screens** on, open the inventory's Armor tab. Link stands i
 |---|---|---|
 | Left / right | click a piece or an arrow, wheel | the next piece of the row, on Link at once; hold to keep going |
 | Up / down | | head, body or legs |
-| A | click the key | wear what Link shows |
+| A | click the key | wear what Link shows; on a piece he already wears, take it off |
 | X | click the key | whole outfits, and back to single pieces |
 | Y or Ctrl+F | click the key | find |
 | L3 | | Look mode, to look closer; left and right still flip |
@@ -43,13 +43,14 @@ With **New inventory screens** on, open the inventory's Armor tab. Link stands i
 | B | right button | close the inventory, or leave whole outfits or find |
 
 - What you flip to stays on while you go on to another row, so you can put an outfit together piece by piece. Nothing is equipped until you press **A**, and closing the inventory or changing the tab drops what you did not wear.
+- To take a piece off, go to it in its row and press **A** while you try nothing else on. The key at the bottom then says so. It takes off that one piece only, never a whole outfit, and does nothing for a moment after you put something on, so a double press is safe. A costume comes off whole.
 - A green check marks the pieces you wear. A picture carries the signs of everything the piece does. Below are the name, stars, defence and all effects of the piece in hand; a gold **2** or **3** after an effect says how many of your three pieces give it. On the right are the signs of everything the outfit does together, its defence, how that compares with what you wear now, and the set bonus if the three pieces earn one.
 - Pieces are sorted by series, your favorites from the settings menu first.
 - **Whole outfits** lists your saved outfits first when **Armor sets** is on, then every series you own two or more parts of, with your most upgraded pieces. If **Your own mix** includes two pieces from the same series, move one step right to try that set when it’s in the list. **X** goes back to single pieces with the outfit still on Link, so you can change one part of it. **B** goes back to what you had before.
 - **Find** goes through the effects your armor has: left and right pick one, and the rows keep only the pieces with it. From the keyboard you can also type a name, a series or an effect. Shortened words like `clmb bts` find Climbing Boots, and longer words allow one wrong letter. **A** or Enter keeps the search, **B** shows everything again.
 - A costume that dresses all three parts goes on alone: flipping to one takes the other pieces you try on off, and the other way round.
 - **Poses** are the ones of the Purah Pad's selfie camera, and with ZGW also those of its pose wheel. The chosen pose stays while you flip pieces, turn Link or look closer, and he takes it again when you come back to the tab. On the other tabs and after the screen he stands as the game has him.
-- With several copies of a piece in different dyes, the screen shows it once, in the dye of the copy **A** puts on. To pick another copy, to take a piece off or to use a piece the game keeps in no part, press **R3** for the game's grid. The game remembers which of the two you used last until you quit.
+- With several copies of a piece in different dyes, the screen shows it once, in the dye of the copy **A** puts on. To pick another copy or to use a piece the game keeps in no part, press **R3** for the game's grid. The game remembers which of the two you used last until you quit.
 
 The letters and signs are the game's own, in the game's language, and the pictures and names are those of the game or the mod you play, ZGW's included. A name with a letter the game's font lacks is written in the menu's font. The inventory camera, **Try on armor** and **Armor sets** can stay off.
 
