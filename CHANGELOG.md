@@ -111,6 +111,9 @@ The latest setup includes the features below. Each dated entry records what chan
   another one (#556). A list at the top of the window changes it at any time, separately from the game language.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
+  and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
+  in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
 
 ## 2.0.1 — 2026-12-29
 
