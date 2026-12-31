@@ -543,6 +543,8 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
 - **Unlimited Ultrahand parts** (*Game › Quality of life*): the part limit raised from 21 to 128 (on by default).
+- **More dropped items** (*Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there. The game keeps 21 of each and lets the oldest vanish.
 - **[Armor browser](docs/inventory-plus.md)** (*Game › Inventory*) and **Durability numbers** (*Game › Gear*, off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (*System › Sound*, seven switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the

@@ -362,7 +362,7 @@ static void step(char *text, char *out) {
         for (int i = 2; i < n; i++) pads[input_pad_id(w[i])] = 1;
         add_buttons(out, input_map_pad_buttons(pads, layout));
     } else if (is(w[0], "key")) lost = input_map_set_key(&input_map, action_id(w[1]), atoi(w[2]), input_key_id(w[3]));
-    else if (is(w[0], "pad")) lost = input_map_set_pad(&input_map, action_id(w[1]), layout, input_pad_id(w[3]));
+    else if (is(w[0], "pad")) lost = input_map_set_pad(&input_map, action_id(w[1]), 0, layout, input_pad_id(w[3]));
     else if (is(w[0], "keysof"))
         for (int i = 0, k = input_map_keys_of(&input_map, action_id(w[1]), ids, INPUT_BINDING_MAX); i < k; i++) add_word(out, input_key_name(ids[i]));
     else if (is(w[0], "padsof"))
@@ -393,7 +393,7 @@ static void probe_bindings(void) {
         snprintf(list + n, sizeof list - n, "pad:default");
         cfg_set("TOTK_BIND_A", list);
         input_map_configure();
-        input_map_set_pad(&input_map, B_B, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);   // a change to another action
+        input_map_set_pad(&input_map, B_B, 0, PAD_LAYOUT_NINTENDO, PAD_RPADDLE1);   // a change to another action
         input_map_line(&input_map, B_A, line, sizeof line);
         cfg_set("TOTK_BIND_A", line);
         input_map_configure();
