@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "../window_span.h"
+
 // Pairs of what totk.ini gets and what the menu shows for it, owned here, in the form opt_choice_list takes them. An
 // empty value stands for "not set".
 class Choices {
@@ -62,6 +64,27 @@ inline std::vector<PixelSize> window_sizes(const PixelSize *monitor, const Pixel
     }
     if (!placed) sizes.push_back(*in_use);
     return sizes;
+}
+
+// The groups of two or more monitors, but not all of them, that one window can cover without another one in between, as
+// totk.ini writes them ("1,2"). m is sorted (window_span.h). Up to four monitors: past that the list gets long.
+inline std::vector<std::string> monitor_groups(const SpanMonitor *m, int n) {
+    std::vector<std::string> groups;
+    if (n < 3 || n > 4) return groups;
+    for (int bits = 1; bits < (1 << n) - 1; bits++) {
+        SpanRect box;
+        std::string text;
+        for (int i = 0; i < n; i++)
+            if (bits >> i & 1) text += (text.empty() ? "" : ",") + std::to_string(i + 1);
+        if (!window_span(text.c_str(), 1, m, n, INT32_MAX, nullptr, &box)) continue;
+        bool clear = true;
+        for (int i = 0; i < n; i++) {
+            const SpanRect &r = m[i].at;
+            if (!(bits >> i & 1) && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) clear = false;
+        }
+        if (clear) groups.push_back(text);
+    }
+    return groups;
 }
 
 // The widths the HUD can be held to in a picture of this shape: only those narrower than the picture itself. Shapes

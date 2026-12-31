@@ -356,7 +356,9 @@ static void order(void) {
     IS(cfg_scene_upscaler(), "off");
     plat_setenv("TOTK_COOP", "host:1");
     IS(cfg_get("TOTK_COOP"), "host:1");
-    version = 121;      // online co-op is written for 1.4.3
+    version = 121;
+    IS(cfg_get("TOTK_COOP"), "host:1");
+    version = 110;      // online co-op is not written for 1.1.0
     IS(cfg_get("TOTK_COOP"), NULL);
     version = 143;
     plat_setenv("TOTK_COOP", NULL);
@@ -463,6 +465,7 @@ static const Machine machines[] = {
     {"small", {"", "", "", ""}, "", 1280, 800, 1, "desktop", "1280x800", NULL, 1280, "Entry desktop"},
     {"tall", {"", "", "", ""}, "", 2560, 1600, 1, "desktop", "1920x1200", NULL, 1920, "Entry desktop"},
     {"usual", {"", "", "", ""}, "", 2560, 1440, 1, "desktop", NULL, NULL, 0, "Entry desktop"},
+    {"three", {"", "", "", ""}, "", 5760, 1080, 1, "desktop", NULL, NULL, 0, "Entry desktop"},   // monitors joined by the driver
     {"odd", {"", "", "", ""}, "", 2000, 1080, 1, "desktop", NULL, NULL, 0, "Entry desktop"},
 };
 
@@ -522,7 +525,7 @@ static void recommended(void) {
 static void shapes(void) {
     static const unsigned c[][4] = {{5120, 2160, 2560, 1080}, {3440, 1440, 3440, 1440}, {1920, 800, 3840, 1600}, {2560, 1600, 1280, 800}, {3000, 2000, 1920, 1280},
         {5120, 1440, 3840, 1080}, {1024, 768, 1440, 1080}, {3120, 1440, 2340, 1080}, {2560, 1200, 2560, 1200}, {1920, 1080, 0, 0}, {1280, 1024, 0, 0},
-        {1080, 1920, 0, 0}, {7680, 1440, 0, 0}, {0, 5, 0, 0}, {1366, 768, 0, 0}};
+        {1080, 1920, 0, 0}, {7680, 1440, 5760, 1080}, {7680, 1200, 0, 0}, {0, 5, 0, 0}, {1366, 768, 0, 0}};
     for (size_t i = 0; i < sizeof c / sizeof *c; i++) {
         unsigned o[2] = {0, 0};
         CHECK(cfg_shape_size(c[i][0], c[i][1], o) == (c[i][2] != 0) && o[0] == c[i][2] && o[1] == c[i][3], "%ux%u takes %ux%u", c[i][0], c[i][1], o[0], o[1]);

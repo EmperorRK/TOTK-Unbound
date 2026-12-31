@@ -210,7 +210,7 @@ const char *cfg_get(const char *name) {
     const Setting *s = setting(key, strlen(key));
     const char *v = raw(name, s);
     if (cfg_same(key, strlen(key), "COOP")) {
-        if (!RT_V143) return NULL;
+        if (RT_V110) return NULL;
         const char *tab = v && *v ? NULL : coop_from_tab();
         if (tab) return tab;
     }
@@ -281,7 +281,7 @@ int cfg_bool(const char *name) { return as_bool(cfg_value(name)); }
 int cfg_own_bool(const char *name) { return as_bool(cfg_own_value(name)); }
 int cfg_stored_bool(const char *name) { return as_bool(cfg_stored(name)); }
 
-int cfg_online(void) { return RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
+int cfg_online(void) { return !RT_V110 && cfg_bool("TOTK_ONLINE_TAB"); }
 
 const char *cfg_scene_upscaler(void) {
     static const char *const engines[] = {"dlss", "fsr3", "fsr4", "taa"};

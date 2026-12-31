@@ -176,10 +176,10 @@ def routing(exe, d):
         for got in heard(a, b, c): eq(got, [l for l in plain if l[:1] != b'I'])
         a.send(b'P\t1\t5\tx'); b.until(b'P\t1\t5\tx'); c.until(b'P\t1\t5\tx')
         # only about the sender itself
-        a.send(b'P\t2\t5\tx', b'W\t3\tn', b'B 2 MainField', b'f 3 1', b'f 1 1')
-        for got in heard(a, b, c): eq(got, [b'f 1 1'])
+        a.send(b'P\t2\t5\tx', b'W\t3\tn', b'B 2 MainField', b'f 3 1', b'k 2 1.00 1 2 3 4 100 5', b'f 1 1', b'k 1 1.00 1 2 3 4 100 5')
+        for got in heard(a, b, c): eq(got, [b'f 1 1', b'k 1 1.00 1 2 3 4 100 5'])
         # unknown and server-only kinds
-        a.send(b'X full', b'I 9', b'c 1 2 3 4', b'a [', b'k 1', b'~save 12', b'~world 00000001', b'', b'n 1')
+        a.send(b'X full', b'I 9', b'c 1 2 3 4', b'a [', b'j 1', b'~save 12', b'~world 00000001', b'', b'n 1')
         for got in heard(a, b, c): eq(got, [])
         # objects go to players of the same map, and to those whose map is not known
         b.send(b'B 2 MainField'); heard(b, a, c)

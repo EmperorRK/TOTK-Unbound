@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "coop_game.h"
+#include "coop_at.h"
 #include "cpu.h"
 #include "host.h"
 
@@ -24,7 +25,7 @@ int coop_mining_kind(const char *object) {
 }
 
 #ifdef RT_PATCH_PAGE
-#define MAKE_DROPS 0x7001c78060ull
+#define MAKE_DROPS MAIN_AT(0x1c78060, 0x16b3af0)
 typedef struct { uint64_t name; uint8_t other[0xb0]; int8_t count; uint8_t rest[15]; } Drop;
 _Static_assert(sizeof(Drop) == 0xc8, "the game's drop entry");
 

@@ -7,6 +7,7 @@
 #include "cmdline.h"
 #include "crash.h"
 #include "platform/platform.h"
+#include "save_profile.h"
 #include "selftest.h"
 #define WANT(...) do { if (!(__VA_ARGS__)) printf("line %d: %s\n", __LINE__, #__VA_ARGS__), exit(1); } while (0)
 
@@ -83,6 +84,11 @@ const char *cfg_get(const char *k) { return !strcmp(k, "TOTK_EXEFS") ? set[0] : 
 static int same(const char *a, const char *b) {
     for (; *a && *b; a++, b++) if (*a != *b && !(strchr("/\\", *a) && strchr("/\\", *b))) return 0;
     return *a == *b;
+}
+void rt_log(const char *format, ...) { (void)format; }
+int save_profile_resolve(const char *base, const char *name, char *out, size_t cap, char *active, size_t active_cap) {
+    (void)base, (void)name, (void)out, (void)cap, (void)active, (void)active_cap;
+    return 0;   // always the default profile
 }
 int plat_file_exists(const char *p) { return (there[0] && same(p, there[0])) || (there[1] && same(p, there[1])); }
 int plat_dir_exists(const char *p) { return there[2] && same(p, there[2]); }

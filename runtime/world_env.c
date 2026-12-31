@@ -49,6 +49,7 @@
 #include "host.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "weather_freq.h"
 #include "world_env.h"
 
 #define REAPPLY_READS 60   // about a second at the game's pad read rate
@@ -293,6 +294,7 @@ void world_env_guest(Cpu *c) {
         st.player = st.seen;
         Cpu keep = *c;
         apply(c, g, world, fresh, shared);
+        weather_freq_guest(c, world, shared >= 0);
         *c = keep;
     }
     plat_mutex_unlock(&env_lock);

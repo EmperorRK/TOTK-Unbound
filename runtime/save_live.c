@@ -7,6 +7,7 @@
 #include "fs.h"
 #include "host.h"
 #include "platform/platform.h"
+#include "save_history.h"
 #include "save_store.h"
 
 static SaveStore store;
@@ -30,6 +31,7 @@ static struct {
 void save_live_open(const char *profile, const char *user) {
     plat_mutex_lock(&store_turn);
     save_store_open(&store, profile, user, save_backup_game(rt_game_version));
+    save_history_init(save_store_committed(&store), save_backup_game(rt_game_version));
     plat_mutex_unlock(&store_turn);
 }
 
@@ -84,6 +86,7 @@ static void commit_thread(void *unused) {
     SaveCommit c = save_store_commit(&store);
     may_change(c.result != SAVE_FAILED, &c);
     if (c.result != SAVE_FAILED) {
+        if (c.result == SAVE_NEW) save_history_record(save_store_newest(&store), store.backups.game);
         int in_place = save_store_settle(&store);
         rt_log("fs commit save: %d files, %d changed (%.1f MiB written), in %.0f ms%s", c.files, c.files - c.equal, c.written / 1048576.0,
                (plat_now_ns() - from) / 1e6, in_place ? "" : "; waits in save-tx");

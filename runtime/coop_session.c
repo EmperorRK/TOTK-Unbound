@@ -33,6 +33,7 @@
 #include "coop_travelers.h"
 #include "coop_weather.h"
 #include "host.h"
+#include "modules.h"
 #include "mods.h"
 
 enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17,
@@ -53,6 +54,7 @@ int coop_self(void) { return role == 1 ? 0 : role == 2 && joined ? number : -1; 
 static int leads(void) { return role == 1 || (coop_self() > 0 && leader == number); }
 int coop_world_role(void) { return leads() ? 1 : role == 2 && joined ? 2 : 0; }
 const char *coop_join_error(void) { return refused; }
+void coop_refuse(const char *why) { refused = why; }
 int coop_retrying(void) { return trying; }
 int coop_net_state(int *players) {
     *players = 0;
@@ -85,6 +87,13 @@ void coop_mods_hash_str(char out[16]) {   // of their names in order, but for te
         for (const char *p = m->name; *p; p++) h = mix(h, (unsigned char)*p);
     }
     snprintf(out, 16, "%08x", any ? h : 0u);
+}
+// A room is for one version of the game: things have other names and numbers in the other. It is told with the mods, which every
+// release of the co-op compares; 1.4.3, the first that had it, says nothing.
+#define ON_121 "-121"
+static void room_id(char out[16]) {
+    coop_mods_hash_str(out);
+    if (!RT_V143) strcat(out, ON_121);
 }
 uint32_t coop_patch_signature(void) {   // of what they change in the game; only told, not asked for
     uint32_t h = 2166136261u;
@@ -365,6 +374,8 @@ static void room_said(const char *line) {   // I, X, c and the world
         snprintf(more, sizeof more, " (%.70s)", line + 1);
         if (!strncmp(line, "X version", 9)) turn_away(VERSIONS, more);
         else if (!strncmp(line, "X password", 10)) turn_away("Room password rejected. Check the password and restart.", "");
+        else if (!strncmp(line, "X mods", 6) && !strstr(line, ON_121) != RT_V143)
+            turn_away("The room plays another game version. Everyone needs the same one: 1.2.1 or 1.4.3.", more);
         else if (!strncmp(line, "X mods", 6)) turn_away("Mods differ. Match the host's enabled mods and load order, then restart.", more);
         else rt_log("session: the room is full");
     } else if (*line == '~') {
@@ -738,7 +749,7 @@ static void run(void *arg) {
     const char *what = cfg_get("TOTK_COOP");
     char mods[16];
     while (coop_now() < 5) plat_sleep_ms(500);   // first a world to talk about
-    coop_mods_hash_str(mods);
+    room_id(mods);
     plat_thread_priority(PLAT_PRIO_ABOVE_NORMAL);
     if (!coop_net_init()) rt_log("session: no network");
     else if (role == 1) host(atoi(what + 5), mods, 0, 0, 0);

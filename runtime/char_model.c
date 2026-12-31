@@ -1,4 +1,4 @@
-// The player drawn as a story character: the setting coop_character, alone and in co-op. 1.4.3 only.
+// The player drawn as a story character: the setting coop_character, alone and in co-op. 1.2.1 and 1.4.3.
 //
 // The game does all the drawing. The mod CoopPeer has the characters' models, made fit for Link's place, and two members of the
 // player's pack (tools/coop/build_mod.py, which Setup runs, explains them). Here the game is handed those:
@@ -17,13 +17,14 @@
 #include "cfg.h"
 #include "coop_game.h"
 #include "host.h"
+#include "coop_at.h"
 #include "coop_core.h"
 #include "platform/platform.h"
 #include "restbl.h"
 #include "ui/menu.h"
 #include "ui_text.h"
 
-#define SHOW_MODEL 0x7001b87b50ull   // (model, on)
+#define SHOW_MODEL MAIN_AT(0x1b87b50, 0x157bba4)   // (model, on)
 enum { ACTOR_PARTS = 0x228, ACTOR_NAME = 0x18, PART_EQUIPMENT = 0x230, PART_MODEL = 0x280, MODEL_ON = 0x9c };
 // The equipment's places: 0x18 bytes each, a holder (its actor and number) and the number it had when it was put there
 enum { PLACES = 12, PLACES_AT = 0xe0, PLACE_SIZE = 0x18, HOLDER_ACTOR = 0x40, HOLDER_NUMBER = 0x48 };
@@ -45,7 +46,7 @@ const char *char_model_drawn(void) { return drawn; }
 int char_model_start(void) {
     const char *who = chosen();
     char file[128];
-    if (!*who || !RT_V143) return 0;
+    if (!*who || RT_V110) return 0;
     model_name(file, sizeof file, who, ".mc");
     if (!romfs_mod_file(file)) {
         rt_log("character: no mod has %s, so Link is drawn (Setup makes it with the mod CoopPeer, which has to be on)", file);
@@ -126,7 +127,7 @@ static void hide_clothes(Cpu *c) {
 void char_model_tick(Cpu *c) {
     static char told[sizeof drawn];
     static int started;
-    if (!RT_V143) return;
+    if (RT_V110) return;
     if (!started) started = 1, snprintf(told, sizeof told, "%s", chosen());
     if (*drawn) hide_clothes(c);
     if (!strcmp(told, chosen())) return;
