@@ -358,6 +358,7 @@ A beta, for game versions 1.2.1 and 1.4.3; on 1.1.0 none of the settings below d
 | `coop_private_pad` (default `none`) | Goes with `coop_local_pad`. | Online co-op only. | Caution |
 | `coop_team_pad` (default `none`) | Goes with `coop_private_pad`. | Online co-op only. | Caution |
 | `coop_party_hud` (default `1`) | Show teammate health, distance and activity during co-op. | Online co-op only. | Caution |
+| `coop_fireworks` (default `1`) | Share the fireworks you place with everyone in the session and show theirs. | Online co-op only. | Safe |
 | `coop_arrows` (default `1`) | Point to teammates who are out of view, with their name and distance. | Online co-op only. | Caution |
 | `coop_ping_hud` (default `always`) | Show every player's ping to the room during play, with a warning for connection problems: off, problems (only while something is wrong) or always. | Online co-op only. | Caution |
 | `coop_progress` (default `0`) | Shared progress (experimental): quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good, so back it up first. Everyone must enable it. | Online co-op only. | Caution |

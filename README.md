@@ -246,6 +246,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | System › Sound | both | 100% |
 | [Custom resolution and exact render scale](docs/settings-gallery.md#screen) | Graphics › Screen, Image quality | both | 1920×1080, game scale |
 | [Window mode](docs/settings-gallery.md#window-mode): windowed, borderless or exclusive fullscreen | Graphics › Screen; `F11` | both | windowed |
+| One borderless window over all monitors, or the ones you choose (Windows) | Graphics › Screen | both | off |
 | [SDR and HDR Chroma](docs/settings-gallery.md#color) | Graphics › Color | both | 100% |
 | [Camera paths and depth of field](docs/settings-gallery.md#camera) | Camera › Camera paths, Photos | both | blur off |
 | [Photo tools](docs/settings-gallery.md#take-photos): self-timer, framing guides, photo shapes, saved views, a camera that follows Link | Camera › Photos, Free camera | both | off |

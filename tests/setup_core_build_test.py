@@ -391,6 +391,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(shapes.wanted([(3440, 1440)], None), [(2560, 1080), (3440, 1440)])  # its own and what the game takes
         self.assertEqual(shapes.wanted([(2000, 1000)], None), [])          # not in the game's list: 16:9 until it is chosen
         self.assertEqual(shapes.wanted([], '2000x1000'), [(2000, 1000)])
+        self.assertEqual(shapes.wanted([(5760, 1080)], None), [])          # three monitors joined by the driver: only when chosen
+        self.assertEqual(shapes.wanted([], '7680x1440'), [(5760, 1080)])
 
     def test_shape_folders(self):
         def one(part, job, folder, *arguments):
