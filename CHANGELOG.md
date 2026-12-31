@@ -92,6 +92,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+- **Modded weapons in Inventory+** show the same damage as the game's own inventory. Some showed the number of the weapon
+  they were made from, alone and with a fused part. Reported by insan1tytest.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
 

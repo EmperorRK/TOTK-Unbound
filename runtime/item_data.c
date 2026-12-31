@@ -1,16 +1,22 @@
 // What our item screens show about an item (item_pouch.h ItemData), read from the game's files as the game reads them, a
 // mod's copy first, so a mod that changes a weapon shows its own values. Nothing here touches the game's memory.
 //
+// The power the inventory shows is in the game's lists of all items, which a mod can change without the actor's own tables:
+// - RSDB/PouchActorInfo: EquipmentPerformance, a weapon's or shield's own power, and WeaponType. The game shows a two-handed
+//   weapon with 0.95 of it, rounded down, and a spear with 1.326856 of it, rounded up (main+0x1794730 on 1.2.1, the same
+//   factors on 1.4.3): a Fierce Deity Sword hits with 40, shows 38
+// - RSDB/AttachmentActorInfo: AttachmentAdditionalDamage, the power it gives as a fused part
 // Pack/Actor/<actor>.pack.zs holds a table per component, and with it the tables it builds on ($parent):
-// - Component/WeaponParam, BowParam: BaseAttack; ShieldParam: GuardPower; AttachMulAttackValue and AttachMulGuardValue,
+// - Component/WeaponParam, BowParam: BaseAttack; ShieldParam: GuardPower, for what the list does not have; AttachMulAttackValue and AttachMulGuardValue,
 //   how much of a fused part's power counts (absent: all of it once)
-// - Component/AttachmentParam: AdditionalDamage, the power it gives as a fused part, 1 where the table does not say. The
-//   inventory shows a melee weapon by this number too, not by its BaseAttack: a Fierce Deity Sword hits with 40, shows 38
+// - Component/AttachmentParam: AdditionalDamage, a fused part's power for what the list does not have, 1 where the table
+//   does not say. A melee weapon of the game has the number the inventory shows for it here too
 // - Life/LifeParameters: MaxLife
 // - GameParameter/CureParam: HitPointRecover (quarters of a heart), EffectType, EffectLevel
 // - GameParameter/PriceParam: SellingPrice
 // Names are in Mals/<locale>.Product.<n>.sarc.zs, ActorMsg/PouchContent.msbt (<actor>_Name), the words of the
 // inventory's own layout in LayoutMsg/Pouch_00.msbt, those of its strip of keys in PauseMenuOverlay_00.msbt ("guide 1003").
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -222,6 +228,36 @@ static int has_real_model(const uint8_t *pack, size_t n) {
     return 0;
 }
 
+// ---- the game's lists
+
+typedef struct { const char *prefix; Byml b; int read, open; } List;   // under lock; kept for the run
+static List pouch_list = {.prefix = "RSDB/PouchActorInfo.Product."}, part_list = {.prefix = "RSDB/AttachmentActorInfo.Product."};
+
+static uint32_t list_row(List *l, const char *actor) {
+    if (!l->read) {
+        l->read = 1;
+        const char *rel = romfs_find(l->prefix, ".rstbl.byml.zs");
+        size_t n = 0;
+        uint8_t *file = rel ? romfs_read_plain(rel, &n) : NULL;
+        l->open = file && byml_open(&l->b, file, n);
+        if (!l->open) free(file), rt_log("item data: %s could not be read, the actors' own tables stand in", l->prefix);
+    }
+    return l->open ? byml_row(&l->b, actor) : 0;
+}
+static int list_number(List *l, const char *actor, const char *key, int none) {
+    uint8_t t;
+    uint32_t v;
+    const uint32_t row = list_row(l, actor);
+    return row && byml_get(&l->b, row, key, &t, &v) && (t == BY_INT || t == BY_UINT) ? (int)v : none;
+}
+
+// The number the inventory shows for a weapon of that power, with the game's own factors.
+static int shown_power(int power, const char *type) {
+    if (type && !strcmp(type, "LargeSword")) return (int)floorf((float)power * 0.95f);
+    if (type && !strcmp(type, "Spear")) return (int)ceilf((float)power * 1.326856f);
+    return power;
+}
+
 static int read_item(const char *actor, ItemData *d) {
     char rel[128];
     snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", actor);
@@ -243,6 +279,12 @@ static int read_item(const char *actor, ItemData *d) {
     }
     chain(pack, n, "Component/AttachmentParam/", actor, &c);
     d->fuse_power = number(&c, "AdditionalDamage", c.count ? 1 : 0);
+    if (!strncmp(actor, "Weapon_", 7)) {
+        const int power = list_number(&pouch_list, actor, "EquipmentPerformance", -1);
+        if (power >= 0) d->power = shown_power(power, byml_str(&pouch_list.b, list_row(&pouch_list, actor), "WeaponType"));
+        else if (!bow && !shield && d->power >= 0 && d->fuse_power > 0) d->power = d->fuse_power;
+    }
+    d->fuse_power = list_number(&part_list, actor, "AttachmentAdditionalDamage", d->fuse_power);
     chain(pack, n, "GameParameter/CureParam/", actor, &c);
     d->hearts = number(&c, "HitPointRecover", 0), d->effect_level = number(&c, "EffectLevel", 0);
     for (int i = 0; i < c.count; i++) {

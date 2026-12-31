@@ -50,10 +50,10 @@ void item_pouch_read(struct Cpu *c, const ItemPouchGame *g);
 // What the game's files say about an item, a mod's copy first (item_data.c).
 typedef struct {
     char name[96];             // in the game's language
-    int power;                 // attack of a weapon or bow, guard of a shield, -1 none
+    int power;                 // attack of a weapon or bow, guard of a shield, as the game's inventory shows it, -1 none
     int life;                  // uses when new, -1 unknown
     float fuse_times;          // how much of a fused part's power it takes
-    int fuse_power;            // what it adds when fused to a weapon, and a weapon's own part of the number the game shows
+    int fuse_power;            // what it adds when fused to a weapon
     int hearts;                // quarters of a heart when eaten as it is, 0 none
     char effect[48];           // the effect it has when eaten, "" none
     int effect_level, price;   // price: what it sells for, -1 not for sale
