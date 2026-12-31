@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
+  settings and connection details. Older report ZIPs may still contain them.
+- **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more
+  room, to lower the risk of repeated panic Blood Moons. Problem reports now say how full the texture heap is and was.
 - Setup finds the game that is already installed and updates it without the game files, the update or the keys (#552). It
   asks only for what the game folder really lacks. A first install checks everything as before.
 - **Tap to sprint:** tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again

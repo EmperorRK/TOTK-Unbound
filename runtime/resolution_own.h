@@ -42,4 +42,5 @@ int heap_table_open(HeapTable *t, const void *packed, size_t n, const char *foll
 int32_t *heap_table_size(const HeapTable *t, const char *heap);   // its size in KiB, in place; NULL when it has none
 void *heap_table_pack(const HeapTable *t, size_t *n);             // malloc'd; NULL on failure
 void heap_table_close(HeapTable *t);
-uint64_t heap_table_mods_kib(void);   // the most an enabled mod's own table grows the texture heap; reads them all
+// The largest texture heap increase from enabled mods. Stock means a table was supplied at the shipped size.
+uint64_t heap_table_mods_kib(int *stock);

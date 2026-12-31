@@ -8,8 +8,9 @@
 //  - Pack/ResidentCommon.pack.zs, whose LODParam tables end the middle level of detail at AreaMiddle0DistanceScale times
 //    10 m, 50 m in the game.
 //
-// More actors at once need more room, and an actor heap that overflows brings a Blood Moon: resolution.c enlarges the
-// heap and memory.c the pool it comes from by what draw_distance_actor_heap_extra_* give.
+// More actors at once need more room, and an actor heap that overflows brings a Blood Moon. heap_growth.c
+// grow_actors enlarges both actor heaps. Its heap_growth_settle also budgets for the textures of extra scenery
+// with content mods on Extended. memory.c mem_init grows the application pool to match.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
