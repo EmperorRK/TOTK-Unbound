@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
+  (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
 - **Report privacy:** problem reports and copied system info now hide co-op passwords, room codes, player names in the
   settings and connection details. Older report ZIPs may still contain them.
 - **Extended draw distance on 1.4.3:** content mods that leave the texture heap at its original size can get 128 MiB more

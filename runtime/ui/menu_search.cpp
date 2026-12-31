@@ -374,6 +374,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_ENEMY_HEALTH", "enemy health bar hp life hit points numbers boss display hud ultracam"},
         {"TOTK_ACTOR_WATCHER", "actor watcher actors list enemies npc animals objects entity entities spawned loaded freeze hide delete move teleport focus"},
         {"TOTK_AUTO_ATTACH", "arrow arrows bow fuse material attach again repeat reattach automatic last"},
+        {"TOTK_MORE_DROPPED_ITEMS", "drop limit no unlimited items materials weapons ground despawn vanish disappear 21"},
         {"TOTK_AUTOBUILD_NORMAL_LOOK", "autobuild green colour color texture zonaite ultrahand original look tint"},
         {"TOTK_GLUE_HIDE", "ultrahand glue green hide invisible remove clean build vehicle bond joint autobuild"},
         {"TOTK_GLUE_IN_ULTRAHAND", "ultrahand glue green show while building build bond joint"},
