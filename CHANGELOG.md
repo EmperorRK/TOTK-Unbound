@@ -108,6 +108,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - **Armor look:** Link can show other armor than he wears, piece by piece and with its own dye, and keeps the defense, effects and set bonus of what he wears (*F1 › Game › Gear › Armor look*, `armor_look`, off by default).
 - **Remove armor:** the armor list can take a piece Link does not wear out of the inventory for good (`armor_delete`, off by default).
+- Lowering the game's own ambient occlusion no longer leaves a yellow shade in the corners of shrines. The game also
+  made the light there more colorful, and that now fades with the occlusion. Thanks to Kadu2137 for the report.
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.
 - Ray tracing costs the graphics card less, and its shadow edges no longer show a fine dot grid. While it can build on the
@@ -128,6 +130,9 @@ The latest setup includes the features below. Each dated entry records what chan
   whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Rain and thunderstorm frequency:** choose how often each comes (less, more, never, always) and whether rain is light
+  or heavy. The weather still changes as usual, and dry regions stay dry. All three start on Normal. *F1 › Cheats › World*
+  (`weather_rain_freq`, `weather_thunder_freq`, `weather_rain_intensity`)
 - New saves reach `profile/save` again when another program, such as an open Explorer window, keeps a save folder busy.
   They stayed in `profile/save-tx` until a later save or start, so the Companion showed old progress.
 - **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
@@ -142,6 +147,18 @@ The latest setup includes the features below. Each dated entry records what chan
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
   **A** takes off the piece Link wears. Both suggested by xthik806.
+- **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
+  load the list as a file (*F1 › Camera*, Poses).
+- **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
+  fixes on the game runs at 30 fps for 2.5 seconds after you confirm a drop. The target below no longer jumps around, and on
+  1.4.3 it no longer clashes with the Fieldworks and MCZ mods.
+- **More memory for heavy mods:** when mods outgrow the game's own memory, it can get up to 2 GB more in steps, as long as
+  the PC has room. On by default (`phys_reserve_mib`, 0 turns it off).
+- *Animals ignore Link* now covers more animals. Dogs and bees behave as in the game.
+- More items show their own picture in the inventory, and the light stays on Link while you turn him.
+- Resource size tables without file names, which some texture packs have, are no longer skipped.
+- Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
+  more of ZGW's face models and does not repeat its work for ZGW files that did not change.
 
 ## 2.0.1 — 2026-12-29
 
