@@ -279,8 +279,8 @@ All remappable bindings and port hotkeys in one place (`runtime/ui/binds_page.cp
   conflicts are flagged under the row.
 - **Fixed shortcuts:** Read-only reference for Settings menu (`F1`/`Esc`, `Minus+Plus`), Performance overlay (`F10`,
   `L3+R3`), Fullscreen (`F11`), and Flight recorder (`F8`).
-- **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and one
-  controller cell per row), plus *Reset all buttons*.
+- **Switch bindings:** Per-action remapping for all Switch buttons, stick directions and shake (two key cells and two
+  controller cells per row), plus *Reset all buttons*.
 
 ## Amiibo, Autobuild, Mods, Texture packs, Cheats
 

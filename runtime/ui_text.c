@@ -2457,7 +2457,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
 
     [UI_BINDS_HELP] = "Choose a cell, press A or Enter, and then press the key, mouse button or controller button you "
                       "want. X or Delete empties the cell. If a key is taken already, it moves to the new cell; a "
-                      "controller button trades places with the old one.",
+                      "controller button trades places with the old one. The second controller cell adds another button "
+                      "for the same action, such as a back paddle, and the first one keeps working.",
     [UI_BINDS_COL_KEY1] = "Key 1", [UI_BINDS_COL_KEY2] = "Key 2", [UI_BINDS_COL_PAD] = "Controller",
     [UI_BINDS_GROUP_BUTTONS] = "Buttons", [UI_BINDS_GROUP_MOVE] = "Movement", [UI_BINDS_GROUP_CAMERA] = "Camera",
     [UI_BINDS_PRESS_KEY] = "Press a key or mouse button for %s",

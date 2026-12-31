@@ -1017,7 +1017,7 @@ bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float 
     return true;
 }
 
-// ---- Three-column binding rows ----
+// ---- Binding rows: a label and a column per cell ----
 
 static void draw_fitted_text(ImDrawList *dl, float x0, float x1, float y, float h, ImU32 col, const char *txt,
                              bool center) {
@@ -1034,25 +1034,24 @@ static void draw_fitted_text(ImDrawList *dl, float x0, float x1, float y, float 
     dl->AddText(font, fs, ImVec2(tx, y + (h - fs) * 0.5f), col, txt, nullptr, 0.0f, &clip);
 }
 
-static void compute_bind_grid(float origin_x, float total_w, float col_x[3], float *col_w) {
-    float label_w = floorf(total_w * 0.34f);
+static void compute_bind_grid(float origin_x, float total_w, float col_x[OPT_BIND_CELLS], float *col_w) {
+    float label_w = floorf(total_w * 0.30f);
     float gap = floorf(8.0f * g_ui.scale);
-    *col_w = floorf((total_w - label_w - gap * 3.0f) / 3.0f);
-    for (int i = 0; i < 3; i++) col_x[i] = origin_x + label_w + gap + (float)i * (*col_w + gap);
+    *col_w = floorf((total_w - label_w - gap * OPT_BIND_CELLS) / OPT_BIND_CELLS);
+    for (int i = 0; i < OPT_BIND_CELLS; i++) col_x[i] = origin_x + label_w + gap + (float)i * (*col_w + gap);
 }
 
-void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2) {
+void opt_bind_header(const char *const titles[OPT_BIND_CELLS]) {
     if (g_cap.fn || !g_host.on || !host_text()) return;
     ImVec2 pos = ImGui::GetCursorScreenPos();
     float total_w = ImGui::GetContentRegionAvail().x;
-    float col_x[3], col_w;
+    float col_x[OPT_BIND_CELLS], col_w;
     compute_bind_grid(pos.x, total_w, col_x, &col_w);
     const float fs = ImGui::GetFontSize() * 0.80f;
-    const UiTextId cols[3] = {c0, c1, c2};
     ImFont *font = ImGui::GetFont();
     const RowTheme theme = query_row_theme();
-    for (int i = 0; i < 3; i++) {
-        const char *txt = menu_text(cols[i]);
+    for (int i = 0; i < OPT_BIND_CELLS; i++) {
+        const char *txt = titles[i];
         float tw = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, txt).x;
         ImGui::GetWindowDrawList()->AddText(font, fs, ImVec2(col_x[i] + (col_w - tw) * 0.5f, pos.y), theme.muted_fg,
                                             txt);
@@ -1060,8 +1059,8 @@ void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2) {
     ImGui::Dummy(ImVec2(total_w, fs * 1.2f));
 }
 
-int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[3], const bool enabled[3],
-                 const char *note) {
+int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[OPT_BIND_CELLS],
+                 const bool enabled[OPT_BIND_CELLS], const char *note) {
     if (g_cap.fn) {
         char cell_key[96];
         snprintf(cell_key, sizeof cell_key, "%s#0", key);
@@ -1079,7 +1078,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
     const float fs = ImGui::GetFontSize();
     const float total_w = ImGui::GetContentRegionAvail().x;
     const float row_h = floorf(fs * 1.9f);
-    float col_x[3], col_w;
+    float col_x[OPT_BIND_CELLS], col_w;
     compute_bind_grid(pos.x, total_w, col_x, &col_w);
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -1089,7 +1088,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
 
     int outcome = -1;
     bool any_foc = false, any_hov = false;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < OPT_BIND_CELLS; i++) {
         ImVec2 tl(col_x[i], pos.y);
         ImVec2 br(col_x[i] + col_w, pos.y + row_h);
         const char *cell_txt = (cells[i] && cells[i][0]) ? cells[i] : "-";
