@@ -3783,6 +3783,7 @@ static void qol_apply(void) {
     first = 0, seen = v;
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
+        {"dropped_items", "TOTK_MORE_DROPPED_ITEMS"},
         {"free_autobuild", "TOTK_FREE_AUTOBUILD"},
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
@@ -3791,7 +3792,7 @@ static void qol_apply(void) {
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -4219,6 +4220,8 @@ static void tab_qol(float scale) {
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    if (rt_patch_set("dropped_items") >= 0)
+        opt_toggle("TOTK_MORE_DROPPED_ITEMS", UI_MENU_QOL_DROPPED_ITEMS, UI_MENU_QOL_DROPPED_ITEMS_DESC);
     if (rt_patch_set("free_autobuild") >= 0)
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)

@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
+  (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
 - Lowering the game's own ambient occlusion now preserves character self-shadows and cel shading on 1.2.1 and 1.4.3. Thanks to Kadu2137 for identifying the separate lighting shaders (#499).
 - Hiding a fused weapon attachment now shows the weapon's own blade again, and turning the setting off brings back the
   attachment as it was, without a second copy.

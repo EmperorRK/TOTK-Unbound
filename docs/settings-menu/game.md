@@ -16,15 +16,16 @@
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1240) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Building** | | | | |
 | Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1859) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1863) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
-| Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example#L1867) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
+| More dropped items | [`more_dropped_items`](../../totk.ini.example#L1865) | on/off | 0 | More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie there. |
+| Free Autobuild | [`free_autobuild`](../../totk.ini.example#L1869) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
+| Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example#L1873) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
 | Bigger dream home | [`dream_home`](../settings.md#dream_home) | on/off | 0 | Bigger dream home: the house in Tarrey Town holds 32 rooms instead of 15, and the shop there stocks 99 of most rooms. |
 | **Menus** | | | | |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1973) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1982) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L1979) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L1988) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Teleport
 
@@ -38,8 +39,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Weapon durability | [`durability_mult`](../settings.md#durability_mult) | slider | 1 | Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in steps of 0.5) and still break. |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Auto-attach to arrows | [`auto_attach`](../settings.md#auto_attach) | on/off | 0 | Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow comes out. |
-| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1888) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
-| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1889) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1894) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1895) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
 | **Armor** | | | | |
 | Set bonus needs | [`full_set_bonus`](../settings.md#full_set_bonus) | choice | 0 | Set bonus needs: how far each of the three pieces of a series must be upgraded for its set bonus. |
 | Armor sets | [`armor_sets`](../settings.md#armor_sets) | on/off | 0 | Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor). |
@@ -85,8 +86,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Gear icons | [`hud_hide_gear`](../../totk.ini.example#L352) | on/off | 0 | Hide the d-pad weapon, shield and material icons in the top-left corner. |  |
 | Power icon | [`hud_hide_ability`](../../totk.ini.example#L354) | on/off | 0 | Hide the current ability (power) icon by the L button in the top-left corner. |  |
 | **Extra readouts** | | | | | |
-| Enemy health | [`enemy_health`](../../totk.ini.example#L1898) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
-| ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example#L1899) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| Enemy health | [`enemy_health`](../../totk.ini.example#L1904) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example#L1905) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
 | Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
 | Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |
 | Durability always visible | [`durability_hud`](../settings.md#durability_hud) | on/off | 0 | Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time. |  |
