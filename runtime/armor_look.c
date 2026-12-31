@@ -12,7 +12,8 @@
 // The game dresses Link anew by itself: a piece is put on in the inventory, a save loads, an event changes his clothes.
 // All of that goes through the equip function, where host_equip sees it and keeps what was asked for. Then the looks come
 // off, which is the game's own last calls made again in their order, and it starts at step 1. The order matters for a
-// costume, one call that dresses all three parts.
+// costume, one call that dresses all three parts. A worn costume is put back on whenever another piece takes its own
+// part, so that part keeps the costume and only the other two show a look (keeps_own).
 #include "armor_look.h"
 
 #include <stdatomic.h>
@@ -37,6 +38,7 @@
 #define EU_SLOT_STATE 0x43a8     // {s32 state, s32}[slot]: 1 asked for, 2 made, 0 nothing pending
 #define EU_HAS_BONUS 1ull        // in EU_FLAGS: the set bonus was worked out
 #define QUIET_FRAMES 4           // nothing pending for this long: the clothes have landed
+#define INSIST_FRAMES 120        // the game puts its piece back on this soon after a look: it does not take one there
 #define ADD_UP_FRAMES 60         // the totals count as made after this long, also when the game was not seen making them
 
 typedef struct { int32_t defense; uint8_t effects[EFFECTS_SIZE]; uint64_t bonus; } Totals;
@@ -142,9 +144,10 @@ static struct {
     Totals own;        // what the game made of the clothes under them
     int quiet;         // frames without a pending slot
     int waited;        // frames since Link's own clothes were last touched
+    int on_for;        // frames since the looks went on
 } now_on;
 // What the game last put on each part. Not known (when 0) for clothes that went on before the hook did.
-static struct { char actor[ARMOR_ACTOR]; uint64_t dye, bare, flag; unsigned when; } own_piece[ARMOR_PARTS];
+static struct { char actor[ARMOR_ACTOR]; uint64_t dye, bare, flag; unsigned when; int insists; } own_piece[ARMOR_PARTS];
 static unsigned puts_seen;
 static _Atomic int dressed;        // the game put something on by itself
 static _Atomic int added_up;       // the game added up since then
@@ -182,6 +185,11 @@ static void equip_seen(const uint64_t x[6]) {
     const uint32_t part = (uint32_t)x[1] - SLOT_HEAD;
     if (caller == A_LOOK || !x[0] || x[0] != now_on.eu || part >= ARMOR_PARTS) return;
     const char *actor = x[2] ? *(const char *const *)(uintptr_t)x[2] : NULL;
+    if (caller == THE_GAME) {   // the same piece again soon after a look went over it
+        const int same = actor && own_piece[part].when && !strcmp(own_piece[part].actor, actor);
+        if (!same) own_piece[part].insists = 0;
+        else if (now_on.shown.actor[part][0] && now_on.on_for < INSIST_FRAMES) own_piece[part].insists++;
+    }
     snprintf(own_piece[part].actor, ARMOR_ACTOR, "%s", actor ? actor : "");
     own_piece[part].dye = x[3], own_piece[part].bare = x[4], own_piece[part].flag = x[5];
     own_piece[part].when = actor && *actor ? ++puts_seen : 0;
@@ -193,6 +201,19 @@ static int landed(uint64_t eu) {
     for (int p = 0; p < ARMOR_PARTS; p++)
         if (*(const int32_t *)(uintptr_t)(eu + EU_SLOT_STATE + 8 * (SLOT_HEAD + p))) return 0;
     return 1;
+}
+
+// Which of Link's own pieces is a costume, asked right after the call that put it on: the last one.
+static void learn_own_costume(uint64_t eu) {
+    int last = 0;
+    if (!(atomic_load(flags_of(eu)) & EU_COSTUME)) return;
+    for (int p = 1; p < ARMOR_PARTS; p++)
+        if (own_piece[p].when > own_piece[last].when) last = p;
+    if (own_piece[last].when) armor_preview_learn_costume(own_piece[last].actor);
+}
+
+static int keeps_own(int part) {
+    return own_piece[part].when && (own_piece[part].insists >= 2 || armor_preview_is_costume(own_piece[part].actor));
 }
 
 static uint64_t equip(Cpu *c, const ArmorLookGame *g, int part, const char *actor, uint64_t dye, uint64_t bare, uint64_t flag) {
@@ -226,6 +247,7 @@ static void take_off(Cpu *c, const ArmorLookGame *g) {
         memcpy(actor, own_piece[next].actor, sizeof actor);
         equip(c, g, next, actor, own_piece[next].dye, own_piece[next].bare, own_piece[next].flag);
     }
+    learn_own_costume(g->eu);
     caller = THE_GAME;
     atomic_store(&added_up, 0);
     now_on.quiet = now_on.waited = 0;
@@ -235,10 +257,10 @@ static void put_on(Cpu *c, const ArmorLookGame *g, const ArmorLook *want) {
     // what the game itself dresses an empty slot in
     static const char *const bare[ARMOR_PARTS] = {"Armor_999_Head", "Armor_Default_Upper", "Armor_Default_Lower"};
     totals_read(g->eu, &now_on.own);
-    now_on.shown = *want;
+    now_on.shown = *want, now_on.on_for = 0;
     caller = A_LOOK;
     for (int p = 0; p < ARMOR_PARTS; p++) {
-        if (!want->actor[p][0]) continue;
+        if (!want->actor[p][0] || keeps_own(p)) continue;
         const int none = !strcmp(want->actor[p], ARMOR_LOOK_BARE), dye = none ? -1 : want->dye[p];
         const char *actor = none ? bare[p] : want->actor[p];
         const uint64_t ok = equip(c, g, p, actor, (uint64_t)(uint32_t)dye, (uint64_t)none, 1);
@@ -267,7 +289,8 @@ void armor_look_step(Cpu *c, const ArmorLookGame *g) {
     armor_look_get(&want);
     if (!cfg_bool("TOTK_ARMOR_LOOK")) memset(want.actor, 0, sizeof want.actor);
     const int by_game = atomic_exchange(&dressed, 0);
-    if (by_game) now_on.quiet = now_on.waited = 0;
+    if (by_game) now_on.quiet = now_on.waited = 0, learn_own_costume(g->eu);
+    now_on.on_for++;
     if (any(&now_on.shown) && (by_game || memcmp(&want, &asked, sizeof want))) {
         rt_log("armor look: %s", by_game ? "the game dressed Link; the look goes on again" : "off for another choice");
         take_off(c, g);

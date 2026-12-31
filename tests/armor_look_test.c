@@ -14,7 +14,8 @@ static Cpu cpu;
 static RtConfig config;
 static char on[3][64], save[3][64];   // the actors on the slots; what the save says he wears
 static int dyes[3], pending[3], equips;
-static char known_costume[64];
+static char known_costume[4][64];
+static int insisted;   // the game put a costume back on
 
 const RtConfig *rt_config(void) { return &config; }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
@@ -28,7 +29,15 @@ int armor_pouch_snapshot(ArmorPouch *out) {
     return 1;
 }
 void armor_pouch_delete(int entry, const char *expected) { (void)expected; deleted = entry; }
-void armor_preview_learn_costume(const char *actor) { snprintf(known_costume, sizeof known_costume, "%s", actor); }
+int armor_preview_is_costume(const char *actor) {
+    for (int i = 0; i < 4; i++)
+        if (*actor && !strcmp(known_costume[i], actor)) return 1;
+    return 0;
+}
+void armor_preview_learn_costume(const char *actor) {
+    static int n;
+    if (!armor_preview_is_costume(actor)) snprintf(known_costume[n++ % 4], 64, "%s", actor);
+}
 
 #define CHECK(ok, what) (checks++, (ok) ? (void)0 : (void)(fails++, printf("FAIL line %d: %s\n", __LINE__, what)))
 
@@ -97,6 +106,9 @@ static void frames(int n) {
                 landed_now = 1, *(int32_t *)(void *)(eu->b + EU_SLOT_STATE + 8 * (SLOT_HEAD + p)) = 0;
         if (landed_now && !pending[0] && !pending[1] && !pending[2]) add_up();
         armor_look_step(&cpu, &g);
+        // another piece on the worn costume's own part: the game puts the costume on again once that has landed
+        for (int p = 0; p < 3; p++)
+            if ((strstr(save[p], "Costume") || strstr(save[p], "Stubborn")) && strcmp(on[p], save[p]) && !pending[p]) insisted++, reread(p);
         atomic_fetch_and(flags_of(g.eu), ~EU_COSTUME);   // the game clears it every frame
     }
 }
@@ -155,6 +167,11 @@ int main(int argc, char **argv) {
     armor_look_set(1, "Y_Upper", -1);
     frames(100);
     CHECK(shows("D_Costume_Head", "Y_Upper", "D_Costume_Head") && defense() == 12, "a look over a part of a worn costume");
+    CHECK(!insisted, "whose own part is left alone");
+    armor_look_set(0, "Y_Head", -1);
+    frames(100);
+    CHECK(shows("D_Costume_Head", "Y_Upper", "D_Costume_Head") && !insisted, "also when that part has a look");
+    armor_look_set(0, "", 0);
     armor_look_set(1, "", 0);
     frames(100);
     CHECK(shows("D_Costume_Head", "D_Costume_Head", "D_Costume_Head") && defense() == 12, "the costume is whole again");
@@ -164,7 +181,20 @@ int main(int argc, char **argv) {
     armor_look_set(2, "W_Lower", -1);
     frames(100);
     CHECK(shows("X_Costume_Head", "X_Costume_Head", "X_Costume_Head") && defense() == 2, "a costume as the look covers all parts");
-    CHECK(!strcmp(known_costume, "X_Costume_Head"), "and is known as one");
+    CHECK(armor_preview_is_costume("X_Costume_Head"), "and is known as one");
+    // a piece the game puts back that is no costume: two tries, then it stays
+    wear("F_Stubborn_Head", "A_Upper", "A_Lower");
+    armor_look_set(0, "Z_Head", -1);
+    armor_look_set(2, "", 0);
+    frames(600);
+    CHECK(shows("F_Stubborn_Head", "A_Upper", "A_Lower") && insisted == 2 && defense() == 8, "the game's own piece wins after two tries");
+    wear("B_Head", "A_Upper", "");
+    frames(100);
+    CHECK(shows("Z_Head", "A_Upper", "Armor_Default_Lower"), "and other clothes take the look again");
+    wear("A_Head", "A_Upper", "");
+    armor_look_set(0, "X_Costume_Head", -1);
+    armor_look_set(2, "W_Lower", -1);
+    frames(100);
     setting = 0;
     CHECK(!armor_look_wanted() && armor_look_held(), "switched off, but still on Link");
     frames(100);

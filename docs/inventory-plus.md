@@ -119,7 +119,7 @@ Load a save, open **F1 → Game → Gear** and turn on **Show other armor** unde
 - The lists have the armor in your inventory. **What Link wears** leaves a part as it is, and **Nothing** shows it bare.
 - A piece the game can dye has a dye row of its own. The color belongs to the look; the piece in your inventory keeps its own.
 - Change your armor as always. The new pieces show for a moment, then the look goes on again. The same happens after loading a save.
-- A costume that covers the whole body hides the other two picks.
+- A costume that covers the whole body hides the other two picks. If Link wears one, its own part (mostly the head) stays, and the other two parts can show your picks.
 - The inventory still shows the armor Link wears, so you can see what you change.
 - Your save is not touched. The picks are kept in `armor-look.txt` in your save profile.
 
