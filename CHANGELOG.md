@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
+  for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
 - Models added by mods now get enough memory for their materials. A small model with several materials could crash the
   game when it first loaded, for example when the inventory showed a modded weapon (game 1.4.3). If a model still runs
   out, 1.4.3 now names it in the crash report and gives it more room at the next start, as 1.2.1 already did.
