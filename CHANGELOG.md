@@ -105,6 +105,9 @@ The latest setup includes the features below. Each dated entry records what chan
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
+  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
+  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
 
 ## 2.0.2 — 2026-12-31
 
@@ -205,9 +208,6 @@ Highlights:
 - Resource size tables without file names, which some texture packs have, are no longer skipped.
 - Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
   more of ZGW's face models and does not repeat its work for ZGW files that did not change.
-- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
-  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
-  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
 
 ## 2.0.1 — 2026-12-29
 
