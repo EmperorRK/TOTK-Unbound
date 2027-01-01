@@ -220,7 +220,8 @@ R8 cube of 3x3 a side: for a direction in the world, divided by its longest axis
 Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to world with the camera's position in w).
 
 `vk_gamelights.c` reads these blocks at the draws and hands out the nearest lights with a fade; the volumetric fog uses
-them. The file also holds spot, line, circle and search lights with blocks of their own, which it leaves alone.
+them, and so do the ray-traced lamp shadows (`hwrt_game_lights`). The file also holds spot, line, circle and search lights
+with blocks of their own, which it leaves alone.
 
 ## Changing what the game itself computes
 
@@ -286,6 +287,8 @@ which draws it is asked at, by the shape of the pass; a row that says nothing is
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
 | Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, debanding, sharpening, retro screen filters (SDR and HDR; the full-res passes wait for the upscaler's picture when it comes after the tonemap) |
 | Over the picture | when the tonemap's pass ends, after the grade and `vk_post.c`; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
+| Purah Pad map | the end of the pass that draws the map's tiles, up to 17 draws into an RGB10A2 target of 2250 x 1080 layout units (1500x720 at 720p) that the next pass lays under the icons. A tile's vertex uniforms at slot 0 hold its size and middle in floats 16 to 23, rows (s 0 0 x) and (0 s 0 y), 1000 m at 300 units: the map screen's own fields run up to 360 m ahead of them while the map glides | the tiles without icons | fog of war (`vk_map_fog.c`) |
+| Behind Link in the inventory | when the tonemap's pass ends in a frame of the inventory, wherever the depth of its character scene is still the cleared one | the graded picture and that depth (`vk_scene_figure_depth`) | the theme's color or the player's picture (`vk_inv_bg.c`) |
 | Purah Pad photo | the shutter's copy of the picture into a 1280x720 RGB10A2 target | the finished picture without the HUD | the filter of `vk_pad_photo.c` in place of the game's one-sample copy |
 | HUD | each HUD draw | | HUD hide |
 

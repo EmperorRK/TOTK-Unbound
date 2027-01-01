@@ -11,7 +11,7 @@
 # Supported releases: stock 0.5.1+889da4e7, and the SLOPPY ADDITIONS fork (1.x-custom+<commit>). Both carry the same two
 # build files, so the same patch applies.
 #
-# ToTK Recomp 0.5.2 and newer are NOT supported: 0.5.2 changed the two build files this patch replaces, so ZGW support covers the 0.5.1 line only (stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it).
+# The patch is for the 0.5.1 line: stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it, up to 1.3. Releases from 1.4 on need none and are left alone; upstream's 0.5.2 and newer are not supported.
 #
 # The files are recognised in four states:
 #   Original  the untouched release file                                -> kept as .orig, then patched

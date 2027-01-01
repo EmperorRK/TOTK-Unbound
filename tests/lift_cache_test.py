@@ -122,6 +122,14 @@ STATES = {
     'ordered the other way': State('ordered', [CALLEE], ordered(0x300, 0x200), {'11/0': 0x100, '00/1': 0x300, '00/2': 0x200}),
     'cheat over ordered': State('ordered', [CALLEE], site(mov(0x400)) + ordered(0x200, 0x300),
                                 {'000/0': 0x100, '000/2': 0x300, '100/2': 0x400}),
+    # A set of ours beneath the hook of a mod: it runs where the hook goes on to the old word, and not under one that does not
+    'under': State('plain', [CALLEE], site(mov(0x200), kind=' under'), {'0': 0x100, '1': 0x200}),
+    'under a hook': State('under', [CALLEE], site(mov(0x200), kind=' under') + site(f'@call:main+{HOST:x}', OLD, name='m', kind=' ordered'),
+                          {'00': 0x100, '10': 0x200, '01': 0x100, '11': 0x200}, host=1),
+    'under a patch': State('under', [CALLEE], site(mov(0x200), kind=' under') + site(mov(0x300), name='m', kind=' ordered'),
+                           {'00': 0x100, '10': 0x200, '01': 0x300, '11': 0x300}),
+    'under ordered hooks': State('under a hook', [CALLEE], site(mov(0x200), kind=' under') + site(f'@call:main+{HOST:x}', OLD, name='m', kind=' ordered')
+                                 + site(mov(0x300), name='n', kind=' ordered'), {'100/0': 0x200, '000/1': 0x100, '100/1': 0x200, '100/2': 0x300}, host=1),
     # What else a table has
     'spin wait': State('plain', [WAIT], PLAIN + SPIN, {'1': 0x200}, gates=1),
     'new code': State('plain', [CALLEE], PLAIN + f'set p T_P 0\ncode p main {CALLEE:x} {OLD:08x} {mov(0x300):08x}\n',
@@ -433,7 +441,7 @@ def check_damage(folder):
 
 # For each input of an Emitter that has addresses: a value inside the chunk [0x1000, 0x1010), and another there
 AT = {'patched': ([(0, [1])], [(0, [2])]), 'picks': ((0, {1: 1}), (0, {1: 2})), 'codes': ([(0, 1)], [(0, 2)]), 'spins': (0x1000, 0x1004),
-      'tramps': ((1, 2), (1, 3)), 'replaced': (0, 1), 'plt': (0x5000, 0x6000)}
+      'under': ([1], [2]), 'tramps': ((1, 2), (1, 3)), 'replaced': (0, 1), 'plt': (0x5000, 0x6000)}
 SETS = 'hooks', 'origs'
 
 
