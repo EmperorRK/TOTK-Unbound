@@ -1568,10 +1568,9 @@ site ultrahand main 1d6712c 7100591f 7102051f
 # More dropped items (TOTK_MORE_DROPPED_ITEMS), as in patches-v121.txt. The update is main+0x1fb6280, the limits come from
 # main+0x1fb61b4 and main+0x2098590 sorts what Link drops. Off by default.
 set dropped_items TOTK_MORE_DROPPED_ITEMS 0
-# Before the first one goes: w28 is the group's number, w10 the count and w8 the limit
-site dropped_items main 1fb6504 6b08015f 5100078c 53017d8c 5100058c 131f7d8c 2a4c6908 6b08015f
-# After each one: x24 points at the group's limit, 0x68 behind its number; w8 is the count and w9 the limit
-site dropped_items main 1fb659c 6b09011f b859830c 5100058c 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f
+site dropped_items main 1fb62b0 39421288 @call:main+3adf300 39421288   # ldrb w8, [x20, #0x84]: the lock is held, x20 is the component
+site dropped_items main 1fb6504 6b08015f @call:main+3adf310 6b08015f   # cmp w10, w8: before the first one goes; x28 is the group's number, w8 the limit
+site dropped_items main 1fb659c 6b09011f @call:main+3adf320 6b09011f   # cmp w8, w9: after each one; x24 points at the group's limit, w9 is the limit
 
 # Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD), as in patches-v121.txt. Off by default.
 set free_autobuild TOTK_FREE_AUTOBUILD 0

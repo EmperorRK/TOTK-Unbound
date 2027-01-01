@@ -138,6 +138,9 @@ The latest setup includes the features below. Each dated entry records what chan
   default, and which page and tab they are on. A dot goes away once you have seen the row. It starts with the update after
   this one, because the game first has to know which settings you already have
   ([#630](https://github.com/EmperorRK/TOTK-Unbound/issues/630)).
+- **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
+  31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, or the
+  game runs low on memory for them, all limits fall back to the game's own (`more_dropped_items`, off by default, #554).
 
 ## 2.0.3 — 2027-01-01
 

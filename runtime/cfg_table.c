@@ -776,7 +776,7 @@ const CfgMeta cfg_rows[] = {
     {"RANDOM_SIZES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_SEED", "1", NULL, RESTART, "cheats"},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
-    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // what Link drops stays up to 63 of a kind, not 21
+    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // loose items stay up to 63 of a kind, not 21 or 20 (loot_limit.c)
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
     {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
