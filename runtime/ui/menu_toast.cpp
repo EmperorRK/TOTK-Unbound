@@ -66,7 +66,7 @@ void toast_draw(const MenuTarget *t, float scale) {
     plat_mutex_unlock(&lock);
     if (now >= end || toast.text < 0 || toast.text >= UI_TEXT_COUNT) return;
 
-    char line[256];
+    char line[512];
     const char *text = menu_text((UiTextId)toast.text);
     if (toast.filled != Toast::AS_IT_IS) {
         if (toast.filled == Toast::WITH_NAME) snprintf(line, sizeof line, text, toast.name);
@@ -78,11 +78,12 @@ void toast_draw(const MenuTarget *t, float scale) {
     const auto faded = [&](int alpha) { return (int)((float)alpha * strength); };
     ImFont *const font = ImGui::GetFont();
     const float letters = 1.25f * ImGui::GetFontSize(), border = 10 * scale;
-    const ImVec2 size = font->CalcTextSizeA(letters, FLT_MAX, 0, text);
+    const float widest = std::max((float)t->width - 4 * border, letters);   // a longer text goes on in the next line
+    const ImVec2 size = font->CalcTextSizeA(letters, FLT_MAX, widest, text);
     const ImVec2 plate(((float)t->width - size.x) / 2 - border, 48 * scale);
     ImDrawList *const over_everything = ImGui::GetForegroundDrawList();
     over_everything->AddRectFilled(plate, ImVec2(plate.x + size.x + 2 * border, plate.y + size.y + 2 * border),
                                    IM_COL32(0, 0, 0, faded(160)), 6 * scale);
     const ImVec2 at(plate.x + border, plate.y + border);
-    over_everything->AddText(font, letters, at, IM_COL32(255, 255, 255, faded(240)), text);
+    over_everything->AddText(font, letters, at, IM_COL32(255, 255, 255, faded(240)), text, nullptr, widest);
 }

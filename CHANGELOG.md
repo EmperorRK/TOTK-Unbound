@@ -93,7 +93,8 @@ The latest setup includes the features below. Each dated entry records what chan
   Photos* sets size (up to 1080p), frame rate (up to 60), length (5 to 60 seconds), quality, sound and how long to hold
   the button, and has a button that opens the clips folder. Clips stay off until you turn them on. Suggested by xthik806.
 - **On-screen messages** of the free camera, damage meter, world pause, benchmark flight and animations appear in the
-  chosen menu language. The Vietnamese and Traditional Chinese menus have the texts they were missing.
+  chosen menu language, and a long one goes on in a second line instead of running out of the picture. The Vietnamese
+  and Traditional Chinese menus have the texts they were missing.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
