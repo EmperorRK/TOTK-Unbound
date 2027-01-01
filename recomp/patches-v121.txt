@@ -95,12 +95,22 @@ site cursor main ec3d9c bd400361 f94002e9 bd400930 1e300800 bd400361   # ldr s1,
 site cursor main 1d48d64 1e2a198c 1e2a198c bd400a90 1e30098c   # fdiv s12, s12, s10 -> fdiv s12, s12, s10; ldr s16, [x20, #8]; fmul s12, s12, s16
 site cursor main 1d484e4 1e200923 1e200923 bd400a90 1e300863   # fmul s3, s9, s0 -> fmul s3, s9, s0; ldr s16, [x20, #8]; fmul s3, s3, s16
 
+# Numbers that count up or down on the screen (rupees and others) step by a fixed amount per update. 1.4.3 has the frame ratio here.
+set numbercount TOTK_HIGHFPS_FIX    1
+site numbercount main 1276dcc bd422262 bd422262 f0019da8 f9478508 f9400108 bd400903 1e230842   # ldr s2, [x19, #0x220]
+#   ldr s2, [x19, #0x220]; adrp x8, #0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s3, [x8, #8]; fmul s2, s2, s3
+
 # Link swims towards the speed the stick asks for by 17.5% of the way in every update, so above 30 fps he got going faster:
 # about twice as fast at 60 fps. With k = 0.175, r the update's length in 1/30 s and q = k / -ln(1 - k), the share becomes
 # k * r / (q + r * (1 - q)): k itself at r = 1, and close to 1 - (1 - k)^r at other frame rates.
 set swim     TOTK_HIGHFPS_FIX    1
 site swim main 1d877a8 bd44b126 bd44b126 d0014529 f9478529 f9400129 bd400924 52a7ed09 729c3b69 1e270125 1e2e1007 1e2538e7 1e2408e7 1e2528e7 1e2408c6 1e2718c6   # ldr s6, [x9, #0x4b0]
 #   the same load; adrp x9, main+0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s, [x9, #8] (r); then the formula, with the result in s6
+
+# A thrown spear rolls 100 degrees in every update. Angle x frame ratio.
+set spearspin TOTK_HIGHFPS_FIX    1
+site spearspin main 17930f8 b81d03a8 d00174c9 f9478529 f9400129 bd400920 1e270101 1e210800 bc1d03a0   # stur w8, [x29, #-0x30]
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s0, [x9, #8]; fmov s1, w8; fmul s0, s0, s1; stur s0, [x29, #-0x30]
 
 # Doors that wait for a wheel to turn (issues #330, #984: Riogok, Turakamik, the Wind Temple). The check
 # (ActorCheckRotateModule, main+0x21350c0) calls a wheel turning when it moved more than a fixed angle since the last
@@ -111,11 +121,33 @@ set gears    TOTK_HIGHFPS_FIX    1
 site gears main 21350e0 f9402001 bd40082c f9402001   # ldr x1, [x0, #0x40] -> ldr s12, [x1, #8]; ldr x1, [x0, #0x40]
 site gears main 21352d0 1e24180c 1e241804 1e2c088c   # fdiv s12, s0, s4 -> fdiv s4, s0, s4; fmul s12, s4, s12
 
+# Names too long for their box scroll sideways (main+0x1abaf54 in the Hyrule Compendium, main+0x1abbf08 in other menus). They
+# wait 45 updates and then move 1.2 units per update, so at 60 fps they started after half the time and scrolled twice as
+# fast. Other parts of the same menus time themselves by the global frame ratio (GOT slot main+0x462df08, then +8).
+# The wait and the step now use it too.
+set namescroll TOTK_HIGHFPS_FIX    1
+site namescroll main 1abb054 bd4b8121 bd4b8121 d0015b89 f9478529 f9400129 bd400922 1e220821   # ldr s1, [x9, #0xb80]
+#   ldr s1, [x9, #0xb80]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s1, s1, s2
+site namescroll main 1abb094 1e212800 d0015b89 f9478529 f9400129 bd400921 1e212800   # fadd s0, s0, s1
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s1, [x9, #8]; fadd s0, s0, s1
+site namescroll main 1abc008 bd4b8121 bd4b8121 b0015b89 f9478529 f9400129 bd400922 1e220821   # ldr s1, [x9, #0xb80]
+#   ldr s1, [x9, #0xb80]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s1, s1, s2
+site namescroll main 1abc048 1e212800 b0015b89 f9478529 f9400129 bd400921 1e212800   # fadd s0, s0, s1
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s1, [x9, #8]; fadd s0, s0, s1
+
 # Insects that flee flutter around their course by an angle added in every update, so above 30 fps they swerved faster:
 # twice as fast at 60 fps. Multiply the angle by the update's length in 1/30 s.
 set insectweave TOTK_HIGHFPS_FIX    1
 site insectweave main 1e294f0 1e202820 90014029 f9478529 f9400129 bd400922 1e220800 1e202820   # fadd s0, s1, s0
 #   adrp x9, main+0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s0, s0, s2; fadd s0, s1, s0
+
+# Burning grass. While a grass cell burns, every tenth update lowers the burn level of the grass map to a level worked out from
+# the number of updates since it caught fire: updates * 4 / 300, so the grass is fully charred after 75 of them. The burn time
+# itself (300 frames) does follow the frame time. At 60 fps the grass therefore chars in 1.25 s instead of 2.5 s. The site
+# multiplies the level by the global frame ratio; x10 and s2 are free there. 30 fps keeps the game's level.
+# main+0x1f10f04 on 1.4.3.
+set grassburn TOTK_HIGHFPS_FIX    1
+site grassburn main c53814 1e210800 1e210800 f001ceca f9401d4a f940014a f940654a bd403942 1e220800   # fmul s0, s0, s1
 
 # The camera behind Link swings after him by a share that grows with the distance he moved in the last update, reaching
 # full strength at 0.2 m. Above 30 fps each update covers proportionally less distance, so the camera followed at half
@@ -124,10 +156,29 @@ set camerafollow TOTK_HIGHFPS_FIX    1
 site camerafollow main ae435c bd412e81 bd412e81 b001da48 f9478508 f9400108 bd400903 1e230821   # ldr s1, [x20, #0x12c]
 #   the same load; adrp x8, main+0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s3, [x8, #8] (r); fmul s1, s1, s3
 
+# The spin attack: turning the stick counts only when it moves by more than 9.6 degrees in one update, so at 60 fps it had to be turned
+# twice as fast. Multiply the limit by the frame ratio.
+set stickspin TOTK_HIGHFPS_FIX    1
+site stickspin main 1d31d68 bd4f4903 bd4f4903 900147e8 f9478508 f9400108 bd400904 1e240863   # ldr s3 (0.16755)
+
 # A shower in sunshine can end in the second half of each game hour, by a chance of 1/900 that is drawn in every update. Above
 # 30 fps it was drawn more often, so showers ended too soon. Multiply the chance by the frame ratio, at most 1.
 set sunshower TOTK_HIGHFPS_FIX    1
 site sunshower main 99dd3c bd483901 bd483901 b001e48a f9401d4a f940014a f940654a bd403942 1e2e1003 1e237842 1e220821   # ldr s1, [x8, #0x838]
+
+# Swallowed by a Like Like or held by Gloom Hands: each press shortens the wait by the length of one update, so above 30 fps a press was
+# worth less (at 120 fps a quarter). A press now lasts for the updates of one 30 fps frame (1 / frame ratio, rounded). The count of
+# updates left is kept in a free byte of the player's action node, cleared when the action starts.
+set mashpress TOTK_HIGHFPS_FIX    1
+site mashpress main 1d72ad4 b900227f f900127f   # str wzr, [x19, #0x20] -> str xzr, [x19, #0x20]
+site mashpress main 1d72c74 910023e1 394023e8 f00145c9 f9478529 f9400129 bd400922 1e2e1003 1e221863 1e200069 3940966a 4b0803eb 0a0b0129 0a2b014a 2a09014a 4b0a03eb 531f7d6b 2a0b0108 4b0b014a 3900966a 390023e8 910023e1   # add x1, sp, #8
+#   ldrb w8, [sp, #8]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmov s3, #1.00000000; fdiv s3, s3, s2; fcvtns w9, s3; ldrb w10, [x19, #0x25]; neg w11, w8; and w9, w9, w11; bic w10, w10, w11; orr w10, w10, w9; neg w11, w10; lsr w11, w11, #0x1f; orr w8, w8, w11; sub w10, w10, w11; strb w10, [x19, #0x25]; strb w8, [sp, #8]; add x1, sp, #8
+
+# Turning the stick to break free (Like Like, ice) needs more than 11.25 degrees per update, so twice the speed at 60 fps. Multiply the
+# angle by the frame ratio. 1.4.3 has this corrected by Nintendo.
+set stickturn TOTK_HIGHFPS_FIX    1
+site stickturn main 171de2c bd4ee101 bd4ee101 90017888 f9478508 f9400108 bd400902 1e220821   # ldr s1, [x8, #0xee0]
+#   ldr s1, [x8, #0xee0]; adrp x8, #0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s2, [x8, #8]; fmul s1, s1, s2
 
 # The wind sways grass and trees with waves that move on by the wind's strength in every update, so they ran twice as fast at
 # 60 fps. Multiply the strength by the update's length in 1/30 s, which the function gets as an argument.
@@ -139,6 +190,12 @@ site windwave main 9a3ed8 bd443262 bd443262 bd400684 1e240842   # ldr s2, [x19, 
 set hazestep TOTK_HIGHFPS_FIX    1
 site hazestep main b3c8a4 1e202820 d10b4369 bd400122 1f020400   # fadd s0, s1, s0
 #   -> sub x9, x27, #0x2d0; ldr s2, [x9] (r); fmadd s0, s0, s2, s1
+
+# Wandering fish swim after a point that circles. Its step per update used the frame time upside down, so it circled 4 times as fast at
+# 60 fps and 16 times at 120. Divide by the updates per second instead of multiplying.
+set fishwander TOTK_HIGHFPS_FIX    1
+site fishwander main 1e1f718 1e2309a3 1e2d1863   # fmul s3, s13, s3 -> fdiv s3, s3, s13
+site fishwander main 1e1fd18 1e210921 1e291821   # fmul s1, s9, s1 -> fdiv s1, s1, s9
 
 # Output resolution (runtime/resolution.c). The window size the game asks for at the start comes from page +48, the
 # size its interface and final picture are laid out for (main+0xcc3f00) from page +32. The renderer's address goes to

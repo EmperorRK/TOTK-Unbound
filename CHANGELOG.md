@@ -90,20 +90,37 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
+- **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
+  for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
+  be turned faster to break free.
+
 - **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+- **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
+  60 fps.
 
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+- **Spin attacks at any frame rate (1.2.1 and 1.4.3):** above 30 fps the stick had to be turned faster before Link did a
+  spin attack, twice as fast at 60 fps. The speed of 30 fps is now enough.
+
 - **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
   longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
   *Default*.
+- **Thrown spears spin as fast at any frame rate (1.2.1 and 1.4.3):** above 30 fps a spear you throw turned too fast in
+  the air, twice as fast at 60 fps.
 
+- **Long names in menus scroll at the same speed at any frame rate (1.2.1 and 1.4.3):** above 30 fps names too long for
+  their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
+  do at 30 fps.
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
   loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
   black.
+- **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
+  in half the time at 60 fps.
 
 ## 2.0.3 — 2027-01-01
 
