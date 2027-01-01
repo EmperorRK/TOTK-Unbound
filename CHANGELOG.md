@@ -125,6 +125,10 @@ The latest setup includes the features below. Each dated entry records what chan
   their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Faster updates:** Setup compiles with more of your processor when memory is short: it set aside about three times what
+  a compile job needs. ZGW's skin textures are also kept through an update unless they come out different, where any change
+  to that tool made Setup write all of them again, and cleaning the skin colors takes less time. The textures are written
+  once more on the first update to this version.
 - **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
   do at 30 fps.
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
