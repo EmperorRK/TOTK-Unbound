@@ -220,8 +220,37 @@ R8 cube of 3x3 a side: for a direction in the world, divided by its longest axis
 Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to world with the camera's position in w).
 
 `vk_gamelights.c` reads these blocks at the draws and hands out the nearest lights with a fade; the volumetric fog uses
-them, and so do the ray-traced lamp shadows (`hwrt_game_lights`). The file also holds spot, line, circle and search lights
-with blocks of their own, which it leaves alone.
+them, and so do the ray-traced lamp shadows (`hwrt_game_lights`).
+
+The file has 18 kinds of light. What the others hold was read from their shaders. Where they occur comes from the kind an
+actor names in its `LightObjectParam`, and from the shaders that test and play folders have met so far:
+
+| Program | Where | Block |
+|---|---|---|
+| `head_light` | `LightType: SpotLight`: the Zonai light (`SpObj_FlashLight_A_01` and `_02`, 75 degrees, 50 m) and the head of a golem and of Mineru's (90 degrees, 25 m). Seen with the Zonai light; the golem's is concluded from the same kind in its parameters | `cGameHeadLight`, slot 1, below |
+| `spot` | met in folders with longer play; in which place is not known. No reflected light | `cLppSpotLight_UBO`, slot 2 (slot 1 has the camera): 8 rgb colour, w 1 / reach; 10 xyz view position, w fall-off along the beam; 11 xyz direction, w fall-off to the edge; 13 y, z the cone |
+| `search` | met in none. By its name the searchlights `FldObj_CannonSpotlight_A_01` and `_B_01`, unproven | `cGameSearchLight`, slot 1: the rows of `spot` less four; one variant also checks a height map seen from above. No reflected light |
+| `line` | met in many folders; what has one is not known | `cGameLineLight`, slot 1: 0 xyz one end in view space, 1 xyz from there to the other end, w that length squared; rows 2 to 7 not identified |
+| `circle` | met where `head_light` was; what has one is not known | `cGameCircleLight`, slot 1: 1 w the circle's radius, 3 xyz its centre in view space, 4 xyz its axis; the rest not identified |
+| `ring`, `mirror`, `cook_set`, `check_point`, `light_ball`, `dgn_entrance`, `dgn_goal`, `flood_light`, `depth_shadow_point`, `dark_reveal_box`, `dark_reveal_sphere` | `light_ball`: brightbloom seeds and zonaite charges, `check_point`: lightroots, `dark_reveal_*`: dungeons and the castle's depths | not read through |
+
+`spot` and `search` light a place by `rgb * clamp(1 - d / reach)^a * clamp(cos * y - z)^b * max(dot(N, L), 0)`, with cos
+the angle to the beam. `cGameHeadLight`, all in view space:
+
+| Row | Holds |
+|---|---|
+| 4 | y: 1 / reach²; z: the light's size (m); w: fall-off along the beam |
+| 5 | rgb: colour times strength |
+| 6, 7 | xyz: the tip of the cone, which the distance d and the angle are measured from; the beam's unit direction |
+| 8 | x: fall-off toward the cone's edge; y, z: the cone |
+| 9 | xyz: the light itself, 1.3 m before the tip for the Zonai light: the reflected light comes from there and row 12 counts from there |
+| 10 | y: reach / size |
+| 11 | x, y, z: how much less smooth surfaces get, as in row 7 of a point light |
+| 12 | 1000 and 1 for the Zonai light in the open. x: metres from row 9 up to which the light is full; y: metres more until it has ended |
+
+Its light is `rgb / cos * max(dot(N, L), 0) * (1 - (d / reach)⁴)² * ((row10.y - max(d / size, 1)) / (row10.y - 1))^row4.w *
+clamp(cos * y - z)^row8.x * (1 - clamp((dist(row 9) - row12.x) / row12.y))²`. The lamp shadows (`hwrt_game_lights`) cover
+this kind as well. The other kinds keep the game's light as it is.
 
 ## Changing what the game itself computes
 

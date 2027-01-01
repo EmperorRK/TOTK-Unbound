@@ -93,8 +93,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
   Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
-  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
-  through floors and walls.
+  lamps, torches, fires and Zonai lights cast ray-traced shadows, up to twelve of them near you, and their light and its
+  glints no longer shine through floors and walls.
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
@@ -148,8 +148,8 @@ The latest setup includes the features below. Each dated entry records what chan
   apharisc.
 - **Graphics presets:** one choice from *Potato* (for weak PCs) through *Original* and *High* to *Savage*, and one for PC
   handhelds (*F1 › Graphics*). The menu lists what a preset would change and asks before it applies it, and *Your own
-  settings* brings back what you had before the first one, also after a restart. DLSS stays on where it works. **Use less RAM** beside it saves about 0.8 GB of video memory, which is the PC's own memory
-  on integrated graphics.
+  settings* brings back what you had before the first one, also after a restart. DLSS stays on where it works. **Use less
+  RAM** beside it saves about 0.8 GB of video memory, which is the PC's own memory on integrated graphics.
 - **New picture options,** all off by default (*F1 › Graphics*): distant objects that fade in over about a second instead
   of popping in, ambient occlusion at half resolution for a little over half of its cost, debanding for skies and fog,
   color-vision filters for protanopia, deuteranopia and tritanopia over the scene and the game's HUD, and screen filters:

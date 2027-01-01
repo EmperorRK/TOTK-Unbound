@@ -936,9 +936,10 @@
 # every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
 # in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
 # hwrt_lights = 1
-# Hardware RT shadows for the game's own lamps, torches and fires: 1 sends one ray from each surface point to the lamps
-# that light it, the twelve nearest the camera at most, and takes away the light that something blocks. Without it the
-# game lights through floors and walls. Their glints on shiny surfaces stay. Needs hwrt on, any mode. Live.
+# Hardware RT shadows for the game's own lamps, torches, fires and Zonai lights: 1 sends one ray from each surface
+# point to the lamps that light it, the twelve nearest the camera at most, and takes away the light that something
+# blocks. Without it the game lights through floors and walls. Their glints go with the light. Needs hwrt on, any
+# mode. Live.
 # hwrt_game_lights = 0
 #
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
