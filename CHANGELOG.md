@@ -97,6 +97,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
   longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
   *Default*.
+- **Thrown spears spin as fast at any frame rate (1.2.1 and 1.4.3):** above 30 fps a spear you throw turned too fast in
+  the air, twice as fast at 60 fps.
 
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
