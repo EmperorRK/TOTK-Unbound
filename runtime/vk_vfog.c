@@ -253,8 +253,9 @@ static void pass(VkCommandBuffer cb, VkPipeline p, VkImageView in0, VkSampler s1
 
 // The game's lamps after the nl lights the block has; how many it has now
 static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *walls) {
-    for (int i = 0; g && i < g->n; i++, nl++) {
+    for (int i = 0; g && i < g->n; i++) {
         const VkGameLight *l = &g->l[i];
+        if (l->spot) continue;
         float core = fmaxf(l->size, VFOG_LAMP_CORE), k = l->size * l->size;
         float at1m = fmaxf(fmaxf(l->col[0], l->col[1]), l->col[2]) * k;
         k *= l->fade * P.lamps * VFOG_LAMP_GAIN / sqrtf(at1m + VFOG_LAMP_KNEE);
@@ -264,6 +265,7 @@ static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *wal
         walls[nl - (int)(u->tint[3])] = vk_gamelights_wall_view(l->tex);
         u->lwall[nl][0] = walls[nl - (int)(u->tint[3])] ? l->wall[0] : 0;
         u->lwall[nl][1] = l->wall[1], u->lwall[nl][2] = fminf(l->wall[2], VFOG_WALL_BIAS), u->lwall[nl][3] = 1.0f / fmaxf(l->wall[3], 1e-3f);
+        nl++;
     }
     return nl;
 }
