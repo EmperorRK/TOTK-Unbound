@@ -3800,6 +3800,7 @@ extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
 extern "C" int dream_home_refused(void);   // dream_home.c
+extern "C" int pouch_slots_refused(void);  // pouch_slots.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4234,6 +4235,13 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
+    if (pouch_slots_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##pouch_slots_off", menu_text(UI_MENU_POUCH_SLOTS), menu_text(UI_MENU_POUCH_SLOTS_REFUSED), false);
+    } else if (rt_patch_set("pouch_slots") >= 0) {
+        opt_toggle("TOTK_POUCH_SLOTS", UI_MENU_POUCH_SLOTS, UI_MENU_POUCH_SLOTS_DESC);
+    }
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
     if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site

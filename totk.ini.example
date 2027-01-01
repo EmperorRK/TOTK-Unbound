@@ -1938,6 +1938,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up
+# to 100 each. Restart required. While a save has items in the extra places, do not load it on a Switch, in an emulator or
+# in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:
+# items in the extra places stay in the save, but no new ones fit there. Game versions 1.2.1 and 1.4.3.
+# pouch_slots = 0
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
 # material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)

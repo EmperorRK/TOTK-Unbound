@@ -19,6 +19,7 @@
 #include "fs_table.h"
 #include "host.h"
 #include "platform/platform.h"
+#include "pouch_slots.h"
 #include "save_live.h"
 #include "vk_pad_photo.h"
 
@@ -27,7 +28,9 @@
 #define DIR_BASE 0x300000000ull
 enum { NFILES = 1024, NDIRS = 256, IO_PART = 1 << 30 };   // IO_PART: the most one read or write of the host takes
 
-typedef struct { PlatFile *file; int mode, save; } File;   // save: a file of the working copy, open for writing
+// save: a file of the working copy, open for writing. pouch: which file of pouch_slots.c it is then, or -1. view: what the
+// game reads in place of the file, view_size bytes, or NULL.
+typedef struct { PlatFile *file; int mode, save, pouch; uint8_t *view; size_t view_size; } File;
 typedef struct { TreeList in; int mode, next; PlatMutex turn; } Dir;   // in: what the folder held at the open
 FS_TABLE(files, File, NFILES);
 FS_TABLE(dirs, Dir, NDIRS);
@@ -63,6 +66,7 @@ static void storage_init(void *unused) {
     account_uid(uid);
     snprintf(user, sizeof user, "%016llx%016llx", (unsigned long long)uid[1], (unsigned long long)uid[0]);
     save_live_open(profile, user);
+    if (pouch_slots_keep_save()) save_live_keep("pre-slots");
     tree_delete(in_profile(path, "temp"), 0, NULL);
     need_folder(path);
     need_folder(in_profile(path, "cache"));
@@ -266,6 +270,41 @@ static const char *file_of_slot(const char *name) {   // "<file>" of "slot_<n>/<
     return n && name[n] == '/' && *file && !strchr(file, '/') ? file : NULL;
 }
 
+// ---- a save's pouches (pouch_slots.c): the game reads them in the length its list has, the disk may hold them in another
+static uint8_t *whole_file(PlatFile *f, size_t *n) {
+    PlatFileId id;
+    if (!plat_file_id(f, &id) || id.size > IO_PART) return NULL;
+    uint8_t *b = malloc((size_t)id.size + 1);
+    if (b && plat_file_pread(f, b, (uint32_t)id.size, 0) == (int64_t)id.size) return *n = (size_t)id.size, b;
+    free(b);
+    return NULL;
+}
+
+static void replace_file(PlatFile *f, const uint8_t *b, size_t n) {   // in the working copy, which a crash discards
+    if (plat_file_pwrite(f, b, (uint32_t)n, 0) != (int64_t)n || plat_file_set_size(f, n) || !plat_file_fsync(f))
+        rt_fatal("fs: host save write failure");
+}
+
+// Before the game sees an open file: 0, or 1 when it must not. A file open for writing is turned over in place, so that a
+// game that writes into the old file finds the length it writes.
+static int pouch_view(File *f, int which, int writes) {
+    size_t n = 0, made_n;
+    uint8_t *b = whole_file(f->file, &n), *made = NULL;
+    int r = b ? pouch_slots_to_game(which, b, n, &made, &made_n) : 0;
+    free(b);
+    if (r > 0 && writes) replace_file(f->file, made, made_n), free(made);
+    else if (r > 0) f->view = made, f->view_size = made_n;
+    return r < 0;
+}
+
+static void pouch_written(const File *f) {
+    size_t n = 0, made_n;
+    uint8_t *b = whole_file(f->file, &n), *made = NULL;
+    if (!b) rt_fatal("fs: a save the game wrote cannot be read back");
+    if (pouch_slots_to_disk(f->pouch, b, n, &made, &made_n)) replace_file(f->file, made, made_n);
+    free(b), free(made);
+}
+
 static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     FsPlace at;
     fs_place(path, &at);
@@ -288,8 +327,15 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
     if (at.kind == FS_SAVE_RO && writes) return FS_R_UNSUPPORTED_OPEN;
     const char *leaf = strrchr(at.name, '/');
     if ((save || at.kind == FS_SAVE_RO) && !writes && leaf && !strcmp(leaf, "/progress.sav")) save_live_read();
-    File f = {plat_fs_open(open, writes != 0, &error), mode, save && writes};
+    int pouch = file || (at.kind == FS_SAVE_RO && file_of_slot(at.name)) ? pouch_slots_file(leaf + 1) : -1;
+    SaveChange change SAVE_CHANGE = {0};
+    if (save && writes) save_live_change(&change);
+    File f = {.file = plat_fs_open(open, writes != 0, &error), .mode = mode, .save = save && writes, .pouch = save && writes ? pouch : -1};
     if (!f.file) return result_of(error);
+    if (pouch >= 0 && (save || at.kind == FS_SAVE_RO) && pouch_view(&f, pouch, writes)) {
+        plat_file_close(f.file);
+        return FS_R_INVALID_ARGUMENT;
+    }
     int64_t slot = fs_table_add(&files, &f);
     if (slot < 0) rt_fatal("fs: more than %d host files are open", NFILES);
     *out = FILE_BASE + (uint64_t)slot;
@@ -298,8 +344,6 @@ static uint32_t open_file(uint64_t *out, const char *path, int mode) {
         plat_inc32(&quick_opens);
     }
     if (f.save) {
-        SaveChange change SAVE_CHANGE = {0};
-        save_live_change(&change);
         save_live_writing(1);
         vk_pad_photo_kept(path);
     }
@@ -315,7 +359,9 @@ static void close_file(uint64_t h) {
     if (h < FILE_BASE || !fs_table_remove(&files, h - FILE_BASE, &f)) rt_fatal("fs: close of invalid file handle %#llx", (unsigned long long)h);
     SaveChange change SAVE_CHANGE = {0};
     if (f.save) save_live_change(&change), save_live_writing(-1);
+    if (f.pouch >= 0) pouch_written(&f);
     plat_file_close(f.file);
+    free(f.view);
 }
 
 static uint32_t read_file(uint64_t *out, uint64_t h, int64_t offset, void *buffer, uint64_t size) {
@@ -325,7 +371,10 @@ static uint32_t read_file(uint64_t *out, uint64_t h, int64_t offset, void *buffe
     if (!(f->mode & FS_OPEN_READ)) return file_done(h, FS_R_OPEN_MODE);
     mem_thaw((uintptr_t)buffer, size);   // the system refuses to write to a frozen page, where the game's own write is caught
     uint64_t done = 0;
-    for (int64_t n = 1; n && done < size; done += (uint64_t)n) {
+    if (f->view) {
+        if ((uint64_t)offset < f->view_size) done = f->view_size - (uint64_t)offset < size ? f->view_size - (uint64_t)offset : size;
+        memcpy(buffer, f->view + (done ? offset : 0), done);
+    } else for (int64_t n = 1; n && done < size; done += (uint64_t)n) {
         n = plat_file_pread(f->file, (char *)buffer + done, (uint32_t)(size - done < IO_PART ? size - done : IO_PART), (uint64_t)offset + done);
         if (n < 0) rt_fatal("fs: host save read failure (%s)", n == -2 ? "the buffer is not writable" : "the file cannot be read");
     }
@@ -362,8 +411,8 @@ static uint32_t file_size(int64_t *out, uint64_t h) {
     if (romfs_handle(h)) return romfs_size(out, h);
     const File *f = out ? file_use(h) : NULL;
     if (!f) return FS_R_INVALID_ARGUMENT;
-    PlatFileId id;
-    int ok = plat_file_id(f->file, &id);
+    PlatFileId id = {.size = f->view_size};
+    int ok = f->view || plat_file_id(f->file, &id);
     if (ok) *out = (int64_t)id.size;
     return file_done(h, ok ? 0 : FS_R_INVALID_ARGUMENT);
 }
