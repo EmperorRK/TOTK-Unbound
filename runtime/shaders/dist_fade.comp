@@ -77,11 +77,12 @@ void main() {
         return;
     }
 
-    // Check 3x3 minimum previous depth to distinguish true pop-in from silhouette parallax
-    ivec2 ppx = clamp(ivec2(prev_uv * pc.size.xy), ivec2(1), ivec2(W - 2, H - 2));
+    // The nearest thing around this spot in the previous frame. Two pixels to each side, so that the camera's jitter, a
+    // tree in the wind or ground seen at a flat angle is not taken for something new
+    ivec2 ppx = clamp(ivec2(prev_uv * pc.size.xy), ivec2(2), ivec2(W - 3, H - 3));
     float d_prev_min = 1.0;
-    for (int dy = -1; dy <= 1; dy++) {
-        for (int dx = -1; dx <= 1; dx++) {
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
             float dp = texelFetch(u_prev_depth, ppx + ivec2(dx, dy), 0).x;
             if (dp > 0.0) d_prev_min = min(d_prev_min, dp);
         }
@@ -91,8 +92,9 @@ void main() {
     float fade = prev_st.a;
     vec3 bg_col = prev_st.rgb;
 
-    // Newly popped-in distant object: every 3x3 neighbour in the previous frame was much farther away
-    float pop_thresh = c.w * 1.15 + 8.0;
+    // New: all of that was farther away than this pixel is now. The margin is small, as most things that pop in, such as
+    // a tree on a slope, have ground only a few metres behind them
+    float pop_thresh = c.w * 1.02 + 1.0;
     if (z_prev_min > pop_thresh && fade >= 0.99) {
         fade = 0.0;
         bg_col = textureLod(u_prev_scene, prev_uv, 0.0).rgb;
