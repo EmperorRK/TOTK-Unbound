@@ -351,7 +351,7 @@ See the [settings gallery](settings-gallery.md) for examples of exact values, ca
 
 ```
 +--------------------------------------------------------------------------------------+
-| Q  Start  Graphics  Game  Controls  Camera  Mods  Companion  System  E   [ search ]  |
+| Q Start Graphics Game Online Controls Camera Mods Companion System E   [ search ]    |
 +------------------------------------------+-------------------------------------------+
 | Screen           | Shadows               |                                           |
 | Frame rate       |   Shadow map size   < |                                           |
