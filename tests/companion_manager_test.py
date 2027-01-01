@@ -6,6 +6,7 @@ Run: python tests/companion_manager_test.py
 """
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -202,6 +203,23 @@ class ImportExportTest(Base):
             manager.import_save(self.prof, UID, evil, self.t / 'game', self.work)
         self.assertFalse((self.t.parent / 'escape').exists())
         self.assertEqual(self.rupees(), 100, 'nothing changed')
+
+    def test_export_refuses_items_in_extra_places(self):
+        """runtime/pouch_slots.c: only a save with an item past the game's places is longer than the game's."""
+        slot = next(self.live.glob('slot_*/progress.sav'))
+        for pouch, places in (('Weapon', 20), ('Bow', 14), ('Shield', 20)):
+            for n in (places, 100):
+                section = saves.SECTIONS.index('str64[]')
+                key = saves.murmur3(f'Pouch.{pouch}.Content.Name')
+                data = fake_progress(extra_sections={section: [(key, 0)]})
+                data = data.replace(struct.pack('<II', key, 0), struct.pack('<II', key, len(data)))
+                slot.write_bytes(data + struct.pack('<I', n) + bytes(64 * n))
+                if n > places:
+                    with self.assertRaisesRegex(manager.Refused, 'extra places'):
+                        manager.export_zip(self.prof, UID, self.t, self.work)
+                    self.assertFalse(list(self.t.glob('*.zip*')))
+                else:
+                    manager.export_zip(self.prof, UID, self.t, self.work).unlink()
 
     def test_export_round_trip(self):
         want = tree(self.live)

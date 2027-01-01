@@ -11,6 +11,7 @@
 | **Travel** | | | | |
 | Quick fast travel | [`quick_travel`](../settings.md#quick_travel) | on/off | 0 | Quick fast travel: the animations before and after a fast travel's load play about five times shorter, so Link leaves and arrives in about a second each instead of about five. |
 | Travel to map stamps | [`map_travel`](../settings.md#map_travel) | on/off | 0 | Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the Depths floor, by the stamp's map layer). |
+| Fog of war on the map | [`map_fog`](../settings.md#map_fog) | slider | 0 | Fog of war on the map: the parts of the Purah Pad's map you have never been near are shaded, also where a Skyview Tower has already revealed them; going there clears them. |
 | ZGW chests on the map | [`map_zgw_chests`](../settings.md#map_zgw_chests) | on/off | 0 | ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows. |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1282) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
@@ -25,10 +26,11 @@
 | **Menus** | | | | |
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
+| Dialogue text speed | [`text_speed`](../../totk.ini.example#L2078) | choice | 1 | How fast the words appear when someone speaks: 1 = the game's own speed, 2 or 4 times as fast, or instant, which shows each page at once (pages are still turned with the button, and lines whose timing belongs to a scene keep it). |
 | **Less clutter** | | | | |
 | Skip the Blood Moon cutscene | [`skip_blood_moon`](../settings.md#skip_blood_moon) | on/off | 0 | Skip the Blood Moon cutscene: its movie ends right after it starts. |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2058) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2067) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2068) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2081) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Teleport
 
@@ -39,11 +41,12 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Weapons** | | | | |
+| Room for 100 weapons, bows and shields | [`pouch_slots`](../settings.md#pouch_slots) | on/off | 0 | Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up to 100 each. |
 | Weapon durability | [`durability_mult`](../settings.md#durability_mult) | slider | 1 | Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in steps of 0.5) and still break. |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
 | Auto-attach to arrows | [`auto_attach`](../settings.md#auto_attach) | on/off | 0 | Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow comes out. |
-| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1962) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
-| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1963) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to weapons | [`fuse_hide_weapon`](../../totk.ini.example#L1967) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
+| Hide what is fused to shields | [`fuse_hide_shield`](../../totk.ini.example#L1968) | on/off | 0 | Hidden fuses: what is fused to the weapon or the shield Link carries is not drawn, so they keep their own look. |
 | **Armor look** | | | | |
 | Show other armor | [`armor_look`](../settings.md#armor_look) | on/off | 0 | Armor look: Link shows the pieces picked in the menu (Gear > Armor look) for head, body and legs, and keeps the defense, effects and set bonus of the armor he wears. |
 | **Armor** | | | | |
@@ -92,8 +95,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Gear icons | [`hud_hide_gear`](../../totk.ini.example#L364) | on/off | 0 | Hide the d-pad weapon, shield and material icons in the top-left corner. |  |
 | Power icon | [`hud_hide_ability`](../../totk.ini.example#L366) | on/off | 0 | Hide the current ability (power) icon by the L button in the top-left corner. |  |
 | **Extra readouts** | | | | | |
-| Enemy health | [`enemy_health`](../../totk.ini.example#L1972) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
-| ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example#L1973) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| Enemy health | [`enemy_health`](../../totk.ini.example#L1977) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example#L1978) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
 | Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
 | Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |
 | Durability always visible | [`durability_hud`](../settings.md#durability_hud) | on/off | 0 | Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time. |  |

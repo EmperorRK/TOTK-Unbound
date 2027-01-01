@@ -90,15 +90,15 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_LOOKS, {{kNoText, "", false, TAB_LOOKS}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
-        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
+        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_FOG MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS MORE_DROPPED_ITEMS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK GLUE_HIDE GLUE_IN_ULTRAHAND DREAM_HOME ##dream_home_off", false},
-        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
+        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS TEXT_SPEED", false},
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
-        {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
+        {UI_MENU_SPAWN_CAT_WEAPONS, "POUCH_SLOTS ##pouch_slots_off DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
         {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},

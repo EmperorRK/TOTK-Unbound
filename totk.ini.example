@@ -1949,6 +1949,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up
+# to 100 each. Restart required. While a save has items in the extra places, do not load it on a Switch, in an emulator or
+# in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:
+# items in the extra places stay in the save, but no new ones fit there. Game versions 1.2.1 and 1.4.3.
+# pouch_slots = 0
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
 # material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)
@@ -2032,6 +2037,11 @@
 # enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
 # Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
 # skip_blood_moon = 0
+# Fog of war on the map: the parts of the Purah Pad's map you have never been near are shaded, also where a Skyview Tower has
+# already revealed them; going there clears them. How dark, in percent, 0 to 100. It follows the Hero's Path of the save
+# you play, on each layer by itself. Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off (0) by default.
+# Changes while the game runs take effect at once.
+# map_fog = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.
@@ -2062,6 +2072,10 @@
 # Sequence modules with those steps rearranged (tools/fast_quick_menu.py). Needs RomFS overlays made by the current
 # installer or tools/make_romfs_patches.py. A mod that ships its own copy of those files keeps it.
 # fast_quick_menu = 0
+# How fast the words appear when someone speaks: 1 = the game's own speed, 2 or 4 times as fast, or instant, which shows
+# each page at once (pages are still turned with the button, and lines whose timing belongs to a scene keep it). Game
+# versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# text_speed = 1
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0
