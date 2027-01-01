@@ -72,9 +72,10 @@ Run every row that matches your diff and list the results in the description. Co
 | button prompts | `.venv-py314\Scripts\python tests\romfs_prompts_test.py` |
 | `tools/modcode.py`, `tools/cheats.py` (cheats that write code) | `.venv\Scripts\python tests\modcode_test.py` and `tests\cheats_vm_check.py` |
 | mods, ExeFS patches | `.venv\Scripts\python tests\exefs_patches_test.py`; `totk.exe --probe-mods` |
-| `installer/` | `python tests\setup_core_engine_test.py`, and the other `tests\setup_core_*_test.py`; `python tests\companion_test.py` |
+| `installer/` | `python tests\setup_core_engine_test.py`, and the other `tests\setup_core_*_test.py`; `python tests\companion_test.py`, `launch_options_test.py` and `cli_test.py` |
 | `tools/ground_bands.py` (4K pack ground colours) | `python tests\ground_bands_test.py`; a run with the pack above open snow, screenshots before and after |
 | `tools/txtg.py`, `tools/imgops.py`, `tools/zgw_skin.py` (ZGW clean skin) | `python tests\zgw_skin_check.py`; a run with the generated mod above ZGW, cel shading off, screenshots before and after |
+| `runtime/dev_console.c` (developer console) | `clang -std=gnu11 -Iruntime -I<Vulkan headers> tests/dev_console_test.c -o <out>`, then run it; `tests/dev_console_ui_test.cpp` for its window (the command is in the file) |
 | `tools/zgw_arm.py`, `tools/ainb_graph.py` (ZGW right arm) | `python tests\zgw_arm_setup_test.py`, `python tests\zgw_arm_check.py --zgw <ZGW folder>`; a run with an arm row switched on in the Mods tab: shoulder, elbow, nails and rings in two outfits, cel shading on and off |
 | `runtime/quick_travel.c`, `runtime/event_flow.h` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |
@@ -84,6 +85,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
 | `runtime/item_data.c` (what Inventory+ shows about an item) | `python tests\item_power_check.py --cc <clang>` (Python 3.14 with `--romfs <extracted RomFS>` also checks every weapon of the game) |
 | `runtime/tap_sprint.c` (tap to sprint) | `python tests\tap_sprint_check.py --cc <clang>` |
+| `runtime/achievements*.c` (achievements), `runtime/launcher_report.c` | `python tests\achievements_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |
 | `runtime/zgw_clothes.c` (reactions to the Princess' New Clothes) | `clang -std=gnu11 -Iruntime tests/zgw_clothes_test.c -o <out>`, then run it |
@@ -146,6 +148,26 @@ The maintainers review every pull request against [docs/pr-review-kit/](docs/pr-
 
 Accepted work merges into `main` and reaches players with the next tagged release; [CHANGELOG.md](CHANGELOG.md) lists what each one shipped.
 
+## What is where
+
+| Path | What it holds |
+|---|---|
+| [`docs/`](docs/README.md) | every document, indexed by reader in [docs/README.md](docs/README.md) |
+| [`runtime/`](runtime) | the port's runtime in C and C++: the Vulkan renderer, the in-game menu, the graphics passes and switches |
+| [`recomp/`](recomp) | the static recompiler (Python) and one patch set per game update |
+| [`installer/`](installer) | the setup application |
+| [`tools/`](tools) | build and packaging scripts, the [ZGW converter](tools/zgw/README.md), the [Compendium Patcher](tools/compendium-patcher/README.md) |
+| [`tests/`](tests) | the checks a change has to pass |
+| [`totk.ini.example`](totk.ini.example) | every player setting with its default; copy lines into `totk.ini` next to `totk.exe` |
+| [`CHANGELOG.md`](CHANGELOG.md) | the releases |
+| [`ROADMAP.md`](ROADMAP.md) | what is planned next, by area and status |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | the code taken from other projects, with its licence |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to report bugs and prepare pull requests |
+| `config.example.toml` | for building from source: copy to `config.local.toml` and set your game and key paths ([docs/building.md](docs/building.md)) |
+| `recomplauncher.json` | the manifest [RecompLauncher](https://recomplauncher.com) reads from a release; its `name` and `repo` are ours ([docs/installer.md](docs/installer.md)) |
+| `VERSION` | the port's version, stamped into the setup |
+| `AGENTS.md`, `CLAUDE.md` | instructions for AI coding agents working on the repo |
+
 ## Releases
 
 A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_custom_setup.py`. Build the native `.tkcl` merger helper first: `python tools/build_tkmerge.py` reads `refs/TkSharp` (`tools/fetch_refs.sh`) and writes `build/tkmerge/totk_tkmerge.exe` and its `.id`, which the packer copies into the setup's `bin/` and stops without. Write its [CHANGELOG.md](CHANGELOG.md) entry first, under `## <version> — <date>`, and start the GitHub release notes from it: `python tools/release_notes.py <version> > notes.md`, then `gh release create v<version> --title <version> --notes-file notes.md` (or `gh release edit`). Players download one file, `TOTK-Unbound-<version>-windows.zip`; it must carry `release-files.json`, which the in-game update reads to fetch only the files that changed ([docs/installer.md](docs/installer.md), "Updating the port"). Attach no other Windows zip: RecompLauncher picks a release's download by the words in its file name, and with the old `-update-windows.zip` beside the full one (1.3.7.1) it installed the update download, which cannot set up a game. Add known issues to the changelog entry, not only to the release page, so the two never disagree. Open the entry with an **In short:** for players, one sentence of 25 words or less, follow it with a **Highlights:** line and five to eight one-line items saying what the player gets and where (*F1 › Tab*); the release page shows those two and links to the rest (`tools/check_release_docs.py` requires both), and put file names, addresses and other developer detail under a `<details>` *Technical detail* block. Keep player-facing feature explanations focused on additions from 1.3.3.5 onward.
@@ -153,19 +175,19 @@ A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_
 For each release, match `VERSION` to the newest dated changelog entry and the README's “What's in” heading and links.
 Keep the player-facing text short; the changelog entry carries the detail:
 - README “What's in <version>”: at most three bullets of two lines or less, each saying what the player gets and where to
-  find it (*F1 › Tab › Row*). The release before it moves into the closed **Earlier releases** list as one line with a link
-  to its changelog entry.
+  find it (*F1 › Tab › Row*). They replace the bullets of the release before it, which CHANGELOG.md keeps.
 - A bug-fix release (1.7.1) adds one line under the current release's bullets instead of a new “What's in”.
 - GitHub release text: the **In short:** line, five to eight one-line highlights, the install steps and a link to the
   full changelog entry, about 1,500 characters in all.
-Update “Current features” for the release notes, the README highlights and the feature table when behaviour changes.
+Update “Current features” for the release notes, the README highlights and the feature table in
+[docs/features.md](docs/features.md) when behaviour changes.
 Refresh affected [gallery](docs/settings-gallery.md) captures with `menu_test` over black and review for private data.
 Each release also carries an experimental Linux AppImage, `TOTK-Unbound-<version>-linux-x86_64.AppImage`, built on
 Linux (WSL Ubuntu works) from the same commit: `.venv/bin/python tools/make_release_linux.py --out build/release/linux
 --appimage build/release/TOTK-Unbound-<version>-linux-x86_64.AppImage`. It needs `generated/v121` (or `v143`),
 `build/pgo`, `refs/MacNativeGames` and `refs/TkSharp`, make, pkg-config, readelf and the .NET 10 SDK; it downloads
 its own LLVM, sysroot and Python ([docs/installer.md](docs/installer.md), "Linux release"). Attach it beside the
-Windows zip. It is untested: the release notes and the README's "Linux (experimental)" section list what does not
+Windows zip. It is tested less than Windows: the release notes and [docs/install.md](docs/install.md#linux-experimental) list what does not
 work there, so update that list when a Linux gap closes or a new Windows-only feature lands.
 
 Run `python tools/menu_map.py --check docs/settings-menu.md` and `python tools/check_release_docs.py` before publishing.

@@ -444,19 +444,60 @@ def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14, skin: np.ndarray 
     keep = 1 - area
     if skin is not None:
         keep = keep * imgops.erode_box((skin > 0.5).astype(np.uint8), 5)
-    src = img * keep[..., None]
-    num = imgops.gaussian(src, sigma)
-    den = imgops.gaussian(keep, sigma)[..., None]
+    out = img.copy()
+    for box, mine in _regions(area > 0, imgops.reach(FEATHER)):
+        out[box][mine] = _fill_box(img, area, keep, sigma, skin, box)[mine]
+    return out
+
+
+FEATHER, CELL = 3, 64
+
+
+def _regions(mask: np.ndarray, grow: int) -> list[tuple[tuple[slice, slice], np.ndarray]]:
+    """The parts of an image within grow pixels of mask, as (box, which pixels of the box belong to this part): cells of
+    CELL pixels, those that touch in one part."""
+    h, w = mask.shape
+    near = np.pad(imgops.box_sum(mask, grow) > 0, ((0, -h % CELL), (0, -w % CELL)))
+    cells = near.reshape(near.shape[0] // CELL, CELL, near.shape[1] // CELL, CELL).any((1, 3))
+    labels, n = imgops.label(cells)
+    parts = []
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(labels == i)
+        if not len(ys):
+            continue
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        box = slice(y0 * CELL, min(y1 * CELL, h)), slice(x0 * CELL, min(x1 * CELL, w))
+        mine = np.repeat(np.repeat(labels[y0:y1, x0:x1] == i, CELL, 0), CELL, 1)
+        parts.append((box, mine[:box[0].stop - box[0].start, :box[1].stop - box[1].start]))
+    return parts
+
+
+def _fill_box(img, area, keep, sigma, skin, box):
+    """fill for the pixels in box. Each blur reads as far around the box as its kernel reaches."""
+    def around(r):
+        return tuple(slice(max(0, b.start - r), min(n, b.stop + r)) for b, n in zip(box, area.shape))
+
+    def inside(a, wide):
+        return a[tuple(slice(b.start - o.start, b.stop - o.start) for b, o in zip(box, wide))]
+
+    def means(s):
+        wide = around(imgops.reach(s))
+        k = keep[wide]
+        return inside(imgops.gaussian(img[wide] * k[..., None], s), wide), inside(imgops.gaussian(k, s), wide)[..., None]
+
+    wide = around(imgops.reach(FEATHER))
+    soft = np.clip(inside(imgops.gaussian(area[wide], FEATHER), wide)[..., None] * 1.6, 0, 1)
+    if skin is not None:
+        soft = soft * skin[box][..., None]
+    num, den = means(sigma)
     for s in (sigma * 2, sigma * 4):
-        thin = den < 0.05
+        thin = (den < 0.05) & (soft > 1e-4)     # where nothing is filled in, the mean does not matter
         if not thin.any():
             break
-        num = np.where(thin, imgops.gaussian(src, s), num)
-        den = np.where(thin, imgops.gaussian(keep, s)[..., None], den)
-    soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1) * (den > 1e-4)   # nothing near to fill from: left
-    if skin is not None:
-        soft = soft * skin[..., None]
-    return img * (1 - soft) + num / np.maximum(den, 1e-4) * soft
+        wider, weight = means(s)
+        num, den = np.where(thin, wider, num), np.where(thin, weight, den)
+    soft = soft * (den > 1e-4)      # nothing near to fill from: left
+    return img[box] * (1 - soft) + num / np.maximum(den, 1e-4) * soft
 
 
 # A skin tone is patterned when a plain fill would move more than this many of its texels (2048 layout) by more than
@@ -688,32 +729,66 @@ def texture_keys(src, size, groups, shape, quality, encoder):
     return {name: hashlib.sha256(recipe + value.encode()).hexdigest() for name, value in inputs.items()}
 
 
-def reuse_textures(previous, out, keys):
-    """Copy verified outputs into the fresh patch. Only source filenames can name a file to read or write."""
-    try:
-        index = json.loads((previous / TEXTURE_INDEX).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return set()
-    reused = set()
-    if isinstance(index, dict):
-        for name, key in keys.items():
-            entry = index.get(name)
-            if not isinstance(entry, list) or len(entry) != 2 or entry[0] != key:
-                continue
+class Textures:
+    """Writes the patch's textures and takes over those of the previous patch that would come out the same. Encoding is
+    the slow part, so besides its recipe (texture_keys: source file and tools) each texture is known by what the encoder
+    was given: a change to this tool then encodes only the textures whose pixels it changed.
+
+    TEXTURE_INDEX holds {name: [recipe, hash of the file, hash of the encoder's input]}. Patches made before the third
+    entry existed have two; those textures are taken over by their recipe alone."""
+
+    def __init__(self, previous: Path | None, out: Path, quality: str, encoder: str):
+        self.previous, self.out, self.quality = previous, out, quality
+        self.encoder = [_file_sha256(Path(p)) for p in (txtg.__file__, encoder)]
+        self.pixels, self.taken, self.index = {}, [], {}
+        if previous is not None:
             try:
-                data = (previous / "romfs" / "TexToGo" / name).read_bytes()
-            except OSError:
-                continue
-            if hashlib.sha256(data).hexdigest() == entry[1]:
-                (out / name).write_bytes(data)
-                reused.add(name)
-    return reused
+                index = json.loads((previous / TEXTURE_INDEX).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                index = None
+            if isinstance(index, dict):
+                self.index = {name: [*entry, None][:3] for name, entry in index.items()
+                              if isinstance(entry, list) and len(entry) in (2, 3)}
 
+    def _take(self, name: str) -> bool:
+        """Copy a texture of the previous patch when it still is what was written. name is a source file's: only those
+        can name a file to read or write."""
+        try:
+            data = (self.previous / "romfs" / "TexToGo" / name).read_bytes()
+        except OSError:
+            return False
+        if hashlib.sha256(data).hexdigest() != self.index[name][1]:
+            return False
+        (self.out / name).write_bytes(data)
+        return True
 
-def save_texture_index(patch, out, keys):
-    index = {name: [key, hashlib.sha256((out / name).read_bytes()).hexdigest()]
-             for name, key in keys.items() if (out / name).is_file()}
-    (patch / TEXTURE_INDEX).write_text(json.dumps(index, sort_keys=True), encoding="utf-8")
+    def reuse(self, keys: dict[str, str]) -> set[str]:
+        """The textures whose recipe is the previous patch's: nothing has to be computed for them."""
+        reused = {name for name, key in keys.items() if name in self.index and self.index[name][0] == key and self._take(name)}
+        self.pixels |= {name: self.index[name][2] for name in reused}
+        return reused
+
+    def _input(self, t: txtg.Txtg, levels: list[np.ndarray]) -> str:
+        """Hash of all that decides the written file: the header, the pixels of each level, the encoder and its quality."""
+        first = t.surfaces[0]
+        total = hashlib.sha256(json.dumps([self.encoder, self.quality, bytes(t.header).hex(), first.entry, first.flags,
+                                           [[lv.shape, lv.dtype.str] for lv in levels]]).encode())
+        for lv in levels:
+            total.update(np.ascontiguousarray(lv).tobytes())
+        return total.hexdigest()
+
+    def write(self, t: txtg.Txtg, levels: list[np.ndarray], name: str) -> None:
+        if self.previous is not None:
+            self.pixels[name] = key = self._input(t, levels)
+            if name in self.index and self.index[name][2] == key and self._take(name):
+                self.taken.append(name)
+                return
+        write(t, levels, self.out / name, self.quality)
+
+    def save_index(self, patch: Path, keys: dict[str, str]) -> None:
+        index = {name: [key, _file_sha256(self.out / name), self.pixels.get(name)]
+                 for name, key in keys.items() if (self.out / name).is_file()}
+        (patch / TEXTURE_INDEX).write_text(json.dumps(index, sort_keys=True), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -749,10 +824,10 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(a.out) / "romfs" / "TexToGo"
     out.mkdir(parents=True, exist_ok=True)
 
-    reused = set()
+    reused, textures = set(), Textures(a.previous, out, a.quality, encoder)
     if a.previous is not None:
         keys = texture_keys(src, a.size, groups, a.shape, a.quality, encoder)
-        reused = reuse_textures(a.previous, out, keys)
+        reused = textures.reuse(keys)
         print(f"  reused {len(reused)} encoded textures")
 
     albs = sorted(src.glob(f"{SKIN}_Alb.*.txtg")) + sorted(src.glob(f"{SKIN}_Red_Alb.txtg"))
@@ -819,7 +894,7 @@ def main(argv: list[str] | None = None) -> int:
         new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
         if a.size != 2048:
             new = np.clip(imgops.resize_up(new, a.size, a.size, "lanczos") + 0.5, 0, 255).astype(np.uint8)
-        write(t, mips_rgba(new), out / path.name, a.quality)
+        textures.write(t, mips_rgba(new), path.name)
         return path.name + (": patterned, each colour cleaned on its own" if patterned else "")
 
     with ThreadPoolExecutor(a.jobs) as ex:
@@ -830,7 +905,7 @@ def main(argv: list[str] | None = None) -> int:
         t = txtg.Txtg.parse(nrm.read_bytes())
         shapes = [(masks[g], GROUPS[g][4]) for g in masks] if a.shape > 0 else []
         xy = normal_map(t, a.size, shapes, a.shape)
-        write(t, mips_normal(xy), out / nrm.name, a.quality)
+        textures.write(t, mips_normal(xy), nrm.name)
         print("  wrote", nrm.name)
     for name in (f"{SKIN}_AO.txtg", f"{SKIN}_Spm.txtg"):
         p = src / name
@@ -842,7 +917,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         img = txtg.decode(t)
         up = np.clip(upscale(img, a.size) + 0.5, 0, 255).astype(np.uint8)
-        write(t, mips_plain(up), out / name, a.quality)
+        textures.write(t, mips_plain(up), name)
         print("  wrote", name)
     red = src / BLUSH[2]
     face_red = None   # the blush mask once its hatching is filled, for the face pass to enlarge
@@ -861,7 +936,7 @@ def main(argv: list[str] | None = None) -> int:
                 img = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])
                 face_red = img
                 if FACE[0] not in groups:
-                    write(t, mips_rgba(img), out / red.name, a.quality)
+                    textures.write(t, mips_rgba(img), red.name)
         else:
             print(f"  {red.name}: {img.shape[1]}x{img.shape[0]}, not the measured layout; left as ZGW has it")
 
@@ -886,18 +961,18 @@ def main(argv: list[str] | None = None) -> int:
                     return f"{path.name}: not the measured size; left to the mip pass"
                 # the eyelid creases are one- to two-texel strokes: left smooth, not cut into blobs
                 up = face_up(img, FACE_AO[2], strokes=True)[..., 0]
-                write(t, face_ao_levels(up), out / path.name, a.quality)
+                textures.write(t, face_ao_levels(up), path.name)
                 return f"{path.name} at {up.shape[1]}"
             if img.ndim != 3 or img.shape[:2] != (FACE[2], FACE[2]):
                 return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
             if FACE[0] not in groups:
-                write(t, mips_rgba(paint_teeth(img, *teeth)), out / path.name, a.quality)
+                textures.write(t, mips_rgba(paint_teeth(img, *teeth)), path.name)
                 return f"{path.name}: teeth"
             k = FACE[4] if path == red else FACE[3]
             up = face_up(img if path == red else erase_alb_crease(img), k)
             if teeth is not None and path != red:
                 up = paint_teeth(up, *teeth)
-            write(t, mips_rgba(up), out / path.name, a.quality)
+            textures.write(t, mips_rgba(up), path.name)
             return f"{path.name} at {img.shape[1] * k}"
 
         heads = sorted(src.glob("ZeldaV3_Head_Alb.*.txtg"))
@@ -915,7 +990,7 @@ def main(argv: list[str] | None = None) -> int:
             if img.ndim != 3 or img.shape[:2] != (128, 128):
                 return f"{path.name}: {img.shape[1]}x{img.shape[0]}, not the measured size; left to the mip pass"
             new, did = zgw_eyes.redraw(img)
-            write(t, mips_rgba(new), out / path.name, a.quality)
+            textures.write(t, mips_rgba(new), path.name)
             return f"redrew {path.name} ({did})"
 
         eyes = sorted(p for side in "LR" for p in src.glob(f"ZeldaV3_Eyeball_{side}_Alb.*.txtg"))
@@ -933,7 +1008,7 @@ def main(argv: list[str] | None = None) -> int:
             if t.kind[0] != "bc5":
                 print(f"  {p.name}: {t.kind[0]}, left as ZGW has it")
                 continue
-            write(t, mips_normal(soften_nails(txtg.decode(t))), out / p.name, a.quality)
+            textures.write(t, mips_normal(soften_nails(txtg.decode(t))), p.name)
             print(f"  {NAILS[0]} {NAILS[1]}: {p.name}")
 
     # Zelda's other single-level maps: the same pixels, with a mip chain
@@ -953,7 +1028,7 @@ def main(argv: list[str] | None = None) -> int:
             levels = mips_plain(img)
         else:
             levels = mips_rgba(img)
-        write(t, levels, out / path.name, a.quality)
+        textures.write(t, levels, path.name)
         return "mips for " + path.name
 
     rest = [p for p in sorted(src.glob("ZeldaV3_*.txtg")) if not (out / p.name).exists()]
@@ -962,7 +1037,8 @@ def main(argv: list[str] | None = None) -> int:
             if r:
                 print("  " + r)
     if a.previous is not None:
-        save_texture_index(Path(a.out), out, keys)
+        textures.save_index(Path(a.out), keys)
+        print(f"  {len(textures.taken)} more textures came out as before and were not encoded again")
     if FACE_SHAPE[0] in groups:
         n = zgw_face.write_faces(Path(a.zgw) / "romfs" / "Model", Path(a.out) / "romfs" / "Model", a.face_share,
                                  log=lambda line: print("  " + line), jobs=a.jobs, previous=a.previous)

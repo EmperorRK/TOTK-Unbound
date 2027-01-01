@@ -36,6 +36,13 @@ int spawner_link_spot(float spot[3]);           // where Link stands, as SpawnSe
 int spawner_again(void);                         // the last request again (the spawn-again key); 0 when there is none
 void spawner_remove_all(void);                   // take away every actor the spawner made that is still there
 int spawner_alive(void);                         // how many of them are still there
+int spawner_alive_asked(void);                   // the same without the chests of spawner_gift
+// One item for the inventory, whatever its kind, without the player asking for it (achievements_rewards.c). With no free
+// place it comes in a chest in front of Link. 1 when queued; one at a time. Its answer, once: SPAWN_GIVEN, SPAWN_HAVE,
+// SPAWN_FULL (in the chest) or SPAWN_NO_SAVE, SPAWN_REFUSED (nothing happened); SPAWN_NONE while there is none.
+int spawner_gift(const char *actor);
+int spawner_gift_answer(void);
+void spawner_gift_forget(void);                  // another save was loaded: what was asked for is not given any more
 unsigned long long spawner_last(void);           // the newest of them that is there, 0 for none
 // The last result for the menu: SPAWN_NONE .. SPAWN_FULL; *n the actors made or taken away, *result the game's
 // code when it made none, actor (cap bytes) the actor asked for
