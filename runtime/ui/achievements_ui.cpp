@@ -24,12 +24,14 @@ extern "C" {
 #include "ui_text.h"
 }
 
-// "Reward: <item>, <item>" with the names the game has for them; "" for an achievement without one
-static void reward_line(const char *words, int i, char *out, size_t cap) {
+// "Reward: <item>, <item>" with the names the game has for them, those of the bits in items; "" without any
+static void reward_line(const char *words, int i, unsigned items, char *out, size_t cap) {
     char names[3 * 98] = "";
-    for (const char *const *item = ach_reward(i); *item; item++) {
+    const char *const *const item = ach_reward(i);
+    for (int k = 0; item[k]; k++) {
+        if (!(items >> k & 1)) continue;
         ItemData d;
-        item_data(*item, &d);
+        item_data(item[k], &d);
         const size_t n = strlen(names);
         snprintf(names + n, sizeof names - n, "%s%s", n ? ", " : "", d.name);
     }
@@ -60,7 +62,7 @@ static void row(int i) {
     else if (s.held) snprintf(value, sizeof value, "%s", menu_text(UI_MENU_ACH_HELD));
     else snprintf(value, sizeof value, "%d / %d", s.progress, ach_target(i));
     char reward[400] = "";
-    if (cfg_bool("TOTK_ACH_REWARDS")) reward_line(menu_text(UI_MENU_ACH_REWARD), i, reward, sizeof reward);
+    if (cfg_bool("TOTK_ACH_REWARDS")) reward_line(menu_text(UI_MENU_ACH_REWARD), i, ~0u, reward, sizeof reward);
     opt_text_row(id, menu_text(d.title), value, reward[0] ? reward : nullptr, menu_text(d.desc), false);
 }
 
@@ -125,7 +127,7 @@ void ach_popup_draw(const MenuTarget *t, float scale) {
         snprintf(counted, sizeof counted, ui_text(UI_MENU_ACH_FOUND), n.n);
         big = counted, small = ui_text(UI_MENU_ACH_FOUND_WHERE);
     } else if (n.kind == ACH_NOTE_REWARD) {
-        reward_line(ui_text(UI_MENU_ACH_REWARD), n.n, counted, sizeof counted);
+        reward_line(ui_text(UI_MENU_ACH_REWARD), n.n, n.items, counted, sizeof counted);
         big = ui_text(ach_defs[n.n].title), small = counted;
     } else if (n.kind == ACH_NOTE_REWARDS) {
         snprintf(counted, sizeof counted, ui_text(UI_MENU_ACH_REWARD_MANY), n.n);

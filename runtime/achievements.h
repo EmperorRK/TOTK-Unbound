@@ -60,10 +60,12 @@ typedef enum { ACH_NOTE_UNLOCKED, ACH_NOTE_FOUND, ACH_NOTE_REPORTED, ACH_NOTE_RE
 typedef struct {
     AchNoteKind kind;
     int n;                    // UNLOCKED, REWARD, CHEST: which; FOUND: how many; REWARDS: how many items
+    unsigned items;           // REWARD, CHEST: which of its items, a bit each
     uint8_t *icon;            // ACH_ICON square RGBA, or NULL; whoever takes the note frees it
 } AchNote;
 enum { ACH_ICON = 128 };
 bool ach_note_push(AchNoteKind kind, int n);   // false: the queue is full
+bool ach_note_push_items(AchNoteKind kind, int n, unsigned items);
 bool ach_note_take(AchNote *out);
 
 enum { ACH_ITEMS = 3 };

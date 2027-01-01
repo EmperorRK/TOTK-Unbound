@@ -156,14 +156,14 @@ static void counting(const char *file) {
 }
 
 // ---- the rewards, with a spawner that answers as told
-static const char *gift;
+static const char *gift, *granted;   // granted: the last one asked for, kept over the looks
 static int gift_answer, gifts;
-int spawner_gift(const char *actor) { gift = actor; return gifts++, 1; }
+int spawner_gift(const char *actor) { gift = granted = actor; return gifts++, 1; }
 int spawner_gift_answer(void) {
     char name[80];
     const int code = gift_answer;
     gift_answer = SPAWN_NONE;
-    if (code == SPAWN_GIVEN) snprintf(name, sizeof name, "IsGet.%s", gift), flag(name, 1);   // as the game does
+    if (code == SPAWN_GIVEN) snprintf(name, sizeof name, "IsGet.%s", granted), flag(name, 1);   // as the game does
     return code;
 }
 void spawner_gift_forget(void) { gift = NULL, gift_answer = SPAWN_NONE; }
@@ -207,7 +207,17 @@ static void rewards(const char *file) {
     CHECK(asks_for(NULL, SPAWN_NO_SAVE));                  // no answer yet: nothing else is asked for
     CHECK(asks_for("Armor_182_Head", SPAWN_GIVEN));        // not now: asked again
     CHECK(asks_for("Obj_SubstituteCloth_30", SPAWN_GIVEN));
-    CHECK(asks_for(NULL, 0) && notes(ACH_NOTE_REWARD, &last) == 1 && last == find("temple_wind"));
+    CHECK(asks_for(NULL, 0));
+    AchNote told;
+    CHECK(ach_note_take(&told) && told.kind == ACH_NOTE_REWARD && told.n == find("temple_wind") && told.items == 3);
+    free(told.icon);
+    CHECK(!ach_note_take(&told));
+    // One of the two was there already: the line names only the other
+    flag("IsGet.Obj_SubstituteCloth_31", 1), flag("IsGet.Obj_SageSoul_Zora", 1);
+    ach_look(read_game, false, 2), drain();
+    CHECK(asks_for("Armor_181_Head", SPAWN_GIVEN) && asks_for(NULL, 0));
+    CHECK(ach_note_take(&told) && told.kind == ACH_NOTE_REWARD && told.n == find("temple_water") && told.items == 1);
+    free(told.icon);
     gifts = 0;
     for (int i = 0; i < 5; i++) ach_rewards_look(read_game);
     CHECK(!gifts);

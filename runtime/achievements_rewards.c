@@ -89,7 +89,7 @@ static void answered(int code) {
     const char *item = ach_reward(asked)[asked_item];
     const uint8_t bit = (uint8_t)(1u << asked_item);
     if (code == SPAWN_GIVEN) news[asked] |= bit;
-    if (code == SPAWN_FULL) chest = item, ach_note_push(ACH_NOTE_CHEST, asked);
+    if (code == SPAWN_FULL) chest = item, ach_note_push_items(ACH_NOTE_CHEST, asked, bit);
     if (code != SPAWN_NO_SAVE) given[asked] |= bit;   // a refused one too: the next load tries it again
     asked = -1;
 }
@@ -115,7 +115,7 @@ void ach_rewards_look(AchRead read) {
         AchState s;
         ach_state(i, &s);
         if (s.found) from_before += __builtin_popcount(news[i]);
-        else if (!ach_note_push(ACH_NOTE_REWARD, i)) return;
+        else if (!ach_note_push_items(ACH_NOTE_REWARD, i, news[i])) return;
         news[i] = 0;
     }
     if (from_before && ach_note_push(ACH_NOTE_REWARDS, from_before)) from_before = 0;

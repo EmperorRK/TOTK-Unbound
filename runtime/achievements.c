@@ -116,20 +116,22 @@ int ach_target(int i) {
 
 // ---- notes
 
-static bool push(AchNoteKind kind, int n, uint8_t *icon) {
+static bool push(AchNoteKind kind, int n, unsigned items, uint8_t *icon) {
     plat_mutex_lock(&lock);
     const bool room = S.waiting < NOTES;
-    if (room) S.notes[(S.first + S.waiting++) % NOTES] = (AchNote){kind, n, icon};
+    if (room) S.notes[(S.first + S.waiting++) % NOTES] = (AchNote){kind, n, items, icon};
     plat_mutex_unlock(&lock);
     if (!room) free(icon);
     return room;
 }
 
-bool ach_note_push(AchNoteKind kind, int n) {
-    const char *of = kind == ACH_NOTE_UNLOCKED ? ach_defs[n].icon : kind == ACH_NOTE_REWARD || kind == ACH_NOTE_CHEST ? ach_reward(n)[0] : NULL;
+bool ach_note_push(AchNoteKind kind, int n) { return ach_note_push_items(kind, n, 0); }
+
+bool ach_note_push_items(AchNoteKind kind, int n, unsigned items) {
+    const char *of = items ? ach_reward(n)[__builtin_ctz(items)] : kind == ACH_NOTE_UNLOCKED ? ach_defs[n].icon : NULL;
     uint8_t *icon = of ? calloc(ACH_ICON * ACH_ICON, 4) : NULL;
     if (icon && !armor_icon(of, icon, ACH_ICON * 4, ACH_ICON)) free(icon), icon = NULL;
-    return push(kind, n, icon);
+    return push(kind, n, items, icon);
 }
 
 bool ach_note_take(AchNote *out) {
