@@ -211,12 +211,45 @@ runs. A source build and the Linux AppImage have no build kit, and the rows say 
 
 ```
 python -m installer.core.command --dest FOLDER [--base FILE --update FILE --keys FILE] [--firmware FOLDER] [--lang CODE] [--dlss] [--fsr]
+                                 [--data-dir FOLDER] [--skip-shaders] [--json]
 ```
 
 A first install needs the three game files; a folder with a game in it is brought to this release without them. The lines
 on the output are the ones RecompLauncher reads, described at the top of `installer/core/command.py`. The exit code is 0
 when the game is there, 1 when something went wrong, 2 for a wrong command line and 3 after a stop. The full log of either
 way is `logs/setup.log` in the game folder.
+
+- `--data-dir FOLDER` keeps the game data, the largest part, in `FOLDER/romfs`, for example on another drive. `romfs` in the
+  game folder becomes a link to it, so updates and the Companion need to know nothing about it. Setup moves and deletes
+  nothing: when the game folder already holds data, move it yourself first. Data that is in `FOLDER` already is used when its
+  checksum is right. The link stays for later runs, which do not need the option.
+- `--skip-shaders` leaves out the shaders, the last long part. The game then makes them as it plays, with short stops; the next
+  run of Setup without the option makes the rest.
+- `--json` prints one JSON object a line in place of text.
+
+### The game folder from a terminal
+
+`installer/cli.py` does what the Companion does with a game folder, for scripts and for PCs without a screen. On Windows run it
+in `build-kit` inside the game folder, on Linux from the AppImage:
+
+```
+python\python.exe -m installer.cli status
+./TOTK-Unbound-<version>-linux-x86_64.AppImage --cli --dir ~/Games/TOTK-Unbound status
+```
+
+| Command | What it does |
+| --- | --- |
+| `setup` | the same as `installer.core.command`, with `--dir` as the game folder |
+| `shaders status`, `prepare`, `clear` | the shaders made before the game starts; `prepare` makes what `--skip-shaders` left out |
+| `run [--profile NAME] [--safe] [--no-launch-flags] [--dev] [--wait] [-- OPTIONS]` | starts the game; `--wait` passes on its exit code |
+| `status`, `verify` | what is installed; its code and data against their checksums |
+| `settings list`, `get KEY`, `set KEY VALUE`, `unset KEY` | the lines of `totk.ini`, with the game closed |
+| `saves list`, `select NAME`, `backup [NAME]` | profiles and save backups |
+| `log [--lines N]`, `update` | the end of `totk.log`; whether there is a newer release |
+| `add-to-steam [--launch-options TEXT] [--dry-run]` | the game in Steam's library |
+
+`--json` before or after the command gives one JSON object a line; the last one has `"event": "result"` or `"error"`. The exit
+code is 0 when it worked. `python -m installer.cli --help` lists every option.
 
 From a checkout, `python -m installer.core.window --new --state <folder>` opens the window, and `--selftest` checks every
 language and the local server without one.

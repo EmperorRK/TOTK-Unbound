@@ -146,6 +146,12 @@ The latest setup includes the features below. Each dated entry records what chan
   use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
   (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
   apharisc.
+- **Setup and the game from a terminal:** `python -m installer.cli` installs, checks and starts the game, changes settings and
+  backs up saves; the AppImage takes `--cli`. Setup can keep the game data on another drive (`--data-dir`).
+- **Add to Steam and launch options:** the Companion's *Start settings* page puts the game into Steam's library and keeps your own
+  start options, environment variables and a program to start through.
+- **Developer console and quieter benchmarks:** `dev_console = 1` and the key left of 1 open a console with commands such as `tp`,
+  `time` and `set`. A benchmark can hide the picture and the sound while it runs, and its report shows the spread of frame times.
 
 ## 2.0.3 — 2027-01-01
 
