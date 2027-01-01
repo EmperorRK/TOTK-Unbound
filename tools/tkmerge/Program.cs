@@ -449,21 +449,20 @@ public static class Program
                 orderedChangelogs.AddRange(openPackages[i].Changelogs);
             }
 
-            // TkSharp has no merger for the sound-link and effect-link tables and would keep the highest mod's file.
-            var linkTables = LinkTables.Combine(orderedChangelogs, rom);
+            // TkSharp has no merger for the sound and effect tables and the player's animation files and would keep the highest mod's file.
+            var sharedFiles = SharedFiles.Combine(orderedChangelogs, rom);
 
             Directory.CreateDirectory(ProgressModWriter.ToLongPath(outDir));
             var writer = new ProgressModWriter(outDir, jsonOut, jsonProgress, totalItems, totalBytes, only);
             writer.EmitProgress("merge", 0, totalItems, 0, totalBytes, "");
 
-            foreach (var table in linkTables) {
-                if (table.Error is not null) {
-                    Console.Error.WriteLine($"tkmerge: {table.Canonical}: {table.Error} The highest mod's file is used as it is.");
-                    if (jsonProgress) EmitWarning(jsonOut, "link_table_not_merged", table.HighestSource, table.Canonical, table.Error);
+            foreach (var file in sharedFiles) {
+                if (file.Error is not null) {
+                    Console.Error.WriteLine($"tkmerge: {file.Canonical}: {file.Error} The highest mod's file is used as it is.");
+                    if (jsonProgress) EmitWarning(jsonOut, "shared_file_not_merged", file.HighestSource, file.Canonical, file.Error);
                 }
                 else {
-                    Console.Error.WriteLine($"tkmerge: {table.Canonical}: {table.Mods} mods combined, {table.Combined} entries changed "
-                        + $"by more than one of them, {table.Conflicts} values where the higher mod won");
+                    Console.Error.WriteLine($"tkmerge: {file.Canonical}: {file.Mods} mods combined, {file.Result}");
                 }
             }
 

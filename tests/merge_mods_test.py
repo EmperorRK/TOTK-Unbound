@@ -174,6 +174,18 @@ class MergeDiscoveryTest(unittest.TestCase):
                     f.write_bytes(name.encode())
             self.assertEqual(merge.folder_conflicts(dest)[0], paths)
 
+    def test_player_animation_files_are_shared_files(self):
+        # A mod with moves of its own ships the player's whole animation files. Those of other actors stay whole files.
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            paths = ['AS/Player.root.asb.zs', 'Model/Player_Animation.anim.bfres.zs']
+            for name in ('A', 'B'):
+                for rel in [*paths, 'AS/Horse.root.asb.zs', 'Model/Horse_Animation.anim.bfres.zs']:
+                    f = dest / 'mods' / name / 'romfs' / rel
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(name.encode())
+            self.assertEqual(merge.folder_conflicts(dest)[0], paths)
+
     def test_mergeable_types_match_the_game(self):
         source = (ROOT / 'runtime/mods_merge.c').read_text(encoding='utf-8')
         table = source.split('merge_exts[] = {', 1)[1].split('};', 1)[0]

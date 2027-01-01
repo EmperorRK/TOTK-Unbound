@@ -59,6 +59,8 @@ int rt_knob(const char *n, const char *d) {
 static VkCtx ctx;
 VkCtx *vk_ctx(void) { return &ctx; }
 int vk_hdr_wanted(void) { return hdr; }
+static int mirrored;
+int mirror_world_on(void) { return mirrored; }
 void vk_hdr_support(float o[4]) { o[0] = light, o[1] = 2; }
 uint64_t kern_now_ns(void) { return clock_ns; }
 void rec_drain(void) { did("drain "); }
@@ -270,6 +272,7 @@ static void usual(void) {
 static void setting(void) {
     vk_fg_menu(1), CHECK(!vk_fg_wanted() && vk_fg_active()), vk_fg_menu(0), CHECK(vk_fg_wanted());
     hdr = 1, CHECK(!vk_fg_wanted() && vk_fg_active()), hdr = 0;
+    mirrored = 1, CHECK(!vk_fg_wanted() && vk_fg_active()), mirrored = 0, CHECK(vk_fg_wanted());
     gen = "off", CHECK(vk_fg_engine() == VK_FG_FSR3);      // the setting is asked for once a version
     version++, CHECK(vk_fg_engine() == VK_FG_OFF && !vk_fg_active() && !vk_fg_wanted());
     lines = 0, gen = "dlss", version++, CHECK(vk_fg_engine() == VK_FG_OFF && !lines);

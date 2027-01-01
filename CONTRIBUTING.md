@@ -63,7 +63,8 @@ Run every row that matches your diff and list the results in the description. Co
 | `recomp/`, `runtime/cpu.h`, `runtime/simd.h` | the differential tests against Unicorn: `tests\diff\lift.py`, `simd.py`, `atomic.py`, `func.py`, `tests\flags_check.py`, `tests\fp_ops_check.py`, `tests\excl_mt.py`; the same with a `--cpu v2` build |
 | `recomp/jumptables.py` | `tests\jumptables_check.py`: 0 disagreements on 1.2.1 and 1.4.3 |
 | `runtime/` | `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex`, `--probe-shader`, plus the probe for the file you touched (`totk.exe --help` lists them) |
-| `tools/tkformats/Xlink*.cs`, `tools/tkmerge/LinkTables.cs` (sound and effect tables) | `dotnet run --project tests/xlink_check -- <game file> [<mod file>...]` for `SLink2` and for `ELink2` |
+| `tools/tkformats/Xlink*.cs`, `tools/tkmerge/SharedFiles.cs` (sound and effect tables) | `dotnet run --project tests/xlink_check -- <game file> [<mod file>...]` for `SLink2` and for `ELink2` |
+| `tools/tkformats/Animation*.cs`, `tools/tkmerge/SharedFiles.cs` (the player's animations) | `dotnet run -c Release --project tests/animation_check -- <game file> [<mod file>...]` for `AS/Player.root.asb` and for `Model/Player_Animation.anim.bfres` |
 | `tools/tkformats/` (the merger's archive, data and message files) | `dotnet run -c Release --project tests/tkformats_check -- <extracted RomFS>`; `python tests\mod_system_check.py`; a ZGW merge before and after with `--index`, compared line by line |
 | sound, movies, the console's services, controller calls, menu texts | `python tests\services_test.py --cc <clang>`: 14 s, needs neither the game nor a build |
 | settings | `python tests\settings_test.py --cc clang --mutants`; `totk.exe --probe-cfg`; `python tests\settings_doc_check.py` |
@@ -80,6 +81,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |
 | `runtime/quicksave.c`, `runtime/quicksave_save.c`, `runtime/quickload.c` (quick save and quick load) | `clang -std=gnu11 -Iruntime tests/quicksave_test.c runtime/quicksave.c runtime/quicksave_save.c runtime/quickload.c -o <out>` (a file `layout.h` with `#define MOD_MAIN_BASE 0x7000000000ull` on the include path), then run it |
 | `runtime/weather_freq.c` (rain and thunderstorm frequency) | `clang -std=gnu11 -Iruntime tests/weather_freq_test.c runtime/weather_freq.c -o <out>` (the same `layout.h` on the include path), then run it |
+| `runtime/mirror_world.c`, `runtime/mirror_hud.h` (mirrored world) | `clang -std=gnu11 -Iruntime tests/mirror_world_test.c runtime/mirror_world.c -o <out>`, then run it; the minimap, the map and an item's name in the game |
 | `runtime/tex_astc.c` (ASTC textures on the CPU) | `clang -std=gnu11 -Iruntime tests/tex_astc_test.c runtime/tex_astc.c -o <out>`, then run it |
 | `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
 | `runtime/item_data.c` (what Inventory+ shows about an item) | `python tests\item_power_check.py --cc <clang>` (Python 3.14 with `--romfs <extracted RomFS>` also checks every weapon of the game) |

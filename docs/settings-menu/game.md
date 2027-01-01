@@ -15,6 +15,7 @@
 | ZGW chests on the map | [`map_zgw_chests`](../settings.md#map_zgw_chests) | on/off | 0 | ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows. |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
+| Mirrored world | [`mirror_world`](../settings.md#mirror_world) | on/off | 0 | Mirrored world: all of Hyrule left for right, with the map, the minimap and the marks over enemies and items. |
 | **Building** | | | | |
 | Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
 | More dropped items | [`more_dropped_items`](../../totk.ini.example) | on/off | 0 | More dropped items: up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63 pieces of loot and 31 weapons from enemies. |

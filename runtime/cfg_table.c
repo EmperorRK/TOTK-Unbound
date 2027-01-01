@@ -836,6 +836,7 @@ const CfgMeta cfg_rows[] = {
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE, NULL},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"MAP_FOG", "0", "0..100", LIVE, "cheats"},   // map_fog.c: percent; shades the parts of the map never visited
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
+    {"MIRROR_WORLD", "0", "0|1", LIVE, "cheats"},   // mirror_world.c: the 3D picture left for right, and the controls with it
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant

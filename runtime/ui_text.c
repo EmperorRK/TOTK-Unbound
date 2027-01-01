@@ -1544,6 +1544,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_MIRROR_WORLD] = "Mirrored world",
+    [UI_MENU_MIRROR_WORLD_DESC] = "All of Hyrule is mirrored: what was left is now right, also on the map and the minimap. "
+                                  "The sticks, the mouse and motion aiming follow the picture, and texts and menus stay "
+                                  "readable. Frame generation pauses while this is on.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
                                      "screen still goes black while the game reloads the world, as it does after the cutscene.",

@@ -107,6 +107,19 @@ set swim     TOTK_HIGHFPS_FIX    1
 site swim main 1d877a8 bd44b126 bd44b126 d0014529 f9478529 f9400129 bd400924 52a7ed09 729c3b69 1e270125 1e2e1007 1e2538e7 1e2408e7 1e2528e7 1e2408c6 1e2718c6   # ldr s6, [x9, #0x4b0]
 #   the same load; adrp x9, main+0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s, [x9, #8] (r); then the formula, with the result in s6
 
+# Dialogue cameras' stick turn. ExecutePlayerCameraEventMultiTalk (main+0x1d3a2e0) and EventTalkManualCtrl
+# (main+0x1d3e1f4) turn pitch and yaw by stick * the camera's stick speed * a parameter every update; 1.4.3
+# (main+0x23c531c, main+0x23c8ffc) multiplies that product by the update context's frame delta ([x20 + 8], as 1.4.3
+# reads it at main+0x23c5464 and 0x23c90d0), so above 30 fps 1.2.1 turned these cameras 2x too fast at 60 fps and 4x at
+# 120 with a gamepad. x20 is the same context in 1.2.1 (its other delta reads, e.g. main+0x1d3a50c, 0x1d3e440). Each
+# site keeps the game's fmul and then scales by the delta, in 1.4.3's order; s1 is loaded by the instruction after the
+# mov that follows (the mouse_direct sites there are untouched; the mouse adds its degrees at those angle loads).
+set talkcam TOTK_HIGHFPS_FIX    1
+site talkcam main 1d3a41c 1e200960 1e200960 bd400a81 1e210800   # MultiTalk pitch: fmul s0, s11, s0; ldr s1, [x20, #8]; fmul s0, s0, s1
+site talkcam main 1d3a4e0 1e200920 1e200920 bd400a81 1e210800   # MultiTalk yaw: fmul s0, s9, s0; the same
+site talkcam main 1d3e2d0 1e200920 1e200920 bd400a81 1e210800   # TalkManual pitch: fmul s0, s9, s0; the same
+site talkcam main 1d3e35c 1e200920 1e200920 bd400a81 1e210800   # TalkManual yaw: fmul s0, s9, s0; the same
+
 # A thrown spear rolls 100 degrees in every update. Angle x frame ratio.
 set spearspin TOTK_HIGHFPS_FIX    1
 site spearspin main 17930f8 b81d03a8 d00174c9 f9478529 f9400129 bd400920 1e270101 1e210800 bc1d03a0   # stur w8, [x29, #-0x30]
@@ -1954,6 +1967,12 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main c9cc14 2a4a106a @host:d40   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
 site ui_layout main c9cc30 39416268 @host:d50   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 4836c 97fffccc @host:d60   # bl matrix function -> bl page+0xd60
+# The mirrored world needs the sites above for the HUD's panes, and these for the line of Hero's Path: the four calls that
+# add a piece of it, with its two corners on the map's screen.
+site ui_layout main 196c18c 94064292 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c60c 94064172 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c67c 94064156 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c6f8 94064137 @host:7f0   # bl add piece -> bl page+0x7f0
 
 # The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
 # nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of
