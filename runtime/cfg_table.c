@@ -33,6 +33,8 @@ const CfgMeta cfg_rows[] = {
     {"RENDER_SCALE", "game", "game|50|67|75|100|125|150|200", RESTART, "display"},
     {"HUD_WIDTH", "full", "full|21:9|16:9", RESTART, "display"},
     {"DRAW_DISTANCE", "off", "off|subtle|balanced|extended", RESTART, "display"},
+    {"DISTANCE_FADE", "0", "0|1", LOOK, "display"},   // vk_distfade.c: smooth ~1s fade-in for newly appearing distant scenery
+    {"DISTANCE_FADE_DEBUG", "0", "0|1", LIVE, NULL},
     {"DYNAMIC_RES", "1", "0|1", LIVE, "display"},   // resolution.c
     {"UPSCALER", "fsr", "fsr|bilinear", LIVE, "display"},
     {"SHARPNESS", "80", "0..100", LIVE, "display"},
@@ -69,6 +71,9 @@ const CfgMeta cfg_rows[] = {
     {"HDR_UI_NITS", "203", "80..500", LIVE, "display"},
     {"HDR_HUE", "70", "0..100", LIVE, "display"},
     {"DEVICE_PROFILE", "auto", "auto|desktop|deck|ally|legion_go|claw", RESTART, "display"},
+    {"GFX_PRESET", "custom", "potato|low|original|high|savage|handheld|custom", LIVE, "display"},   // gfx_presets.c
+    {"GFX_PRESET_OWN", "", NULL, LIVE, "display"},   // gfx_presets.c: what the settings were before the first preset
+    {"LOW_RAM", "0", "0|1", RESTART, "performance"},   // gfx_presets.c, vk_astc.c, vk_shadow.c, heap_guard.c
     {"SHADOW_RES", "game", "game|256|512|768|1024|1536|2048", RESTART, "display"},
     {"SHADOW_SCALE", "1", "1..4", RESTART, "display"},
     {"SHADOW_RANGE", "100", "50..400", RESTART, "display"},
@@ -76,7 +81,9 @@ const CfgMeta cfg_rows[] = {
     {"CONTACT_SHADOWS", "0", "0..100", LOOK, "display"},
     {"PCSS", "0", "0..200", LOOK, "display"},
     // ---- the game
-    {"FPS_LIMIT", "60", "30|40|45|60|72|80|90|120|144|display", LIVE, "frame rate"},
+    {"FPS_LIMIT", "60", "30|40|45|60|72|80|90|120|144|240|360|display|uncapped", LIVE, "frame rate"},
+    {"FPS_PANIC_KEY", "none", NULL, LIVE, "input"},   // hotkeys.c: temporary 30 fps cap toggle (unbound by default; F5 is DoF measure)
+    {"FPS_PANIC_PAD", "none", NULL, LIVE, "input"},
     {"FPS60", "1", "0|1", LIVE, "frame rate"},
     {"FRAME_QUEUE", "0", "0|1", LIVE, "frame rate"},
     {"FRAME_GEN", "off", "off|fsr3", LIVE, "frame rate"},   // which generator: vk_fg_engine
@@ -145,6 +152,8 @@ const CfgMeta cfg_rows[] = {
     {"BG_FPS", "0", "0|10|15|20|30", LIVE, "frame rate"},   // frame_rate.c frame_bg_period_ns
     {"BENCH_FLIGHT", "all", "all|kakariko|lookout-landing|faron-forest", LIVE, "frame rate"},   // bench_flight.c, with the one below
     {"BENCH_LOOP", "0", "0|1", LIVE, "frame rate"},
+    {"BENCH_HIDE", "0", "0|1", LIVE, "frame rate"},   // menu.cpp bench_cover
+    {"BENCH_MUTE", "0", "0|1", LIVE, "frame rate"},   // snd_volume.c
     {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},   // fps_scene.c, with the one below
     {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},
     // ---- sound, controls, menu
@@ -177,6 +186,11 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
     {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
+    {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next four
+    {"ACH_SOUND", "1", "0|1", LIVE, "achievements"},
+    {"ACH_PAUSE_CHEATS", "1", "0|1", LIVE, "achievements"},
+    {"ACH_REWARDS", "0", "0|1", LIVE, "achievements"},   // achievements_rewards.c
+    {"ACH_REPORT", "0", "0|1", LIVE, "achievements"},   // launcher_report.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
@@ -367,6 +381,7 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_UPDATE", "0", "0|1", LIVE, "updates"},
     // loadwin.c: 1 is a console window in place of the loading window
     {"CONSOLE", "0", "0|1", RESTART, "diagnostics"},
+    {"DEV_CONSOLE", "0", "0|1", LIVE, "diagnostics"},   // dev_console.c
     // ---- threads and waiting
     {"ASYNC_PREEMPT", "1", "0|1|2", RESTART, "performance"},
     {"HOST_CHECKPOINT", "1", "0|1", RESTART, "performance"},
@@ -478,6 +493,8 @@ const CfgMeta cfg_rows[] = {
     {"COLOR_GAME_GRADE", "1", "0|1", LOOK, "display"},
     {"COLOR_OUTPUT_DEPTH", "auto", "auto|8bit|10bit", LIVE, "display"},
     {"COLOR_DITHER", "ordered", "off|ordered|triangular", LIVE, "display"},
+    {"COLORBLIND_MODE", "off", "off|protanopia|deuteranopia|tritanopia", LIVE, "display"},
+    {"COLORBLIND_STRENGTH", "100", "10..100", LIVE, "display"},
     {"COLOR_SDR_EXPOSURE", "0", "-2..2", LOOK, "display"},
     {"COLOR_SDR_SCENE_TEMP", "0", "-50..50", LOOK, "display"},
     {"COLOR_SDR_SCENE_TINT", "0", "-50..50", LOOK, "display"},
@@ -550,6 +567,7 @@ const CfgMeta cfg_rows[] = {
     {"COLOR_HDR_GAIN_B", "1", "0.8..1.2", LOOK, "display"},
     {"COLOR_HDR_MONO", "0", "0|1", LOOK, "display"},
     {"GTAO_QUALITY", "off", "off|low|medium|high|ultra", LOOK, "display"},
+    {"GTAO_HALF_RES", "0", "0|1", LOOK, "display"},
     {"GTAO_STRENGTH", "100", "0..200", LOOK, "display"},
     {"GTAO_RADIUS", "1.5", "0.2..4.0", LOOK, "display"},
     {"GTAO_DEBUG", "0", "0|1", LIVE, "display"},
@@ -599,6 +617,9 @@ const CfgMeta cfg_rows[] = {
     {"DEPTH_VIEW", "off", "off|distance|ranges", LIVE, "display"},
     {"WATERCOLOR", "0", "0..16", LOOK, "display"},
     {"WATERCOLOR_EDGES", "50", "0..100", LOOK, "display"},
+    {"DEBAND", "off", "off|low|medium|high", LOOK, "display"},
+    {"RETRO_FILTER", "off", "off|crt|lcd|pixelate|anaglyph", LOOK, "display"},
+    {"RETRO_STRENGTH", "100", "0..100", LOOK, "display"},
     {"SCENE_SHARPEN", "0", "0..100", LOOK, "display"},
     {"LIGHT_BEAMS", "0", "0..100", LOOK, "display"},
     {"LIGHT_BEAMS_DEBUG", "0", "0..2", LIVE, "display"},
@@ -624,6 +645,9 @@ const CfgMeta cfg_rows[] = {
     {"ENV_HUE", "30", "0..360", LOOK, "display"},
     {"ENV_SATURATION", "100", "0..300", LOOK, "display"},
     {"ENV_TINT", "0", "0..100", LOOK, "display"},
+    {"LAMP_STRENGTH", "100", "0..300", LIVE, "display"},
+    {"LAMP_TINT", "0", "0..100", LIVE, "display"},
+    {"LAMP_HUE", "210", "0..360", LIVE, "display"},
     {"SKY_BRIGHTNESS", "100", "0..400", LOOK, "display"},
     {"SKY_HUE", "210", "0..360", LOOK, "display"},
     {"SKY_SATURATION", "100", "0..300", LOOK, "display"},
@@ -940,6 +964,7 @@ const int cfg_row_count = sizeof cfg_rows / sizeof *cfg_rows;
 const CfgName cfg_names[] = {
     {"AB", NULL},
     {"AB_ORDER", NULL},
+    {"ACH_TEST", NULL},
     {"ANV_VS_BARRIER", NULL},
     {"APP_POOL", NULL},
     {"AP_FIRST_US", NULL},

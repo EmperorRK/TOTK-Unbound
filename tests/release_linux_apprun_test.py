@@ -36,6 +36,7 @@ STARTS = [
     (['--rebuild', '/games/my totk'], 'installer.core.window', ['--rebuild', '/games/my totk']),
     (['x', '--play'], 'installer.core.window', ['x', '--play']),
     (['--companion', '--port', 'a b', ''], 'installer.companion', ['--port', 'a b', '']),
+    (['--cli', 'run', '--', 'a b'], 'installer.cli', ['run', '--', 'a b']),
     (['--launcher-prepare', 'x y'], 'installer.core.command', ['--launcher-prepare', 'x y']),
     (['--make-romfs-patches', '--archive', 'a file.zs', '$HOME'], 'tools/make_romfs_patches.py', ['--archive', 'a file.zs', '$HOME']),
 ]

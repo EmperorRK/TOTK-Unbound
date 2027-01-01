@@ -253,8 +253,9 @@ static void pass(VkCommandBuffer cb, VkPipeline p, VkImageView in0, VkSampler s1
 
 // The game's lamps after the nl lights the block has; how many it has now
 static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *walls) {
-    for (int i = 0; g && i < g->n; i++, nl++) {
+    for (int i = 0; g && i < g->n; i++) {
         const VkGameLight *l = &g->l[i];
+        if (l->spot) continue;
         float core = fmaxf(l->size, VFOG_LAMP_CORE), k = l->size * l->size;
         float at1m = fmaxf(fmaxf(l->col[0], l->col[1]), l->col[2]) * k;
         k *= l->fade * P.lamps * VFOG_LAMP_GAIN / sqrtf(at1m + VFOG_LAMP_KNEE);
@@ -264,6 +265,7 @@ static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *wal
         walls[nl - (int)(u->tint[3])] = vk_gamelights_wall_view(l->tex);
         u->lwall[nl][0] = walls[nl - (int)(u->tint[3])] ? l->wall[0] : 0;
         u->lwall[nl][1] = l->wall[1], u->lwall[nl][2] = fminf(l->wall[2], VFOG_WALL_BIAS), u->lwall[nl][3] = 1.0f / fmaxf(l->wall[3], 1e-3f);
+        nl++;
     }
     return nl;
 }
@@ -286,7 +288,7 @@ static float ground(float cam_y) {
 
 void vk_vfog_exec(VkExec *ex, const VkExecJob *j) {
     if (!vk_vfog_wanted()) return;
-    const VkTexImage *env = j->sky_cube.img, *sh = j->shadow.img;
+    const VkTexImage *env = j->sky_cube.img ? j->sky_cube.img : j->sky_held.img, *sh = j->shadow.img;
     if (!env || env->view_type != VK_IMAGE_VIEW_TYPE_CUBE || env->layers != 6 || env->samples != 1 ||
         env->levels <= ENV_LEVEL || !(env->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img ||
         j->scene.samples != 1 || !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT) || !j->fr.ok)

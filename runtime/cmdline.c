@@ -5,6 +5,7 @@
 #include <string.h>
 #include "cfg.h"
 #include "crash.h"
+#include "dev_console.h"
 #include "platform/platform.h"
 #include "save_profile.h"
 #include "selftest.h"
@@ -66,6 +67,10 @@ const Mode *cmdline_read(int argc, char **argv, RtConfig *c) {
     };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], **to = NULL;
+        if (!strcmp(a, "-dev")) {
+            dev_console_allow();
+            continue;
+        }
         for (int k = 0; k < 6; k++) if (!strcmp(a, values[k].name)) to = values[k].to;
         if (!to) {
             const Mode *m = modes + 1;

@@ -49,7 +49,9 @@ RUNTIME = ROOT / 'runtime'
 INSTALL_SIDE = build_file.install_side(RUNTIME)     # what a release ships as source, beside the library
 
 GiB = 1 << 30
-JOB_MEM = 768 << 20         # for one compile: 120-180 MiB for a file of lifted code, 568 MiB for the largest table (1.2.1)
+# In 37 builds with 6 to 24 jobs the largest table of lifted functions took up to 642 MiB, and the other jobs 184-267 MiB each. There
+# is one such table in a build, so it gets its room once and not in every job.
+JOB_MEM, TABLE_MEM = 320 << 20, 512 << 20
 MEM_BUDGET, MEM_SHARE = 50 * GiB, 0.8
 
 
@@ -57,6 +59,11 @@ def compile_budget(total, free):
     """What all compiles together may take: most of the RAM, and most of what is free of it now (None: not known). By the RAM alone
     a PC with 8 GiB and a browser open ran out of memory."""
     return min(MEM_BUDGET, *(int(max(0, n) * MEM_SHARE) for n in (total, free) if n is not None))
+
+
+def compile_jobs(use, budget):
+    """How many compiles at a time: use, or as many as fit in budget; one always runs."""
+    return max(1, min(use, (budget - TABLE_MEM) // JOB_MEM))
 
 
 def mib(n):
@@ -322,7 +329,7 @@ class Build:
         cpus, free = os.cpu_count() or 1, hostmem.available_ram()
         budget = compile_budget(hostmem.total_ram(), free)
         use = hostmem.default_jobs(cpus)
-        self.jobs = self.o.jobs or max(1, min(use, budget // JOB_MEM))
+        self.jobs = self.o.jobs or compile_jobs(use, budget)
         if not self.o.jobs:
             print(f'build_game: {use} of {cpus} CPUs, {mib(budget)} for compile jobs' + ('' if free is None else f' ({mib(free)} free memory)'), flush=True)
         self.write_parts()

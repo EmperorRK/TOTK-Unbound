@@ -37,12 +37,15 @@
 #include "ui/rate_meter.h"
 #include "ui/autobuild_page.h"
 #include "ui/outfits_page.h"
+#include "ui/achievements_ui.h"
 #include "ui/actor_page.h"
 #include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
 #include "ui/binds_page.h"
+#include "dev_console.h"
+#include "ui/dev_console_ui.h"
 #include "ui/armor_screen.h"
 #include "ui/item_screen.h"
 #include "ui/color_picker.h"
@@ -53,6 +56,7 @@
 #include "ui/option_rows.h"
 
 extern "C" {
+#include "achievements.h"
 #include "amiibo.h"
 #include "armor_dye.h"
 #include "armor_look.h"
@@ -64,6 +68,7 @@ extern "C" {
 #include "update.h"
 #include "companion.h"
 #include "cfg.h"
+#include "gfx_presets.h"
 #include "fx_bypass.h"
 #include "first_person.h"
 #include "ragdoll.h"
@@ -76,6 +81,7 @@ extern "C" {
 #include "inv_look.h"
 #include "fs.h"
 #include "input.h"
+#include "launcher_report.h"
 #include "save_history.h"
 #include "ov.h"
 #include "ptbr_import.h"
@@ -497,7 +503,7 @@ static void reset_all(void);
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_CHEATS,
+       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_ACHIEVEMENTS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 static MenuScript g_test;
 
@@ -685,36 +691,41 @@ static void row_pt_br_import(void) {
 }
 
 // The frame limit (frame_rate.c limit_parse): a selector of the usual rates and the monitor's rate (stored as
-// "display"), and under it the exact rate typed in, 30 to 240. A typed rate that is not in the list shows in the
+// "display"), and under it the exact rate typed in, 30 to 360. A typed rate that is not in the list shows in the
 // selector as "Custom (75 FPS)". Unset, the older fps60 = 0 still means 30.
 static void row_fps_limit() {
     // 72 divides 144 Hz evenly and 80 divides 240 Hz
-    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144"};
+    static const char *const rates[] = {"30", "40", "45", "60", "72", "80", "90", "120", "144", "240", "360"};
     static const UiTextId rate_names[] = {UI_MENU_FPS_30, UI_MENU_FPS_40, UI_MENU_FPS_45, UI_MENU_FPS_60, UI_MENU_FPS_72,
-                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144};
+                                          UI_MENU_FPS_80, UI_MENU_FPS_90, UI_MENU_FPS_120, UI_MENU_FPS_144,
+                                          UI_MENU_FPS_240, UI_MENU_FPS_360};
     enum { RATES = sizeof rates / sizeof *rates };
     static char top[64], custom[48], custom_val[8];
     double hz = gfx_window_refresh_hz();
     if (hz > 0) snprintf(top, sizeof top, menu_text(UI_MENU_FPS_DISPLAY_HZ), hz);
     else snprintf(top, sizeof top, "%s", menu_text(UI_MENU_FPS_DISPLAY));
-    // the limit in effect as frame_rate.c reads it: 0 for display, above 240 is 240, anything else not 30..240 is 60
+    // the limit in effect as frame_rate.c reads it: 0 for display, -2 for uncapped, above 360 is 360, anything else not 30..360 is 60
     const char *set = cfg_get("TOTK_FPS_LIMIT"), *old = cfg_get("TOTK_FPS60");
     int now;
     if (set && !strcasecmp(set, "display")) now = 0;
+    else if (set && !strcasecmp(set, "uncapped")) now = -2;
     else if ((!set || !*set) && old && !strcmp(old, "0")) now = 30;
     else {
         now = (int)lround(cfg_double("TOTK_FPS_LIMIT"));
-        if (now > 240) now = 240;
+        if (now > 360) now = 360;
         if (now < 30) now = 60;
     }
-    const char *vals[RATES + 2], *names[RATES + 2];
+    const char *vals[RATES + 3], *names[RATES + 3];
     int n = 0, cur = -1;
     for (int i = 0; i < RATES; i++, n++) {
         vals[n] = rates[i], names[n] = menu_text(rate_names[i]);
         if (now == atoi(rates[i])) cur = n;
     }
     vals[n] = "display", names[n] = top;
-    if (!now) cur = n;
+    if (now == 0) cur = n;
+    n++;
+    vals[n] = "uncapped", names[n] = menu_text(UI_MENU_FPS_UNCAPPED);
+    if (now == -2) cur = n;
     n++;
     if (cur < 0) {   // a typed rate: its own entry, so the selector names what is in effect
         snprintf(custom_val, sizeof custom_val, "%d", now);
@@ -723,8 +734,8 @@ static void row_fps_limit() {
     }
     opt_choice_list("TOTK_FPS_LIMIT", UI_MENU_FPS_LIMIT, vals, names, n, UI_MENU_FPS_LIMIT_DESC, cur);
     // the monitor's rate shows as its number, so typing or stepping starts from it
-    int exact = now ? now : hz > 0 ? (int)fmin(lround(hz), 240) : -1;
-    opt_number_entry("##fps_limit_exact", "TOTK_FPS_LIMIT", UI_MENU_FPS_EXACT, UI_MENU_FPS_EXACT_DESC, 30, 240, exact,
+    int exact = now > 0 ? now : now == 0 && hz > 0 ? (int)fmin(lround(hz), 360) : -1;
+    opt_number_entry("##fps_limit_exact", "TOTK_FPS_LIMIT", UI_MENU_FPS_EXACT, UI_MENU_FPS_EXACT_DESC, 30, 360, exact,
                      "%d FPS");
 }
 
@@ -770,11 +781,50 @@ static const char *window_mode_note(void) {
     return note;
 }
 
+// Graphics preset (gfx_presets.c). It replaces many settings, so left, right and the list only choose: what the choice
+// would change stands in the description and in the question, and nothing is written before the player says yes there
+// (gfx_preset_confirm). A pick from the list asks at once, a choice made with left and right through the row below it.
+static char g_preset_choice[16];   // "": the one in use
+static std::string preset_changes(const char *name) {
+    char text[2048];
+    gfx_preset_preview(name, text, sizeof text);
+    return text;
+}
+
+static void row_gfx_preset(void) {
+    static const struct { const char *value; UiTextId name; } all[] = {
+        {"potato", UI_MENU_GFX_PRESET_POTATO}, {"low", UI_MENU_GFX_PRESET_LOW}, {"original", UI_MENU_GFX_PRESET_ORIGINAL},
+        {"high", UI_MENU_GFX_PRESET_HIGH}, {"savage", UI_MENU_GFX_PRESET_SAVAGE}, {"handheld", UI_MENU_GFX_PRESET_HANDHELD},
+        {"own", UI_MENU_GFX_PRESET_OWN}, {"custom", UI_MENU_GFX_PRESET_CUSTOM}};
+    const char *in_use = gfx_preset_current(), *values[IM_ARRAYSIZE(all)], *names[IM_ARRAYSIZE(all)];
+    int n = 0, current = 0, chosen = -1;
+    for (const auto &p : all) {
+        if (!strcmp(p.value, "own") && !gfx_preset_has_own()) continue;
+        if (!strcmp(p.value, "custom") && strcmp(in_use, "custom")) continue;   // no choice, only what the settings are
+        if (!strcmp(p.value, in_use)) current = n;
+        if (!strcmp(p.value, g_preset_choice)) chosen = n;
+        values[n] = p.value, names[n++] = menu_text(p.name);
+    }
+    if (chosen < 0) chosen = current;
+    std::string desc = menu_text(UI_MENU_GFX_PRESET_DESC);
+    if (chosen != current) desc += std::string("\n\n") + menu_text(UI_MENU_DEVICE_PRESET_PREVIEW) + "\n" + preset_changes(values[chosen]);
+    const bool listed = opt_pick_text("TOTK_GFX_PRESET", menu_text(UI_MENU_GFX_PRESET), names, n, &chosen, desc.c_str(),
+                                      chosen != current ? menu_text(UI_MENU_GFX_PRESET_PENDING) : nullptr);
+    snprintf(g_preset_choice, sizeof g_preset_choice, "%s", chosen != current ? values[chosen] : "");
+    if (chosen == current) return;
+    desc = std::string(menu_text(UI_MENU_GFX_PRESET_APPLY_DESC)) + "\n\n" + preset_changes(values[chosen]);
+    const bool pressed = opt_text_row("##gfx_preset_apply", menu_text(UI_MENU_GFX_PRESET_APPLY), names[chosen], nullptr, desc.c_str(),
+                                      false) == 2;
+    if (listed || pressed) ask_popup("##gfx_preset_confirm");
+}
+
 // Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
 // Image quality, the frame rate on Performance; both are linked here because players look for them here first.
 static void tab_display(float scale) {
     opt_begin("##screen", scale);
     row_device_preset();
+    row_gfx_preset();
+    opt_toggle("TOTK_LOW_RAM", UI_MENU_LOW_RAM, UI_MENU_LOW_RAM_DESC);
 
     opt_group(UI_MENU_GRP_WINDOW);
     static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
@@ -861,6 +911,8 @@ static void tab_performance(float scale) {
                                menu_text(UI_BENCH_PLACE_LANDING), menu_text(UI_BENCH_PLACE_FOREST)};
         opt_choice_list("TOTK_BENCH_FLIGHT", UI_MENU_BENCH_FLIGHT, places, names, 4, UI_MENU_BENCH_FLIGHT_DESC);
         opt_toggle("TOTK_BENCH_LOOP", UI_MENU_BENCH_LOOP, UI_MENU_BENCH_LOOP_DESC);
+        opt_toggle("TOTK_BENCH_HIDE", UI_MENU_BENCH_HIDE, UI_MENU_BENCH_HIDE_DESC);
+        opt_toggle("TOTK_BENCH_MUTE", UI_MENU_BENCH_MUTE, UI_MENU_BENCH_MUTE_DESC);
         char now[128];
         bench_flight_status(now, sizeof now);
         if (opt_text_row("##bench_flight", menu_text(UI_MENU_BENCH_FLIGHT_RUN),
@@ -908,6 +960,7 @@ static void rows_textures(void) {
                                      "+0.25", "+0.50", "+0.75", "+1.00 (softest)"};
     opt_choice_list("TOTK_LOD_BIAS", UI_MENU_LOD_BIAS, lodv, lodn, 9, UI_MENU_LOD_BIAS_DESC);
     row_draw_distance();
+    opt_toggle("TOTK_DISTANCE_FADE", UI_MENU_DISTANCE_FADE, UI_MENU_DISTANCE_FADE_DESC);
     row_grass_range();
     opt_toggle("TOTK_LOD_STEADY", UI_MENU_LOD_STEADY, UI_MENU_LOD_STEADY_DESC);
 }
@@ -917,6 +970,13 @@ static void rows_picture(void) {
     opt_slider("TOTK_WATERCOLOR", UI_MENU_WATERCOLOR, 0, 16, UI_MENU_WATERCOLOR_DESC, 1, "%.0f px");
     if (cfg_double("TOTK_WATERCOLOR") > 0)
         opt_slider("TOTK_WATERCOLOR_EDGES", UI_MENU_WATERCOLOR_EDGES, 0, 100, UI_MENU_WATERCOLOR_EDGES_DESC, 5, "%.0f %%");
+    static const UiTextId deband_lv[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH};
+    opt_choice("TOTK_DEBAND", UI_MENU_DEBAND, deband_lv, 4, UI_MENU_DEBAND_DESC);
+    static const UiTextId retro_modes[] = {UI_MENU_OFF, UI_MENU_RETRO_CRT, UI_MENU_RETRO_LCD,
+                                           UI_MENU_RETRO_PIXELATE, UI_MENU_RETRO_ANAGLYPH};
+    opt_choice("TOTK_RETRO_FILTER", UI_MENU_RETRO_FILTER, retro_modes, 5, UI_MENU_RETRO_FILTER_DESC);
+    if (strcmp(cfg_stored("TOTK_RETRO_FILTER"), "off"))
+        opt_slider("TOTK_RETRO_STRENGTH", UI_MENU_RETRO_STRENGTH, 0, 100, UI_MENU_RETRO_STRENGTH_DESC, 5, "%.0f %%");
     opt_slider("TOTK_DEPTH_COLOR", UI_MENU_DEPTH_COLOR, 0, 100, UI_MENU_DEPTH_COLOR_DESC, 5, "%.0f %%");
     if (cfg_double("TOTK_DEPTH_COLOR") > 0) {
         opt_slider("TOTK_DEPTH_COLOR_RANGE", UI_MENU_DEPTH_COLOR_RANGE, 0, 100, UI_MENU_DEPTH_COLOR_RANGE_DESC, 0.5f, "%.1f m");
@@ -1087,6 +1147,7 @@ static void tab_lighting(float scale) {
     static const UiTextId gtao_q[] = {UI_MENU_GTAO_OFF, UI_MENU_GTAO_LOW, UI_MENU_GTAO_MED, UI_MENU_GTAO_HIGH, UI_MENU_GTAO_ULTRA};
     opt_choice("TOTK_GTAO_QUALITY", UI_MENU_GTAO_Q, gtao_q, 5, UI_MENU_GTAO_Q_DESC);
     if (strcmp(cfg_stored("TOTK_GTAO_QUALITY"), "off")) {
+        opt_toggle("TOTK_GTAO_HALF_RES", UI_MENU_GTAO_HALF_RES, UI_MENU_GTAO_HALF_RES_DESC);
         opt_slider("TOTK_GTAO_STRENGTH", UI_MENU_GTAO_STR, 0, 200, UI_MENU_GTAO_STR_DESC, 10, "%.0f %%");
         opt_slider("TOTK_GTAO_RADIUS", UI_MENU_GTAO_RAD, 0.2f, 4.0f, UI_MENU_GTAO_RAD_DESC, 0.1f, "%.1f m");
     }
@@ -1150,6 +1211,12 @@ static void tab_lighting(float scale) {
         opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
         opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
     }
+
+    opt_group(UI_MENU_GRP_LAMPS);
+    opt_slider("TOTK_LAMP_STRENGTH", UI_MENU_LAMP_STRENGTH, 0, 300, UI_MENU_LAMP_STRENGTH_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_LAMP_TINT", UI_MENU_LAMP_TINT, 0, 100, UI_MENU_LAMP_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_LAMP_TINT") > 0)
+        opt_slider("TOTK_LAMP_HUE", UI_MENU_LAMP_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
 
     // vk_skycolor.c: the sky and its haze
     opt_group(UI_MENU_GRP_SKYCOLOR);
@@ -1850,6 +1917,13 @@ static void tab_color(float scale) {
     }
 
     if (any_changed) cfg_set("TOTK_COLOR_PRESET", "custom");
+
+    // 8.65 Colour-Vision (Colour-Blindness) Filter (SDR & HDR present pass)
+    opt_group(UI_MENU_GRP_COLORBLIND);
+    static const UiTextId cb_modes[] = {UI_MENU_CB_OFF, UI_MENU_CB_PROTANOPIA, UI_MENU_CB_DEUTERANOPIA, UI_MENU_CB_TRITANOPIA};
+    opt_choice("TOTK_COLORBLIND_MODE", UI_MENU_COLORBLIND_MODE, cb_modes, 4, UI_MENU_COLORBLIND_MODE_DESC);
+    if (strcmp(cfg_stored("TOTK_COLORBLIND_MODE"), "off"))
+        opt_slider("TOTK_COLORBLIND_STRENGTH", UI_MENU_COLORBLIND_STRENGTH, 10, 100, UI_MENU_COLORBLIND_STRENGTH_DESC, 5, "%.0f %%");
 
     // 8.7 Output & HDR
     opt_group(UI_MENU_GRP_CG_OUTPUT);
@@ -2627,6 +2701,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_FREECAM_FLIGHT_PLAY_KEY", UI_MENU_FREECAM_FLIGHT_PLAY_KEY},
         {"TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY},
         {"TOTK_EFFECTS_BYPASS_KEY", UI_MENU_FX_BYPASS_KEY},
+        {"TOTK_FPS_PANIC_KEY", UI_MENU_FPS_PANIC_KEY},
         {"TOTK_QUICKSAVE_KEY", UI_MENU_QUICKSAVE_KEY},
         {"TOTK_QUICKLOAD_KEY", UI_MENU_QUICKLOAD_KEY},
         {"TOTK_CURSOR_KEY", UI_MENU_CURSOR_KEY},
@@ -2682,7 +2757,7 @@ static int port_key_taken(const char *setting) {
         "TOTK_EMITTER_KEY", "TOTK_ANIM_KEY", "TOTK_ZGW_POSE_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
         "TOTK_COOP_TEAM_KEY",
-        "TOTK_SPAWN_AGAIN_KEY", "TOTK_GLOSS_PICK_KEY",
+        "TOTK_SPAWN_AGAIN_KEY", "TOTK_GLOSS_PICK_KEY", "TOTK_FPS_PANIC_KEY",
     };
     const char *cur = cfg_value(setting);
     int key = !*cur || !strcasecmp(cur, "none") ? KEY_NONE : input_key_id(cur);
@@ -2996,6 +3071,12 @@ static void row_effects_bypass_key(void) {
                   key_taken("TOTK_EFFECTS_BYPASS_KEY", note, sizeof note));
 }
 
+static void row_fps_panic_key(void) {
+    static char note[64];
+    binds_key_row("TOTK_FPS_PANIC_KEY", UI_MENU_FPS_PANIC_KEY, UI_MENU_FPS_PANIC_KEY_DESC,
+                  key_taken("TOTK_FPS_PANIC_KEY", note, sizeof note));
+}
+
 static void row_color_bypass_key(void) {
     static char note[64];
     binds_key_row("TOTK_COLOR_BYPASS_KEY", UI_MENU_CG_BYPASS_KEY, UI_MENU_CG_BYPASS_KEY_DESC,
@@ -3192,12 +3273,32 @@ static void row_hud_toggle_key(void) {
 static bool restart_rebuild;
 
 // A question in the middle of the window, opened with ask_popup. No has the cursor, and Esc or B is a No. trouble, when
-// there is one, stands under the question in red; ready false greys out Yes.
+// there is one, stands under the question in red; ready false greys out Yes. list: lines under the question, in as many
+// columns as the window's height asks for, so that nothing has to scroll; details: a text under those.
 enum Answer { NOT_YET, NO, YES };
-static Answer ask(const char *id, UiTextId question, const char *trouble, UiTextId yes, UiTextId no, bool ready) {
+static void ask_list(const std::string &list) {
+    std::vector<std::string> columns;
+    const int other_lines = 9;   // the question, the details, the buttons and the edges
+    const int rows = std::max((int)(ImGui::GetMainViewport()->Size.y / ImGui::GetTextLineHeight()) - other_lines, 4);
+    int n = 0;
+    for (size_t at = 0, end; at < list.size(); at = end + 1, n++) {
+        end = std::min(list.find('\n', at), list.size());
+        if (n % rows == 0) columns.emplace_back();
+        else columns.back() += '\n';
+        columns.back().append(list, at, end - at);
+    }
+    for (size_t i = 0; i < columns.size(); i++) {
+        if (i) ImGui::SameLine(0, 2 * ImGui::GetFontSize());
+        ImGui::TextUnformatted(columns[i].c_str());   // one text each: closer lines than one item a line
+    }
+}
+static Answer ask(const char *id, UiTextId question, const char *trouble, UiTextId yes, UiTextId no, bool ready,
+                  const char *details = nullptr, const std::string &list = {}) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration)) return NOT_YET;
     ImGui::TextUnformatted(menu_text(question));
+    if (!list.empty()) ImGui::Spacing(), ask_list(list), ImGui::Spacing();
+    if (details) ImGui::TextUnformatted(details);
     if (trouble) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", trouble);
     ImGui::Spacing();
     const float widest = std::max(ImGui::CalcTextSize(menu_text(yes)).x, ImGui::CalcTextSize(menu_text(no)).x);
@@ -3234,6 +3335,23 @@ static void restart_confirm(void) {
         if (restart_rebuild) cheats_rebuild_allow();
         gfx_window_request_restart();
     }
+}
+
+// The question before a graphics preset (row_gfx_preset): every setting it changes, and that there is a way back.
+static void gfx_preset_confirm(void) {
+    const bool own = !strcmp(g_preset_choice, "own");
+    std::string list;
+    if (*g_preset_choice && ImGui::IsPopupOpen("##gfx_preset_confirm")) list = preset_changes(g_preset_choice);
+    const Answer answer = ask("##gfx_preset_confirm", own ? UI_MENU_DEVICE_PRESET_PREVIEW : UI_MENU_GFX_PRESET_CONFIRM, nullptr,
+                              UI_MENU_GFX_PRESET_YES, UI_MENU_RESET_NO, *g_preset_choice != 0,
+                              own ? nullptr : menu_text(UI_MENU_GFX_PRESET_KEPT), list);
+    if (answer == NOT_YET) return;
+    if (answer == YES) {
+        menu_toast(gfx_preset_apply(g_preset_choice) ? UI_MENU_GFX_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
+        ImGui::ClosePopupToLevel(0, true);
+    }
+    g_preset_choice[0] = 0;
+    opt_focus_key("TOTK_GFX_PRESET");   // the row below it is gone
 }
 
 // Quick save (quicksave.c, 1.4.3 only) and the keys it listens to, which are set on Keybinds: the row says where.
@@ -3545,6 +3663,18 @@ static void tab_keybinds(float scale) {
                         UI_MENU_FX_BYPASS_PAD_DESC, -1, pad_taken("TOTK_EFFECTS_BYPASS_PAD", note, sizeof note));
     }
     row_effects_bypass_key();
+    {
+        static const char *const combos[] = {"none", "l+r+dpad_down", "zl+zr+dpad_down"};
+        static char lr[128], zlzr[128], note[64];
+        snprintf(lr, sizeof lr, "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        snprintf(zlzr, sizeof zlzr, "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
+                 binds_pad_label(PAD_DPAD_DOWN));
+        const char *names[3] = {menu_text(UI_MENU_OFF), lr, zlzr};
+        opt_choice_list("TOTK_FPS_PANIC_PAD", UI_MENU_FPS_PANIC_PAD, combos, names, 3,
+                        UI_MENU_FPS_PANIC_PAD_DESC, -1, pad_taken("TOTK_FPS_PANIC_PAD", note, sizeof note));
+    }
+    row_fps_panic_key();
     row_quicksave_key();
     row_quickload_key();
     row_cursor_key();
@@ -3563,6 +3693,7 @@ static void tab_keybinds(float scale) {
             "FREECAM_FLIGHT_REC_PAD", "FREECAM_FLIGHT_REC_KEY",
             "FREECAM_FLIGHT_PLAY_PAD", "FREECAM_FLIGHT_PLAY_KEY",
             "COLOR_BYPASS_PAD", "EFFECTS_BYPASS_PAD", "EFFECTS_BYPASS_KEY",
+            "FPS_PANIC_PAD", "FPS_PANIC_KEY",
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD", "GLOSS_PICK_KEY", "GLOSS_PICK_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
@@ -4563,6 +4694,7 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_ZGW_PAGE, UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_OUTFITS,
+    UI_MENU_TAB_ACHIEVEMENTS,
     UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 static int g_tab_request = -1;  // show this page (kDock) at the next layout; -1 none
@@ -5015,6 +5147,7 @@ static void draw_page(int tab, float scale) {
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_OUTFITS: tab_outfits(scale); break;
+    case TAB_ACHIEVEMENTS: tab_achievements(scale); break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
     case TAB_ACTORS: tab_actors(scale); break;
     case TAB_CHEATS:
@@ -5536,6 +5669,25 @@ static bool mods_overlay_live(void) {
     if (g_mods_overlay_done) return false;
     if (frame_step_world_us() >= MODS_OVERLAY_MS * 1000ll) g_mods_overlay_done = true;
     return !g_mods_overlay_done && cfg_bool("TOTK_MODS_OVERLAY");
+}
+
+// In the place of the picture while a benchmark runs, for who does not want to see where it leads (TOTK_BENCH_HIDE).
+static bool bench_cover_live(void) { return !menu_is_open() && bench_is_active() && cfg_bool("TOTK_BENCH_HIDE"); }
+static void bench_cover_draw(const MenuTarget *t, float scale) {
+    if (!bench_cover_live()) return;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    const ImVec2 all((float)t->width, (float)t->height), bar(all.x * .4f, 6 * scale), at((all.x - bar.x) / 2, all.y / 2);
+    char text[2][96];
+    snprintf(text[0], sizeof text[0], "%s   %.0f / %.0f s", menu_text(UI_MENU_DOCK_GRP_BENCHMARK), bench_elapsed_s(), bench_target_s());
+    snprintf(text[1], sizeof text[1], "Ctrl+F11: %s", menu_text(UI_MENU_BENCH_STOP));
+    dl->AddRectFilled(ImVec2(0, 0), all, IM_COL32(12, 14, 18, 255));
+    dl->AddRectFilled(at, ImVec2(at.x + bar.x, at.y + bar.y), IM_COL32(48, 52, 62, 255), bar.y / 2);
+    dl->AddRectFilled(at, ImVec2(at.x + bar.x * (float)bench_progress(), at.y + bar.y), IM_COL32(225, 230, 238, 255), bar.y / 2);
+    for (int i = 0; i < 2; i++) {
+        const ImVec2 size = ImGui::CalcTextSize(text[i]);
+        dl->AddText(ImVec2((all.x - size.x) / 2, i ? at.y + bar.y + 12 * scale : at.y - size.y - 12 * scale),
+                    i ? IM_COL32(150, 156, 168, 255) : IM_COL32(225, 230, 238, 255), text[i]);
+    }
 }
 
 static void mods_overlay_draw(const MenuTarget *t, float scale) {
@@ -6160,6 +6312,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
     actor_page_tick();
     outfits_tick();   // an outfit card under way
+    ach_frame();
+    launcher_report_frame();
     qol_apply();
     bool open = menu_is_open();
     new_settings_tick(open);
@@ -6172,7 +6326,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !dev_console_typing() && !bench_cover_live() && !toast_live() && !ach_popup_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
                    !inv_armor_tab() && inv_items_tab() < 0 && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live() && !matl_legend_live() && !screenshot_card()) {
             layout_edit_stop();
@@ -6203,8 +6357,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     const double passed = last_layout ? (double)(layout.since - last_layout) / 1e9 : 1.0 / 60;
     io.DeltaTime = (float)std::clamp(passed, 0.0001, 0.1);
     last_layout = layout.since;
-    static bool typed;   // a chat message is typed over the game: the keyboard is its own
-    bool typing = !open && coop_chat_typing();
+    static bool typed;   // a chat message or a console command is typed over the game: the keyboard is its own
+    bool typing = !open && (coop_chat_typing() || dev_console_typing());
     if (typing != typed) typed = typing, io.ClearInputKeys();
     if (typing) {
         menu_input_feed(io);
@@ -6236,7 +6390,10 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
+    bench_cover_draw(t, scale);
+    dev_console_draw((float)t->width, (float)t->height, scale);
     toast_draw(t, scale);
+    ach_popup_draw(t, scale);
     m1_durability_draw(t, scale);
     const bool looking = inv_look_open();   // no hints of the hidden panels over Look mode's picture
     if (!open && !looking && !inv_armor_drawn() && !inv_items_drawn()) armor_effects_draw(t);

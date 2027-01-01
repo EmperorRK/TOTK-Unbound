@@ -1,0 +1,126 @@
+#version 450
+// Optional retro screen filters (runtime/vk_post.c, TOTK_RETRO_FILTER, TOTK_RETRO_STRENGTH):
+//   1 = crt       (barrel curvature, scanlines, RGB phosphor aperture grille, subtle vignette)
+//   2 = lcd       (handheld LCD pixel matrix with RGB subpixel tinting and inter-pixel grid)
+//   3 = pixelate  (crisp nearest-neighbour mosaic downsampling)
+//   4 = anaglyph  (red/cyan 3D stereo anaglyph using scene linear depth when available)
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(binding = 0) uniform sampler2D src;
+layout(binding = 1) uniform sampler2D u_depth;   // optional R32F linear depth for 3D anaglyph
+layout(binding = 4, rgba16f) uniform writeonly image2D dst;
+
+layout(push_constant) uniform Params {
+    vec4 size;   // x: width, y: height, z: mode (1..4), w: strength (0..1)
+    vec4 depth;  // x: znear, y: zfar, z: has_depth (0/1), w: unused
+} pc;
+
+float lin_z(float d) { return d * (pc.depth.y - pc.depth.x) + pc.depth.x; }
+
+vec3 apply_crt(vec2 uv, float str) {
+    // Gentle barrel curvature scaled by strength. The middle of each side stays at the picture's edge, so only the corners go dark
+    vec2 cc = uv * 2.0 - 1.0;
+    float r2 = dot(cc, cc);
+    float bend = 0.06 * str;
+    vec2 warped = cc * (1.0 + bend * r2) / (1.0 + bend) * 0.5 + 0.5;
+    if (warped.x < 0.0 || warped.x > 1.0 || warped.y < 0.0 || warped.y > 1.0)
+        return vec3(0.0);
+
+    // Slight RGB horizontal convergence offset
+    float ca = 0.0008 * str;
+    vec3 col;
+    col.r = textureLod(src, clamp(warped + vec2(ca, 0.0), 0.0, 1.0), 0.0).r;
+    col.g = textureLod(src, warped, 0.0).g;
+    col.b = textureLod(src, clamp(warped - vec2(ca, 0.0), 0.0, 1.0), 0.0).b;
+
+    // Resolution-independent scanlines (~360 virtual lines)
+    float scan = sin(warped.y * 360.0 * 3.14159265);
+    float scan_mul = mix(1.0, 0.72 + 0.28 * scan * scan, str);
+
+    // Subtle RGB aperture grille triad mask
+    int triad = int(gl_GlobalInvocationID.x) % 3;
+    vec3 mask = triad == 0 ? vec3(1.10, 0.90, 0.90) :
+                triad == 1 ? vec3(0.90, 1.10, 0.90) :
+                             vec3(0.90, 0.90, 1.10);
+    col *= mix(vec3(1.0), mask, str * 0.55) * scan_mul;
+
+    // Corner bezel vignette
+    vec2 edge = smoothstep(vec2(0.0), vec2(0.012), warped) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - warped);
+    col *= mix(1.0, edge.x * edge.y, str);
+    return max(col, vec3(0.0));
+}
+
+vec3 apply_lcd(vec2 uv, float str) {
+    // Virtual handheld pixel grid (~320 lines tall)
+    float scale = max(1.0, round(pc.size.y / 320.0));
+    vec2 cell_sz = vec2(scale);
+    vec2 px = vec2(gl_GlobalInvocationID.xy);
+    vec2 cell = floor(px / cell_sz);
+    vec2 sub = fract(px / cell_sz);
+    vec2 sample_uv = (cell * cell_sz + cell_sz * 0.5) / pc.size.xy;
+    vec3 col = textureLod(src, clamp(sample_uv, 0.0, 1.0), 0.0).rgb;
+
+    // Inter-pixel dark grid borders
+    float gx = smoothstep(0.0, 0.14, sub.x) * smoothstep(0.0, 0.14, 1.0 - sub.x);
+    float gy = smoothstep(0.0, 0.14, sub.y) * smoothstep(0.0, 0.14, 1.0 - sub.y);
+    float grid = mix(1.0, 0.72 + 0.28 * gx * gy, str);
+
+    // Subtle RGB vertical subpixel stripes inside each cell
+    vec3 sub_rgb = sub.x < 0.333 ? vec3(1.12, 0.92, 0.92) :
+                   sub.x < 0.666 ? vec3(0.92, 1.12, 0.92) :
+                                   vec3(0.92, 0.92, 1.12);
+    col *= mix(vec3(1.0), sub_rgb, str * 0.45) * grid;
+    // Slight warm LCD panel tint
+    col *= mix(vec3(1.0), vec3(1.02, 1.01, 0.95), str * 0.5);
+    return max(col, vec3(0.0));
+}
+
+vec3 apply_pixelate(vec2 uv, float str) {
+    // Block size from 2 to 8 pixels at 1080p, scaled with resolution
+    float base_px = mix(2.0, 8.0, str) * max(1.0, pc.size.y / 1080.0);
+    float block = max(2.0, round(base_px));
+    vec2 px = floor(vec2(gl_GlobalInvocationID.xy) / block) * block + block * 0.5;
+    vec2 sample_uv = clamp(px / pc.size.xy, 0.0, 1.0);
+    return max(textureLod(src, sample_uv, 0.0).rgb, vec3(0.0));
+}
+
+vec3 apply_anaglyph(vec2 uv, float str) {
+    // Depth-based horizontal stereo disparity (falls back to constant subtle separation if depth unavailable)
+    float disp = 0.004 * str;
+    if (pc.depth.z > 0.5) {
+        float d = textureLod(u_depth, uv, 0.0).x;
+        float z = (d > 0.0 && d < 0.999) ? lin_z(d) : pc.depth.y;
+        // Converge around 12 m: closer pops forward, farther recedes into screen
+        float parallax = clamp(1.0 / max(z, 1.0) - 1.0 / 12.0, -0.08, 0.25);
+        disp = parallax * 0.025 * str;
+    }
+    vec3 left_c  = max(textureLod(src, clamp(uv - vec2(disp, 0.0), 0.0, 1.0), 0.0).rgb, vec3(0.0));
+    vec3 right_c = max(textureLod(src, clamp(uv + vec2(disp, 0.0), 0.0, 1.0), 0.0).rgb, vec3(0.0));
+
+    // Optimized half-color Dubois-inspired red/cyan matrix (reduces retinal rivalry)
+    float r = dot(left_c,  vec3(0.299, 0.587, 0.114));
+    float g = right_c.g;
+    float b = right_c.b;
+    vec3 anaglyph = vec3(r, g, b);
+    vec3 orig = textureLod(src, uv, 0.0).rgb;
+    return mix(orig, anaglyph, str);
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int W = int(pc.size.x), H = int(pc.size.y);
+    if (px.x >= W || px.y >= H) return;
+
+    vec2 uv = (vec2(px) + 0.5) / pc.size.xy;
+    int mode = int(pc.size.z + 0.5);
+    float str = clamp(pc.size.w, 0.0, 1.0);
+    vec4 orig = texelFetch(src, px, 0);
+    vec3 out_c = orig.rgb;
+
+    if (mode == 1)      out_c = apply_crt(uv, str);
+    else if (mode == 2) out_c = apply_lcd(uv, str);
+    else if (mode == 3) out_c = apply_pixelate(uv, str);
+    else if (mode == 4) out_c = apply_anaglyph(uv, str);
+
+    imageStore(dst, px, vec4(out_c, orig.a));
+}

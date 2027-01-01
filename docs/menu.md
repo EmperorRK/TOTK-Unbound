@@ -95,7 +95,7 @@ computer would set, with the current one in brackets. **Window:** Window mode (w
 
 ## Frame rate
 
-Frame rate limit (the usual rates, the monitor's rate or an exact typed rate from 30 to 240), Frame
+Frame rate limit (the usual rates, the monitor's rate or an exact typed rate from 30 to 360, or uncapped), Frame
 generation, Frame queue, Low Latency, Frame rate in the background. **On-screen
 counter:** the overlay (cycles `off → fps → full → pipeline` on `F10`) and, with the overlay on `pipeline`, the
 profiler view, *Pin profiler baseline* and *Export pipeline CSV*; then the community benchmark (`Ctrl+F11`).
