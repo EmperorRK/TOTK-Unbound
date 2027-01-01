@@ -11,6 +11,8 @@ int coop_lost_down(void);         // any thread: he lies there until he comes ba
 int coop_lost_safe(void);         // any thread: no blow of a friend counts now: he is down, or up again only just
 float coop_lost_words(void);      // any thread: how much of YOU LOST the overlay shows, 0 to 1; the Game Over screen has its own
 
+const char *coop_lost_text(void);   // any thread: YOU LOST in the game's language, in English when its Game Over font lacks a letter
+
 #ifdef __cplusplus
 }
 #endif

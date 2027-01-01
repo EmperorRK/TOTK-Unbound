@@ -9,7 +9,7 @@
 
 namespace game_art {
 
-constexpr float TITLE = 48;   // the size of the words on the game's Game Over screen
+constexpr float TITLE = 76;   // the words on the game's Game Over screen: text of this size is in their font
 
 enum Sign {
     SIGN_ARMOR, SIGN_BOW, SIGN_SHIELD, SIGN_WEAPON, SIGN_MATERIAL, SIGN_FOOD, SIGN_ZONAI, SIGN_KEY, SIGN_SYSTEM,   // the inventory's tabs in order

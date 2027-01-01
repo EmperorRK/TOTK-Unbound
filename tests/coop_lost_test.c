@@ -84,7 +84,8 @@ int main(void) {
     assert(says(u"YOU LOST"));                                                      // nobody did
     life = 12, step(2000), assert(says(u"Game Over"));
 
-    said = "ПОРАЖЕНИЕ", assert(!coop_lost_blow()), life = 0, step(16), assert(says(u"YOU LOST"));   // letters its font may lack
+    said = "負け", assert(!coop_lost_blow()), life = 0, step(16), assert(says(u"YOU LOST") && !strcmp(coop_lost_text(), "YOU LOST"));   // letters its font lacks
+    life = 12, step(2000), said = "ПОРАЖЕНИЕ", assert(!coop_lost_blow()), life = 0, step(16), assert(says(u"ПОРАЖЕНИЕ") && coop_lost_text() == said);
     life = 12, step(2000), said = "PERDISTE DE VERDAD ESTA VEZ", assert(!coop_lost_blow()), life = 0, step(16), assert(says(u"YOU LOST"));   // too long
     life = 12, step(2000), said = "DU HAST VERLÖREN", assert(!coop_lost_blow()), life = 0, step(16), assert(says(u"DU HAST VERLÖREN"));
     life = 12, step(2000), screen_there = 0, assert(!coop_lost_blow()), life = 0, step(16);        // no such screen: no harm

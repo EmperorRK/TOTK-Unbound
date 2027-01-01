@@ -19,7 +19,6 @@ extern "C" {
 #include "coop_core.h"
 #include "coop_death.h"
 #include "coop_lost.h"
-#include "ui_text.h"
 // of host.h and coop_game.h, which only C can include
 int gfx_world_to_screen(const float world[3], float out[2], float *dist);
 void coop_view_hidden(const float (*world)[3], int n, uint8_t *hidden);
@@ -408,11 +407,11 @@ void test_picture(const char **shot) {
     *shot = path;
 }
 
-// YOU LOST over the darkened world, as the game says Game Over: its font, a glow behind the letters. Its letters are read ahead.
+// YOU LOST over the darkened world, as the game says Game Over: its font and its red, a glow behind the letters. Its letters are read ahead.
 void lost(const Paper &p) {
     const MenuTarget *t = menu_target();
     if (!t || (!now.may_lose && now.lost <= 0)) return;
-    const char *words = ui_text(UI_COOP_YOU_LOST);
+    const char *words = coop_lost_text();
     const float unit = fminf(p.w / 1280, p.h / 720);
     std::set<unsigned> letters;
     game_art::letters(letters, words);
@@ -421,8 +420,8 @@ void lost(const Paper &p) {
     p.list->AddRectFilled(ImVec2(0, 0), ImVec2(p.w, p.h), IM_COL32(0, 0, 0, (int)(130 * now.lost)));
     float y = p.h * .46f;
     for (int i = 0; i < 12; i++)
-        game_art::text(p.list, p.w / 2 + 3 * unit * cosf(kTurn * i / 12), y + 3 * unit * sinf(kTurn * i / 12), game_art::TITLE, IM_COL32(255, 120, 90, (int)(22 * now.lost)), words, false, .5f);
-    game_art::text(p.list, p.w / 2, y, game_art::TITLE, with_alpha(IM_COL32_WHITE, now.lost), words, false, .5f);
+        game_art::text(p.list, p.w / 2 + 3 * unit * cosf(kTurn * i / 12), y + 3 * unit * sinf(kTurn * i / 12), game_art::TITLE, IM_COL32(190, 20, 0, (int)(22 * now.lost)), words, false, .5f);
+    game_art::text(p.list, p.w / 2, y, game_art::TITLE, with_alpha(IM_COL32(212, 42, 0, 255), now.lost), words, false, .5f);
 }
 
 }   // namespace

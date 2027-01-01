@@ -57,17 +57,29 @@ enum { WORDS = 64 };
 static const char *const panes[2] = {"T_GameOver_00", "T_GameOver_01"};
 static uint16_t before[2][WORDS];   // the game's own words
 
-// UTF-8 to the game's UTF-16; its font surely has the letters below 0x180, so a text with others counts as none.
+// UTF-8 to the game's UTF-16. The font of that screen has Latin and Cyrillic letters alone, and where a language needs others the
+// game itself says Game Over in English: a text with a letter it lacks counts as none.
+static int letter(unsigned c) {
+    return (c >= 0x20 && c < 0x7f) || (c > 0xa0 && c <= 0xff) || c == 0x152 || c == 0x153 || c == 0x160 || c == 0x161 || c == 0x178 ||
+           c == 0x17d || c == 0x17e || c == 0x401 || (c >= 0x404 && c <= 0x408) || (c >= 0x410 && c <= 0x451 && c != 0x450) ||
+           (c >= 0x455 && c <= 0x458);
+}
 static int words_of(const char *text, uint16_t *out) {
     int n = 0;
     for (const uint8_t *s = (const uint8_t *)text; *s; n++) {
         if (n == WORDS - 1) return 0;
         if (*s < 0x80) out[n] = *s++;
-        else if ((*s & 0xfe) == 0xc4 || (*s & 0xfe) == 0xc2) out[n] = (uint16_t)((*s & 0x1f) << 6 | (s[1] & 0x3f)), s += 2;
+        else if ((*s & 0xe0) == 0xc0 && (s[1] & 0xc0) == 0x80) out[n] = (uint16_t)((*s & 0x1f) << 6 | (s[1] & 0x3f)), s += 2;
         else return 0;
+        if (!letter(out[n])) return 0;
     }
     out[n] = 0;
     return n;
+}
+const char *coop_lost_text(void) {
+    uint16_t out[WORDS];
+    const char *text = ui_text(UI_COOP_YOU_LOST);
+    return words_of(text, out) ? text : "YOU LOST";
 }
 static int length(const uint16_t *words) {
     int n = 0;
@@ -98,7 +110,7 @@ static void words(int ours) {
         uint64_t pane = menu_ui_find(screen, NULL, panes[i]);
         int fit = 0;
         if (!pane || !text_read(pane, has, &fit)) continue;
-        if ((!words_of(ui_text(UI_COOP_YOU_LOST), want) || length(want) > fit) && length(memcpy(want, u"YOU LOST", sizeof u"YOU LOST")) > fit) continue;
+        if ((!words_of(coop_lost_text(), want) || length(want) > fit) && length(memcpy(want, u"YOU LOST", sizeof u"YOU LOST")) > fit) continue;
         int is = !memcmp(has, want, (length(want) + 1u) * 2);
         if (ours && !is) {
             memcpy(before[i], has, sizeof has);

@@ -8,8 +8,10 @@
 extern "C" {
 #endif
 
-// The font the game writes its menus with in the game's language, as a plain .otf or .ttf image; malloc'd, NULL missing.
-uint8_t *ui_art_font(int bold, size_t *n);
+// A font of the game as a plain .otf or .ttf image; malloc'd, NULL missing. The first two are what it writes its menus with in the
+// game's language, the last what it writes Game Over with in every language: Latin and Cyrillic letters alone.
+enum { UI_FONT_PLAIN, UI_FONT_BOLD, UI_FONT_GAME_OVER };
+uint8_t *ui_art_font(int which, size_t *n);
 
 #define UI_SIGN 108   // a sign's width and height in pixels, brought to it when the file has another size
 // The signs of names (textures of the game's common layout archive, up to their "^") as coverage, one byte a pixel, one
