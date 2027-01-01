@@ -37,6 +37,7 @@ typedef struct {
     int status_port, control_port;  // a server's window (docs/online-protocol.md); 0: none
     const char *broker;             // optional discovery/relay server ("host[:port]"); NULL or "": direct IP only
     const char *room_code;          // optional requested room code when broker is set; NULL or "": auto-assigned
+    const char *mod_list;           // optional public Companion export for the status port, encoded as base64
 } RelayOptions;
 
 int relay_run(const RelayOptions *o);   // 0: it cannot listen on the port; 1: relay_stop ended it, the world is saved

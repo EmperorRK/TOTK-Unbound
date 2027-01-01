@@ -330,6 +330,8 @@ const char *search_aliases(const char *key) {
         {"##go_quicksave_keys", "f6 f7 quicksave quickload keys"},
         {"TOTK_SAVE_BACKUPS", "backup backups save backup"},
         {"TOTK_SAVE_BOOT_BACKUPS", "backup backups startup"},
+        {"TOTK_SAVE_MANUAL_HISTORY", "manual save history archive checkpoint retain"},
+        {"TOTK_RTL_TEXT", "rtl arabic hebrew right to left text pack"},
         {"TOTK_VOLUME", "volume master sound audio loudness"},
         {"TOTK_AUDIO_DEVICE", "headphones speakers output device audio"},
         {"TOTK_MENU_LANG", "language translation menu language"},

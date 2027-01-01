@@ -27,11 +27,11 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "cpu.h"
 #include "game_flags.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
 enum { TRAVELERS = 64, DRAGONS = 4, SAY_MS = 4000, LOOK_MS = 1000 };
 #define TRAVELER_OFF 3.0f   // route points; the fastest walks about 1.2 a second
 #define DRAGON_OFF 30.0f    // metres; they fly 5 m a second
@@ -79,12 +79,12 @@ static int put_traveler(Cpu *c, uint64_t at, const Traveler *t, const Walk *to) 
     if (point + way < 0 || point + way >= t->points) way = -way;   // the end of the route: the game turns there too
     if (point + way < 0 || point + way >= t->points) return 0;
     if (way == t->way && fabsf(to->progress - t->progress) < TRAVELER_OFF) return 0;
-    if (!rt_call(c, MAIN + 0x1d73f2c, 3, at, (uint64_t)point, (uint64_t)(int64_t)way)) return 0;
+    if (!rt_call(c, MAIN_AT(0x1d73f2c, 0x177e180), 3, at, (uint64_t)point, (uint64_t)(int64_t)way)) return 0;
     __uint128_t keep = c->v[0];
     uint32_t bits;
     memcpy(&bits, &to->progress, sizeof bits);
     c->v[0] = bits;
-    rt_call(c, MAIN + 0x8a10f0, 1, at + offsetof(Traveler, point));
+    rt_call(c, MAIN_AT(0x8a10f0, 0xcd34a0), 1, at + offsetof(Traveler, point));
     c->v[0] = keep;
     float place[3];
     uint16_t flags = t->flags;
@@ -163,13 +163,13 @@ static void put_dragon(Cpu *c, uint64_t at, const Dragon *d, const Flight *to) {
     static float m[12];
     static Fly rail;
     memcpy(m, to->m, sizeof m);
-    rt_call(c, MAIN + 0x1c6940c, 2, at, (uint64_t)(uintptr_t)m);
+    rt_call(c, MAIN_AT(0x1c6940c, 0x16a8bcc), 2, at, (uint64_t)(uintptr_t)m);
     // It lands near its rail, not on it, and may then hang in the air: so onto the rail, as the game does at a load. One
     // that an event flies elsewhere has no rail this near.
     uint64_t data = coop_get64(d->mover + 0x30), state = coop_get64(d->mover + 0x18);
     uint8_t closed = 0;
     if (!coop_object(data) || !coop_get(data + 0x41, &closed, 1) || !closed || !coop_object(state)) return;
-    rt_call(c, MAIN + 0x5f3280, 3, d->mover + 0x28, (uint64_t)(uintptr_t)rail.place, (uint64_t)(uintptr_t)rail.rot);
+    rt_call(c, MAIN_AT(0x5f3280, 0xa1cda4), 3, d->mover + 0x28, (uint64_t)(uintptr_t)rail.place, (uint64_t)(uintptr_t)rail.rot);
     float x = rail.place[0] - m[3], y = rail.place[1] - m[7], z = rail.place[2] - m[11];
     if (x * x + y * y + z * z < 1) put(state, &rail, sizeof rail);
 }

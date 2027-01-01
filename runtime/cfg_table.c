@@ -97,7 +97,8 @@ const CfgMeta cfg_rows[] = {
     {"TRAVEL_FREEZE_FIX", "1", "0|1", RESTART, "frame rate"},   // patch set travelfreeze
     {"LIGHTNING_FIX", "1", "0|1", RESTART, "frame rate"},
     {"HORSE_SPUR_CHIME_FIX", "1", "0|1", RESTART, "frame rate"},
-    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART, "language"},
+    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR|ar|he", RESTART, "language"},
+    {"RTL_TEXT", "0", "0|1", RESTART, "language"},   // rtl_text.c, rom_patches.c: user-supplied Arabic/Hebrew text packs and RTL shaping
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART, "language"},
     {"ASSUME_FOCUS", "1", "0|1", LIVE, "display"},   // asked whenever the focus changes
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
@@ -310,8 +311,10 @@ const CfgMeta cfg_rows[] = {
     {"EMITTER_KEY", "none", NULL, LIVE, "input"},
     {"EMITTER_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_NEXT_KEY", "f4", NULL, LIVE, "input"},
+    {"ARMOR_PREV_KEY", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_KEY", "f2", NULL, LIVE, "input"},
     {"ARMOR_NEXT_PAD", "none", NULL, LIVE, "input"},
+    {"ARMOR_PREV_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_PAD", "none", NULL, LIVE, "input"},
     // hotkeys.c / spawner.c: the key and gamepad combo that spawn the last spawned setup again
     {"SPAWN_AGAIN_KEY", "insert", NULL, LIVE, "input"},
@@ -822,6 +825,7 @@ const CfgMeta cfg_rows[] = {
     {"COORDS_FEED", "0", "0|1", LIVE, "display"},
     {"SAVE_BACKUPS", "3", "1..50", LIVE, "files"},   // save_backup.c
     {"SAVE_BOOT_BACKUPS", "10", "0..50", LIVE, "files"},   // save_backup.c (0 turns boot snapshots off)
+    {"SAVE_MANUAL_HISTORY", "0", "0|1", LIVE, "files"},   // save_history.c: archive unique manual saves beside the save folder
     {"LOD_BIAS", "0", "-1..1", LIVE, "display"},
     {"CHEAT_HEALTH", "0", "0|1", LIVE, "cheats"},
     {"CHEAT_DURABILITY", "0", "0|1", LIVE, "cheats"},
@@ -1128,6 +1132,7 @@ const CfgName cfg_names[] = {
     {"XLATE_ID", NULL},
     {"XLATE_KEEP", NULL},
     {"XLATE_PROCS", NULL},
+    {"ZGW_ARM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
 };
 const int cfg_name_count = sizeof cfg_names / sizeof *cfg_names;

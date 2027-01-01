@@ -20,7 +20,7 @@ On **Materials** and the other item tabs, press **Ctrl+F** or click **Find** at 
 - **Bows, Shields and Weapons** show equipment alongside Link. Fused gear uses the game's combined name and picture. Select a fused weapon to see the original weapon's name and base damage below the attached material. Attack bonuses are shown separately. The first time the game draws a new combination, Inventory+ saves its picture in the profile cache for later visits.
 - **Materials** and **Food** show the game's description of the item in hand, below what it is good for.
 - **Materials** lets you hold the right stick up or down to scroll quickly through rows, or move it left or right to turn the model. Fast scrolling stops at the first and last rows. **ZL** and **ZR** jump by type. Choose **Hold** to see Link carrying the items alongside the grid. Press **A** to add another and **X** to put one back.
-- **Food** shows a picture and the meal's effects. **Zonai Devices** lets you turn the device itself.
+- **Food** shows a picture and the meal's effects. **Zonai Devices** lets you turn the device itself, also while you take devices out.
 - **Key Items** shows the abilities you have unlocked before the items in your pouch. The Travel Medallion, Light of Blessing and Sage's Will have animated icons. Items without a model use a picture.
 - **System** opens the game's own dialogs for actions such as saving, loading and changing options. Press **B** to return.
 
@@ -43,7 +43,7 @@ With **New inventory screens** on, open the inventory's Armor tab. Link stands i
 | R3 | | the game's own grid, and back |
 | B | right button | close the inventory, or leave whole outfits or find |
 
-- What you flip to stays on while you go on to another row, so you can put an outfit together piece by piece. Nothing is equipped until you press **A**. With nothing else tried on, **A** takes off the worn piece in hand. **A** never undresses a whole outfit. Closing the inventory or changing the tab drops what you did not wear.
+- What you flip to stays on while you go on to another row, so you can put an outfit together piece by piece. Nothing is equipped until you press **A**. With nothing else tried on, **A** takes off the worn piece in hand, though not in the moment after you put a piece on, so a double press is safe. **A** never undresses a whole outfit. Closing the inventory or changing the tab drops what you did not wear.
 - A green check marks the pieces you wear. A picture carries the signs of everything the piece does. Below are the name, stars, defence and all effects of the piece in hand; a gold **2** or **3** after an effect says how many of your three pieces give it. On the right are the signs of everything the outfit does together, its defence, how that compares with what you wear now, and the set bonus if the three pieces earn one.
 - Pieces are sorted by series, your favorites from the settings menu first.
 - **Whole outfits** lists your saved outfits first when **Armor sets** is on, then every series you own two or more parts of, with your most upgraded pieces. If **Your own mix** includes two pieces from the same series, move one step right to try that set when it’s in the list. **X** goes back to single pieces with the outfit still on Link, so you can change one part of it. **B** goes back to what you had before.

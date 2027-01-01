@@ -1431,6 +1431,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
     [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
+    [UI_MENU_ARMOR_PREV_KEY] = "Previous armor set",
+    [UI_MENU_ARMOR_PREV_KEY_DESC] = "Puts the saved armor set before this one on: like Next armor set, in reverse order.",
+    [UI_MENU_ARMOR_PREV_PAD] = "Previous armor set (controller)",
+    [UI_MENU_ARMOR_PREV_PAD_DESC] = "The button combination that puts the previous saved armor set on. The game does not "
+                                    "see the buttons while they are held together.",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
@@ -1542,6 +1547,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_CLEAR_CODE_DESC] = "Join by address or let the broker choose a code when hosting. Restart to apply.",
     [UI_MENU_COOP_CLEAR_BROKER] = "Use direct play",
     [UI_MENU_COOP_CLEAR_BROKER_DESC] = "Clear the saved broker and room code. Restart to play by address only.",
+    [UI_MENU_SAVE_MANUAL_HISTORY] = "Retain manual saves",
+    [UI_MENU_SAVE_MANUAL_HISTORY_DESC] = "Keep a copy of every unique manual save in a -manual-history archive beside the save folder, separate from rotating autosaves. No copy is deleted on its own, and each takes about 3 MB.",
+    [UI_MENU_SAVE_HISTORY_PICK] = "Manual save history",
+    [UI_MENU_SAVE_HISTORY_PICK_DESC] = "Choose an archived manual checkpoint from the -manual-history folder.",
+    [UI_MENU_SAVE_HISTORY_LOAD] = "Load selected checkpoint",
+    [UI_MENU_SAVE_HISTORY_LOAD_DESC] = "Load the chosen archived manual checkpoint through the game's normal load screen without overwriting your slots.",
+    [UI_MENU_SAVE_HISTORY_EMPTY] = "No archived manual saves yet.",
+    [UI_MENU_RTL_TEXT] = "Right-to-left (Arabic / Hebrew) text",
+    [UI_MENU_RTL_TEXT_DESC] = "Enable user-supplied Arabic or Hebrew text packs in lang/ar/romfs or lang/he/romfs beside totk.exe and load RTL glyphs for the menu. Restart to apply.",
     [UI_MENU_COOP_HOST] = "Server address",
     [UI_MENU_COOP_HOST_DESC] = "IPv4 address or hostname of the host or co-op server to join (for example 127.0.0.1 or a "
                                "Tailscale address). Takes effect at the next start.",
@@ -2597,7 +2611,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_NEEDS_SAVE] = "History is full: save the game once, then try again",
     [UI_MENU_AB_ST_WRITE] = "Nothing was changed",
     [UI_MENU_MENU_LANG] = "Menu language", [UI_MENU_MENU_LANG_DESC] = "Language of this menu and the overlay.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatic (from Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatic",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Your friends on Discord see \"Playing TOTK: Unbound\" and for how long, while the "
                                  "game is open. To use another Discord application, set discord_app_id and "

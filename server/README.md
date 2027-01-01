@@ -12,7 +12,9 @@ A room for 2 to 8 players (4 by default) in which nobody has to host. It has no 
 
     totk-coop-server --state-dir world
 
-Players join TCP and UDP port 5578 of this computer; let both through its firewall (UDP carries movement and voice; without it everything falls back to TCP). All co-op traffic is encrypted with X25519 + ChaCha20-Poly1305; set `--password` / `TOTK_COOP_PASSWORD` before exposing a room to the internet so clients mutually verify the room.
+Players join TCP and UDP port 5578 of this computer; let both through its firewall (UDP carries movement and voice; without it everything falls back to TCP). Gameplay traffic is encrypted with X25519 + ChaCha20-Poly1305; set `--password` / `TOTK_COOP_PASSWORD` before exposing a room to the internet so clients mutually verify the room.
+
+The status port (TCP 5579 by default) is public and unencrypted. When the host [shares a mod list from Companion](../docs/companion.md#sync-mods-for-a-co-op-room), anyone with access to this port can read it. Friends need access to it for automatic mod comparison. You can also send a `.totkmods` file privately.
 
 | Option | |
 | --- | --- |
