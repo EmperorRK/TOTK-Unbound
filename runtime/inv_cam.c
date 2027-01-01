@@ -694,8 +694,11 @@ static int demo(uint64_t now) {
 }
 
 // Materials, food and what comes after them show the item in hand in Link's place, with its model (inv_item3d.c) far above
-// him, until he takes some in his hands.
-static int item_alone(int looking) { return !looking && inv_items_tab() > ITEM_WEAPON && !inv_items_hold(NULL) && inv_item3d_supported(); }
+// him, until he takes some in his hands. The game hides him on the Zonai tab, so a device stays while more are taken out.
+static int item_alone(int looking) {
+    const int tab = inv_items_tab();
+    return !looking && tab > ITEM_WEAPON && (tab == ITEM_ZONAI || !inv_items_hold(NULL)) && inv_item3d_supported();
+}
 
 // Where Link stands: 0 beside the game's panels, 1 in the middle, below 0 further out. The lists of our item screens are on
 // the left, so he stands between them and the edge; materials and food have their picture there, so he goes out of it

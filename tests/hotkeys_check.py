@@ -210,6 +210,13 @@ int main(void) {
     pads(P(L) | P(CAPTURE)); NOT("picture;"); pads(0); SAW("picture;"); key(KEY_F3, 0); NOT("picture;");
     key(KEY_F3, 1); set("SCREENSHOT_CLIPS", "0"); poll(); NOT("picture;"); NOT("clip;"); key(KEY_F3, 0); NOT("picture;");
     set("SCREENSHOT_CLIPS", "1");
+    // Custom clip hold duration (0.2 s and 1.0 s)
+    set("SCREENSHOT_CLIP_HOLD", "0.2");
+    key(KEY_F3, 1); now += 150000000; poll(); NOT("clip;"); key(KEY_F3, 0); SAW("picture;");
+    key(KEY_F3, 1); now += 200000000; poll(); SAW("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIP_HOLD", "1.0");
+    key(KEY_F3, 1); now += 600000000; poll(); NOT("clip;"); now += 400000000; poll(); SAW("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIP_HOLD", "");
     set("SCREENSHOT_PAD", "guide"); set("FREECAM_PAD", "guide"); pads(1u << PAD_GUIDE); SAW("switch 1;");
     now += 600000000; poll(); NOT("clip;"); pads(0); NOT("picture;"); state = 0; poll();
     set("SCREENSHOT_CLIPS", "0"); set("SCREENSHOT_PAD", ""); set("SCREENSHOT_KEY", ""); set("FREECAM_PAD", "");

@@ -89,11 +89,22 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
+- **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
+  for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
+- Models added by mods now get enough memory for their materials. A small model with several materials could crash the
+  game when it first loaded, for example when the inventory showed a modded weapon (game 1.4.3). If a model still runs
+  out, 1.4.3 now names it in the crash report and gives it more room at the next start, as 1.2.1 already did.
+- **New inventory screens, Zonai Devices:** the first device you take out shows its icon instead of a white dot, the
+  counts in the grid are right, and the selected device stays in view while you pick more.
 - **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
 - **Modded weapons in Inventory+** show the same damage as the game's own inventory. Some showed the number of the weapon
   they were made from, alone and with a fused part. Reported by insan1tytest.
+- **ZGW skin with cel shading off:** the light tattoo on the lower back of ZGW's dark skin is whole again; the step that
+  removes ZGW's painted pen lines faded it down the spine. The patterns at the neck of other skin colors stay too. Setup
+  makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
 
@@ -183,7 +194,7 @@ Highlights:
 - Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
-  **A** takes off the piece Link wears; a double press while putting it on does not. Both suggested by xthik806.
+  **A** takes off the piece Link wears. Both suggested by xthik806.
 - **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
   load the list as a file (*F1 › Camera*, Poses).
 - **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
