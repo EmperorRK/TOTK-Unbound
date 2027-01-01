@@ -151,6 +151,11 @@ static void start(void *arg) {
     int role = !what || !*what ? 0 : !strncmp(what, "host:", 5) ? 1 : !strncmp(what, "join:", 5) ? 2 : -1;
     if (!role) return;
     if (role < 0 || RT_V110) { rt_log("coop: %s", !RT_V110 ? "TOTK_COOP is host:<port> or join:<address>:<port>" : "it needs the game's version 1.2.1 or 1.4.3"); return; }
+    if (!rt_patch_enabled(rt_patch_set("coop"))) {   // half a co-op would harm saves: most of it, guards too, hangs on these places
+        rt_log("coop: it does not start: its patch set is off, most often because a mod's code changes the same places (see \"replaces\" above)");
+        coop_refuse("A mod with code of its own changes the same parts of the game. Turn it off to play together; totk.log names it.");
+        return;
+    }
     coop_player_start();
     coop_progress_start(role == 1);
     coop_beaten_start();
@@ -159,7 +164,7 @@ static void start(void *arg) {
 // Before the guest starts. Where online co-op is not offered its places in the game run the game's own code.
 void coop_patches_start(void) {
     if (cfg_online() || cfg_get("TOTK_COOP")) return;
-    static const char *const sets[] = {"coop", "coopdrop"};
+    static const char *const sets[] = {"coop", "cooppins", "coopdrop"};
     for (size_t i = 0; i < sizeof sets / sizeof *sets; i++) {
         int set = rt_patch_set(sets[i]);
         if (rt_patch_enabled(set)) rt_patch_disable(set);
