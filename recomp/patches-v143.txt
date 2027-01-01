@@ -2071,3 +2071,9 @@ site pouch_slots main 20b8f3c 52800809 52801009   # mov w9, #64 -> #128: the roo
 site pouch_slots main 20b95c4 710006ff @call:main+3adf690 710006ff   # items
 site pouch_slots main 20b9928 b976abe8 @call:main+3adf6a0 b976abe8   # order
 site pouch_slots main 20b9a84 52800809 52801009   # mov w9, #64 -> #128: the room set after that call
+# The game data takes a fixed number of writes to arrays in a frame, a list for each type, and aborts past it. Taking every item away
+# (loading a save, a story event) writes each value of each place up to twice, and a few more: about 4000 integers a pass, 5100 seen in one frame, with these
+# places and ZGW's longer pouches.
+site pouch_slots main d403d8 f2c2000b f2c8000b   # integers, 4096 -> 16384
+site pouch_slots main d40408 f2c08009 f2c20009   # enums, 1024 -> 4096
+site pouch_slots main d4043c f2c20008 f2c40008   # texts, 4096 -> 8192

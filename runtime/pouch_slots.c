@@ -1,7 +1,7 @@
 // More places for weapons, bows and shields (TOTK_POUCH_SLOTS): 100 each in place of 20, 14 and 20.
 //
 // The game's code takes the length of a pouch from the list that lays out the save, so a longer list (pouch_schema.c) is
-// nearly all it needs. Three parts are ours:
+// nearly all it needs. Four parts are ours:
 //
 // - Sorting. The game's sort copies the items to a list on the stack with 32 nodes and their order to one with 64. An item
 //   without a node is left out, and the write-back then blanks every place after the ones it got: the item is gone. The set
@@ -12,6 +12,8 @@
 //   item stands in an extra place: only such a save needs this port.
 // - The number of open places. The save keeps the number the game counts, with what Hestu gave; the extra ones are added
 //   on the way in and taken off on the way out. With the setting off none are added, and items in extra places wait there.
+// - The game data's lists of waiting writes. Loading a save empties every pouch first, which writes each value of each place in one
+//   frame, and the game aborts when a list is full. The set `pouch_slots` makes three of them longer.
 //
 // So the longer list is served with the setting on, or when a save of the profile has the longer pouches.
 #include "pouch_slots.h"

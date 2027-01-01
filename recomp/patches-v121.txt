@@ -2067,6 +2067,12 @@ site pouch_slots main 1a7211c 710006ff @call:main+472b690 710006ff   # items
 site pouch_slots main 1a7256c b9b6abe8 @call:main+472b6a0 b9b6abe8   # order
 site pouch_slots main 1a7272c 710006ff @call:main+472b690 710006ff   # items
 site pouch_slots main 1a72b58 b9b6abe8 @call:main+472b6a0 b9b6abe8   # order
+# The game data takes a fixed number of writes to arrays in a frame, a list for each type, and aborts past it. Taking every item away
+# (loading a save, a story event) writes each value of each place up to twice, and a few more: about 4000 integers a pass, 5100 seen in one frame, with these
+# places and ZGW's longer pouches.
+site pouch_slots main 12b8eb4 f2c2000b f2c8000b   # integers, 4096 -> 16384
+site pouch_slots main 12b8ee4 f2c08009 f2c20009   # enums, 1024 -> 4096
+site pouch_slots main 12b8f18 f2c20008 f2c40008   # texts, 4096 -> 8192
 
 # No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
 hook none
