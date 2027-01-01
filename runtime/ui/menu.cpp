@@ -4570,12 +4570,15 @@ static const struct { UiTextId label, desc; } code_patch_texts[] = {
 };
 static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
 
-// The switch of patch k of mod i.
-static void patch_row(int i, int k) {
+// The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
+// patches, leaves it out.
+static void patch_row(int i, int k, bool prefix) {
     const ModPatch *p = &mods_at(i)->patches[k];
     char pid[32], label[320];
     snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-    snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(code_patch_texts[p->code].label) : p->label);
+    const char *name = p->code ? menu_text(code_patch_texts[p->code].label) : p->label;
+    if (prefix) snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), name);
+    else snprintf(label, sizeof label, "%s", name);
     bool stale = p->state == MOD_PATCH_STALE;
     if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
     const char *desc = p->desc[0] ? p->desc : menu_text(p->code ? code_patch_texts[p->code].desc : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
@@ -4634,12 +4637,12 @@ static void tab_zgw(float scale) {
         opt_group(g.title);
         for (int code : g.codes)
             for (int k = 0; code && k < m->patch_count; k++)
-                if (m->patches[k].code == code) patch_row(i, k);
+                if (m->patches[k].code == code) patch_row(i, k, false);
     }
     // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
     // winning one first, and the mimic chests
     for (int k = m->patch_count - 1; k >= 0; k--)
-        if (!m->patches[k].code && strcmp(m->patches[k].group, "zgw-arm")) patch_row(i, k);
+        if (!m->patches[k].code && strcmp(m->patches[k].group, "zgw-arm")) patch_row(i, k, false);
     static const UiTextId names[] = {UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE, UI_MENU_OFF};
     opt_choice("TOTK_ZGW_MIMICS", UI_MENU_ZGW_MIMICS, names, 4, UI_MENU_ZGW_MIMICS_DESC);
     if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
@@ -4739,7 +4742,7 @@ static void tab_mods(float scale) {
             continue;
         }
         for (int k = m->patch_count - 1; k >= 0; k--)
-            if (!m->patches[k].code) patch_row(i, k);
+            if (!m->patches[k].code) patch_row(i, k, true);
     }
     bool rebuild =
         cheats_rebuild_pending() && opt_button("##restart", UI_MENU_CHEATS_REBUILD, UI_MENU_CHEATS_REBUILD_DESC);

@@ -259,6 +259,23 @@ class SetupStep(unittest.TestCase):
         self.assertTrue(all((self.dest / 'mod-patches' / f / 'patch.txt').is_file() for f in self.FOLDERS))
         self.assertFalse((self.dest / self.modparts.ZgwArm.CHECKED).exists())
 
+    def test_hand_made_choices_are_taken_over(self):
+        # an install with zgw_arm = on and the other choices copied by hand, each with the setup's mark (the user's Custom)
+        self.ini('zgw_arm = on\n')
+        for folder in self.FOLDERS:
+            made = self.dest / 'mod-patches' / folder
+            (made / 'romfs/Model').mkdir(parents=True)
+            (made / 'romfs/Model/old.bfres.mc').write_bytes(b'old')
+            (made / '.zgw-arm').write_text('')
+            (made / 'patch.txt').write_text('target=ZGW\norder=1\nlabel=copied by hand\n')
+        _, warnings = self.go()
+        self.assertEqual((warnings, len(self.runs)), ({}, 4))
+        for folder in self.FOLDERS:
+            text = self.lines(folder)
+            self.assertIn('group=zgw-arm', text)
+            self.assertEqual('default=off' in text, folder != 'zgw-arm', folder)      # the old setting's choice stays on
+            self.assertFalse((self.dest / 'mod-patches' / folder / 'romfs/Model/old.bfres.mc').exists())
+
     def test_a_players_own_folder_stays(self):
         mine = self.dest / 'mod-patches' / 'zgw-arm-rings'
         mine.mkdir(parents=True)
