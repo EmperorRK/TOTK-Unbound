@@ -14,7 +14,7 @@ from c_programs import ROOT, arguments
 
 RUNTIME = ROOT / 'runtime'
 TESTS = {
-    'achievements_check.c': ['achievements.c', 'achievements_defs.c', 'achievements_sound.c', 'game_flags.c'],
+    'achievements_check.c': ['achievements.c', 'achievements_defs.c', 'achievements_rewards.c', 'achievements_sound.c', 'game_flags.c'],
     'launcher_report_check.c': ['launcher_report.c', 'achievements_defs.c'],
 }
 

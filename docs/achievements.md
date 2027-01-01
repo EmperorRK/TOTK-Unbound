@@ -18,6 +18,55 @@ While a cheat is on, nothing unlocks (`ach_pause_cheats = 1`). Cheats here are t
 
 A save edited or cheated on before achievements were on looks like any other save.
 
+## Amiibo rewards
+
+`ach_rewards = 1` (**Amiibo rewards** on the same page, off by default) gives items that otherwise come from amiibo for 35 of the achievements. No amiibo and no amiibo file is needed: the game has all of these items itself, and they go into your inventory the way a pickup does.
+
+- **Each item comes once per playthrough.** The game remembers every item you have ever had; one you have had is not given, wherever it came from and even if you sold or broke it. If you load a save from before the reward, you get it again there.
+- **Goals your save has already reached count,** so turning this on in an old save gives all their items, one per second.
+- **Without room** for a weapon, bow or shield, a chest with it appears in front of you. If you leave it behind, the reward comes again after the next load. Weapons that wait come one chest at a time.
+- **No reward while a cheat is on,** unless `ach_pause_cheats = 0`. The chests themselves do not count as a cheat.
+- **Another playthrough in the same save profile** gets a reward when it reaches the goal itself.
+- The outfits count as armor you own, also for *Royal Wardrobe*.
+
+| Achievement | Reward |
+|---|---|
+| Leap into Hyrule | Hylian-Hood Fabric |
+| Zonai Architect | Ancient-Sheikah Fabric |
+| Fully Equipped Pad | Cap of Twilight, Tunic of Twilight, Trousers of Twilight |
+| Wings of the Storm | Vah Medoh Divine Helm, Rito-Champion Fabric |
+| Heart of the Mountain | Vah Rudania Divine Helm, Goron-Champion Fabric |
+| Tide of Zora's Domain | Vah Ruta Divine Helm, Zora-Champion Fabric |
+| Thunder over the Desert | Vah Naboris Divine Helm, Gerudo-Champion Fabric |
+| Awakened Construct | Mirror of Twilight Fabric |
+| Five Sages United | Champion's Leathers Fabric |
+| Solemn Oaths | Goddess Fabric |
+| Tears of the Dragon | Cap of Time, Tunic of Time, Trousers of Time |
+| The Blade That Returned | White Sword of the Sky, Sword-Spirit Fabric |
+| The End of the Demon King | Dusk Claymore, Demon King Fabric |
+| Shrine Veteran | Cap of the Sky, Tunic of the Sky, Trousers of the Sky |
+| Ancient Hero's Heir | Cap of the Hero, Tunic of the Hero, Trousers of the Hero |
+| Depths Pathfinder | Majora's Mask Fabric |
+| Dispelling the Darkness | Fierce Deity Mask, Fierce Deity Armor, Fierce Deity Boots |
+| Cartographer of Hyrule | Sheik's Mask, Sheik Fabric |
+| Full Satchel | Cap of the Wind, Tunic of the Wind, Trousers of the Wind |
+| Hestu's Pride | Sword of the Hero, Pixel Fabric |
+| Encore | Princess of Twilight Fabric |
+| Well-Traveled Rider | Lon Lon Ranch Fabric |
+| All's Well | Egg Fabric |
+| The Bubbulfrogs' Friend | Bygone-Royal Fabric |
+| Front-Page Reporter | King of Red Lions Fabric |
+| Three-Headed Terror | Dusk Bow |
+| Regicide | Fierce Deity Sword |
+| Mane of the Beast | Biggoron's Sword |
+| Farewell, Master Kohga | Bokoblin Fabric |
+| Pride of the Monster-Control Crew | Gerudo-King Fabric |
+| The Legendary Shield | Sea-Breeze Shield |
+| Heart of a Hero | Sea-Breeze Boomerang |
+| Full Charge | Tunic of Memories Fabric |
+| Master Naturalist | Hyrule-Princess Fabric |
+| Legend of the Kingdom | Princess Zelda Fabric |
+
 ## RecompLauncher
 
 `ach_report = 1` tells RecompLauncher which achievements are unlocked. It is off by default and does something only when the launcher started the game. A notice on screen comes first.

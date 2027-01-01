@@ -93,6 +93,8 @@ The latest setup includes the features below. Each dated entry records what chan
   and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
   has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
+- **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
+  without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).

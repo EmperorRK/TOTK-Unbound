@@ -107,6 +107,7 @@ static const char *intern(const char *s) {
 typedef struct {
     SpawnSetup s;
     const char *actor, *weapon, *shield, *bow, *fuse, *drop, *prop[SPAWN_PROP_MAX];   // pooled
+    int gift;             // a chest of spawner_gift
 } Request;
 #define QUEUE 8
 static Request queue[QUEUE], last;
@@ -121,6 +122,7 @@ typedef struct {
     const char *name;
     int doomed;           // Take away was asked while it was on its way: it goes when it is there
     int health, settle;   // the health asked for (0 none), and for how many more pad reads it is checked
+    int gift;
 } Made;
 #define MADE 512
 static Made made[MADE];
@@ -200,9 +202,9 @@ int spawner_command(const char *line) {
 }
 
 // keep: the spawn-again key repeats this request
-static int request(const SpawnSetup *setup, int keep) {
+static int request(const SpawnSetup *setup, int keep, int gift) {
     if (!game()) return 0;
-    Request r = {.s = *setup};
+    Request r = {.s = *setup, .gift = gift};
     const char *actor = spawner_find(setup->actor);
     if (!actor) actor = setup->actor;
     if (!spawn_name_ok(actor) || spawn_props_count(setup->props) < 0) return 0;
@@ -224,13 +226,13 @@ static int request(const SpawnSetup *setup, int keep) {
     return ok;
 }
 
-int spawner_request(const SpawnSetup *setup) { return request(setup, 1); }
+int spawner_request(const SpawnSetup *setup) { return request(setup, 1, 0); }
 
 int spawner_drop(const char *actor, const char *fuse, int count) {
     SpawnSetup s = {.count = count, .size = 100, .distance = 1, .place = SPAWN_AT_LINK};
     snprintf(s.actor, sizeof s.actor, "%s", actor);
     snprintf(s.fuse, sizeof s.fuse, "%s", fuse);
-    return request(&s, 0);
+    return request(&s, 0, 0);
 }
 
 #define MAP_SEA 105.5f   // the height the game's map shows as 0
@@ -267,14 +269,17 @@ static int is_actor(uint64_t actor, const char *name) {
     return !strcmp(got, name);
 }
 
-int spawner_alive(void) {
+static int alive(int gifts) {
     int n = 0;
     plat_mutex_lock(&req_lock);
     for (int i = 0; i < MADE; i++)
-        if (made[i].name && !made[i].doomed && (made[i].preactor || is_actor(made[i].actor, made[i].name))) n++;
+        if (made[i].name && !made[i].doomed && (gifts || !made[i].gift) && (made[i].preactor || is_actor(made[i].actor, made[i].name))) n++;
     plat_mutex_unlock(&req_lock);
     return n;
 }
+
+int spawner_alive(void) { return alive(1); }
+int spawner_alive_asked(void) { return alive(0); }
 
 unsigned long long spawner_last(void) {
     uint64_t actor = 0, since = 0;
@@ -333,43 +338,72 @@ static void over_add(uint8_t *o, const char *key, int type, uint64_t value) {
 
 #define STR(s) ((uint64_t)(uintptr_t)(s))
 
-// ---- armor, into the inventory
+// ---- armor and gifts, into the inventory
 
 #define KIND_ARMOR 4
 #define GIVES 16
 static const char *gives[GIVES];   // under req_lock: pieces waiting for the main loop, pooled names
 static int ngives;
 static _Atomic int gives_used;
+static const char *gift;           // under req_lock: waiting for the main loop
+static int gift_code, gift_asked;  // its answer; gift_asked goes up with each and with forget
 
 int spawner_gives(void) { return atomic_load(&gives_used); }
 
-// Under req_lock: whether the game keeps actor with the armor. The scratch frame is make's.
-static int is_armor(Cpu *c, const Game *g, const char *actor) {
+int spawner_gift(const char *actor) {
+    if (!game() || !spawn_name_ok(actor)) return 0;
+    plat_mutex_lock(&req_lock);
+    const char *name = gift ? NULL : intern(actor);
+    if (name) gift = name, gift_code = SPAWN_NONE, gift_asked++, atomic_store(&gives_used, 1);
+    plat_mutex_unlock(&req_lock);
+    return name != NULL;
+}
+
+int spawner_gift_answer(void) {
+    plat_mutex_lock(&req_lock);
+    int code = gift_code;
+    gift_code = SPAWN_NONE;
+    plat_mutex_unlock(&req_lock);
+    return code;
+}
+
+void spawner_gift_forget(void) {
+    plat_mutex_lock(&req_lock);
+    gift = NULL, gift_code = SPAWN_NONE, gift_asked++;
+    plat_mutex_unlock(&req_lock);
+}
+
+// The item's place in the inventory (KIND_ARMOR), -1 for an actor that is no item. The scratch frame is make's.
+static int kind_of(Cpu *c, const Game *g, const char *actor) {
     Cpu keep = *c;
     uint64_t sp = (c->sp - 0x400) & ~15ull;
     uint64_t *stack = (uint64_t *)(uintptr_t)sp;
     memset(stack, 0, 0x60);
     stack[8] = STR(actor);
     c->sp = sp;
-    int armor = (rt_call(c, MOD_MAIN_BASE + g->kind, 2, sp + 0x50, sp + 0x40) & 1) && *(uint32_t *)&stack[10] == KIND_ARMOR;
+    int kind = rt_call(c, MOD_MAIN_BASE + g->kind, 2, sp + 0x50, sp + 0x40) & 1 ? *(int32_t *)&stack[10] : -1;
     *c = keep;
-    return armor;
+    return kind;
 }
 
 void spawner_frame(Cpu *c) {
     const Game *g = game();
     if (!g || !atomic_load(&gives_used)) return;
     const char *actor = NULL;
+    int is_gift = 0, asked;
     plat_mutex_lock(&req_lock);
-    if (ngives) {
+    asked = gift_asked;
+    if (gift) actor = gift, gift = NULL, is_gift = 1;
+    else if (ngives) {
         actor = gives[0];
         memmove(gives, gives + 1, (size_t)(--ngives) * sizeof *gives);
     }
     plat_mutex_unlock(&req_lock);
     uint64_t pouch = actor && frame_step_world_us() >= 0 ? read_ptr(MOD_MAIN_BASE + g->pouch) : 0;
     if (!actor) return;
-    int code = SPAWN_NO_SAVE;
-    if (pouch) {
+    int code = SPAWN_NO_SAVE, kind = !pouch ? -1 : is_gift ? kind_of(c, g, actor) : KIND_ARMOR;
+    if (pouch && kind < 0) code = SPAWN_REFUSED;
+    else if (pouch) {
         // A scratch frame as in make: the stack arguments at +0, the two names at +0x40 and +0x48
         Cpu keep = *c;
         uint64_t sp = (c->sp - 0x400) & ~15ull, name = sp + 0x40, none = sp + 0x48;
@@ -381,11 +415,25 @@ void spawner_frame(Cpu *c) {
         else {
             for (int i = 1; i <= 5; i++) stack[i] = 0xffffffffu;
             stack[7] = 1;
-            code = rt_call(c, MOD_MAIN_BASE + g->add, 8, pouch, name, none, (uint64_t)KIND_ARMOR, 1ull, 1ull, 0ull, 0ull) & 1
+            code = rt_call(c, MOD_MAIN_BASE + g->add, 8, pouch, name, none, (uint64_t)kind, 1ull, 1ull, 0ull, 0ull) & 1
                        ? SPAWN_GIVEN : SPAWN_FULL;
         }
         *c = keep;
-        if (code == SPAWN_GIVEN) armor_sets_refresh();
+        if (code == SPAWN_GIVEN && kind == KIND_ARMOR) armor_sets_refresh();
+    }
+    if (is_gift) {
+        SpawnSetup s;
+        spawn_setup_init(&s);
+        s.distance = 2;
+        snprintf(s.actor, sizeof s.actor, "TBox_Field_Iron");   // the chest amiibo leave
+        snprintf(s.drop, sizeof s.drop, "%s", actor);
+        if (code == SPAWN_FULL && !request(&s, 0, 1)) code = SPAWN_REFUSED;
+        static const char *const how[] = {[SPAWN_GIVEN] = "given", [SPAWN_HAVE] = "already there", [SPAWN_FULL] = "in a chest: no room"};
+        rt_log("spawner: gift %s: %s", actor, code >= SPAWN_GIVEN ? how[code] : "not now");
+        plat_mutex_lock(&req_lock);
+        if (asked == gift_asked) gift_code = code;
+        plat_mutex_unlock(&req_lock);
+        return;
     }
     plat_mutex_lock(&req_lock);
     set_status(code, code == SPAWN_GIVEN, 0, actor);
@@ -406,7 +454,7 @@ static int start_job(Cpu *c, const Game *g, uint64_t player) {
         set_status(SPAWN_NO_SAVE, 0, 0, job.r.actor);
         return 0;
     }
-    if (is_armor(c, g, job.r.actor)) {
+    if (kind_of(c, g, job.r.actor) == KIND_ARMOR) {
         if (ngives < GIVES) {
             gives[ngives++] = job.r.actor;
             atomic_store(&gives_used, 1);
@@ -495,7 +543,7 @@ static void make(Cpu *c, const Game *g, int pending) {
             else if (made[i].asked_ns < made[oldest].asked_ns) oldest = i;
         }
         if (slot < 0) slot = oldest;
-        made[slot] = (Made){preactor, 0, plat_now_ns(), r->actor, 0, r->s.health, 0};
+        made[slot] = (Made){preactor, 0, plat_now_ns(), r->actor, 0, r->s.health, 0, r->gift};
     }
     if (job.at < r->s.count) return;
     job.on = 0;
