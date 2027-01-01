@@ -4,6 +4,13 @@
 #include "ui_text_langs.h"
 
 const char *const text_es[UI_TEXT_COUNT] = {
+    [UI_MENU_ACTORS_LIFE_SET] = "Fijar vida",
+    [UI_MENU_ACTORS_LIFE_FULL] = "Vida completa",
+    [UI_MENU_ACTORS_LIFE_STAGED] = "La vida de este jefe no se puede cambiar: su combate va por fases y podría quedarse atascado.",
+    [UI_MENU_ACTORS_LIFE_WAITS] = "Ocurre en cuanto el juego vuelva a mover a este actor.",
+    [UI_MENU_ACTORS_KILL] = "Matar",
+    [UI_MENU_ACTORS_KILL_NOTE] = "Es derrotado como en un combate: cae y deja su botín.",
+    [UI_MENU_ACTORS_KILL_EYE] = "Solo se le derrota destruyendo su ojo.",
     [UI_BENCH_FLIGHT_NEEDS_SAVE] = "Carga primero una partida: el vuelo de prueba necesita a Link en el mundo",
     [UI_BENCH_PLACE_KAKARIKO] = "Aldea Kakariko",
     [UI_BENCH_PLACE_LANDING] = "Fuerte vigía",
@@ -233,10 +240,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
                                  "los deja igual.",
     [UI_MENU_HDR_GROUP] = "HDR",
     [UI_MENU_HDR] = "Salida HDR",
-    [UI_MENU_HDR_DESC] = "Luces brillantes en una pantalla HDR. Requiere el HDR activado en Windows («Usar HDR») o un "
-                         "compositor Wayland con gestión de color; sin eso la imagen sigue en SDR. Se aplica tras "
-                         "reiniciar. El HDR tiene su propio perfil de gradación: mientras esto está activado, los "
-                         "controles de arriba cambian el perfil HDR y dejan el SDR como está.",
+    [UI_MENU_HDR_DESC] = "Luces brillantes en una pantalla HDR. Requiere el HDR activado en Windows («Usar HDR») o un compositor Wayland con gestión de color; sin eso la imagen sigue en SDR. Se aplica tras reiniciar. El HDR tiene su propio perfil de gradación: mientras esto está activado, los controles de la página Color cambian el perfil HDR y dejan el SDR como está.",
     [UI_MENU_HDR_PEAK] = "Brillo máximo",
     [UI_MENU_HDR_PEAK_DESC] = "El pico de tu pantalla en nits; las luces más brillantes se detienen ahí.",
     [UI_MENU_HDR_GAME] = "Brillo del juego",
@@ -287,10 +291,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DLSS_CHARS_MEDIUM] = "Medio",
     [UI_MENU_DLSS_CHARS_FULL] = "Completo",
     [UI_MENU_DLSS] = "Modo de escalado",
-    [UI_MENU_DLSS_DESC] = "Nativo suaviza los bordes de la escena 3D a resolución completa. Calidad, Equilibrado, "
-                          "Rendimiento y Ultrarrendimiento la dibujan al 67, 58, 50 y 33 % y dejan que el escalador "
-                          "(DLSS o FSR 3.1) la amplíe, lo que ahorra tiempo de GPU; sustituyen a la escala de "
-                          "renderizado 3D. Se aplica al momento.",
+    [UI_MENU_DLSS_DESC] = "Nativo suaviza los bordes de la escena 3D a resolución completa. Calidad, Equilibrado, Rendimiento y Ultrarrendimiento la dibujan al 67, 58, 50 y 33 % y dejan que el escalador (DLSS o FSR 3.1) la amplíe, lo que ahorra tiempo de GPU; sustituyen a la opción «Escala de renderizado». Se aplica al momento.",
     [UI_MENU_DLSS_DLAA] = "Nativo",
     [UI_MENU_DLSS_QUALITY] = "Calidad",
     [UI_MENU_DLSS_BALANCED] = "Equilibrado",
@@ -547,9 +548,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_QS_LOAD_FAILED] = "La carga rápida falló: consulta totk.log",
     [UI_MENU_MOUSE_SENS] = "Sensibilidad de cámara con ratón",
     [UI_MENU_WALK_KEY] = "Tecla de caminar",
-    [UI_MENU_WALK_KEY_DESC] = "Mantenla pulsada para inclinar los sticks del teclado solo en parte, de modo que el "
-                              "teclado camine en lugar de correr. La escala de caminar fija cuánto. El mando y el "
-                              "ratón no se ven afectados.",
+    [UI_MENU_WALK_KEY_DESC] = "Mantenla pulsada para inclinar los sticks del teclado solo en parte, de modo que el teclado camine en lugar de correr. «Velocidad al caminar» (Juego, Calidad de vida) fija cuánto. El mando y el ratón no se ven afectados.",
     [UI_MENU_WALK_KEY_TAKEN] = "también %s",
     [UI_MENU_WALK_SCALE] = "Escala de caminar",
     [UI_MENU_WALK_SCALE_DESC] = "La inclinación de los sticks del teclado mientras se mantiene la tecla de caminar. "
@@ -962,7 +961,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_TAB_QOL] = "Calidad de vida",
     [UI_MENU_TAB_TEXPACKS] = "Packs de texturas",
     [UI_MENU_DREAM_HOME] = "Casa de ensueño más grande",
-    [UI_MENU_DREAM_HOME_DESC] = "Tu casa de Aldea Tarrey tiene 32 habitaciones en lugar de 15, y la tienda de allí vende 99 de la mayoría de habitaciones. Requiere reiniciar. Déjalo activado cuando tengas más de 15 habitaciones: desactivado, el juego descarta el resto. Deja activado el límite ilimitado de piezas de Ultramano para construcciones grandes.",
+    [UI_MENU_DREAM_HOME_DESC] = "Tu casa de Aldea Tarrey tiene 32 habitaciones en lugar de 15, y la tienda de allí vende 99 de la mayoría de habitaciones. Requiere reiniciar. Déjalo activado cuando tengas más de 15 habitaciones: desactivado, el juego descarta el resto. Deja activado «Piezas de Ultramano ilimitadas» para construcciones grandes.",
     [UI_MENU_QOL_ULTRAHAND] = "Piezas de Ultramano ilimitadas",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "El Ultrahand sigue aceptando piezas más allá de 21; el límite desapareció (128 piezas). Desactivado es el original, donde se rechaza la pieza 22. Más de ~40 sin probar.",
     [UI_MENU_CHEATS_NONE] = "No hay trucos para esta versión del juego. Los trucos de un mod son un archivo de trucos "
@@ -1163,9 +1162,9 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_HOTKEY] = "Atajo para omitir la corrección de color",
     [UI_MENU_CG_BYPASS_HOTKEY_DESC] = "Abre la pestaña de configuración de teclas, donde puedes asignar una tecla o un botón del mando para activar o desactivar la función mientras juegas, y así poder compararla.",
     [UI_MENU_CG_BYPASS_KEY] = "Tecla para omitir la corrección de color",
-    [UI_MENU_CG_BYPASS_KEY_DESC] = "Pulse esta tecla o botón del ratón durante el juego o al usar la cámara libre para activar o desactivar la función de omisión de niveles (A/B) sin necesidad de abrir el menú. Pulse la tecla de borrado para desactivar la función.",
+    [UI_MENU_CG_BYPASS_KEY_DESC] = "Pulsa esta tecla o botón del ratón durante el juego o con la cámara libre para activar o desactivar «Comparar con los colores del juego» sin abrir el menú. Pulse la tecla de borrado para desactivar la función.",
     [UI_MENU_CG_BYPASS_PAD] = "Botón para omitir la corrección de color",
-    [UI_MENU_CG_BYPASS_PAD_DESC] = "Botón o combinación de botones del mando que permite activar o desactivar la función de omisión de la dificultad (A/B) en tiempo real, sin necesidad de abrir el menú. El archivo totk.ini acepta cualquier combinación (color_bypass_pad).",
+    [UI_MENU_CG_BYPASS_PAD_DESC] = "Botón o combinación del mando que activa o desactiva «Comparar con los colores del juego» sin abrir el menú. El archivo totk.ini acepta cualquier combinación (color_bypass_pad).",
     [UI_MENU_CG_CHROMA] = "Croma",
     [UI_MENU_CG_CHROMA_DESC] = "Aumenta o disminuye la intensidad de cada color en la misma proporción, manteniendo su tono y brillo (OkLab). Los colores que superan los límites que puede mostrar la pantalla se ajustan para que vuelvan a estar dentro de esos límites, sin alterar su tono. Un valor del 100 % los deja tal como están.",
     [UI_MENU_CG_CLARITY] = "Claridad",
@@ -1296,7 +1295,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DOWN_CATMULL] = "Catmull-Rom",
     [UI_MENU_DOWN_LANCZOS] = "Lanczos-3",
     [UI_MENU_DOWNSCALER] = "Filtro de reducción de escala (SSAA)",
-    [UI_MENU_DOWNSCALER_DESC] = "Este filtro reduce el tamaño de la imagen cuando la escena 3D se dibuja con un tamaño superior al de la ventana (escala de renderizado 3D superior al 100 %). Lanczos ofrece la imagen más nítida, mientras que Bilinear produce la imagen más suave. Se aplica de inmediato.",
+    [UI_MENU_DOWNSCALER_DESC] = "Este filtro reduce el tamaño de la imagen cuando la escena 3D se dibuja con un tamaño superior al de la ventana (Escala de renderizado superior al 100 %). Lanczos ofrece la imagen más nítida, mientras que Bilinear produce la imagen más suave. Se aplica de inmediato.",
     [UI_MENU_DURABILITY_NUMBERS] = "Datos sobre la durabilidad",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Mientras esté abierta la ventana de selección rápida de armas, arcos o escudos, se mostrará el número de usos restantes del objeto seleccionado encima del marco de selección, pero esta información desaparecerá cuando la barra se desplace. Versiones del juego 1.2.1 y 1.4.3; si la durabilidad es infinita, no se mostrará nada. Si se desactiva, la barra permanecerá como está.",
     [UI_MENU_ENTRY_BAD] = "No es un tamaño dentro del rango: no se cambió nada.",
@@ -1361,13 +1360,9 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_ENTRY_NAME_HINT] = "escribe un nombre y pulsa Intro para confirmarlo",
     [UI_MENU_GRP_PICKUP_POPUPS] = "Avisos al recoger",
     [UI_MENU_HIDE_RUPEE_POPUP] = "Ocultar aviso de rupias",
-    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "El contador de rupias ya no aparece arriba a la derecha cuando cambian tus "
-                                      "rupias. Sigues recibiendo las rupias, y la pequeña línea con el nombre se "
-                                      "mantiene (Ocultar aviso de objeto recogido la oculta). Se aplica al momento.",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "El contador de rupias ya no aparece arriba a la derecha cuando cambian tus rupias. Sigues recibiendo las rupias, y la pequeña línea con el nombre se mantiene («Objetos recogidos» la oculta). Se aplica al momento.",
     [UI_MENU_HIDE_POE_POPUP] = "Ocultar aviso de poes",
-    [UI_MENU_HIDE_POE_POPUP_DESC] = "El contador de poes ya no aparece arriba a la derecha cuando cambia su "
-                                    "número. Los sigues recibiendo, y la pequeña línea con el nombre se mantiene "
-                                    "(Ocultar aviso de objeto recogido la oculta). Se aplica al momento.",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "El contador de poes ya no aparece arriba a la derecha cuando cambia su número. Los sigues recibiendo, y la pequeña línea con el nombre se mantiene («Objetos recogidos» la oculta). Se aplica al momento.",
     [UI_MENU_HUD_HIDE_PICKUP] = "Ocultar aviso de objeto recogido",
     [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Oculta el nombre y la imagen del objeto que aparecen al recoger algo. La "
                                      "ventana de un objeto encontrado por primera vez se mantiene. Reinicia para "
@@ -1495,7 +1490,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_BENCH_TOAST_FAIL] = "No se pudo guardar la prueba: revisa los permisos de la carpeta y totk.log",
     [UI_REPORT_TOAST_SAVING] = "Guardando el informe del problema...",
     [UI_REPORT_TOAST_SAVED] = "Informe del problema guardado en la carpeta reports junto a totk.exe",
-    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Informe guardado (sin vídeo: activa F1 > Avanzado > Grabación de problemas)",
+    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Informe guardado (sin vídeo: activa «Grabación de problemas» en F1 > Sistema > Informes de problemas)",
     [UI_REPORT_TOAST_FAILED] = "No se pudo guardar el informe del problema: consulta totk.log",
     [UI_REPORT_TOAST_BUSY] = "Ya se está guardando un informe del problema",
     [UI_RES_FALLBACK] = "Resolución: este formato necesita su propia interfaz; el juego se muestra en 16:9 con "
@@ -1628,7 +1623,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_MSAA_4X] = "4x",
     [UI_MENU_MSAA_8X] = "8x",
     [UI_MENU_MSAA_BLOCKED] = "Se desactiva mientras DLSS o FSR mejoran la calidad de la escena 3D: necesitan que se dibuje con una sola muestra por píxel.",
-    [UI_MENU_MSAA_DESC] = "Antialiasing por supermuestreo de hardware (2x, 4x, 8x): dibuja la escena 3D con varias muestras por píxel para limpiar los bordes de la geometría. La opción más cara de esta página (mira la fila de arriba). Funciona a resolución nativa o con supermuestreo, no mientras DLSS o FSR escalan. Se aplica al momento.",
+    [UI_MENU_MSAA_DESC] = "Antialiasing por supermuestreo de hardware (2x, 4x, 8x): dibuja la escena 3D con varias muestras por píxel para limpiar los bordes de la geometría. La opción más cara de esta página. Funciona a resolución nativa o con supermuestreo, no mientras DLSS o FSR escalan. Se aplica al momento.",
     [UI_MENU_MSAA_SHADING] = "Modo de sombreado MSAA",
     [UI_MENU_MSAA_SHADING_DESC] = "El sombreado estándar aplica un único tono a cada píxel y suaviza únicamente los bordes de la geometría. El sobremuestreo aplica un tono a cada muestra, lo que también suaviza la vegetación, el cabello y los reflejos brillantes, pero a un costo mucho mayor.",
     [UI_MENU_MSAA_SS] = "Muestreo excesivo (SSAA)",
@@ -1678,7 +1673,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "No disponible: la función integrada Descend está diseñada únicamente para las versiones del juego 1.2.1 y 1.4.3.",
     [UI_MENU_QUIT_CONFIRM] = "¿Cerrar el juego? Se perderá el progreso realizado desde la última partida guardada.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Escala exacta de renderizado 3D",
-    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Cualquier escala de renderizado 3D entre el 25 y el 400 %: introdúzcala con el teclado o ajústela con las teclas izquierda y derecha. Los cambios se aplicarán después de reiniciar.",
+    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Cualquier valor de «Escala de renderizado» entre el 25 y el 400 %: introdúzcala con el teclado o ajústela con las teclas izquierda y derecha. Los cambios se aplicarán después de reiniciar.",
     [UI_MENU_RT_CACHE] = "Caché estática del mundo (RT)",
     [UI_MENU_RT_CACHE_DESC] = "Mantiene el terreno y los edificios estáticos que rodean la cámara (en celdas de 64 metros) listos para el trazado de rayos, de modo que los acantilados y las paredes que se encuentran detrás de la cámara sigan proyectando sombras trazadas con rayos.",
     [UI_MENU_SAVE_BACKUPS] = "Copias al guardar",
@@ -1724,7 +1719,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_VERSION_DESC] = "La compilación del port y la actualización del juego en uso. Copiar información del sistema (Sistema, Informes de problemas) las incluye junto a los datos de GPU, controlador y Vulkan para un informe de error.",
     [UI_MENU_VERSION_LABEL] = "Versión",
     [UI_MENU_VERSION_NOTE] = "Copie la información del sistema; allí encontrará el resto",
-    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "El modo de pantalla completa está activado, por lo que el tamaño de la ventana no se utiliza; desactive el modo de pantalla completa para seleccionar un tamaño.",
+    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "El modo de pantalla completa está activado, por lo que el tamaño de la ventana no se utiliza; pon «Modo de ventana» en «En ventana» para elegir uno.",
     [UI_MENU_WINDOW_SIZE_TYPED] = "Tamaño de ventana personalizado",
     [UI_MENU_WINDOW_SIZE_TYPED_DESC] = "Escriba cualquier tamaño de ventana en el formato ancho x alto, por ejemplo, 2560x1080, y presione Enter: desde 640x360 hasta 7680x4320.",
     [UI_MENU_BENCH_RUN] = "Benchmark de la comunidad",
@@ -1956,7 +1951,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_MEASURE] = "Medir la distancia de enfoque",
     [UI_MENU_DOF_MEASURE_DESC] = "Mide la distancia desde la cámara hasta lo que esté en el centro del encuadre, fija la distancia de enfoque en ella y cambia el modo de enfoque a Manual, para que el enfoque quede fijo ahí mientras mueves la cámara. La profundidad de campo debe estar visible (con la cámara libre activada o en Siempre). La tecla Bloquear enfoque (F5 por defecto, Controles, Asignación de teclas) hace lo mismo sin abrir el menú.",
     [UI_MENU_DOF_MEASURE_KEY] = "Bloquear la tecla de enfoque",
-    [UI_MENU_DOF_MEASURE_KEY_DESC] = "Una tecla o botón del ratón que mide la distancia al centro del encuadre y fija el enfoque en ese punto (enfoque manual), de forma similar a como lo hace la función «Medir la distancia de enfoque» en la pestaña de la cámara libre. Por defecto, la tecla es F5; mientras está activa, no se puede presionar ningún otro botón.",
+    [UI_MENU_DOF_MEASURE_KEY_DESC] = "Una tecla o botón del ratón que mide la distancia al centro del encuadre y fija ahí el enfoque de la profundidad de campo (enfoque manual), como hace «Medir la distancia de enfoque» en la página «Fotos». Por defecto, la tecla es F5; mientras está activa, no se puede presionar ningún otro botón.",
     [UI_MENU_DOF_MEASURE_PAD] = "Botón de bloqueo del enfoque",
     [UI_MENU_DOF_MEASURE_PAD_DESC] = "Botón o combinación de botones del mando que fija el enfoque de la profundidad de campo en el centro de la imagen, como hace la tecla mencionada anteriormente; los botones se combinan por posición mediante el signo +. Por defecto, no hay ninguna combinación. Los cambios se aplican mientras el juego está en funcionamiento.",
     [UI_MENU_DOF_MEASURE_DONE] = "Establecido en %.1f m",
@@ -2166,7 +2161,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_GAME] = "2 estrellas (juego)",
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 estrella",
     [UI_MENU_FULL_SET_BONUS_ANY] = "Sin mejora",
-    [UI_MENU_ARMOR_SETS_DESC] = "Guarda lo que lleva Link como uno de hasta 50 conjuntos. Los conjuntos 1 a 9 son los rápidos: una tecla pone el siguiente de ellos (Asignación de teclas: Siguiente conjunto, Ropa anterior), sin menú; los demás se ponen desde aquí. La lista muestra la defensa de cada conjunto, sus efectos y la bonificación de atuendo completo, y las piezas que ya no están en el inventario. Un conjunto puede ponerse solo en el Subsuelo y quitarse cuando Link sale. Se guarda en la carpeta del perfil (armor-sets.txt). Versiones del juego 1.2.1 y 1.4.3.",
+    [UI_MENU_ARMOR_SETS_DESC] = "Guarda lo que lleva Link como uno de hasta 50 conjuntos. Los conjuntos 1 a 9 son los rápidos: una tecla pone el siguiente de ellos (Controles, Asignación de teclas: Siguiente conjunto, Ropa anterior), sin menú; los demás se ponen desde aquí. La lista muestra la defensa de cada conjunto, sus efectos y la bonificación de atuendo completo, y las piezas que ya no están en el inventario. Un conjunto puede ponerse solo en el Subsuelo y quitarse cuando Link sale. Se guarda en la carpeta del perfil (armor-sets.txt). Versiones del juego 1.2.1 y 1.4.3.",
     [UI_MENU_ARMOR_PICK] = "Conjunto",
     [UI_MENU_ARMOR_PICK_DESC] = "A: cambia este conjunto en las filas de abajo. Muévelo arriba o abajo (el botón de acción superior o izquierdo, Ctrl+Arriba / Ctrl+Abajo, las flechas): los conjuntos 1 a 9 son los rápidos, los que recorre la tecla de siguiente conjunto.",
     [UI_MENU_ARMOR_SET_FMT] = "Conjunto %d",
@@ -2243,7 +2238,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FAST_QUICK_MENU] = "Menús rápidos más rápidos",
     [UI_MENU_FAST_QUICK_MENU_DESC] = "Los menús de la cruceta para armas, arcos, escudos y materiales se abren sin su animación de apertura. Ellos y la rueda de habilidades se cierran en cuanto sueltas la cruceta. Se aplica tras reiniciar.",
     [UI_MENU_FIRST_PERSON_KEY] = "Tecla de cámara en primera persona",
-    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Una tecla o botón del ratón que activa o desactiva la cámara en primera persona (Cámara y foto) durante el juego. Ninguna por defecto; mientras esté asignada no pulsa ningún otro botón. Juego 1.2.1 y 1.4.3.",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Una tecla o botón del ratón que activa o desactiva la cámara en primera persona (Cámara, Cámara del juego) durante el juego. Ninguna por defecto; mientras esté asignada no pulsa ningún otro botón. Juego 1.2.1 y 1.4.3.",
     [UI_MENU_FIRST_PERSON_PAD] = "Botón de cámara en primera persona",
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinación de botones del mando que activa o desactiva la cámara en primera persona, como la tecla de arriba. El juego no ve los botones de la combinación mientras se mantienen pulsados juntos. Desactivado por defecto.",
     [UI_MENU_RAGDOLL_KEY] = "Tecla de ragdoll",
@@ -3473,7 +3468,7 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_GAME_AO_DESC] = "Cuánto queda de la oclusión ambiental propia del juego. Se calcula a un cuarto del tamaño y, en resoluciones altas, puede dejar bordes oscuros y parpadeos en edificios lejanos. 0 % la desactiva; XeGTAO o la oclusión ambiental con trazado de rayos puede sustituirla. Se aplica al instante.",
     [UI_MENU_MATL_GRP_TYPES] = "Brillo por tipo de objeto",
     [UI_MENU_MATL_TYPES_NOTE] = "0% deja un tipo como en el juego. Más alto brilla más, hasta ser un espejo al 100%; por debajo de 0% es más mate.",
-    [UI_MENU_MATL_TYPES_NO_SSR] = "Los reflejos en la pantalla están desactivados (pestaña Iluminación): las superficies brillantes captan la luz, pero no reflejan su entorno.",
+    [UI_MENU_MATL_TYPES_NO_SSR] = "Los reflejos en la pantalla están desactivados (Reflejos, en la página Iluminación): las superficies brillantes captan la luz, pero no reflejan su entorno.",
     [UI_MENU_MATL_TYPE_ARMOR] = "Armaduras y conjuntos",
     [UI_MENU_MATL_TYPE_ARMOR_DESC] = "Lo que Link y otros personajes llevan de los conjuntos de armadura. Se suma a los materiales propios de cada conjunto y vale para las texturas de glossy.txt; la piel, el pelo y los ojos quedan como están.",
     [UI_MENU_MATL_TYPE_WEAPON] = "Armas, arcos y escudos",
@@ -3921,6 +3916,13 @@ const char *const text_es[UI_TEXT_COUNT] = {
 };
 
 const char *const text_it[UI_TEXT_COUNT] = {
+    [UI_MENU_ACTORS_LIFE_SET] = "Imposta vita",
+    [UI_MENU_ACTORS_LIFE_FULL] = "Vita piena",
+    [UI_MENU_ACTORS_LIFE_STAGED] = "La vita di questo boss non si può cambiare: il combattimento procede a fasi e potrebbe bloccarsi.",
+    [UI_MENU_ACTORS_LIFE_WAITS] = "Avviene appena il gioco muove di nuovo questo attore.",
+    [UI_MENU_ACTORS_KILL] = "Uccidi",
+    [UI_MENU_ACTORS_KILL_NOTE] = "Viene sconfitto come in combattimento: cade e lascia il suo bottino.",
+    [UI_MENU_ACTORS_KILL_EYE] = "Solo distruggendo il suo occhio si sconfigge questo nemico.",
     [UI_BENCH_FLIGHT_NEEDS_SAVE] = "Carica prima un salvataggio: il volo del benchmark ha bisogno di Link nel mondo",
     [UI_BENCH_PLACE_KAKARIKO] = "Villaggio Calbarico",
     [UI_BENCH_PLACE_LANDING] = "Forte di guardia",
@@ -4149,10 +4151,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_GAMMA_DESC] = "Sotto 1 schiarisce i toni scuri e medi, sopra 1 li scurisce; 1 li lascia invariati.",
     [UI_MENU_HDR_GROUP] = "HDR",
     [UI_MENU_HDR] = "Uscita HDR",
-    [UI_MENU_HDR_DESC] = "Luci brillanti su uno schermo HDR. Serve l'HDR attivo in Windows (\"Usa HDR\") o un "
-                         "compositor Wayland con gestione del colore; altrimenti l'immagine resta SDR. Si applica "
-                         "dopo un riavvio. L'HDR ha un proprio profilo di gradazione: finché questo è attivo, i "
-                         "cursori qui sopra cambiano il profilo HDR e lasciano com'è quello SDR.",
+    [UI_MENU_HDR_DESC] = "Luci brillanti su uno schermo HDR. Serve l'HDR attivo in Windows (\"Usa HDR\") o un compositor Wayland con gestione del colore; altrimenti l'immagine resta SDR. Si applica dopo un riavvio. L'HDR ha un proprio profilo di gradazione: finché questo è attivo, i cursori della pagina Colore cambiano il profilo HDR e lasciano com'è quello SDR.",
     [UI_MENU_HDR_PEAK] = "Luminosità di picco",
     [UI_MENU_HDR_PEAK_DESC] = "Il picco del tuo schermo in nit; le luci più brillanti si fermano lì.",
     [UI_MENU_HDR_GAME] = "Luminosità del gioco",
@@ -4203,10 +4202,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DLSS_CHARS_MEDIUM] = "Media",
     [UI_MENU_DLSS_CHARS_FULL] = "Completa",
     [UI_MENU_DLSS] = "Modalità di upscaling",
-    [UI_MENU_DLSS_DESC] = "Nativa applica l'antialiasing alla scena 3D a piena risoluzione. Qualità, Bilanciata, "
-                          "Prestazioni e Ultra prestazioni la disegnano al 67, 58, 50 e 33 %, e lasciano che "
-                          "l'upscaler (DLSS o FSR 3.1) la ingrandisca, risparmiando tempo GPU; sostituiscono la scala "
-                          "di rendering 3D. Ha effetto subito.",
+    [UI_MENU_DLSS_DESC] = "Nativa applica l'antialiasing alla scena 3D a piena risoluzione. Qualità, Bilanciata, Prestazioni e Ultra prestazioni la disegnano al 67, 58, 50 e 33 %, e lasciano che l'upscaler (DLSS o FSR 3.1) la ingrandisca, risparmiando tempo GPU; sostituiscono l'opzione «Scala di rendering». Ha effetto subito.",
     [UI_MENU_DLSS_DLAA] = "Nativa",
     [UI_MENU_DLSS_QUALITY] = "Qualità",
     [UI_MENU_DLSS_BALANCED] = "Bilanciata",
@@ -4464,9 +4460,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_QS_LOAD_FAILED] = "Caricamento rapido non riuscito: vedi totk.log",
     [UI_MENU_MOUSE_SENS] = "Sensibilità telecamera con mouse",
     [UI_MENU_WALK_KEY] = "Tasto camminata",
-    [UI_MENU_WALK_KEY_DESC] = "Tienilo premuto per inclinare solo in parte le levette della tastiera, così la "
-                              "tastiera cammina invece di correre. La scala di camminata stabilisce quanto. "
-                              "Controller e mouse non sono coinvolti.",
+    [UI_MENU_WALK_KEY_DESC] = "Tienilo premuto per inclinare solo in parte le levette della tastiera, così la tastiera cammina invece di correre. «Velocità camminata» (Gioco, Qualità della vita) stabilisce quanto. Controller e mouse non sono coinvolti.",
     [UI_MENU_WALK_KEY_TAKEN] = "anche %s",
     [UI_MENU_WALK_SCALE] = "Scala di camminata",
     [UI_MENU_WALK_SCALE_DESC] = "L'inclinazione delle levette della tastiera mentre il tasto camminata è premuto. "
@@ -5082,9 +5076,9 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_CG_BYPASS_HOTKEY] = "Scorciatoia per saltare la correzione colore",
     [UI_MENU_CG_BYPASS_HOTKEY_DESC] = "Apre la scheda «Combinazioni di tasti», dove è possibile assegnare un tasto o un pulsante del controller per attivare e disattivare la funzione durante il gioco, in modo da poterla confrontare con altre.",
     [UI_MENU_CG_BYPASS_KEY] = "Tasto per saltare la correzione colore",
-    [UI_MENU_CG_BYPASS_KEY_DESC] = "Durante il gioco o quando si utilizza la visuale libera, premere questo tasto o questo pulsante del mouse per attivare o disattivare la funzione di bypass del livello (A/B) senza dover aprire il menu. Premendo il tasto di cancellazione si disattiva la funzione.",
+    [UI_MENU_CG_BYPASS_KEY_DESC] = "Premi questo tasto o pulsante del mouse durante il gioco o con la telecamera libera per attivare o disattivare «Confronta con i colori del gioco» senza aprire il menu. Premendo il tasto di cancellazione si disattiva la funzione.",
     [UI_MENU_CG_BYPASS_PAD] = "Pulsante per saltare la correzione colore",
-    [UI_MENU_CG_BYPASS_PAD_DESC] = "Pulsante o combinazione di pulsanti sul gamepad che consente di attivare o disattivare la funzione di bypass del livello (A/B) in tempo reale, senza dover aprire il menu. Il file totk.ini accetta qualsiasi combinazione di pulsanti (color_bypass_pad).",
+    [UI_MENU_CG_BYPASS_PAD_DESC] = "Pulsante o combinazione del gamepad che attiva o disattiva «Confronta con i colori del gioco» senza aprire il menu. Il file totk.ini accetta qualsiasi combinazione di pulsanti (color_bypass_pad).",
     [UI_MENU_CG_CHROMA] = "Croma",
     [UI_MENU_CG_CHROMA_DESC] = "Rende ogni colore più o meno intenso nella stessa misura, mantenendo inalterata la sua tonalità e luminosità (OkLab). I colori che superano i limiti di visualizzazione dello schermo vengono riportati entro tali limiti senza modificarne la tonalità. Un valore del 100% li lascia invariati.",
     [UI_MENU_CG_CLARITY] = "Nitidezza locale",
@@ -5215,7 +5209,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DOWN_CATMULL] = "Catmull-Rom",
     [UI_MENU_DOWN_LANCZOS] = "Lanczos-3",
     [UI_MENU_DOWNSCALER] = "Filtro di riduzione della risoluzione (SSAA)",
-    [UI_MENU_DOWNSCALER_DESC] = "Questo filtro riduce le dimensioni dell’immagine quando la scena 3D viene visualizzata in dimensioni superiori a quelle della finestra (scala di rendering 3D superiore al 100%). Lanczos offre la massima nitidezza, mentre Bilinear produce un effetto più sfumato. L’effetto viene applicato immediatamente.",
+    [UI_MENU_DOWNSCALER_DESC] = "Questo filtro riduce le dimensioni dell’immagine quando la scena 3D viene visualizzata in dimensioni superiori a quelle della finestra (Scala di rendering superiore al 100%). Lanczos offre la massima nitidezza, mentre Bilinear produce un effetto più sfumato. L’effetto viene applicato immediatamente.",
     [UI_MENU_DURABILITY_NUMBERS] = "Valori di durata",
     [UI_MENU_DURABILITY_NUMBERS_DESC] = "Quando è aperta la schermata per la selezione rapida di armi, arco o scudo, viene visualizzato il numero di utilizzi rimanenti dell’elemento selezionato sopra la cornice di selezione; tale informazione scompare quando la barra scorre. Nelle versioni del gioco 1.2.1 e 1.4.3, se la durata dell’arma è infinita, non viene visualizzata alcuna informazione. L’opzione «Off» lascia la barra così com’è.",
     [UI_MENU_ENTRY_BAD] = "Non è una dimensione nell’intervallo: non è cambiato nulla.",
@@ -5280,13 +5274,9 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_ENTRY_NAME_HINT] = "digita un nome, quindi premi Invio per confermare",
     [UI_MENU_GRP_PICKUP_POPUPS] = "Avvisi di raccolta",
     [UI_MENU_HIDE_RUPEE_POPUP] = "Nascondi avviso delle rupie",
-    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Il contatore delle rupie non compare più in alto a destra quando le tue "
-                                      "rupie cambiano. Ricevi comunque le rupie, e la piccola riga con il nome "
-                                      "resta (Nascondi avviso oggetto raccolto la nasconde). Si applica subito.",
+    [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "Il contatore delle rupie non compare più in alto a destra quando le tue rupie cambiano. Ricevi comunque le rupie, e la piccola riga con il nome resta («Oggetti raccolti» la nasconde). Si applica subito.",
     [UI_MENU_HIDE_POE_POPUP] = "Nascondi avviso dei poo",
-    [UI_MENU_HIDE_POE_POPUP_DESC] = "Il contatore dei poo non compare più in alto a destra quando i tuoi poo "
-                                    "cambiano. Ricevi comunque i poo, e la piccola riga con il nome resta "
-                                    "(Nascondi avviso oggetto raccolto la nasconde). Si applica subito.",
+    [UI_MENU_HIDE_POE_POPUP_DESC] = "Il contatore dei poo non compare più in alto a destra quando i tuoi poo cambiano. Ricevi comunque i poo, e la piccola riga con il nome resta («Oggetti raccolti» la nasconde). Si applica subito.",
     [UI_MENU_HUD_HIDE_PICKUP] = "Nascondi avviso oggetto raccolto",
     [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Nasconde il nome e l'immagine dell'oggetto mostrati dopo la raccolta. La "
                                      "finestra di un oggetto trovato per la prima volta resta. Riavvia per "
@@ -5417,8 +5407,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_BENCH_TOAST_FAIL] = "Salvataggio del test non riuscito: controlla i permessi della cartella e totk.log",
     [UI_REPORT_TOAST_SAVING] = "Salvataggio del rapporto sul problema...",
     [UI_REPORT_TOAST_SAVED] = "Rapporto sul problema salvato nella cartella reports accanto a totk.exe",
-    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Rapporto salvato (senza video: attiva F1 > Avanzate > Registrazione "
-                                       "problemi)",
+    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Rapporto salvato (senza video: attiva «Registrazione problemi» in F1 > Sistema > Segnalazioni di problemi)",
     [UI_REPORT_TOAST_FAILED] = "Impossibile salvare il rapporto sul problema: vedi totk.log",
     [UI_REPORT_TOAST_BUSY] = "Un rapporto sul problema è già in fase di salvataggio",
     [UI_RES_FALLBACK] = "Risoluzione: questo formato richiede una propria interfaccia; il gioco viene mostrato in "
@@ -5551,7 +5540,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_MSAA_4X] = "4x",
     [UI_MENU_MSAA_8X] = "8x",
     [UI_MENU_MSAA_BLOCKED] = "Quando si utilizzano le tecnologie DLSS o FSR per migliorare la qualità delle immagini 3D, è necessario che la scena venga renderizzata con un solo campione per pixel.",
-    [UI_MENU_MSAA_DESC] = "Antialiasing multicampione hardware (2x, 4x, 8x): disegna la scena 3D con più campioni per pixel, per bordi della geometria puliti. L'opzione più costosa di questa pagina (vedi la riga in cima). Funziona a risoluzione nativa o con supersampling, non mentre DLSS o FSR fanno upscaling. Si applica subito.",
+    [UI_MENU_MSAA_DESC] = "Antialiasing multicampione hardware (2x, 4x, 8x): disegna la scena 3D con più campioni per pixel, per bordi della geometria puliti. L'opzione più costosa di questa pagina. Funziona a risoluzione nativa o con supersampling, non mentre DLSS o FSR fanno upscaling. Si applica subito.",
     [UI_MENU_MSAA_SHADING] = "Modalità di ombreggiatura MSAA",
     [UI_MENU_MSAA_SHADING_DESC] = "La tecnica standard applica l’ombreggiatura a ciascun pixel una sola volta e leviga solo i bordi della geometria. La tecnica di supersampling applica l’ombreggiatura a ogni campione, il che contribuisce anche a rendere più uniformi le superfici vegetali, i capelli e i riflessi, ma a un costo notevolmente più elevato.",
     [UI_MENU_MSAA_SS] = "Sovracampionamento (SSAA)",
@@ -5601,7 +5590,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_DESCEND_NO_VERSION] = "Non disponibile: la funzione integrata «Descend» è compatibile solo con le versioni del gioco 1.2.1 e 1.4.3.",
     [UI_MENU_QUIT_CONFIRM] = "Chiudere il gioco? Tutti i progressi effettuati dall’ultimo salvataggio andranno persi.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Scala esatta del rendering 3D",
-    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "È possibile impostare qualsiasi scala per il rendering 3D, da 25% a 400%: è sufficiente digitarla tramite la tastiera oppure modificarla gradualmente utilizzando i tasti freccia sinistra e destra. Le modifiche avranno effetto dopo il riavvio.",
+    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Qualsiasi valore di «Scala di rendering» dal 25 al 400 %: è sufficiente digitarla tramite la tastiera oppure modificarla gradualmente utilizzando i tasti freccia sinistra e destra. Le modifiche avranno effetto dopo il riavvio.",
     [UI_MENU_RT_CACHE] = "Cache statica del mondo (RT)",
     [UI_MENU_RT_CACHE_DESC] = "Mantiene intatti il terreno e gli edifici circostanti alla telecamera (in una griglia di 64 metri), preparandoli per il ray tracing, in modo che le scogliere e le pareti sullo sfondo continuino a proiettare ombre realistiche.",
     [UI_MENU_SAVE_BACKUPS] = "Copie al salvataggio",
@@ -5647,7 +5636,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_VERSION_DESC] = "La build del port e l'aggiornamento del gioco in uso. Copia info di sistema (Sistema, Segnalazioni di problemi) li mette insieme ai dettagli di GPU, driver e Vulkan per una segnalazione di bug.",
     [UI_MENU_VERSION_LABEL] = "Versione",
     [UI_MENU_VERSION_NOTE] = "Il resto è in «Copia info di sistema»",
-    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "La modalità a schermo intero è attiva, quindi le dimensioni della finestra non vengono utilizzate; disattiva la modalità a schermo intero per selezionare una dimensione.",
+    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "La modalità a schermo intero è attiva, quindi le dimensioni della finestra non vengono utilizzate; imposta «Modalità finestra» su «In finestra» per sceglierne una.",
     [UI_MENU_WINDOW_SIZE_TYPED] = "Dimensioni personalizzate della finestra",
     [UI_MENU_WINDOW_SIZE_TYPED_DESC] = "Inserire le dimensioni desiderate per la finestra nel formato larghezza x altezza, ad esempio 2560x1080, e premere Invio: le dimensioni accettate vanno da 640x360 a 7680x4320.",
     [UI_MENU_BENCH_RUN] = "Benchmark della community",
@@ -5878,7 +5867,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_MEASURE] = "Misura la distanza di messa a fuoco",
     [UI_MENU_DOF_MEASURE_DESC] = "Misura la distanza dalla telecamera a ciò che si trova al centro dell'inquadratura, imposta su di essa Distanza di messa a fuoco e passa Modalità fuoco a Manuale, così la messa a fuoco resta bloccata lì mentre muovi la telecamera. La profondità di campo deve essere visibile (con la telecamera libera attiva, o impostata su Sempre). Il tasto Blocca fuoco (F5 di default, Comandi, Combinazioni di tasti) fa lo stesso senza aprire il menu.",
     [UI_MENU_DOF_MEASURE_KEY] = "Blocca la messa a fuoco",
-    [UI_MENU_DOF_MEASURE_KEY_DESC] = "Un tasto o un pulsante del mouse che misura la distanza dal centro dell’inquadratura e blocca la messa a fuoco in quel punto (messa a fuoco manuale), come fa la funzione «Misura la distanza di messa a fuoco» nella scheda «Fotocamera libera». Per impostazione predefinita, il tasto è F5; quando è attivo, nessun altro pulsante viene premuto.",
+    [UI_MENU_DOF_MEASURE_KEY_DESC] = "Un tasto o pulsante del mouse che misura la distanza dal centro dell'inquadratura e vi blocca la messa a fuoco della profondità di campo (messa a fuoco manuale), come «Misura la distanza di messa a fuoco» nella pagina «Foto». Per impostazione predefinita, il tasto è F5; quando è attivo, nessun altro pulsante viene premuto.",
     [UI_MENU_DOF_MEASURE_PAD] = "Pulsante per bloccare la messa a fuoco",
     [UI_MENU_DOF_MEASURE_PAD_DESC] = "Pulsante o combinazione di pulsanti sul controller che blocca la messa a fuoco della profondità di campo al centro dell’inquadratura, come fa il tasto indicato sopra; i pulsanti sono elencati in base alla loro posizione e sono separati dal simbolo +. Per impostazione predefinita, non è assegnata alcuna funzione. Le modifiche vengono applicate durante l’esecuzione del gioco.",
     [UI_MENU_DOF_MEASURE_DONE] = "Impostato su %.1f metri",
@@ -6088,7 +6077,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_GAME] = "2 stelle (gioco)",
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 stella",
     [UI_MENU_FULL_SET_BONUS_ANY] = "Nessun potenziamento",
-    [UI_MENU_ARMOR_SETS_DESC] = "Salva ciò che indossa Link come uno di un massimo di 50 set. I set da 1 a 9 sono quelli rapidi: un tasto indossa il successivo (Combinazioni di tasti: Set di armatura successivo, Abiti precedenti), senza menu; gli altri si indossano da qui. L'elenco mostra la difesa di ogni set, i suoi effetti e il bonus per il set, e i pezzi non più nell'inventario. Un set può indossarsi da solo nel Sottosuolo e togliersi quando Link ne esce. Salvato nella cartella del profilo (armor-sets.txt). Versioni del gioco 1.2.1 e 1.4.3.",
+    [UI_MENU_ARMOR_SETS_DESC] = "Salva ciò che indossa Link come uno di un massimo di 50 set. I set da 1 a 9 sono quelli rapidi: un tasto indossa il successivo (Comandi, Combinazioni di tasti: Set di armatura successivo, Abiti precedenti), senza menu; gli altri si indossano da qui. L'elenco mostra la difesa di ogni set, i suoi effetti e il bonus per il set, e i pezzi non più nell'inventario. Un set può indossarsi da solo nel Sottosuolo e togliersi quando Link ne esce. Salvato nella cartella del profilo (armor-sets.txt). Versioni del gioco 1.2.1 e 1.4.3.",
     [UI_MENU_ARMOR_PICK] = "Set",
     [UI_MENU_ARMOR_PICK_DESC] = "A: modifica questo set nelle righe sotto. Spostalo in su o in giù (il pulsante frontale in alto o a sinistra, Ctrl+Su / Ctrl+Giù, le frecce): i set da 1 a 9 sono quelli rapidi, che il tasto del set successivo scorre.",
     [UI_MENU_ARMOR_SET_FMT] = "Set %d",
@@ -6165,7 +6154,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FAST_QUICK_MENU] = "Menu rapidi più veloci",
     [UI_MENU_FAST_QUICK_MENU_DESC] = "I menu della croce direzionale per armi, archi, scudi e materiali si aprono senza l'animazione di apertura. Questi e la ruota delle abilità si chiudono appena rilasci la croce direzionale. Si applica dopo un riavvio.",
     [UI_MENU_FIRST_PERSON_KEY] = "Tasto della visuale in prima persona",
-    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Un tasto o pulsante del mouse che attiva o disattiva la visuale in prima persona (Telecamera e foto) durante il gioco. Nessuno per impostazione predefinita; finché è impostato non preme altri pulsanti. Gioco 1.2.1 e 1.4.3.",
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "Un tasto o pulsante del mouse che attiva o disattiva la visuale in prima persona (Telecamera, Telecamera del gioco) durante il gioco. Nessuno per impostazione predefinita; finché è impostato non preme altri pulsanti. Gioco 1.2.1 e 1.4.3.",
     [UI_MENU_FIRST_PERSON_PAD] = "Pulsante della visuale in prima persona",
     [UI_MENU_FIRST_PERSON_PAD_DESC] = "Combinazione di pulsanti del controller che attiva o disattiva la visuale in prima persona, come il tasto sopra. Il gioco non vede i pulsanti della combinazione finché sono tenuti premuti insieme. Disattivato per impostazione predefinita.",
     [UI_MENU_RAGDOLL_KEY] = "Tasto ragdoll",
@@ -7395,7 +7384,7 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_GAME_AO_DESC] = "Quanta occlusione ambientale del gioco resta. È calcolata a un quarto della dimensione e alle alte risoluzioni può lasciare bordi scuri e sfarfallii sugli edifici lontani. 0 % la disattiva; XeGTAO o l'occlusione ambientale in ray tracing può sostituirla. Effetto immediato.",
     [UI_MENU_MATL_GRP_TYPES] = "Lucentezza per tipo di oggetto",
     [UI_MENU_MATL_TYPES_NOTE] = "0% lascia un tipo com'è nel gioco. Più alto è più lucido, fino a uno specchio al 100%; sotto 0% è più opaco.",
-    [UI_MENU_MATL_TYPES_NO_SSR] = "I riflessi nello spazio dello schermo sono disattivati (scheda Illuminazione): le superfici lucide prendono la luce ma non riflettono ciò che le circonda.",
+    [UI_MENU_MATL_TYPES_NO_SSR] = "I riflessi nello spazio dello schermo sono disattivati (Riflessi, nella pagina Illuminazione): le superfici lucide prendono la luce ma non riflettono ciò che le circonda.",
     [UI_MENU_MATL_TYPE_ARMOR] = "Armature e completi",
     [UI_MENU_MATL_TYPE_ARMOR_DESC] = "Ciò che Link e altri personaggi indossano dei set di armature. Si aggiunge ai materiali di ogni completo e vale per le texture elencate in glossy.txt; pelle, capelli e occhi restano come sono.",
     [UI_MENU_MATL_TYPE_WEAPON] = "Armi, archi e scudi",
