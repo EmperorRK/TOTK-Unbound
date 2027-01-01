@@ -82,9 +82,21 @@ game version says so. The switches for ZGW's own patches are not part of the lis
 
 ### Sync mods for a co-op room
 
-On **Servers**, the host chooses **Export co-op mod list** and shares the `.totkmods` file. Choose **Join in game**
-and load the file, or use **Sync mods from .totkmods** to prepare a profile first. An address alone carries no mod
-information. You can still join without checking a list.
+**Hosting from Companion** — Select your profile on **Play**. On **Servers**, tick **Share my active profile’s mod
+list and require its load order** before starting the server. Copy the invite for your friends. The server keeps
+this list until you stop it. Restart with sharing enabled to publish changes.
+
+Anyone who can reach the status port (TCP game port + 1, normally 5579) can read the list, even when the room
+has a password. It includes mod names, order, options, file fingerprints and available GameBanana references.
+It contains no mod files or saves. Leave sharing off to keep this information private.
+
+**Joining** — Close the game, paste the invite or address into **My servers**, choose **Add server**, then **Join in
+game**. Companion retrieves the list and shows the comparison. If you already match, you can choose **Join with
+my current mods**. The server still checks your gameplay mods and their order.
+
+If the server does not share a list or you cannot reach its status port, ask the host to choose **Export co-op
+mod list** and send the `.totkmods` file. Load it when joining or use **Sync mods from .totkmods** to prepare
+a profile first.
 
 The comparison shows the game version (co-op requires 1.4.3), TOTK: Unbound version, ZGW, missing or different mods,
 options and load order. Older lists may omit version or texture information. A compact invitation can compare names
@@ -97,6 +109,7 @@ a different version, use a separate install or agree on one version with the hos
 
 Once all required mods are available, the companion switches to a separate room profile. It uses the host's gameplay
 mod order and keeps your enabled texture packs unless you untick that option. The room has its own save folder.
+Choose **Start game** after joining to launch with the room settings.
 Close the game and choose **Leave co-op & restore** on Play or Servers to return to your original profile, saves and
 load order. This also clears the saved co-op mode so the next start does not reconnect.
 
@@ -291,7 +304,8 @@ A place's card shows its position as the game's minimap does: X, north (negative
 sea. **Copy coordinates** copies the same numbers.
 
 **Follow live position** temporarily requests coordinates from a running game. Select it each time
-you open the map. Clearing it or leaving the page stops the request when the last map disconnects.
+you open the map. The game sends only x, y and z: the Companion works out the layer from Link's height above the
+ground and switches the map to it. Clearing it or leaving the page stops the request when the last map disconnects.
 A crash or lost connection leaves a request valid for at most five seconds, checked twice a second.
 The independent **F1 › Companion › Live map › Coordinates feed** setting stays as you set it. Older builds need
 that setting enabled manually. A missing or stale feed hides the marker and leaves browsing available.

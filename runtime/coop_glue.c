@@ -7,16 +7,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_made.h"
 #include "coop_math.h"
 #include "coop_moves.h"
 #include "coop_solo.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define JOIN (MAIN + 0x1c05a98)        // (A's grip part, A's body number, B's body, &frame on A, &frame on B)
-#define UNJOIN (MAIN + 0x1cf54d4)      // (actor + 0x378, joint, destroy, soft)
-#define NTH_BODY (MAIN + 0x456d70)     // (physics object, number)
+#define JOIN MAIN_AT(0x1c05a98, 0x165175c)     // (A's grip part, A's body number, B's body, &frame on A, &frame on B)
+#define UNJOIN MAIN_AT(0x1cf54d4, 0x68aac4)    // (actor + 0x378, joint, destroy, soft)
+#define NTH_BODY MAIN_AT(0x456d70, 0x667454)   // (physics object, number)
 enum { JOINT_A = 0x100, JOINT_B = 0x108, JOINT_GLUE = 0xec };
 enum { BONDS = 160, NOTES = 48, WAITING = 96 };
 #define KEY_WAIT_S 3.0                 // a part just built gets its key from the next walk

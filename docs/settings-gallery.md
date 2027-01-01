@@ -2,7 +2,7 @@
 
 **Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/TOTK-Unbound/blob/v1.8.0/docs/settings-gallery.md).
 
-The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**, the only one that has them. In play the game stays in view beside the menu.
+The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**. In play the game stays in view beside the menu.
 
 Press **F1** to open settings. Change tab with **Q / E** or **LB / RB** and page with **PgUp / PgDn** or **LT / RT**. Select any
 picture to open it at full resolution. Hardware and installed files can change which rows appear.
@@ -383,7 +383,7 @@ Turn on **Actor watcher** to list everything the game has loaded around Link, wi
 
 ### Room
 
-Online co-op is a beta for game version 1.4.3. Choose **Host** or **Join**, type the host's address, and set a password and the player limit. The first row reminds you to copy your save; [the guide](online.md) has the steps, the known problems and what each option does to a save. [Rows and defaults](settings-menu/online.md#room)
+Online co-op is a beta for game versions 1.2.1 and 1.4.3. Choose **Host** or **Join**, type the host's address, and set a password and the player limit. The first row reminds you to copy your save; [the guide](online.md) has the steps, the known problems and what each option does to a save. [Rows and defaults](settings-menu/online.md#room)
 
 [![Room page](images/tabs/room.png)](images/tabs/room.png)
 

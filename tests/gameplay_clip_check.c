@@ -4,16 +4,36 @@
 #include "problem_report.c"
 
 static unsigned version;
-static int reports, clips, encoders, toast, fail_write, reenter_clip;
+static int reports, clips, encoders, toast, fail_write, reenter_clip, opened_clips;
+static const char *clip_res = "720p";
+static const char *clip_quality = "medium";
+static int clip_fps = 15, clip_time = 20, clip_audio = 1;
 static uint64_t now = 1000000000ull;
 static int picture;
 
 const char *cfg_get(const char *name) { return NULL; }
+const char *cfg_value(const char *name) {
+    if (!strcmp(name, "TOTK_SCREENSHOT_CLIP_RES")) return clip_res;
+    if (!strcmp(name, "TOTK_SCREENSHOT_CLIP_QUALITY")) return clip_quality;
+    assert(0 && "unexpected cfg_value");
+    return "";
+}
+int cfg_int(const char *name) {
+    if (!strcmp(name, "TOTK_SCREENSHOT_CLIP_FPS")) return clip_fps;
+    if (!strcmp(name, "TOTK_SCREENSHOT_CLIP_TIME")) return clip_time;
+    assert(0 && "unexpected cfg_int");
+    return 0;
+}
 unsigned cfg_version(void) { return version; }
 int cfg_bool(const char *name) {
     if (!strcmp(name, "TOTK_PROBLEM_REC")) return reports;
+    if (!strcmp(name, "TOTK_SCREENSHOT_CLIP_AUDIO")) return clip_audio;
     assert(!strcmp(name, "TOTK_SCREENSHOT_CLIPS"));
     return clips;
+}
+int plat_open_folder(const char *path) {
+    if (strstr(path, "/clips")) opened_clips++;
+    return 1;
 }
 uint64_t kern_now_ns(void) { return now; }
 uint64_t plat_now_ns(void) { return now; }
@@ -45,7 +65,13 @@ int frame_step_player_pos(float xyz[3]) { return 0; }
 int64_t frame_step_world_us(void) { return -1; }
 int mods_count(void) { return 0; }
 ModInfo *mods_at(int i) { return NULL; }
-int sysinfo_text(char *buf, size_t cap) { return 0; }
+int heap_meter_tex(uint64_t *used, uint64_t *peak, uint64_t *size) {
+    *used = 537ull << 20, *peak = 550ull << 20, *size = 559ull << 20;
+    return 1;
+}
+int sysinfo_text(char *buf, size_t cap) {
+    return snprintf(buf, cap, "  COOP_PASSWORD = x\n  TOTK_COOP_HOST=example.lan (environment)\n  COOP_MODE = join\n");
+}
 size_t plat_getenv(const char *name, char *out, size_t cap) { return 0; }
 int plat_exe_path(char *out, size_t cap) { return snprintf(out, cap, "game/totk.exe") < (int)cap; }
 int64_t plat_file_size(const char *path) { return -1; }
@@ -75,7 +101,7 @@ static void settings(int clip_on, int report_on) {
     assert(problem_rec_active() == (clips || reports));
 }
 
-static void play_ex(int seconds, int w, int h, int with_audio) {
+static void play_fps(int seconds, int w, int h, int fps, int with_audio) {
     uint64_t start = now;
     if (with_audio) {
         float sound[240 * 2];
@@ -85,23 +111,37 @@ static void play_ex(int seconds, int w, int h, int with_audio) {
     }
     uint8_t *rgba = malloc((size_t)w * (size_t)h * 4);
     assert(rgba);
-    for (int i = 0; i < seconds * 15; i++) {
-        VidFrame f = {.w = w, .h = h, .frame = ++picture, .t_ns = start + (uint64_t)i * 1000000000 / 15};
+    for (int i = 0; i < seconds * fps; i++) {
+        VidFrame f = {.w = w, .h = h, .frame = ++picture, .t_ns = start + (uint64_t)i * 1000000000ull / (uint64_t)fps};
         memset(rgba, picture % 256, (size_t)w * (size_t)h * 4);
-        f.n = jpeg_encode_rgba(rgba, f.w, f.h, (size_t)f.w * 4, 80, &f.jpg);
-        assert(f.n);
-        vid_push(&f);
+        assert(enc_frame(rgba, &f) || !clips);
     }
     free(rgba);
     now += (uint64_t)seconds * 1000000000;
 }
 
+static void play_ex(int seconds, int w, int h, int with_audio) { play_fps(seconds, w, h, 15, with_audio); }
 static void play(int seconds) { play_ex(seconds, 64, 48, 1); }
 
 int main(void) {
+    int mw = 0, mh = 0;
     settings(0, 0);
     assert(!encoders);
+    // Problem recorder alone stays at 480p / 15 fps / adaptive quality
+    settings(0, 1);
+    problem_rec_size(&mw, &mh);
+    assert(mw == 854 && mh == 480 && g_rec_fps == 15);
+    settings(0, 0);
+    // Clips with custom resolution / quality settings
+    clip_res = "1080p"; clip_quality = "high"; clip_fps = 15; clip_time = 20; clip_audio = 1;
     settings(1, 0);
+    problem_rec_size(&mw, &mh);
+    assert(mw == 1920 && mh == 1080 && g_clip_quality == 88);
+    clip_res = "720p"; clip_quality = "medium";
+    settings(1, 0);
+    problem_rec_size(&mw, &mh);
+    assert(mw == 1280 && mh == 720 && g_clip_quality == 72);
+    assert(gameplay_clip_open_folder() && opened_clips == 1);
     gameplay_clip_request();
     assert(toast == UI_CLIP_EMPTY);
     // Video-only clip before any audio arrives (aud->rate == 0)
@@ -114,6 +154,7 @@ int main(void) {
     play(2);
     gameplay_clip_request();
     assert(toast == UI_CLIP_SAVED);
+    problem_report_frame(1, now, 16666667, NULL);
     problem_report_request(0);
     assert(toast == UI_REPORT_TOAST_SAVED_NO_VIDEO);
     play(24);   // wrap both rings
@@ -149,6 +190,54 @@ int main(void) {
     play_ex(1, 80, 48, 1);
     gameplay_clip_request();
     assert(toast == UI_CLIP_SAVED);
+    // 30 fps clip with audio disabled (video only even while audio chunks arrive)
+    settings(0, 0);
+    aud_clear();
+    vid_clear(&g_clip_vid), vid_clear(&g_report_vid);
+    clip_fps = 30; clip_time = 5; clip_audio = 0; clip_quality = "low";
+    settings(1, 0);
+    assert(g_clip_quality == 55 && g_rec_fps == 30 && !g_rec_audio);
+    play_fps(2, 64, 48, 30, 1);
+    gameplay_clip_request();
+    assert(toast == UI_CLIP_SAVED);
+    // 35 s clip length at 15 fps with audio: verifies >20 s video and audio ring retention
+    settings(0, 0);
+    aud_clear();
+    clip_fps = 15; clip_time = 35; clip_audio = 1;
+    settings(1, 0);
+    play_fps(35, 64, 48, 15, 1);
+    gameplay_clip_request();
+    assert(toast == UI_CLIP_SAVED);
+    // 60 fps 1 s clip with audio
+    settings(0, 0);
+    aud_clear();
+    clip_fps = 60; clip_time = 10; clip_audio = 1;
+    settings(1, 0);
+    play_fps(1, 64, 48, 60, 1);
+    gameplay_clip_request();
+    assert(toast == UI_CLIP_SAVED);
+    // Large 30 fps clips beside the problem recorder: the report still gets its own 480p, 15 fps video
+    settings(0, 0);
+    aud_clear();
+    vid_clear(&g_clip_vid), vid_clear(&g_report_vid);
+    clip_fps = 30; clip_time = 5;
+    settings(1, 1);
+    play_fps(3, 1280, 720, 30, 1);
+    gameplay_clip_request();
+    assert(toast == UI_CLIP_SAVED);
+    problem_report_request(0);
+    assert(toast == UI_REPORT_TOAST_SAVED);
+    assert(g_clip_vid.n == 90 && g_report_vid.n == 45);
+    // Clips off drops only the clip frames
+    settings(0, 1);
+    vid_clear(&g_clip_vid);
+    assert(!g_clip_vid.n && !g_clip_vid.bytes && g_report_vid.n == 45);
+    // The size limit drops the oldest frames and keeps the count of bytes right
+    for (int i = 0; i < 5; i++) {
+        VidFrame f = {.jpg = malloc(100), .n = 100, .w = 8, .h = 8, .frame = (uint64_t)i, .t_ns = now + (uint64_t)i};
+        assert(vid_push(&g_clip_vid, &f, KEEP_NS, 300) == (i >= 3));
+    }
+    assert(g_clip_vid.n == 3 && g_clip_vid.bytes == 300 && g_clip_vid.f[g_clip_vid.head].frame == 2);
     settings(0, 0);
     return 0;
 }

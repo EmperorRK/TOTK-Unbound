@@ -441,6 +441,13 @@ void vk_usnap_begin(const uint64_t *h, int n, uint64_t fence) {
     if (workers > 1) plat_sleep_ns(30000);
     SET(ndrops, 0), SET(usnap, 1);
 }
+// The replay in one stream: the copies are made beside the mirrors, and nothing is replayed before both are through
+static int usnap_running;
+void vk_usnap_begin_async(const uint64_t *h, int n, uint64_t fence) {
+    CHECK(!GET(mirrors) && !usnap_running);
+    vk_usnap_begin(h, n, fence), usnap_running = 1;
+}
+void vk_usnap_begin_wait(void) { CHECK(usnap_running && GET(mirrors) == 1), usnap_running = 0; }
 void vk_usnap_end(uint64_t fence) { CHECK(fence == sub && !usnap_ended++); }
 void vk_usnap_drop_at(uint64_t a, uint64_t n, uint32_t at) {
     CHECK(GET(usnap) && a && n);

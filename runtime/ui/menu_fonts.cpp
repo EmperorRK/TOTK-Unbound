@@ -54,6 +54,9 @@ static const unsigned char kRoboto[] = {
 static const ImWchar kBaseGlyphs[] = {0x0020, 0x01B0, 0x0300, 0x0323, 0x0400, 0x052F, 0x1EA0, 0x1EF9,
                                       0x2010, 0x2027, 0x2039, 0x203A, 0};
 
+// Hebrew, Arabic, and Arabic Presentation Forms-A/B for RTL text when TOTK_RTL_TEXT is enabled.
+static const ImWchar kRtlGlyphs[] = {0x0590, 0x06FF, 0xFB50, 0xFDFF, 0xFE70, 0xFEFF, 0};
+
 // The languages whose characters come from a system font, with the text of their own name: the language list names each
 // language in its own script, so all four are needed whatever the menu's language is.
 static const struct EastAsian { const char *lang; UiTextId own_name; } kEastAsian[] = {
@@ -193,6 +196,24 @@ bool menu_fonts_build(float scale) {
         glyphs_of(order[i], glyphs[i]);
         atlas.AddFontFromMemoryTTF(files[i].bytes.get(), (int)files[i].size, px, &merged, glyphs[i].Data);
         found++;
+    }
+
+    FontFile rtl_font;
+    if (cfg_bool("TOTK_RTL_TEXT") || lang == "ar" || lang == "he") {
+        static const char *const kRtlCandidates[] = {
+#ifdef _WIN32
+            "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/tahoma.ttf", "C:/Windows/Fonts/arial.ttf",
+#else
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
+#endif
+        };
+        for (const char *cand : kRtlCandidates) {
+            if (rtl_font.read(cand) && rtl_font.check()) {
+                atlas.AddFontFromMemoryTTF(rtl_font.bytes.get(), (int)rtl_font.size, px, &merged, kRtlGlyphs);
+                rt_log("menu: merged RTL glyphs from %s", cand);
+                break;
+            }
+        }
     }
 
     vk_queue_lock();   // sending the texture submits on the game's queue and waits

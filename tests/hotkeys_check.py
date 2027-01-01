@@ -109,7 +109,7 @@ void first_person_toggle(void) { act("first person;"); }
 void ragdoll_request(void) { act("limp;"); }
 void armor_hood_request(void) { act("hood;"); }
 int armor_sets_live(void) { return outfits; }
-void armor_sets_hotkey(int back) { act("outfit %d;", back); }
+void armor_sets_hotkey(int what) { act("outfit %d;", what); }
 int true_pause_active(void) { return paused; }
 void true_pause_toggle(void) { act("pause;"); paused = !paused; }
 void anim_hotkey(void) { act("anim;"); }
@@ -177,7 +177,7 @@ int main(void) {
     static const struct { const char *name, *does; int plain; } all[] = {
         {"SCREENSHOT", "picture;", 1}, {"COLOR_BYPASS", "color;", 1}, {"EFFECTS_BYPASS", "effects;", 1}, {"HUD_TOGGLE", "hud;", 1}, {"FIRST_PERSON", "first person;", 0},
         {"RAGDOLL", "limp;", 0}, {"ANIM", "anim;", 0}, {"ZGW_POSE", "pose;", 0}, {"HOOD", "hood;", 0}, {"DOF_MEASURE", "focus;", 1}, {"GLOSS_PICK", "shine;", 1}, {"WORLD_LIGHT", "light;", 1},
-        {"EMITTER", "emitter;", 1}, {"ARMOR_NEXT", "outfit 0;", 0}, {"ARMOR_BACK", "outfit 1;", 0}, {"SPAWN_AGAIN", "spawn;", 1}};
+        {"EMITTER", "emitter;", 1}, {"ARMOR_NEXT", "outfit 0;", 0}, {"ARMOR_PREV", "outfit 2;", 0}, {"ARMOR_BACK", "outfit 1;", 0}, {"SPAWN_AGAIN", "spawn;", 1}};
     char name[60];
     for (unsigned i = 0; i < sizeof all / sizeof *all; i++) {
         const char *does = all[i].does; const int early = i == 0 || i == 1 || i == 3;
@@ -210,6 +210,13 @@ int main(void) {
     pads(P(L) | P(CAPTURE)); NOT("picture;"); pads(0); SAW("picture;"); key(KEY_F3, 0); NOT("picture;");
     key(KEY_F3, 1); set("SCREENSHOT_CLIPS", "0"); poll(); NOT("picture;"); NOT("clip;"); key(KEY_F3, 0); NOT("picture;");
     set("SCREENSHOT_CLIPS", "1");
+    // Custom clip hold duration (0.2 s and 1.0 s)
+    set("SCREENSHOT_CLIP_HOLD", "0.2");
+    key(KEY_F3, 1); now += 150000000; poll(); NOT("clip;"); key(KEY_F3, 0); SAW("picture;");
+    key(KEY_F3, 1); now += 200000000; poll(); SAW("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIP_HOLD", "1.0");
+    key(KEY_F3, 1); now += 600000000; poll(); NOT("clip;"); now += 400000000; poll(); SAW("clip;"); key(KEY_F3, 0); NOT("picture;");
+    set("SCREENSHOT_CLIP_HOLD", "");
     set("SCREENSHOT_PAD", "guide"); set("FREECAM_PAD", "guide"); pads(1u << PAD_GUIDE); SAW("switch 1;");
     now += 600000000; poll(); NOT("clip;"); pads(0); NOT("picture;"); state = 0; poll();
     set("SCREENSHOT_CLIPS", "0"); set("SCREENSHOT_PAD", ""); set("SCREENSHOT_KEY", ""); set("FREECAM_PAD", "");
@@ -311,7 +318,7 @@ int main(int argc, char **argv) {
     seed = strtoull(argv[1], NULL, 10) * 7919;
     input_map_reset();
     static const char *const names[] = {"SCREENSHOT", "COLOR_BYPASS", "EFFECTS_BYPASS", "HUD_TOGGLE", "FIRST_PERSON", "RAGDOLL", "ANIM", "ZGW_POSE", "COOP_CHAT", "COOP_LOCAL", "COOP_PRIVATE", "COOP_TEAM", "COOP_QUICK", "HOOD",
-        "DOF_MEASURE", "GLOSS_PICK", "WORLD_LIGHT", "EMITTER", "ARMOR_NEXT", "ARMOR_BACK", "SPAWN_AGAIN", "PAUSE", "FREECAM", "FREECAM_WARP", "FREECAM_SLOW", "FREECAM_BACK", "FREECAM_UNDO", "FREECAM_PATH_ADD", "FREECAM_PATH_PLAY",
+        "DOF_MEASURE", "GLOSS_PICK", "WORLD_LIGHT", "EMITTER", "ARMOR_NEXT", "ARMOR_PREV", "ARMOR_BACK", "SPAWN_AGAIN", "PAUSE", "FREECAM", "FREECAM_WARP", "FREECAM_SLOW", "FREECAM_BACK", "FREECAM_UNDO", "FREECAM_PATH_ADD", "FREECAM_PATH_PLAY",
         "FREECAM_VIEW_NEXT", "FREECAM_VIEW_SAVE", "FREECAM_LOCK", "FREECAM_FLIGHT_REC", "FREECAM_FLIGHT_PLAY", "FREECAM_EXIT"};
     enum { NAMES = sizeof names / sizeof *names };
     static const char *const some[] = {"", "none", "None", "bogus", "f2", "f3", "f4", "f5", "f6", "f7", "g", "h", "k", "mouse_x1", "insert", "t", "lshift", "p", "o", "num1", "num2", "num3", "num4", "delete", "home"};
@@ -422,7 +429,8 @@ FAULTS = [
     ('a menu lets go of the chat keys', 'h->key_down || h->whole;', 'h->key_held || h->whole;'),
     ('the chat combinations are forgotten', 'h->key_down || h->whole;', 'h->key_down;'),
     ('nothing to spawn, nothing said', 'if (!spawner_again()) rt_log', 'if (!spawner_again() && 0) rt_log'),
-    ('the outfit before is the next', 'armor_sets_hotkey(1)', 'armor_sets_hotkey(0)'),
+    ('the outfit before is the next', 'armor_sets_hotkey(ARMOR_KEY_BACK)', 'armor_sets_hotkey(ARMOR_KEY_NEXT)'),
+    ('the previous set is the next', 'armor_sets_hotkey(ARMOR_KEY_PREV)', 'armor_sets_hotkey(ARMOR_KEY_NEXT)'),
     ('camera keys in the background', 'in->keys ? key_setting(&c->key) : KEY_NONE', 'key_setting(&c->key)'),
     ('undo is silent in flight', '&& freecam_state() == FREECAM_MOVE) menu_toast', '&& 0) menu_toast'),
     ('undo complains in play', '&& freecam_state() == FREECAM_MOVE) menu_toast', ') menu_toast'),

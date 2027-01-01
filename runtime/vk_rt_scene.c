@@ -409,15 +409,34 @@ static void fold_camera(RtDrawSlice *s, const double *inv, const float cam[3]) {
 }
 
 void vk_rt_scene_upload_slices(VkCtx *c, const VkSceneCam *cam, VkBuffer *buf_out, VkDeviceSize *off_out,
-                               VkDeviceSize *size_out, uint32_t *count_out) {
+                               VkDeviceSize *size_out, uint32_t *count_out, int split_alpha,
+                               uint32_t *raw_opaque_out, uint32_t *raw_alpha_out) {
     uint32_t ring = (uint32_t)(RS.frame % RT_RING_SLOTS);
     VkDeviceSize off = (VkDeviceSize)ring * RS.slice_stride;
     uint32_t cnt = RS.n_slices;
-    for (uint32_t i = 0; i < cnt; i++)
-        if (RS.slices[i].flags & RT_DRAW_OWN_XFORM) fold_camera(&RS.slices[i], RS.xform[i], cam->cam_world);
     VkDeviceSize bytes = cnt > 0 ? (VkDeviceSize)cnt * sizeof(RtDrawSlice) : sizeof(RtDrawSlice);
+    uint32_t raw_opaque = 0, raw_alpha = 0;
     if (cnt > 0) {
-        memcpy(RS.slice_ptr + off, RS.slices, (size_t)bytes);
+        RtDrawSlice *dst = (RtDrawSlice *)(RS.slice_ptr + off);
+        uint32_t out = 0, cur = 0;
+        // Partition slices into opaque first and alpha-tested second so the compactor writes two contiguous ranges
+        // into RtVerts and the live BLAS can mark the opaque geometry VK_GEOMETRY_OPAQUE_BIT_KHR.
+        for (int pass = 0; pass < (split_alpha ? 2 : 1); pass++) {
+            uint32_t pass_start = cur;
+            for (uint32_t i = 0; i < cnt; i++) {
+                int is_alpha = (RS.slices[i].flags & RT_DRAW_CUTOUT) != 0;
+                if (split_alpha && is_alpha != pass) continue;
+                RtDrawSlice s = RS.slices[i];
+                uint32_t n = s.tri_end - s.tri_start;
+                s.tri_start = cur;
+                s.tri_end = cur + n;
+                cur += n;
+                if (s.flags & RT_DRAW_OWN_XFORM) fold_camera(&s, RS.xform[i], cam->cam_world);
+                dst[out++] = s;
+            }
+            if (pass == 0) raw_opaque = cur - pass_start;
+            else raw_alpha = cur - pass_start;
+        }
     } else {
         memset(RS.slice_ptr + off, 0, (size_t)bytes);
     }
@@ -426,6 +445,8 @@ void vk_rt_scene_upload_slices(VkCtx *c, const VkSceneCam *cam, VkBuffer *buf_ou
     *off_out = off;
     *size_out = bytes;
     *count_out = cnt;
+    *raw_opaque_out = raw_opaque;
+    *raw_alpha_out = raw_alpha;
 }
 
 static int find_cell_slot(int32_t cx, int32_t cz) {

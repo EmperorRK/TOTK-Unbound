@@ -135,13 +135,14 @@ bool opt_list_open(void);
 bool opt_pick_text(const char *id, const char *label, const char *const *names, int n, int *cur, const char *desc,
                    const char *note = nullptr);
 
-// The table of the key bindings (ui/binds_page.cpp): a line of column titles, then rows of a label and three cells, each of
-// which the cursor can stand on. key is the setting without TOTK_; "<key>#<0, 1 or 2>" is a cell's name for opt_focus_key. A
+// The table of the key bindings (ui/binds_page.cpp): a line of column titles, then rows of a label and four cells, each of
+// which the cursor can stand on. key is the setting without TOTK_; "<key>#<0 to 3>" is a cell's name for opt_focus_key. A
 // cell that is not enabled is grey and passed over. note, or NULL, comes after the description. A row returns -1, or the
 // cell that was chosen (A, Enter, a click), or 10 plus the cell that was cleared (Delete, Backspace, the controller's top button).
-void opt_bind_header(UiTextId c0, UiTextId c1, UiTextId c2);
-int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[3], const bool enabled[3],
-                 const char *note = nullptr);
+enum { OPT_BIND_CELLS = 4 };
+void opt_bind_header(const char *const titles[OPT_BIND_CELLS]);
+int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *const cells[OPT_BIND_CELLS],
+                 const bool enabled[OPT_BIND_CELLS], const char *note = nullptr);
 
 // Writing totk.ini waits until the changes have stopped for a moment, or a held slider would write it for every picture.
 // The menu calls opt_save_tick for each picture, with force when it closes. 1: something still waits to be written.

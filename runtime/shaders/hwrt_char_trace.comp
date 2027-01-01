@@ -1,6 +1,7 @@
 #version 460
 #extension GL_EXT_ray_query : require
 #extension GL_EXT_nonuniform_qualifier : require
+#include "character.glsl"
 // Detailed character shadows (hwrt_chars), first pass: sun visibility and occlusion on characters at full size.
 //
 // hwrt_trace.comp traces every surface at half size and starts its rays 5 to 10 cm off it, which suits walls and
@@ -44,8 +45,11 @@ layout(set = 0, binding = 4) buffer RtStats {
     uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
     uint t_usable, t_hista, t_depthok, t_rejected;
     uint cam_sky;
+    uint t_hits;
+    uint t_far;
+    uint alpha_base;
 } u_stats;
-layout(set = 0, binding = 5) uniform sampler2D u_class;                   // full-size G-buffer slot 0: green 125 or 253 a character, red its material type (11 hair)
+layout(set = 0, binding = 5) uniform sampler2D u_class;                   // full-size G-buffer slot 0: object class in green, material type in red (11 hair)
 layout(set = 0, binding = 6) uniform sampler2D u_normal;                  // full-size G-buffer normal, view space (cel_off.glsl main decodes it alike)
 layout(set = 0, binding = 7) uniform sampler2DArray u_shadow;             // the game's four shadow cascades (nearest)
 layout(set = 0, binding = 8) uniform CharFrame {
@@ -162,7 +166,8 @@ float skin_near(vec3 orig, vec3 dir, vec3 n, float rise, float tmax, vec3 k, boo
         if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
         float t = rayQueryGetIntersectionTEXT(rq, false);
         float w = max(smoothstep(k.x, k.y, t * rise), smoothstep(0.6 * tmax, tmax, t));
-        uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
+        uint tri = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, false),
+                            rayQueryGetIntersectionPrimitiveIndexEXT(rq, false));
         vec3 face = oct_decode(u_uv.u[tri * 3u].zw);
         float same = abs(dot(face, n));
         w = max(w, smoothstep(0.006, 0.02, t) * (1.0 - smoothstep(0.35, 0.75, same)));
@@ -183,10 +188,10 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(p, ivec2(fr.size.xy)))) return;
-    ivec2 c = ivec2(texelFetch(u_class, p, 0).rg * 255.0 + 0.5);
+    ivec3 c = ivec3(texelFetch(u_class, p, 0).rgb * 255.0 + 0.5);
     float d = texelFetch(u_depth, p, 0).x;
     float z = lin_z(d);
-    if ((c.g != 125 && c.g != 253) || d <= 0.0 || d >= 0.999 || z >= fr.fade.y) {
+    if (!is_character(c) || d <= 0.0 || d >= 0.999 || z >= fr.fade.y) {
         imageStore(u_out, p, vec4(1.0, 1.0, 0.0, 1.0));
         return;
     }

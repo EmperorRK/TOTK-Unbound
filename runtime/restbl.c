@@ -242,11 +242,24 @@ static unsigned memory_factor(const char *key) {
     return 1500;   // not in the game's table: to be safe
 }
 
+// A model's heap also holds an object for each material, shader and texture slot, so a small model with a few materials
+// takes several times its size: factor alone left 5,690 of the game's 12,392 models short of the entry the game gives
+// them. A mod's model with such an entry crashed 1.4.3 when the inventory drew it (main+0x2cd59c clears an object the
+// heap had no room for). This much on top of the size covers every model of 1.2.1 and 1.4.3 but SystemModel.DeferredMain;
+// the game gives back what a loaded model left unused.
+static uint64_t model_extra(uint64_t size) {
+    uint64_t small = size / 2 * 5 + (64 << 10), large = size / 5 * 2 + (800 << 10), plain = size / 2 + 8192;
+    uint64_t objects = small < large ? small : large;
+    return objects > plain ? objects : plain;
+}
+
 static uint32_t clamp32(uint64_t v) { return v > 0xFFFFFFF0u ? 0xFFFFFFF0u : (uint32_t)v; }
 static uint64_t divide_up(uint64_t a, uint64_t b) { return (a + b - 1) / b; }
 
 uint32_t restbl_estimate(const char *key, uint64_t size) {
     unsigned factor = memory_factor(key);
+    const char *dot = strrchr(key, '.');
+    if (dot && !strcmp(dot, ".bfres")) return clamp32(divide_up(size + model_extra(size), 4096) * 4096);
     return factor ? clamp32(divide_up(divide_up(size * factor, 1000) + 8192, 4096) * 4096) : 0;
 }
 
@@ -272,8 +285,10 @@ uint64_t restbl_mc_size(const uint8_t *p, size_t n) {
 }
 
 uint32_t restbl_grow_mc(const char *key, uint32_t entry, uint32_t want, uint64_t was, uint64_t now) {
-    if (!now) return want;
-    uint32_t need = was ? restbl_grow(key, entry, was, now, 0) : restbl_estimate(key, now);
+    if (!now || now == was) return want;
+    // A model of another size is another model: less geometry can come with more materials, so its own estimate counts too.
+    uint32_t grown = was ? restbl_grow(key, entry, was, now, 0) : 0, need = restbl_estimate(key, now);
+    if (grown > need) need = grown;
     return need > want ? need : want;
 }
 

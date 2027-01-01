@@ -55,6 +55,8 @@ int teleport_to(const float p[3]) { act("goto %g %g %g;", (double)p[0], (double)
 void true_pause_toggle(void) { act("pause;"); }
 int bench_flight_toggle(void) { act("flight;"); return 1; }
 void quicksave_request(int load) { act("quick %d;", load); }
+void screenshot_request(void) { act("picture;"); }
+void gameplay_clip_request(void) { act("clip;"); }
 void freecam_path_command(const char *s) { act("path %s;", s); }
 void anim_command(const char *s) { act("anim %s;", s); }
 int vk_itemtype_key_of(const char *key) { return !strcmp(key, "wood") ? 7 : !strcmp(key, "armor") ? 0 : -1; }
@@ -62,6 +64,7 @@ void vk_itempick_hotkey(void) { act("shine;"); }
 void vk_matlayer_type_set(int type, float gloss) { act("gloss %d %g;", type, gloss); }
 int spawner_command(const char *s) { act("spawn %s;", s); return strncmp(s, "Bad", 3) != 0; }
 int actor_tools_command(const char *s) { act("actor %s;", s); return 1; }
+int armor_look_command(const char *s) { act("armor %s;", s); return 1; }
 int player_cheats_command(const char *s) { act("cheat %s;", s + strspn(s, " ")); return 1; }
 SOURCE
 void input_record_save(void) { record_end(); }
@@ -78,9 +81,9 @@ static void at_tick(uint64_t t) { tick = t; play(); }
 static void at_ms(double t) { clock_us = (int64_t)(t * 1000); play(); }
 #define DID(x) CHECK(!strcmp(did, x))
 static const char script[] = "\xef\xbb\xbf" "10 A\r\n 20 ZL 2 # comment\n# whole line\n\n30 LSTICK -5 70000 3\n31 RSTICK 6 -7\n40 MOUSE 100 -50 9\n40.6 MOUSE 20 5\n41 MOUSE 3 0\n"
-    "50 WHEEL -2\n50 MINUS 2\n60 NOPE\n60 LSTICK 5\n60 TELEPORT 1 2\n60 WHEEL\n60 SPAWN\n60 SET x\n-3 B\nfoo A\n70 QUICKSAVE\n71 QUICKLOAD\n72 PAUSE\n73 FLIGHT\n"
+    "50 WHEEL -2\n50 MINUS 2\n60 NOPE\n60 LSTICK 5\n60 TELEPORT 1 2\n60 WHEEL\n60 SPAWN\n60 SET x\n-3 B\nfoo A\n70 QUICKSAVE\n71 QUICKLOAD\n72 PAUSE\n73 FLIGHT\n86 SCREENSHOT\n87 CLIP\n"
     "74 SPAWN Enemy_A count=3 far\n75 ACTOR freeze Bird 1 2\n76 PATH play 1 2 # way\n77 ANIM play  Dance\n78 CHEAT life 5\n79 SET fov=2\n80 SET totk_Sharp 0.5\n81 GOTO 1.5 -2 3\n"
-    "82 TELEPORT 1 2 3.5\n83 CAMERA 1 2 3 4 5 6\n83 GLOSS wood -45\n83 GLOSS armor 100\n83 GLOSSPICK\n60 GLOSS jelly 5\n60 GLOSS wood\n84 SPAWN Bad\n85 PLUS 0\n1000 X 5000\n@0 Y 10\n@100 A 50.5\n@200 LSTICK 1 2\n@300 GOTO 9 9 9\n@400 LSTICK 5 5 100\n@450 LSTICK 6 6\n@600 SET a_b = c\n";
+    "82 TELEPORT 1 2 3.5\n83 CAMERA 1 2 3 4 5 6\n83 GLOSS wood -45\n83 GLOSS armor 100\n83 GLOSSPICK\n60 GLOSS jelly 5\n60 GLOSS wood\n84 SPAWN Bad\n84 ARMOR look head A 3\n60 ARMOR\n85 PLUS 0\n1000 X 5000\n@0 Y 10\n@100 A 50.5\n@200 LSTICK 1 2\n@300 GOTO 9 9 9\n@400 LSTICK 5 5 100\n@450 LSTICK 6 6\n@600 SET a_b = c\n";
 
 int main(int argc, char **argv) {
     (void)argc;
@@ -102,7 +105,8 @@ int main(int argc, char **argv) {
     at_tick(70); DID("quick 0;"); at_tick(71); DID("quick 1;"); at_tick(72); DID("pause;"); at_tick(73); DID("flight;");
     at_tick(74); DID("spawn Enemy_A count=3 far;"); at_tick(75); DID("actor freeze Bird 1 2;"); at_tick(76); DID("path play 1 2;"); at_tick(77); DID("anim play  Dance;");
     at_tick(78); DID("cheat life 5;"); at_tick(80); DID("set TOTK_FOV=2;set TOTK_SHARP=0.5;"); at_tick(81); DID("goto 1.5 -2 3;");
-    at_tick(83); DID("teleport 1 2 3.5;camera 1 2 3 4 5 6;gloss 7 -0.45;gloss 0 1;shine;"); at_tick(84); DID("spawn Bad;"); CHECK(strstr(told, "refused SPAWN Bad"));
+    at_tick(83); DID("teleport 1 2 3.5;camera 1 2 3 4 5 6;gloss 7 -0.45;gloss 0 1;shine;"); at_tick(84); DID("spawn Bad;armor look head A 3;"); CHECK(strstr(told, "refused SPAWN Bad"));
+    at_tick(86); DID("picture;"); at_tick(87); DID("clip;");
     at_tick(88); CHECK(b == 1ull << B_PLUS); at_tick(90); CHECK(!b && !*did);
     at_tick(1000); CHECK(b == 1ull << B_X);
     at_ms(0); CHECK(b == 1ull << B_Y); at_ms(9.9); CHECK(b == 1ull << B_Y); at_ms(10); CHECK(!b);   // the clock ends what went by ticks
@@ -230,6 +234,7 @@ FAULTS = [
     ('the wheel stays', '    wheel = 0;\n', ''),
     ('the mouse is forgotten at once', 'last && now - last < 100000000', 'mouse[0] || mouse[1]'),
     ('save and load are swapped', 'quicksave_request(0)', 'quicksave_request(1)'),
+    ('a clip is a screenshot', 'gameplay_clip_request(); }', 'screenshot_request(); }'),
     ('nobody hears of a refusal', 'if (!ok) rt_log', 'if (0) rt_log'),
     ('a stick at rest is written', 'if (held[i].on) write_held(i, tick, clock), wrote = 1;', 'write_held(i, tick, clock), wrote = 1;'),
     ('trembling makes lines', '> 2048 || abs(v[1]', '> 0 || abs(v[1]'),

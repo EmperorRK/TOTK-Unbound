@@ -41,6 +41,7 @@ static void seen_text(void *want, const char *text) { if (*(const char **)want &
 static unsigned g_cfg_version = 1;
 const char rt_port_label[] = "9.9.9";
 const char *cfg_value(const char *name) { return !strcmp(name, "TOTK_MENU_LANG") ? g_menu_lang : NULL; }
+int cfg_bool(const char *name) { return !strcmp(name, "TOTK_RTL_TEXT"); }
 unsigned cfg_version(void) { return g_cfg_version; }
 const char *ov_language(void) { return "en-US"; }
 const char *plat_ui_language(void) { return "en-US"; }
@@ -202,7 +203,7 @@ def main():
         (tmp / 'harness.c').write_text(HARNESS, encoding='utf-8')
         rt = ROOT / 'runtime'
         exe = tmp / 'check.exe'
-        srcs = [tmp / 'harness.c', rt / 'ui_text_user.c', rt / 'ui_text.c', *sorted(rt.glob('ui_text_langs*.c'))]
+        srcs = [tmp / 'harness.c', rt / 'ui_text_user.c', rt / 'rtl_text.c', rt / 'ui_text.c', *sorted(rt.glob('ui_text_langs*.c'))]
         subprocess.check_call([cc, '-std=gnu17', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
                                '-I', str(rt), '-I', str(inc), *map(str, srcs), '-o', str(exe)], env=env)
         run = tmp / 'run'

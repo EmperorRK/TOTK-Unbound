@@ -91,6 +91,15 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
+In Companion, open **Mods → Installed → Preview merge** to check the order and switches on screen before saving.
+The preview shows up to 100 shared paths, with the highest priority mod first. **Game text** means the setup uses
+the game's language archive as a base for mod messages. If an archive or split export still needs preparation,
+run setup and preview again. The preview skips loose replacements such as textures.
+
+When installing an archive, you can select separate options even if some contain bare game folders such as
+`Pack` or `Voice` and others include a `romfs` wrapper. Install only the variants you want. If you keep your mods
+elsewhere, set `mods_dir` under `[mods]` in `totk.ini`. A relative path starts in the game folder.
+
 Mods kept apart in `mods` are combined the way a TKMM merge combines them. When two enabled mods (folders,
 `.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
 start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
@@ -177,6 +186,9 @@ These are listed in the same places, off by default, and work at once unless not
   ([controls.md](controls.md)) keeps its say in between. The change is part of your save, as with the key.
 - **Zora Royal Sash climbs waterfalls** (`zgw-zora-waterfall`, applies at the next start): adds waterfall climbing to
   ZGW's Zora Royal Sash across all upgrade ranks, matching the Zora Armor.
+- **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
+  nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
+  every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.
@@ -222,6 +234,30 @@ The same tool writes a standalone mod folder for use without this port (an emula
 python tools/zgw_skin.py --zgw <your ZGW mod folder> --out <new folder> [--size 4096]
 ```
 
+Put that folder above ZGW in your mod manager.
+
+### Zelda's own right arm for ZGW
+
+ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` the setup gives her a right arm like her
+left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
+ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
+ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
+Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
+ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
+and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
+ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
+the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
+
+If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
+before with its Zonai arm, and the setup tries again when ZGW or the setting changes.
+
+For use without this port:
+
+```
+python tools/zgw_arm.py --zgw <your ZGW mod folder> --out <new folder> --romfs <game romfs> [--rings] [--tattoos] [--relaxed-idle]
+```
+
+`--tattoos` keeps ZGW's shoulder markings, and `--relaxed-idle` gives the right wrist and fingers the left hand's pose when she stands still.
 Put that folder above ZGW in your mod manager.
 
 ## TKMM archives (.tkcl)
@@ -505,6 +541,11 @@ memory pool by the applied increase, plus the 13 % ZGW adds to it. It serves the
 that still loops the panic Blood Moon, set **Extra texture heap** on the tab or `tex_heap_extra_mb` under `[mods]` in `totk.ini` (0 to 16384 MiB on 1.2.1 and 1.4.3). Set only what the
 pack needs: at 16384 with the 4K pack the game reserved about 29 GB of RAM and page file, against about 15 GB with the pack alone.
 
+On 1.4.3, **Extended** draw distance loads more scenery at once. Some content mods supply a heap table but leave the
+texture heap at its original size. To reduce the risk of repeated panic Blood Moons, the port requests 128 MiB extra
+when `mod_heap_room` is on and the startup budget permits it. The low-memory guard can reduce this amount. Setting
+`app_pool` or any other texture heap increase (a pack, patch, co-op area or manual increase) skips this automatic request.
+
 The Memory group on the tab says how much texture memory the game asked for at this start and how much it got.
 A red line means it got less, so the game may loop the panic Blood Moon, and the line under it says why: the
 resolution, shadow map and grass range left no room, **Extra texture heap** above 0 cut the pack's own request too
@@ -518,7 +559,8 @@ you and the game starts anyway. `tex_heap_guard = 0` under `[mods]` in `totk.ini
 
 The next line says how much of that memory textures use now, and the most they used since the start: set
 **Extra texture heap** by that number, because the game takes PC memory for the whole heap whether textures fill it or
-not. The log has the same numbers as `heap: texture heap at frame ...`.
+not. The log has the same numbers as `heap: texture heap at frame ...`. In a problem report, `texture_heap` in
+`report.txt` gives the latest sample and the peak even when the last log entry was early in the run.
 
 Tested: **HDPacks.com Tears of the Kingdom 4K Texture Pack v1.0** (`4kTextures`, 10,407 textures, 6.5 GB) on game 1.4.3
 and 1.2.1, RTX 4080 SUPER: it loads into the game from a save and runs at the same frame rate, with about 3.3 GB more of

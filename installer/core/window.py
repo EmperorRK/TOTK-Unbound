@@ -6,6 +6,7 @@
 Closing the window while Setup works does not stop the work: starting Setup again shows it.
 """
 import argparse
+import functools
 import os
 import shutil
 import sys
@@ -41,6 +42,8 @@ def parts_for(setup):
     for part in (*buildparts.ALL, shapes.Shapes, *modparts.ALL):
         if part is modparts.Ground and not (setup.kit / 'tools/ground_bands.py').is_file():
             continue            # a release from before it
+        if part is modparts.ZgwArm and not (setup.kit / 'tools/zgw_arm.py').is_file():
+            continue
         if part is modparts.Coop and not part.wanted(setup.kit, version):
             continue
         place = (dest,) if issubclass(part, (buildparts._Code, modparts._ModPatch, modparts.Coop, shapes.Shapes)) else ()
@@ -76,10 +79,39 @@ class Setup:
         self.language = saved.get('language') if saved.get('language') in LANGUAGES else default_language()
         self.extras = {**default_extras(), **{k: bool(v) for k, v in (saved.get('extras') or {}).items() if k in EXTRAS}}
         self.jobs = _valid_jobs(saved.get('jobs'))
+        self.reading = saved.get('reading') if saved.get('reading') in readable() else None     # the window's own language
         self.rows, self.engine, self.image, self.warnings = {}, None, None, []
         self.changed = self.watch = lambda *_: None
         self.firmware = saved.get('firmware')
         self.kit = Path(__file__).resolve().parents[2]
+        self.home, self.needs = None, find.KINDS
+        self.settle()
+
+    def settle(self):
+        """Look whether the chosen folder holds a game. One that lacks nothing is updated without the player's files."""
+        found, ours = self.found, self.found is not None and self.found is self.home
+        self.home = installed(self.dest)
+        self.needs = gameparts.needed(self.dest, self.home['version']) if self.home else find.KINDS
+        if self.home:
+            self.home['keys'] = recent.load().get('keys')               # only for the fonts of another language
+        if self.home and not self.needs and (ours or not found or found['problems']):
+            self.found, self.page, self.problem = self.home, 'files', None
+            if self.home['language'] in LANGUAGES and (Path(self.dest) / 'totk-install.json').is_file():
+                self.language = self.home['language']       # an install that was stopped has only the window's choice
+        elif ours or found and not found['problems'] and not found['base'] and 'base' in gameparts.needed(self.dest, found['version']):
+            self.found, self.page = None, 'start'           # they only sufficed for the folder before this one
+
+    def enough(self, found):
+        """What find() found, together with what the game folder has: only what that lacks has to be among the files."""
+        lacks = {problem['reason'] for problem in found['problems']}
+        if not self.home or not lacks or not found['keys']:
+            return found
+        if not self.needs and lacks <= {'base_missing', 'update_missing'} and not found['base'] and not found['update']:
+            self.home['keys'] = found['keys']
+            return self.home
+        if lacks == {'base_missing'} and found['version'] == self.home['version'] and 'base' not in self.needs:
+            return {**found, 'problems': [], 'inputs': self.home['inputs']}
+        return found
 
     def view(self):
         with self.guard:
@@ -90,7 +122,8 @@ class Setup:
                     'extras': self.extras, 'threads': self.jobs or buildparts.default_jobs(cpus),
                     'thread_choices': buildparts.thread_choices(cpus),
                     'version': found.get('version'), 'versions': list(found.get('updates') or {}),
-                    'files': {k: found.get(k) for k in ('base', 'update', 'keys')}, 'problem': self.problem,
+                    'files': {k: found.get(k) for k in find.KINDS}, 'needs': self.needs or find.KINDS,
+                    'home': self.home and self.home['version'], 'updating': bool(found) and self.found is self.home, 'problem': self.problem,
                     'fonts': self.fonts(), 'firmware': self.firmware, 'cover': bool(self.image), 'parts': list(self.rows.values()), 'warnings': self.warnings}
 
     def fonts(self):
@@ -98,13 +131,25 @@ class Setup:
         None when the language does without."""
         if self.page != 'files' or self.language not in fontparts.NEED:
             return None
+        if self.found is self.home and fontparts.there(self.dest):
+            return 'there'
         if self.firmware:
-            return 'firmware' if fontparts.archives(self.firmware) else 'wrong'
+            if not fontparts.archives(self.firmware):
+                return 'wrong'
+            return 'firmware' if self.found.get('keys') else 'keys'
         return 'there' if fontparts.there(self.dest) else 'missing'
 
     def remember(self):
         write_json(self.state / 'setup.json', {'places': self.places, 'dest': self.dest, 'language': self.language,
-                                               'extras': self.extras, 'firmware': self.firmware, 'jobs': self.jobs})
+                                               'extras': self.extras, 'firmware': self.firmware, 'jobs': self.jobs,
+                                               'reading': self.reading})
+
+    def read_in(self, code):
+        """Show the window in this language from now on. It is not the game's language, and may change while Setup works."""
+        with self.guard:
+            if code in readable():
+                self.reading = code
+                self.remember()
 
     # ---- what the player does
 
@@ -116,7 +161,7 @@ class Setup:
             self.busy, self.rows = True, {}
         self.changed()
         try:
-            found = find.find(places)
+            found = self.enough(find.find(places))
             image = None
             if found['base'] and found['keys']:
                 image = find.cover(found['base'], found['keys'], LANGUAGES[self.language if self.language in LANGUAGES else default_language()][1])
@@ -141,6 +186,7 @@ class Setup:
                 return
             if dest:
                 self.dest = str(own_folder(dest))
+                self.settle()
             if firmware:
                 self.firmware = str(firmware)
             if language in LANGUAGES:
@@ -214,6 +260,8 @@ class Setup:
         page, problem = self.ended(page, problem)
         with self.guard:
             self.page, self.problem, self.engine = page, problem, None
+            if problem and problem['reason'] == 'files_needed':     # what is in the folder is damaged: ask for just that
+                self.needs = ('update', 'keys') if problem['detail'] == gameparts.Code.name else find.KINDS
         self.changed()
 
     def before(self):
@@ -237,8 +285,11 @@ class Rebuild(Setup):
 
     def __init__(self, state, folder, start=True, update=False):
         super().__init__(state)
+        chosen = read_json(self.state.with_name('setup-window') / 'setup.json')     # in Setup itself
         if self.jobs is None:
-            self.jobs = _valid_jobs(read_json(self.state.with_name('setup-window') / 'setup.json').get('jobs'))
+            self.jobs = _valid_jobs(chosen.get('jobs'))
+        if chosen.get('reading') in readable():
+            self.reading = chosen['reading']
         self.dest, self.start, self.update, self.left = str(folder), start, update, None
         self.started = time.monotonic()
         self.progress, self.stalled = {}, set()
@@ -248,6 +299,9 @@ class Rebuild(Setup):
             self.language = self.found['language']
         self.extras = {name: all((Path(folder) / file).is_file() for file in part.outputs)
                        for name, part in (('dlss', finishparts.Dlss()), ('fsr', finishparts.Fsr()))}
+
+    def settle(self):
+        pass            # it is told which game, and starts by itself
 
     def view(self):
         with self.guard:
@@ -417,6 +471,12 @@ def own_folder(chosen):
         return chosen
 
 
+@functools.cache
+def readable():
+    """{code: its own name} of the languages Setup's texts are in."""
+    return {file.stem: read_json(file).get('name', file.stem) for file in sorted(TEXT.glob('*.json'))}
+
+
 def words(*codes):
     """Setup's texts in the first of these languages there is a file for. English lies under it, so a text that is not
     translated yet still shows."""
@@ -430,13 +490,29 @@ def words(*codes):
 
 
 def system_locale():
+    """The language the system shows its own texts in, '' when it does not say."""
     if sys.platform == 'win32':
-        import ctypes
-        name = ctypes.create_unicode_buffer(85)
-        ctypes.windll.kernel32.GetUserDefaultLocaleName(name, 85)
-        return name.value
+        shown, region = _windows_languages()
+        # The region format says how dates and numbers look and can be of another country than the language. It only tells
+        # which English or Spanish it is.
+        same = shown.split('-')[0] == region.split('-')[0] != 'zh'
+        return region if same or not shown else shown
     code = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or '').split('.')[0]
-    return code.replace('_', '-')
+    return '' if code in ('C', 'POSIX') else code.replace('_', '-')
+
+
+def _windows_languages():
+    """(display language, region format) of this Windows account, like en-US."""
+    import ctypes
+    kernel, count, size = ctypes.windll.kernel32, ctypes.c_ulong(), ctypes.c_ulong(0)
+    shown, names = '', 8        # MUI_LANGUAGE_NAME: names instead of numbers
+    if kernel.GetUserPreferredUILanguages(names, ctypes.byref(count), None, ctypes.byref(size)) and size.value:
+        found = ctypes.create_unicode_buffer(size.value)
+        if kernel.GetUserPreferredUILanguages(names, ctypes.byref(count), found, ctypes.byref(size)):
+            shown = found.value         # the first of the list
+    region = ctypes.create_unicode_buffer(85)
+    kernel.GetUserDefaultLocaleName(region, 85)
+    return shown, region.value
 
 
 def default_language():
@@ -502,7 +578,8 @@ def _view(app, query, body):
 
 @route('GET', '/api/setup/text')
 def _text(app, query, body):
-    return 200, words(*(query.get('lang') or ['en']))
+    """lang: the browser's language. It can differ from the system's, so it only counts when that is unknown."""
+    return 200, {**words(*filter(None, (app.setup.reading, system_locale(), *(query.get('lang') or [])))), 'readable': readable()}
 
 
 @route('GET', '/api/setup/cover')
@@ -527,7 +604,7 @@ def _pick(app, query, body):
     if not app.picking.acquire(blocking=False):
         return 409, {'error': 'open'}
     try:
-        if what == 'dest':
+        if what in ('dest', 'game'):
             chosen = pickers.folder(title, Path(setup.dest).parent)
         else:
             start = setup.places[0] if setup.places else None
@@ -553,7 +630,11 @@ def _path(app, query, body):
 
 def use(setup, what, chosen):
     if chosen:
-        if what in ('dest', 'firmware'):
+        if what == 'game':
+            if installed(chosen[0]) is None:
+                return {'chosen': True, 'no_game': True}
+            setup.choose(dest=chosen[0])
+        elif what in ('dest', 'firmware'):
             setup.choose(**{what: chosen[0]})
         else:
             if what == 'files':     # one at a time is fine: the new ones join what was chosen before
@@ -574,6 +655,8 @@ def _do(app, query, body):
     elif what == 'choose':
         jobs = body.get('threads') if body.get('threads') is not None else body.get('jobs')
         setup.choose(language=body.get('language'), version=body.get('version'), extras=body.get('extras'), jobs=jobs)
+    elif what == 'read':
+        setup.read_in(body.get('language'))
     elif what in ('start', 'files'):
         setup.go_to(what)
     elif what == 'play' and (setup.page == 'done' or isinstance(setup, Rebuild) and setup.page == 'bad'):
@@ -638,13 +721,14 @@ def selftest():
                 raise RuntimeError(f'setup.html check failed: status={status}')
             status, data = fetch(f'/api/setup?t={app.token}')
             view = json.loads(data.decode('utf-8'))
-            if status != 200 or view.get('page') != 'start':
+            if status != 200 or view.get('page') not in ('start', 'files'):     # files: this PC has a game
                 raise RuntimeError(f'unexpected initial view: {status} {view.get("page")!r}')
             for lang in langs:
-                status, data = fetch(f'/api/setup/text?lang={lang}&t={app.token}')
+                app.setup.reading = lang
+                status, data = fetch(f'/api/setup/text?t={app.token}')
                 catalog = json.loads(data.decode('utf-8'))
                 missing = set(english) - set(catalog)
-                if status != 200 or missing:
+                if status != 200 or missing or catalog['lang'] != lang:
                     raise RuntimeError(f'{lang}.json failed: status={status} missing={sorted(missing)[:5]}')
         finally:
             app.httpd.shutdown()
@@ -683,7 +767,7 @@ def main(argv=None):
     app.opener = opener
 
     def tell(url):
-        text = words(system_locale())
+        text = words(*filter(None, (app.setup.reading, system_locale())))
         if not pickers.address(text['title'], text['no_window'], url):
             print(text['no_window'], url, file=sys.stderr, flush=True)
     if rebuild:

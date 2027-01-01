@@ -119,6 +119,9 @@ class DiffAndCompatibilityTest(CoopSyncBase):
         self.assertFalse(diff_g['compatible'])
         self.assertEqual(diff_g['versions']['game']['status'], 'mismatch')
         self.assertTrue(diff_g['versions']['game']['blocking'])
+        for host_game, local_game, status in (('1.2.1', '1.2.1', 'match'), ('1.4.3', '1.2.1', 'mismatch'), ('1.1.0', '1.1.0', 'mismatch')):
+            versions = coop_sync._compare_versions(host_game, local_game, '', '', {}, {})
+            self.assertEqual((versions['game']['status'], versions['game']['blocking']), (status, status != 'match'))
 
         # TOTK: Unbound version mismatch (2.0.0 vs 2.0.1) -> blocking
         bad_unbound = dict(host, unbound='2.0.0')

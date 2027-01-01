@@ -16,6 +16,11 @@ typedef struct {
 } Wish;
 static const Wish rest = {.what = ACTUATORS, .hd = {0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40}};   // both of them
 
+// SDL writes these reports one after another from a queue, drops none, waits 10 ms after each and reads nothing from a Switch
+// controller while one is left (SDL_hidapi_rumble.c, SDL_hidapi_switch.c ReadInput). Reports that come faster than Bluetooth
+// takes them would freeze its buttons and sticks for as long as it shakes. SDL keeps its own as far apart as this.
+#define HD_APART_NS 30000000ull
+
 static int32_t motors;        // the gamepad has them
 static int32_t hd_kind;       // it takes the game's own values: 1 a Pro Controller, 2 a single Joy-Con
 
@@ -67,15 +72,18 @@ static void pass_on(const Wish *w) {
 
 static void pass_all_on(void *unused) {
     (void)unused;
+    static uint64_t free_at;   // when the actuators may be told again
     for (;;) {
         plat_mutex_lock(&lock);
         while (latest.what == NOTHING && !ending) plat_cond_wait(&news, &lock);
+        for (uint64_t now; !ending && (now = plat_now_ns()) < free_at;) plat_cond_wait_ns(&news, &lock, free_at - now);
         int last = ending;
         Wish w = latest;
         latest.what = NOTHING;
         plat_mutex_unlock(&lock);
         if (last) break;
         pass_on(&w);
+        if (w.what == ACTUATORS) free_at = plat_now_ns() + HD_APART_NS;
     }
     // The end. SDL knows nothing of what the actuators were told and drops a stop of motors it never started.
     pass_on(&(Wish){.what = MOTORS});

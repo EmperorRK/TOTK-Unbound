@@ -332,10 +332,14 @@ Each has its own amount, 0 (off, the default) to 200 %, on the **Particles** pag
 - **DLSS and FSR:** each particle writes its own motion into the motion vectors, from its exact place a frame before.
   Drops on the lens are drawn after the upscaler, since they stand still on the screen.
 - **Placed particles** (`emitters = 1`, off by default): up to 32 spots that give off fireflies, butterflies, leaves,
-  embers, snow or sparkles (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
+  embers, snow, sparkles or fireworks (`emitter_kind`), set down with the *Place particles key* (`emitter_key`), a gamepad combo
   (`emitter_pad`) or the menu's row, at Link's feet or at the free camera. A press at a spot takes it away. Amount
   (`emitter_amount`, 10 to 300 %) and reach (`emitter_radius`, 1 to 20 m) are those of the settings when it is placed.
   The list is in `world-emitters.txt` beside `totk.exe`. They show at any time, in any weather, indoors too.
+- **Fireworks** (`emitter_kind = fireworks`): the spot sends up a shell every 2.4 s at 100 %, at most one every 0.8 s: balls,
+  rings, gold willows, crackling ones and now and then a Triforce. Their radius is about four times the reach. A burst
+  lights the ground while *Placed lights* is on, and bangs at the *Effects* volume, later the further away it is
+  (`runtime/fireworks.c`). They show up to 1500 m away.
 - **Cost:** at 100 % with every kind on, 0.04 ms a frame for the particles and drips and 0.17 ms for the drops on the
   lens, measured on the development PC at 1920x1080 with DLSS Quality (the pipeline profiler's *Particles* and *Rain on
   the lens* rows). Nothing runs while every amount is 0 and no spot is placed.
@@ -624,6 +628,12 @@ is too coarse for.
   stays on with ray tracing: the capture's transform feedback calls are recorder packets (`rec_xfb_begin`,
   `rec_xfb_end`), and only the acceleration structure builds, a few a frame, wait for the recorder. Before that
   change ray tracing switched the recorder off, which cost 6 to 10 % of the frame rate in those scenes.
+- **Cutout shadows.** The live BLAS groups solid triangles first so the GPU can accept those hits directly.
+  Draws with an alpha texture follow in a second range. A ray that hits a leaf card or fence there samples the
+  texture before accepting the hit. That range can also hold solid triangles when the first range fills up.
+  If cutouts alone need more than a quarter of the triangle budget, the frame uses a single range with shader
+  confirmation for every hit. Both layouts have the same total capacity. See `runtime/vk_hwrt.c` (`trace_frame`)
+  and `runtime/shaders/hwrt_rays.glsl` (`live_tri`).
 - **Static cell cache** (`rt_static_cache`, live; `runtime/vk_rt_scene.c`, `rt_cell_bake.comp`). The game draws
   only what the camera sees, so a wall behind the camera casts no ray-traced shadow. With the cache on, twelve world
   cells of 64 m (the nine columns around the camera and three it just left) each keep up to 131,072 triangles of
@@ -659,8 +669,8 @@ is too coarse for.
 - **Sky visibility inside the game's ambient light** (`hwrt_sky`, 0 to 100, default 60, live; `hwrt_skylight.frag`,
   `skylight_apply` in `runtime/vk_hwrt.c`). The game's ambient light near the camera is what its probe of the
   surroundings measured around Link, applied to every surface alike: the wall under an eave and a cave seen from
-  outside get the light of the open ground. The trace shoots four rays a pixel over the hemisphere of the surface, up
-  to 40 m. A ray that leaves upwards counts as sky when it meets nothing; a ray that leaves downwards counts when the
+  outside get the light of the open ground. The trace shoots two rays per pixel with history and four without,
+  over the hemisphere of the surface up to 40 m. A ray that leaves upwards counts as sky when it meets nothing; a ray that leaves downwards counts when the
   ground it lands on sees the sky (one more ray from there), so the underside of a boulder in a field keeps its
   light and a cave's ceiling does not. The share that counts is divided by the camera's own share of the sky
   (64 rays a frame from the camera, smoothed over a quarter of a second): indoors and in a cave the game's probe is
@@ -783,9 +793,11 @@ is too coarse for.
   position reads no object's own blocks), and of those the compactor marks the small narrow triangles (under
   0.15 m2 and under 0.2 m across) as ground cover: the rays pass through them and the static cells leave them out.
   Grass still receives shadows, and the game's own shadow map still shades it; the result is the darker of the two.
-- **Temporal pass** (`hwrt_temporal`, on by default, live; `hwrt_temporal.comp`). The trace gives a few rays a
-  pixel, so its sun visibility, occlusion and GI probe change from frame to frame. The pass blends each pixel with
-  what the same surface point had one frame earlier. It rebuilds the point from the linear depth as the trace does,
+- **Temporal pass** (`hwrt_temporal`, on by default, live, `hwrt_temporal.comp`). In normal play, once the previous
+  camera and image are available, the half-size trace uses two sun rays, three occlusion rays and two sky rays per
+  pixel for the enabled effects. Without history it uses four, six and four. Detailed character shadows keep their
+  own sample counts. The pass blends each pixel with the previous frame's value for the same surface point.
+  It rebuilds the point from the linear depth as the trace does,
   carries it into the previous frame with one camera transform between the two frames (worked out in double in
   `vk_hwrt.c`), and reads the history there with four taps. A tap counts only when the view distance stored with
   it (the history's alpha) is within 10 % of the distance the point had from the previous camera, which rejects
@@ -796,6 +808,10 @@ is too coarse for.
   movement in pixels. Views 12 to 14 of `hwrt_debug` show the offset, the accepted pixels and the tap weight; the
   pass is skipped for every other test view. **Cost:** about 0.025 ms of GPU time a frame (RTX 4090, village and
   palm grove; the profiler counts it in the "Denoise & Composite" row, 0.04 ms without it and 0.065 ms with it).
+- **Spatial filter.** After temporal accumulation, `hwrt_bilat.comp` filters a 5x5 neighbourhood once per half-size
+  pixel. It reuses the raw trace image, leaving the history intact. Sunlight and skylight read the result directly.
+  The full-size composite weights the four nearest samples by position and depth to avoid spreading shadows across
+  edges. When temporal accumulation is off, each lighting pass and the composite still perform their own 5x5 filter.
 - **Test views** (`hwrt_debug`, live): 1 the sun's visibility, 2 the occlusion, 7 the scene as the rays see it (one ray
   a pixel from the camera: green is this frame's geometry, yellow the part of it marked as ground cover, blue the
   static cells, brighter is nearer), 11 the traced
@@ -888,7 +904,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Colour, HDR | `color_hdr_exposure` `_contrast` `_saturation` `_hue` `_temp` `_tint` `_gain_r/g/b` `_pivot` `_gamma` `_vibrance` `_chroma` `_mono` |
 | Colour, shared | `color_curve` `color_preset` `color_bypass` `color_game_grade` `color_output_depth` `color_dither` `color_lut` `color_lut_interp` `color_lut_strength` `color_clarity` `color_clarity_radius` `color_clarity_thresh` `color_clarity_limit` `color_auto_black` `color_auto_white` `color_auto_mid` `color_auto_time` `color_bloom` `color_bloom_threshold` `color_bloom_width` `color_vignette` `color_grain` `color_chromatic` |
 | Free camera | `freecam_patch` `freecam_pad` `freecam_key` `freecam_move_speed` `freecam_turn_speed` `freecam_roll` `freecam_orbit` `freecam_invert_y` `freecam_smooth` `freecam_time_scale` `freecam_time_scope` `freecam_hide_hud` `freecam_fov` `freecam_path_duration` `freecam_path_ease` `freecam_path_even` `freecam_path_loop` `freecam_follow` `freecam_look_at` `freecam_player_look` `freecam_orbit_speed` `freecam_level_flight` `freecam_dolly_zoom` `freecam_sway` `freecam_guides` `freecam_photo_buttons` `freecam_aim_height` `freecam_walls` `freecam_readout` `freecam_flight_smooth` |
-| Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clips` `screenshot_clean` `screenshot_hide_hud` `pad_photo_full` |
+| Screenshots | `screenshot_key` `screenshot_pad` `screenshot_size` `screenshot_crop` `screenshot_timer` `screenshot_clips` `screenshot_clip_res` `screenshot_clip_fps` `screenshot_clip_time` `screenshot_clip_quality` `screenshot_clip_audio` `screenshot_clip_hold` `screenshot_clean` `screenshot_hide_hud` `pad_photo_full` |
 | Photo DoF | `dof_enable` `dof_style` `dof_focus_dist` `dof_focus_mode` `dof_aperture` `dof_max_blur` `dof_bokeh_gain` `dof_near_blur` |
 | AO | `gtao_quality` `gtao_strength` `gtao_radius` `gtao_debug` `game_ao` |
 | AA / downscale | `smaa` `downscaler` `sharpness` |

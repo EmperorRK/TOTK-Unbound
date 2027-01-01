@@ -203,7 +203,7 @@ class Verify(Part):
 class Finish(_Build):
     """totk-install.json and build-cache/rebuild.txt, the last files: with them the folder is an install."""
     name, needs = 'finish', ('compile', 'patches', 'verify')
-    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'ground')
+    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'zgw_arm', 'ground')
     outputs = ('totk-install.json', 'build-cache/rebuild.txt', 'profile')
 
     def __init__(self, kit, version, language, source):
@@ -224,6 +224,8 @@ class Finish(_Build):
                  for name, entry in record.items() if name in OLD_NAMES}
         inputs = dict(self.source.get('inputs') or {})      # a rebuild knows them from the install before
         for kind in () if inputs else ('base', 'update'):
+            if not self.source.get(kind):
+                continue            # an update of a game whose record was lost
             path = Path(self.source[kind])
             info = path.stat()
             inputs[kind] = {'name': path.name, 'size': info.st_size, 'mtime_ns': info.st_mtime_ns}
