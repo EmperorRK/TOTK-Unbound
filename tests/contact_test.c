@@ -163,8 +163,8 @@ static void plans(void) {
     start(), g_buffer(8, 2, 3), pass(LIGHTING, 4), g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "over another scene");
     start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, pass(COMPOSITE, 1);
-    CHECK(pass(OTHER, 9) && !number(&job.sun), "the lighting of the frame before");
-    start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, g_buffer(1, 2, 3), gfx_counters.frames--, pass(COMPOSITE, 1);
+    CHECK(!pass(OTHER, 9), "a composite over the G-buffer of the frame before, whose images may be freed");
+    start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "the lighting before the next frame's G-buffer");
     start(), whole(), g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "a lighting serves one march");

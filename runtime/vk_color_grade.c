@@ -1701,7 +1701,7 @@ void vk_color_look_next(void) {
     for (int i = 0; i < n; i++)
         if (!strcasecmp(cur, names[i])) next = i + 1;
     char show[128];
-    snprintf(show, sizeof show, "%s", next < n ? names[next] : ui_text(UI_MENU_CG_LUT_NONE));
+    snprintf(show, sizeof show, "%s", next < n ? names[next] : menu_text(UI_MENU_CG_LUT_NONE));
     char *ext = next < n ? strrchr(show, '.') : NULL;
     if (ext) *ext = 0;
     cfg_set("TOTK_COLOR_LUT", next < n ? names[next] : "none");
