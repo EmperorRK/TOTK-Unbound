@@ -17,6 +17,7 @@ extern "C" {
 #include "cfg.h"
 #include "fg_times.h"
 #include "host.h"
+#include "mirror_world.h"
 #include "vk_cfx.h"
 #include "vk_rec.h"
 }
@@ -157,6 +158,11 @@ extern "C" int vk_fg_wanted(void) {
     if (vk_hdr_wanted()) {
         static int told;
         if (!told) told = 1, rt_log("fg: no frame generation with HDR output (hdr = 1)");
+        return 0;
+    }
+    if (mirror_world_on()) {   // the finished picture is mirrored, the depth and the motion it would go by are not
+        static int told;
+        if (!told) told = 1, rt_log("fg: no frame generation in the mirrored world (mirror_world = 1)");
         return 0;
     }
     return !__atomic_load_n(&menu_open, __ATOMIC_RELAXED);

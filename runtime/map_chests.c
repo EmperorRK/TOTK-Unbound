@@ -22,6 +22,7 @@
 #include "host.h"
 #include "map_chests.h"
 #include "map_view.h"
+#include "mirror_world.h"
 #include "mods.h"
 #include "platform/platform.h"
 
@@ -170,11 +171,12 @@ int map_chests_live(void) { return map_screen != 0; }
 int map_chests_dots(MapChestDot *out, int max) {
     MapView v;
     if (!map_view_read(map_screen, &v) || v.floor_map) return 0;
+    const float side = mirror_world_on() ? -1.f : 1.f;   // the mirrored world mirrors the map (mirror_hud.c)
     int n = 0;
     plat_mutex_lock(&lock);
     for (int i = 0; i < nchests && n < max; i++) {
         if (!opened[i] || chests[i].layer != v.layer) continue;
-        float lx = 3.f * v.zoom * (chests[i].x - v.cx), ly = 3.f * v.zoom * (-chests[i].z - v.cy);
+        float lx = side * 3.f * v.zoom * (chests[i].x - v.cx), ly = 3.f * v.zoom * (-chests[i].z - v.cy);
         if (fabsf(lx) > 1000.f || fabsf(ly) > 600.f) continue;   // off the screen
         out[n++] = (MapChestDot){lx, ly};
     }

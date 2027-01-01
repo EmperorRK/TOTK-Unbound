@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
+  The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
+  follow the picture, and texts stay readable.
 - **Mods that bring player animations work together:** the setup now merges the player's animation files of several mods
   instead of using the highest mod's alone. With ZGW above Master Cycle Zero, Link and Zelda get the bike's riding poses
   back (#642). The setup merges again by itself after the update.

@@ -385,6 +385,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_TAP_SPRINT", "tap toggle hold sprint run dash accessibility auto b button"},
         {"TOTK_DESCEND", "descend ascend reverse"},
         {"TOTK_QUICK_TRAVEL", "fast travel quick warp teleport loading screen animation skip shorter"},
+        {"TOTK_MIRROR_WORLD", "mirror mode flip world left right reversed hero master quest flipped"},
         {"TOTK_SKIP_BLOOD_MOON", "blood moon cutscene movie skip disable off red moon cinematic"},
         {"TOTK_MAP_FOG", "fog of war map unexplored unvisited visited explored exploration dark shade tower hero's path purah pad"},
         {"TOTK_MAP_ZGW_CHESTS", "zgw chest chests treasure map marker markers icons opened armor armour purah pad"},

@@ -15,6 +15,7 @@
 #include "first_person.h"
 #include "input.h"
 #include "input_map.h"
+#include "mirror_world.h"
 #include "layout.h"
 #include "menu_cam.h"
 #include "world_tune.h"
@@ -190,6 +191,7 @@ static void take_mouse(MouseStep *s, float stick[2], const float speed[2], const
     uint64_t now = plat_now_ns();
     int holding = recent(&hand_at);
     input_direct_mouse_sample(!input_direct_mouse_selector_active() && (s->counts || holding), &d[0], &d[1]);
+    if (mirror_world_steers()) d[0] = -d[0];
     s->player = d[0] || d[1] ? mouse_player() : 0;
     float sens = between((float)cfg_double("TOTK_MOUSE_SENS"), 0, 10);
     if (s->player & PLAYER_BOW && input_buttons_last() & 1ull << B_ZR) sens *= between((float)cfg_double("TOTK_MOUSE_AIM_SCALE"), 0.1f, 3);

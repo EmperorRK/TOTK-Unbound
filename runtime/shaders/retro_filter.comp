@@ -12,7 +12,7 @@ layout(binding = 4, rgba16f) uniform writeonly image2D dst;
 
 layout(push_constant) uniform Params {
     vec4 size;   // x: width, y: height, z: mode (1..4), w: strength (0..1)
-    vec4 depth;  // x: znear, y: zfar, z: has_depth (0/1), w: unused
+    vec4 depth;  // x: znear, y: zfar, z: has_depth (0/1), w: 1 = src is mirrored left to right (mirror.comp), the depth is not
 } pc;
 
 float lin_z(float d) { return d * (pc.depth.y - pc.depth.x) + pc.depth.x; }
@@ -88,7 +88,7 @@ vec3 apply_anaglyph(vec2 uv, float str) {
     // Depth-based horizontal stereo disparity (falls back to constant subtle separation if depth unavailable)
     float disp = 0.004 * str;
     if (pc.depth.z > 0.5) {
-        float d = textureLod(u_depth, uv, 0.0).x;
+        float d = textureLod(u_depth, vec2(pc.depth.w > 0.5 ? 1.0 - uv.x : uv.x, uv.y), 0.0).x;
         float z = (d > 0.0 && d < 0.999) ? lin_z(d) : pc.depth.y;
         // Converge around 12 m: closer pops forward, farther recedes into screen
         float parallax = clamp(1.0 / max(z, 1.0) - 1.0 / 12.0, -0.08, 0.25);

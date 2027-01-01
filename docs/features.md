@@ -121,6 +121,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Bigger dream home](mods.md#bigger-dream-home): 32 rooms | Game › Quality of life | both | off |
 | [Room for 100 weapons, bows and shields](mods.md#room-for-100-weapons-bows-and-shields) | Game › Gear | both | off |
 | [ZGW chests on the game's map](settings-menu/game.md#quality-of-life) | Game › Quality of life | both, ZGW | off |
+| [Mirrored world](settings-menu/game.md#quality-of-life): all of Hyrule left for right | Game › Quality of life | both | off |
 | [Start settings, safe start and a new look](companion.md) | Companion → Play | both | — |
 
 [Browse every tab with screenshots](settings-gallery.md) · [Look up a setting by name](settings-menu.md)

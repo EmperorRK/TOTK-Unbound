@@ -6,6 +6,7 @@
 #include "cfg.h"
 #include "cmdline.h"
 #include "crash.h"
+#include "dev_console.h"
 #include "platform/platform.h"
 #include "save_profile.h"
 #include "selftest.h"
@@ -17,6 +18,8 @@
 static const char *ran;
 #define FAKE(f) int f(void) { return ran = #f, 7; }
 PROBES(FAKE)
+static int console;
+void dev_console_allow(void) { console = 1; }
 static int crash_kind = -1;
 int probe_crash(int kind) { return crash_kind = kind, ran = "crash", 7; }
 
@@ -57,6 +60,7 @@ static void values(void) {
     WANT(read_line("--exefs a --exefs b") && !strcmp(c.exefs, "b"));
     WANT(read_line("--seconds 2.5 --shot a.png")->kind == MODE_PLAY && c.seconds == 2.5 && !strcmp(c.shot, "a.png"));
     WANT(read_line("--shot a.png --seconds 1e6") && c.seconds == 1e6);
+    WANT(!console && read_line("-dev --seconds 3")->kind == MODE_PLAY && console && c.seconds == 3);
     WANT(read_line("--exefs --boot") && !strcmp(c.exefs, "--boot"));       // a value may look like anything
     static const char *const nonsense[] = {"--help", "game", "--probe", "--probe-fs2", "--exefs", "--seconds", "--shot", "--seconds 3 --shot", "--plugin-init", "--seconds 0", "--seconds -1", "--seconds nan",
         "--seconds 2s", "--seconds 1000001", "--shot a.png", "--shot a.png --boot", "--boot --seconds 3", "--seconds 3 --probe-fs", "--boot --boot", "--probe-fs --plugin-init x", "--plugin-init x --boot"};
