@@ -217,6 +217,9 @@ Highlights:
 - Resource size tables without file names, which some texture packs have, are no longer skipped.
 - Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
   more of ZGW's face models and does not repeat its work for ZGW files that did not change.
+||||||| f61e5f0b7
+- Help texts in the settings menu that named an old page or row now name the right one, such as *Problem recorder* under
+  *F1 › System › Problem reports*. The translations follow.
 
 ## 2.0.1 — 2026-12-29
 
