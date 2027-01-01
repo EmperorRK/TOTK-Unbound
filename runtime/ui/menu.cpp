@@ -37,12 +37,15 @@
 #include "ui/rate_meter.h"
 #include "ui/autobuild_page.h"
 #include "ui/outfits_page.h"
+#include "ui/achievements_ui.h"
 #include "ui/actor_page.h"
 #include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
 #include "ui/layout_edit.h"
 #include "ui_layout.h"
 #include "ui/binds_page.h"
+#include "dev_console.h"
+#include "ui/dev_console_ui.h"
 #include "ui/armor_screen.h"
 #include "ui/item_screen.h"
 #include "ui/color_picker.h"
@@ -53,6 +56,7 @@
 #include "ui/option_rows.h"
 
 extern "C" {
+#include "achievements.h"
 #include "amiibo.h"
 #include "armor_dye.h"
 #include "armor_look.h"
@@ -77,6 +81,7 @@ extern "C" {
 #include "inv_look.h"
 #include "fs.h"
 #include "input.h"
+#include "launcher_report.h"
 #include "save_history.h"
 #include "ov.h"
 #include "ptbr_import.h"
@@ -498,7 +503,7 @@ static void reset_all(void);
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_CHEATS,
+       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_ACHIEVEMENTS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 static MenuScript g_test;
 
@@ -906,6 +911,8 @@ static void tab_performance(float scale) {
                                menu_text(UI_BENCH_PLACE_LANDING), menu_text(UI_BENCH_PLACE_FOREST)};
         opt_choice_list("TOTK_BENCH_FLIGHT", UI_MENU_BENCH_FLIGHT, places, names, 4, UI_MENU_BENCH_FLIGHT_DESC);
         opt_toggle("TOTK_BENCH_LOOP", UI_MENU_BENCH_LOOP, UI_MENU_BENCH_LOOP_DESC);
+        opt_toggle("TOTK_BENCH_HIDE", UI_MENU_BENCH_HIDE, UI_MENU_BENCH_HIDE_DESC);
+        opt_toggle("TOTK_BENCH_MUTE", UI_MENU_BENCH_MUTE, UI_MENU_BENCH_MUTE_DESC);
         char now[128];
         bench_flight_status(now, sizeof now);
         if (opt_text_row("##bench_flight", menu_text(UI_MENU_BENCH_FLIGHT_RUN),
@@ -1204,6 +1211,12 @@ static void tab_lighting(float scale) {
         opt_slider("TOTK_VFOG_TINT", UI_MENU_VFOG_TINT, 0, 100, UI_MENU_VFOG_TINT_DESC, 5, "%.0f %%");
         opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
     }
+
+    opt_group(UI_MENU_GRP_LAMPS);
+    opt_slider("TOTK_LAMP_STRENGTH", UI_MENU_LAMP_STRENGTH, 0, 300, UI_MENU_LAMP_STRENGTH_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_LAMP_TINT", UI_MENU_LAMP_TINT, 0, 100, UI_MENU_LAMP_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_LAMP_TINT") > 0)
+        opt_slider("TOTK_LAMP_HUE", UI_MENU_LAMP_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
 
     // vk_skycolor.c: the sky and its haze
     opt_group(UI_MENU_GRP_SKYCOLOR);
@@ -4665,6 +4678,7 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_ZGW_PAGE, UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_OUTFITS,
+    UI_MENU_TAB_ACHIEVEMENTS,
     UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 static int g_tab_request = -1;  // show this page (kDock) at the next layout; -1 none
@@ -5117,6 +5131,7 @@ static void draw_page(int tab, float scale) {
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_OUTFITS: tab_outfits(scale); break;
+    case TAB_ACHIEVEMENTS: tab_achievements(scale); break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
     case TAB_ACTORS: tab_actors(scale); break;
     case TAB_CHEATS:
@@ -5638,6 +5653,25 @@ static bool mods_overlay_live(void) {
     if (g_mods_overlay_done) return false;
     if (frame_step_world_us() >= MODS_OVERLAY_MS * 1000ll) g_mods_overlay_done = true;
     return !g_mods_overlay_done && cfg_bool("TOTK_MODS_OVERLAY");
+}
+
+// In the place of the picture while a benchmark runs, for who does not want to see where it leads (TOTK_BENCH_HIDE).
+static bool bench_cover_live(void) { return !menu_is_open() && bench_is_active() && cfg_bool("TOTK_BENCH_HIDE"); }
+static void bench_cover_draw(const MenuTarget *t, float scale) {
+    if (!bench_cover_live()) return;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    const ImVec2 all((float)t->width, (float)t->height), bar(all.x * .4f, 6 * scale), at((all.x - bar.x) / 2, all.y / 2);
+    char text[2][96];
+    snprintf(text[0], sizeof text[0], "%s   %.0f / %.0f s", menu_text(UI_MENU_DOCK_GRP_BENCHMARK), bench_elapsed_s(), bench_target_s());
+    snprintf(text[1], sizeof text[1], "Ctrl+F11: %s", menu_text(UI_MENU_BENCH_STOP));
+    dl->AddRectFilled(ImVec2(0, 0), all, IM_COL32(12, 14, 18, 255));
+    dl->AddRectFilled(at, ImVec2(at.x + bar.x, at.y + bar.y), IM_COL32(48, 52, 62, 255), bar.y / 2);
+    dl->AddRectFilled(at, ImVec2(at.x + bar.x * (float)bench_progress(), at.y + bar.y), IM_COL32(225, 230, 238, 255), bar.y / 2);
+    for (int i = 0; i < 2; i++) {
+        const ImVec2 size = ImGui::CalcTextSize(text[i]);
+        dl->AddText(ImVec2((all.x - size.x) / 2, i ? at.y + bar.y + 12 * scale : at.y - size.y - 12 * scale),
+                    i ? IM_COL32(150, 156, 168, 255) : IM_COL32(225, 230, 238, 255), text[i]);
+    }
 }
 
 static void mods_overlay_draw(const MenuTarget *t, float scale) {
@@ -6262,6 +6296,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
     actor_page_tick();
     outfits_tick();   // an outfit card under way
+    ach_frame();
+    launcher_report_frame();
     qol_apply();
     bool open = menu_is_open();
     new_settings_tick(open);
@@ -6274,7 +6310,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !dev_console_typing() && !bench_cover_live() && !toast_live() && !ach_popup_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
                    !inv_armor_tab() && inv_items_tab() < 0 && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live() && !matl_legend_live() && !screenshot_card()) {
             layout_edit_stop();
@@ -6305,8 +6341,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     const double passed = last_layout ? (double)(layout.since - last_layout) / 1e9 : 1.0 / 60;
     io.DeltaTime = (float)std::clamp(passed, 0.0001, 0.1);
     last_layout = layout.since;
-    static bool typed;   // a chat message is typed over the game: the keyboard is its own
-    bool typing = !open && coop_chat_typing();
+    static bool typed;   // a chat message or a console command is typed over the game: the keyboard is its own
+    bool typing = !open && (coop_chat_typing() || dev_console_typing());
     if (typing != typed) typed = typing, io.ClearInputKeys();
     if (typing) {
         menu_input_feed(io);
@@ -6338,7 +6374,10 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     coop_menu_overlay_draw(t->width, t->height, scale, shot);
     perf_draw(t, scale);
     mods_overlay_draw(t, scale);
+    bench_cover_draw(t, scale);
+    dev_console_draw((float)t->width, (float)t->height, scale);
     toast_draw(t, scale);
+    ach_popup_draw(t, scale);
     m1_durability_draw(t, scale);
     const bool looking = inv_look_open();   // no hints of the hidden panels over Look mode's picture
     if (!open && !looking && !inv_armor_drawn() && !inv_items_drawn()) armor_effects_draw(t);

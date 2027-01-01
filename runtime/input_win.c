@@ -7,6 +7,7 @@
 
 #include "cfg.h"
 #include "coop_chat.h"
+#include "dev_console.h"
 #include "gameplay_tweaks.h"
 #include "host.h"
 #include "input.h"
@@ -191,7 +192,7 @@ int input_window_msg(HWND window, UINT message, WPARAM w, LPARAM l, LRESULT *res
     case WM_KEYDOWN: case WM_SYSKEYDOWN: {   // the second is Alt
         if (l & 1 << 30) break;              // held on: only the first counts
         if (w == VK_ESCAPE) {
-            if (coop_chat_typing()) break;   // it only leaves the line
+            if (coop_chat_typing() || dev_console_typing()) break;   // it only leaves the line
             mouse_wish_escape();
             hold_or_free(window);
         } else if (is_cursor_key(message_code(w, l))) {

@@ -19,6 +19,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [TotK Companion](#totk-companion) | Companion page or applications menu | both | open on demand |
 | [Online co-op (beta)](online.md): two to four players, up to eight | Online › Room | both, the same in a room | off |
 | [Inventory+](inventory-plus.md): new inventory screens with search | Game › Inventory | both | off |
+| [Achievements](achievements.md): 53 goals with a pop-up when you reach one, and amiibo items as rewards if you like | Game › Achievements | both | off |
 | [Back up, restore, import and export saves](companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Edit hearts, stamina, battery, item counts, durability and horse names](companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
 | [Install and reorder mods](companion.md#mods) | Companion → Mods | both | changes at next start |
@@ -107,6 +108,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Look presets](menu.md#look-presets): save, share, switch by day, night and place | Graphics › Look presets | both | off |
 | [Shader manager](menu.md#shader-manager): leave groups of the game's shaders out of the picture | Graphics › Shader manager | both | all drawn |
 | [Volumetric fog, sky and environment color](settings-menu/graphics.md#sky-and-weather) | Graphics › Sky and weather | both | off |
+| [Strength and color of the game's own lamps, torches and fires](settings-menu/graphics.md#sky-and-weather) | Graphics › Sky and weather | both | 100 %, game colors |
 | [Wet surfaces](graphics-suite.md#wet-surfaces) and [realistic water](graphics-suite.md#realistic-water) | Graphics › Sky and weather | both | off |
 | [Particles](settings-menu/graphics.md#particles): fireflies, leaves, embers, snow, drops on the lens | Graphics › Particles | both | off |
 | [Actor randomizer](randomizer.md): other enemies, items and sizes from a seed | Game › Cheats | both | off |

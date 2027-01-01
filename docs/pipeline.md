@@ -252,6 +252,14 @@ Its light is `rgb / cos * max(dot(N, L), 0) * (1 - (d / reach)⁴)² * ((row10.y
 clamp(cos * y - z)^row8.x * (1 - clamp((dist(row 9) - row12.x) / row12.y))²`. The lamp shadows (`hwrt_game_lights`) cover
 this kind as well. The other kinds keep the game's light as it is.
 
+With `lamp_tint` above zero or `lamp_strength` away from 100%, the serial draw or the chunk scan checks the position
+against slot 0's view-to-world rows. It mixes row 3 RGB towards the chosen hue at the original luminance (using
+`vk_frame_tint`'s gain limit), then scales the result. `vk_usnap_lamp` writes those three floats once per address in
+the submission copy and flushes them. A head light gets the same in its row 5, once its block has proved itself (`is_spot`). Without a usable copy the lamp keeps its own colour. Fog and shadow weights
+use the same RGB as the sphere, and light picked up from the lit scene already includes the edit. The block has
+no reliable source type to distinguish a fire from a coloured lamp. The change is made on the CPU: on 1.2.1 at
+4K with 11 to 36 lamps in view the GPU time moved by -0.23 to +0.03 ms, inside the 0.35 ms spread of the readings.
+
 ## Changing what the game itself computes
 
 An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from
