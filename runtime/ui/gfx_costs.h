@@ -274,6 +274,8 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##bench_flight", kGfxCostBench},
     {"TOTK_BENCH_FLIGHT", kGfxCostBench},
     {"TOTK_BENCH_LOOP", kGfxCostBench},
+    {"TOTK_BENCH_HIDE", kGfxCostBench},
+    {"TOTK_BENCH_MUTE", kGfxCostBench},
     {"TOTK_MENU_FPS", kGfxCostSceneFps},
     {"TOTK_CUTSCENE_FPS", kGfxCostSceneFps},
     {"TOTK_OPERATION_MODE", kGfxCostOperationMode},

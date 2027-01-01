@@ -728,6 +728,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_BENCH_FLIGHT_ALL] = "All places",
     [UI_MENU_BENCH_LOOP] = "Repeat the flight",
     [UI_MENU_BENCH_LOOP_DESC] = "Starts over after the last place until you stop it.",
+    [UI_MENU_BENCH_HIDE] = "Hide the picture",
+    [UI_MENU_BENCH_HIDE_DESC] = "Shows a progress bar in place of the game while a benchmark runs, so it gives nothing away. The "
+                                "game is drawn all the same, so the result does not change.",
+    [UI_MENU_BENCH_MUTE] = "Mute during a benchmark",
+    [UI_MENU_BENCH_MUTE_DESC] = "No sound while a benchmark runs.",
     [UI_MENU_BENCH_FLIGHT_RUN] = "Benchmark flight",
     [UI_MENU_BENCH_FLIGHT_RUN_DESC] = "Flies the camera along the same path at 10:00 under a clear sky, so runs can be compared. Each place "
                                       "loads for 20 seconds and is measured for 60. Start it while Link stands on the ground in Hyrule, not "

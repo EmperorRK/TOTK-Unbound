@@ -1,7 +1,7 @@
 """Setup without a window.
 
     python -m installer.core.command --dest FOLDER [--base FILE --update FILE --keys FILE] [--firmware FOLDER]
-                                     [--lang CODE] [--dlss] [--fsr]
+                                     [--lang CODE] [--dlss] [--fsr] [--data-dir FOLDER] [--skip-shaders] [--json]
     python -m installer.core.command --launcher-prepare [the same without --dest]
 
 A first install needs the three game files; a folder with a game in it is brought to this release without them. The second
@@ -13,9 +13,13 @@ ones it reads (docs/installer.md):
     wrong-input <id> <text>         a file Setup cannot use, by its id in recomplauncher.json
     anything else                   warnings and errors for the player
 
+With --json every line is one object instead: {"event": "progress", "part", "progress", "message"}, {"event": "problem",
+"reason", "message", "input"} or, last and only when the game is there, {"event": "result", "ok", "message", "folder"}.
+
 The exit code is 0 when the game is there, 1 when something went wrong, 2 for a wrong command line, 3 after a stop.
 """
 import argparse
+import json
 import signal
 import sys
 import threading
@@ -23,7 +27,7 @@ import time
 from pathlib import Path
 
 from ..companion import paths
-from . import buildparts, window
+from . import buildparts, checks, window
 from .engine import read_json
 
 SAY_EVERY = 1.0     # seconds between two lines about the same part
@@ -65,8 +69,8 @@ class Quiet(window.Rebuild):
 class Lines:
     """The engine's events as lines. write gets one line at a time."""
 
-    def __init__(self, text, write, clock=time.monotonic):
-        self.text, self.write, self.clock = text, write, clock
+    def __init__(self, text, write, clock=time.monotonic, as_json=False):
+        self.text, self.write, self.clock, self.as_json = text, write, clock, as_json
         self.states, self.shares, self.last, self.made = {}, {}, ('', -SAY_EVERY), False
 
     def event(self, row):
@@ -86,11 +90,21 @@ class Lines:
         done = sum(weight(p) * (1 if s in ('done', 'failed') else self.shares.get(p, 0) if s == 'working' else 0)
                    for p, s in self.states.items())
         share = min(done / (sum(map(weight, self.states)) or 1), 0.999)
-        self.write(f'progress {share:.3f} {self.text.get("part_" + name, name)}')
+        label = self.text.get('part_' + name, name)
+        if self.as_json:
+            self.write(json.dumps({'event': 'progress', 'part': name, 'progress': round(share, 3), 'message': label}))
+        else:
+            self.write(f'progress {share:.3f} {label}')
 
     def problem(self, reason, detail='', kind=None):
         title, words = self.text.get('bad_' + reason) or self.text['bad_unexpected']
         said = f'{title}. {words}' + (f' ({detail.strip().splitlines()[-1]})' if detail and detail.strip() else '')
+        self.trouble(reason, said, kind)
+
+    def trouble(self, reason, said, kind=None):
+        if self.as_json:
+            self.write(json.dumps({'event': 'problem', 'reason': reason, 'message': said, 'input': kind}))
+            return
         self.write(said)
         if kind:
             self.write(f'wrong-input {kind} {said}')
@@ -99,15 +113,42 @@ class Lines:
 INPUTS = {'base': 'game', 'update': 'update', 'keys': 'keys'}
 
 
+def keep_data_in(folder, place):
+    """Have the game data, the largest part, lie in place/romfs: romfs in the game folder becomes a link to it. Setup,
+    the game and the Companion go on using folder/romfs. Nothing is moved or deleted; data already at place is used,
+    after Setup has checked it. Raises OSError when folder/romfs is something else."""
+    romfs, target = Path(folder) / 'romfs', Path(place).resolve() / 'romfs'
+    if target == romfs.absolute():
+        return
+    if checks.linked(romfs):
+        if romfs.resolve() == target:
+            target.mkdir(parents=True, exist_ok=True)
+            return
+        raise OSError(f'{romfs} is already a link to {romfs.resolve()}')
+    if romfs.exists():
+        if not romfs.is_dir() or any(romfs.iterdir()):
+            raise OSError(f'{romfs} already holds game data. Move its files to {target} yourself, then try again')
+        romfs.rmdir()
+    target.mkdir(parents=True, exist_ok=True)
+    romfs.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == 'win32':     # a junction needs no administrator, a symbolic link does
+        import _winapi
+        _winapi.CreateJunction(str(target), str(romfs))
+    else:
+        romfs.symlink_to(target, target_is_directory=True)
+
+
 def run(options, folder, write, state=None):
     text = read_json(window.TEXT / 'en.json')
-    lines = Lines(text, write)
+    lines = Lines(text, write, as_json=getattr(options, 'json', False))
     language = options.lang or (None if (folder / 'totk-install.json').is_file()
                                 else buildparts.setting(folder / 'totk.ini', 'lang') or window.default_language())
     setup = Quiet(state or paths.state_dir().parent / 'setup-command', folder, language,
                   [name for name in ('dlss', 'fsr') if getattr(options, name) and sys.platform == 'win32'])
     if getattr(options, 'jobs', None):
         setup.jobs = options.jobs
+    if getattr(options, 'skip_shaders', False):
+        setup.leave_out = ('shaders',)
     setup.firmware = options.firmware
     wrong = setup.choose_files({kind: getattr(options, kind) for kind in INPUTS})
     if wrong:
@@ -117,6 +158,12 @@ def run(options, folder, write, state=None):
     if not setup.found:
         lines.problem('no_install')
         return 1
+    if getattr(options, 'data_dir', None):
+        try:
+            keep_data_in(folder, options.data_dir)
+        except OSError as error:
+            lines.trouble('data_dir', f'The game data cannot be kept there. {error}')
+            return 1
     for name in ('SIGINT', 'SIGTERM', 'SIGBREAK'):
         if hasattr(signal, name) and threading.current_thread() is threading.main_thread():
             signal.signal(getattr(signal, name), lambda *_: setup.stop())
@@ -131,15 +178,14 @@ def run(options, folder, write, state=None):
         return 1
     for left_out in setup.warnings:
         lines.problem(left_out['reason'], left_out['detail'])
-    write(f'progress 1 {text["done_head"] if lines.made else "Already built"}')
+    done = text['done_head'] if lines.made else 'Already built'
+    write(json.dumps({'event': 'result', 'ok': True, 'message': done, 'folder': str(folder)}) if lines.as_json
+          else f'progress 1 {done}')
     return 0
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(prog='python -m installer.core.command', description=__doc__.splitlines()[0])
-    where = ap.add_mutually_exclusive_group(required=True)
-    where.add_argument('--dest', type=Path, help='the game folder')
-    where.add_argument('--launcher-prepare', action='store_true', help='for RecompLauncher: game/ beside the release')
+def add_options(ap):
+    """What Setup can be told besides the game folder; installer/cli.py takes the same."""
     ap.add_argument('--base', help='the base game, .xci or .nsp, also compressed')
     ap.add_argument('--update', help='the update 1.1.0, 1.2.1 or 1.4.3')
     ap.add_argument('--keys', help='prod.keys')
@@ -148,11 +194,28 @@ def main(argv=None):
     ap.add_argument('--dlss', action='store_true', help='download NVIDIA DLSS')
     ap.add_argument('--fsr', action='store_true', help='download AMD FSR 4')
     ap.add_argument('--jobs', type=int, help='CPU threads to use when building (default: leaves 1-2 free on >4 threads)')
-    options = ap.parse_args(argv)
+    ap.add_argument('--data-dir', type=Path, metavar='FOLDER',
+                    help='keep the game data (romfs) in this folder, for example on another drive')
+    ap.add_argument('--skip-shaders', action='store_true',
+                    help='leave the shaders for the next run without this option; until then the game makes them as it plays')
+
+
+def check_options(ap, options):
     if options.jobs is not None and options.jobs < 1:
         ap.error('--jobs: must be at least 1')
     if options.lang and options.lang not in (*window.LANGUAGES, 'pt', 'pt-BR'):
         ap.error('--lang: one of ' + ', '.join(window.LANGUAGES))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog='python -m installer.core.command', description=__doc__.splitlines()[0])
+    where = ap.add_mutually_exclusive_group(required=True)
+    where.add_argument('--dest', type=Path, help='the game folder')
+    where.add_argument('--launcher-prepare', action='store_true', help='for RecompLauncher: game/ beside the release')
+    ap.add_argument('--json', action='store_true', help='one JSON object a line in place of text')
+    add_options(ap)
+    options = ap.parse_args(argv)
+    check_options(ap, options)
     folder = options.dest or Path(__file__).resolve().parents[2] / 'game'
     sys.stdout.reconfigure(encoding='utf-8')
     return run(options, folder.resolve(), lambda line: print(line, flush=True))
