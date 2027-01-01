@@ -3273,13 +3273,31 @@ static void row_hud_toggle_key(void) {
 static bool restart_rebuild;
 
 // A question in the middle of the window, opened with ask_popup. No has the cursor, and Esc or B is a No. trouble, when
-// there is one, stands under the question in red; ready false greys out Yes. details: more text under the question.
+// there is one, stands under the question in red; ready false greys out Yes. list: lines under the question, in as many
+// columns as the window's height asks for, so that nothing has to scroll; details: a text under those.
 enum Answer { NOT_YET, NO, YES };
+static void ask_list(const std::string &list) {
+    std::vector<std::string> columns;
+    const int other_lines = 9;   // the question, the details, the buttons and the edges
+    const int rows = std::max((int)(ImGui::GetMainViewport()->Size.y / ImGui::GetTextLineHeight()) - other_lines, 4);
+    int n = 0;
+    for (size_t at = 0, end; at < list.size(); at = end + 1, n++) {
+        end = std::min(list.find('\n', at), list.size());
+        if (n % rows == 0) columns.emplace_back();
+        else columns.back() += '\n';
+        columns.back().append(list, at, end - at);
+    }
+    for (size_t i = 0; i < columns.size(); i++) {
+        if (i) ImGui::SameLine(0, 2 * ImGui::GetFontSize());
+        ImGui::TextUnformatted(columns[i].c_str());   // one text each: closer lines than one item a line
+    }
+}
 static Answer ask(const char *id, UiTextId question, const char *trouble, UiTextId yes, UiTextId no, bool ready,
-                  const char *details = nullptr) {
+                  const char *details = nullptr, const std::string &list = {}) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration)) return NOT_YET;
     ImGui::TextUnformatted(menu_text(question));
+    if (!list.empty()) ImGui::Spacing(), ask_list(list), ImGui::Spacing();
     if (details) ImGui::TextUnformatted(details);
     if (trouble) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", trouble);
     ImGui::Spacing();
@@ -3322,13 +3340,11 @@ static void restart_confirm(void) {
 // The question before a graphics preset (row_gfx_preset): every setting it changes, and that there is a way back.
 static void gfx_preset_confirm(void) {
     const bool own = !strcmp(g_preset_choice, "own");
-    std::string details;
-    if (*g_preset_choice && ImGui::IsPopupOpen("##gfx_preset_confirm")) {
-        details = "\n" + preset_changes(g_preset_choice) + "\n";
-        if (!own) details += std::string("\n") + menu_text(UI_MENU_GFX_PRESET_KEPT) + "\n";
-    }
+    std::string list;
+    if (*g_preset_choice && ImGui::IsPopupOpen("##gfx_preset_confirm")) list = preset_changes(g_preset_choice);
     const Answer answer = ask("##gfx_preset_confirm", own ? UI_MENU_DEVICE_PRESET_PREVIEW : UI_MENU_GFX_PRESET_CONFIRM, nullptr,
-                              UI_MENU_GFX_PRESET_YES, UI_MENU_RESET_NO, *g_preset_choice != 0, details.c_str());
+                              UI_MENU_GFX_PRESET_YES, UI_MENU_RESET_NO, *g_preset_choice != 0,
+                              own ? nullptr : menu_text(UI_MENU_GFX_PRESET_KEPT), list);
     if (answer == NOT_YET) return;
     if (answer == YES) {
         menu_toast(gfx_preset_apply(g_preset_choice) ? UI_MENU_GFX_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
