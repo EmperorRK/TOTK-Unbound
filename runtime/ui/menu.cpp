@@ -1254,6 +1254,7 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_RT_AMBIENT", UI_MENU_RT_AMBIENT, 0, 100, UI_MENU_RT_AMBIENT_DESC, 5, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
+            opt_toggle("TOTK_HWRT_GAME_LIGHTS", UI_MENU_RT_GAME_LIGHTS, UI_MENU_RT_GAME_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
         const char *lvl = vk_hwrt_preset_current();

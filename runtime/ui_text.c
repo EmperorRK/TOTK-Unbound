@@ -647,6 +647,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
+    [UI_MENU_RT_GAME_LIGHTS] = "Lamp and fire shadows",
+    [UI_MENU_RT_GAME_LIGHTS_DESC] = "The game's own lamps, torches and fires cast ray-traced shadows, up to twelve of "
+                                    "them near you, and their light no longer shines through floors and walls. Off by "
+                                    "default. Applies at once.",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
