@@ -17,9 +17,19 @@
 // longest axis is 1), how far the light gets before it meets a wall. It is coarse, 3x3 values a side, and the game lets
 // the light on for 4 m past the wall. Lamps further off are drawn without it.
 //
-// Other kinds of light share the pass and the slot with blocks of their own (spot, line, circle, search lights, and the
-// light the game puts around Link). A block counts as a point light only when its rows agree with each other: row 0.y
-// with row 0.x, and row 5 with row 4 through the frame's camera. No shader hash or address is involved.
+// Other kinds of light share the pass and the slot with blocks of their own (docs/pipeline.md, "The game's lamps"). A block
+// counts as a point light only when its rows agree with each other: row 0.y with row 0.x, and row 5 with row 4 through the
+// frame's camera. No shader hash or address is involved.
+//
+// The head light (the Zonai light, a golem's head) is a spotlight whose block is cGameHeadLight, in view space alone:
+//   4  y 1 / reach squared, z the light's size (m), w how fast it falls off along the beam
+//   5  rgb colour times strength
+//   6  xyz the tip of its cone, 1.3 m behind the Zonai light's lens; 7  xyz the unit direction of the beam
+//   8  x how fast it falls off toward the cone's edge, y and z the cone: clamp(cos * y - z)
+//   9  xyz the light itself: its reflection comes from there and its range is counted from there
+//   10 y reach / size
+//   12 x how far from row 9 it goes on in full, y over how many metres more it ends: the game's own check for a wall
+// It is handed out only for the ray-traced shadows, and gets the player's colour with the point lights.
 //
 // The lights handed out are the CHOSEN nearest. A light's weight falls to 0 toward the distance of the first one that is
 // left out, and follows changes over FADE_S, so a light neither appears nor goes at once when the choice changes.
@@ -40,12 +50,12 @@
 #include "vk_textures.h"
 #include "vk_vfog.h"
 
-enum { MAX_SEEN = 256, MAX_TRACK = 64, CHOSEN = 12, GL_RING = 16, ROWS = 8 };
+enum { MAX_SEEN = 256, MAX_TRACK = 64, CHOSEN = 12, GL_RING = 16, ROWS = 8, SPOT_ROWS = 13 };
 #define FADE_S 0.25f
 #define SAME_M 0.75f   // a light found this near to one of the frame before is that one, moved
 
-typedef struct { float r[ROWS][4]; int tex; uint64_t addr; } Seen;
-typedef struct { float pos[3], reach, col[3], size, wall[4], w; int tex, on; } Track;
+typedef struct { float r[SPOT_ROWS][4]; int tex, spot; uint64_t addr; } Seen;   // a point light has the first ROWS
+typedef struct { float pos[3], reach, col[3], size, wall[4], w; int tex, on, spot; float dir[3], from[3], beam[7]; } Track;
 
 // Written by the thread that replays or scans, which also plans: no lock
 static Seen seen[MAX_SEEN];
@@ -66,8 +76,19 @@ static int cube_of(const VkExec *ex, const GfxShader *fs) {
     return -1;
 }
 
-// The scan and the serial replay share one thread. Use the sky hue scale and blend
-// from the original RGB to the chosen hue at the lamp's own luminance.
+// The block of a head light: a unit vector, and numbers no other kind has in these places
+static int is_spot(const float r[SPOT_ROWS][4]) {
+    const float *d = r[7], len = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    for (int i = 4; i < SPOT_ROWS; i++)
+        for (int k = 0; k < 3; k++)
+            if (!(fabsf(r[i][k]) < 1e6f)) return 0;
+    return fabsf(len - 1.0f) < 2e-3f && r[4][1] > 1e-6f && r[4][1] < 25.0f && r[4][2] > 0 && r[4][3] > 0 && r[4][3] < 100.0f &&
+           r[5][0] >= 0 && r[5][1] >= 0 && r[5][2] >= 0 && r[8][0] > 0 && r[8][1] > 0 && r[10][1] > 1.0f &&
+           fabsf(r[10][1] * r[4][2] * sqrtf(r[4][1]) - 1.0f) < 0.01f && r[12][1] != 0;
+}
+
+// The colour and strength a player gives the lamps (lamp_strength, lamp_tint, lamp_hue), read when a setting changes. The
+// scan and the serial replay share one thread. The hue scale is the sky's.
 static float strength = 1, tint, hue[3];
 static int colors_on(void) {
     static unsigned seen_cfg = ~0u;
@@ -81,20 +102,26 @@ static int colors_on(void) {
     return (strength != 1 || tint != 0) && !vk_hwrt_test_lamp_colors_off();
 }
 
-static void recolor(Seen *s, const p_bind_buf *u, const p_bind_buf *camera) {
-    // Check the draw's own view-to-world transform before touching the copy.
-    if (camera->size < 160) return;
-    const uint8_t *bytes = vk_usnap_bytes(camera->addr, 160);
-    if (!bytes) return;
-    float m[3][4], *v = s->r[5], *c = s->r[3];
+// The colour in a row of the draw's own copy of the block, and in s: from the game's toward the chosen hue at the same
+// luminance, times the strength
+static void recolor(Seen *s, const p_bind_buf *u, int row) {
+    float *c = s->r[row], y = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2], rgb[3];
+    for (int i = 0; i < 3; i++) rgb[i] = strength * ((1 - tint) * c[i] + tint * y * hue[i]);
+    if (vk_usnap_lamp(u->addr, u->size, row, rgb)) memcpy(c, rgb, sizeof rgb);
+}
+
+// A point light's rows 4 and 5 name one place by the draw's own view-to-world rows: checked before its copy is changed
+static int places_agree(const Seen *s, const p_bind_buf *camera) {
+    const uint8_t *bytes = camera->size < 160 ? NULL : vk_usnap_bytes(camera->addr, 160);
+    if (!bytes) return 0;
+    float m[3][4];
+    const float *v = s->r[5];
     memcpy(m, bytes + 7 * 16, sizeof m);
     for (int i = 0; i < 3; i++) {
         float w = m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2] + m[i][3];
-        if (!(fabsf(w - s->r[4][i]) < 0.1f)) return;
+        if (!(fabsf(w - s->r[4][i]) < 0.1f)) return 0;
     }
-    float y = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2], rgb[3];
-    for (int i = 0; i < 3; i++) rgb[i] = strength * ((1 - tint) * c[i] + tint * y * hue[i]);
-    if (vk_usnap_lamp(u->addr, u->size, rgb)) memcpy(c, rgb, sizeof rgb);
+    return 1;
 }
 
 static void look(const VkExec *ex, const GfxShader *fs) {
@@ -110,15 +137,32 @@ static void look(const VkExec *ex, const GfxShader *fs) {
     uint64_t frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     if (frame != seen_frame) seen_frame = frame, nseen = 0;   // a frame without the late stage left its lights
     const p_bind_buf *u = &ex->ubo[1][1];
-    if (!u->addr || u->size < sizeof seen[0].r || !mem_guest_readable(u->addr, sizeof seen[0].r)) return;
+    const size_t point = ROWS * sizeof seen[0].r[0];
+    if (!u->addr || u->size < point || !mem_guest_readable(u->addr, point)) return;
     Seen overflow, *s = nseen < MAX_SEEN ? &seen[nseen] : &overflow;
-    const uint8_t *copy = edit ? vk_usnap_bytes(u->addr, sizeof s->r) : NULL;
-    memcpy(s->r, copy ? copy : (const uint8_t *)(uintptr_t)u->addr, sizeof s->r);
+    const uint8_t *copy;
+    s->spot = 0;
+    int shadows = vk_hwrt_game_lights_wanted();
+    if (u->size >= sizeof s->r && (edit || shadows) && mem_guest_readable(u->addr, sizeof s->r)) {
+        copy = edit ? vk_usnap_bytes(u->addr, sizeof s->r) : NULL;
+        memcpy(s->r, copy ? copy : (const uint8_t *)(uintptr_t)u->addr, sizeof s->r);
+        s->spot = is_spot(s->r);
+        if (s->spot && copy) recolor(s, u, 5);
+    }
+    if (s->spot) {
+        if (!shadows || nseen == MAX_SEEN) return;
+        for (int i = 0; i < nseen; i++)
+            if (seen[i].addr == u->addr) return;
+        s->addr = u->addr, s->tex = -1, nseen++;
+        return;
+    }
+    copy = edit ? vk_usnap_bytes(u->addr, point) : NULL;
+    memcpy(s->r, copy ? copy : (const uint8_t *)(uintptr_t)u->addr, point);
     float reach = s->r[0][0], k = s->r[0][1] * reach * reach;
     if (!(reach > 0.05f && reach < 1000.0f && k > 0.5f && k < 2.0f)) return;
     for (int i = 0; i < 3; i++)
         if (!(s->r[3][i] >= 0 && s->r[3][i] < 1e6f) || !(fabsf(s->r[4][i]) < 1e5f) || !(fabsf(s->r[5][i]) < 1e5f)) return;
-    if (copy) recolor(s, u, &ex->ubo[1][0]);
+    if (copy && places_agree(s, &ex->ubo[1][0])) recolor(s, u, 3);
     if (nseen == MAX_SEEN) return;
     for (int i = 0; i < nseen; i++)   // the same light drawn again (its reflections, its mask)
         if (seen[i].addr == u->addr) return;
@@ -139,22 +183,31 @@ static void to_view(const VkFrame *f, const float w[3], float v[3]) {
         v[i] = f->view[i * 4] * w[0] + f->view[i * 4 + 1] * w[1] + f->view[i * 4 + 2] * w[2] + f->view[i * 4 + 3];
 }
 
+// Back from view space: the rows hold a rotation and a shift
+static void to_world(const VkFrame *f, const float v[3], int shift, float w[3]) {
+    for (int i = 0; i < 3; i++) {
+        w[i] = 0;
+        for (int k = 0; k < 3; k++) w[i] += f->view[k * 4 + i] * (v[k] - (shift ? f->view[k * 4 + 3] : 0.0f));
+    }
+}
+
 static float dist3(const float a[3], const float b[3]) {
     float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
     return sqrtf(x * x + y * y + z * z);
 }
 
 // The light of the frame before that this one is, or a new one
-static Track *track_of(const float pos[3]) {
+static Track *track_of(const float pos[3], int spot) {
     Track *best = NULL;
     float d = SAME_M;
     for (int i = 0; i < ntrack; i++) {
         float e = dist3(track[i].pos, pos);
-        if (!track[i].on && e < d) d = e, best = &track[i];
+        if (!track[i].on && track[i].spot == spot && e < d) d = e, best = &track[i];
     }
     if (best || ntrack == MAX_TRACK) return best;
     best = &track[ntrack++];
     memset(best, 0, sizeof *best);
+    best->spot = spot;
     return best;
 }
 
@@ -169,11 +222,24 @@ int vk_gamelights_plan(const VkFrame *f, int again) {
     for (int i = 0; i < nseen; i++) {
         const Seen *s = &seen[i];
         float v[3];
+        if (s->spot) {
+            if (s->r[5][0] + s->r[5][1] + s->r[5][2] <= 0) continue;
+            n++;
+            to_world(f, s->r[6], 1, v);
+            Track *t = track_of(v, 1);
+            if (!t) continue;
+            t->on = 1, t->reach = 1.0f / sqrtf(s->r[4][1]), t->size = s->r[4][2], t->tex = -1;
+            memcpy(t->pos, v, sizeof t->pos), memcpy(t->col, s->r[5], sizeof t->col);
+            to_world(f, s->r[7], 0, t->dir), to_world(f, s->r[9], 1, t->from);
+            const float beam[7] = {s->r[8][0], s->r[8][1], s->r[8][2], s->r[4][3], s->r[10][1], s->r[12][0], s->r[12][1]};
+            memcpy(t->beam, beam, sizeof t->beam);
+            continue;
+        }
         to_view(f, s->r[4], v);
         if (dist3(v, s->r[5]) > 0.05f + 0.01f * dist3(s->r[4], f->cam_world)) continue;   // another kind of block
         if (s->r[3][0] + s->r[3][1] + s->r[3][2] <= 0) continue;
         n++;
-        Track *t = track_of(s->r[4]);
+        Track *t = track_of(s->r[4], 0);
         if (!t) continue;
         t->on = 1, t->reach = 1.0f / sqrtf(s->r[0][1]), t->size = s->r[3][3], t->tex = s->tex;
         memcpy(t->pos, s->r[4], sizeof t->pos), memcpy(t->col, s->r[3], sizeof t->col);
@@ -211,6 +277,10 @@ int vk_gamelights_plan(const VkFrame *f, int again) {
         to_view(f, t->pos, o->pos);
         o->reach = t->reach, o->size = t->size, o->fade = t->w, o->tex = t->tex;
         memcpy(o->col, t->col, sizeof o->col), memcpy(o->wall, t->wall, sizeof o->wall);
+        o->spot = t->spot;
+        if (!t->spot) continue;
+        for (int k = 0; k < 3; k++) o->dir[k] = f->view[k * 4] * t->dir[0] + f->view[k * 4 + 1] * t->dir[1] + f->view[k * 4 + 2] * t->dir[2];
+        to_view(f, t->from, o->from), memcpy(o->beam, t->beam, sizeof o->beam);
     }
     return g->n ? ring_at + 1 : 0;
 }

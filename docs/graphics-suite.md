@@ -300,9 +300,10 @@ weather. It never makes them weaker than the game has them. Live. **Graphics →
 Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
 All live.
 
-- **Game lamps** changes the light cast by lamps, torches and fires, with or without ray tracing. Set
+- **Game lamps** changes the light cast by lamps, torches, fires and Zonai lights, with or without ray tracing. Set
   `lamp_strength` to 0–300% (default 100%). Raise `lamp_tint` from 0% to reveal `lamp_hue` on the same colour
-  wheel as the sky. At 100% tint all point lights use that hue. Flames themselves keep their original colours. One set
+  wheel as the sky. At 100% tint all of them use that hue. Flames, and the beam a Zonai light draws in the air, keep their
+  original colours. One set
   serves all lamps: the game's data has no reliable kind that would tell a torch from a street lamp or a glowing plant.
 - **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
   up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
@@ -752,10 +753,15 @@ is too coarse for.
 - **Lamp and fire shadows** (`hwrt_game_lights`, off by default, live; `hwrt_lamps.comp`, `hwrt_lamps_frag.frag`,
   `lamps_apply` in `runtime/vk_hwrt.c`): the game adds the light of its lamps, torches and fires without asking what
   stands in between. This sends a ray from each half-size pixel to every lamp that matters there, works out which share
-  of the lamps' summed light arrives, and takes the rest out of the lighting. Limits: the twelve lamps nearest the camera,
-  point lights only (no spotlights), the lamps' glints on shiny surfaces stay, and a ray stops 0.45 m before the lamp so
-  that its own housing does not darken everything. Cost at 4K on an RTX 4090, three views of
-  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable.
+  of the lamps' summed light arrives, and takes the rest out of the lighting. The same rays give the lamps' reflected light
+  (layer 1 of the same target) a share of its own, weighted by how much each lamp shines off the surface toward the camera
+  (GGX, from the shading normal and smoothness), so a hidden lamp leaves no glint on a shiny floor. Limits: the twelve lamps
+  nearest the camera, point lights and the spotlight of the Zonai light ([pipeline.md](pipeline.md#the-games-lamps-one-draw-each)
+  lists the other kinds, which keep the game's light), and a ray stops 0.45 m before the lamp so that its own housing does not
+  darken everything. A fire in a wide bowl on legs shines from one point just above the bowl, so the ground close around it loses
+  the fire's light. An enemy that holds a burning torch keeps the light around its hand. Cost at 4K on an RTX 4090, three views of
+  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable. The glints' part of that, measured later in the
+  same views: -0.10, +0.02 and +0.02 ms, within the noise.
 - **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
   above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
   ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface

@@ -339,10 +339,11 @@ const uint8_t *vk_usnap_bytes(uint64_t addr, uint64_t size) {
 
 // Only the serial draw or the scan edits a lamp, before any chunks record it. A second draw of
 // the same block (or a second scan) must see the first colour without multiplying it again.
-int vk_usnap_lamp(uint64_t addr, uint64_t size, float rgb[3]) {
+int vk_usnap_lamp(uint64_t addr, uint64_t size, int row, float rgb[3]) {
     int64_t place = find(cur, addr, size, UINT32_MAX);
-    if (place < 0 || size < 4 * 16 || (uint64_t)place % vk_ctx()->props.limits.minUniformBufferOffsetAlignment) return 0;
-    uint64_t at = (uint64_t)place + 3 * 16;
+    if (place < 0 || size < (uint64_t)(row + 1) * 16 ||
+        (uint64_t)place % vk_ctx()->props.limits.minUniformBufferOffsetAlignment) return 0;
+    uint64_t at = (uint64_t)place + (uint64_t)row * 16;
     for (unsigned i = 0; i < nlamps; i++)
         if (lamps[i] == addr) {
             memcpy(rgb, cur->arena->map + at, 12);
@@ -351,7 +352,7 @@ int vk_usnap_lamp(uint64_t addr, uint64_t size, float rgb[3]) {
     if (nlamps == sizeof lamps / sizeof *lamps) return 0;
     lamps[nlamps++] = addr;
     memcpy(cur->arena->map + at, rgb, 12);
-    if (ours(cur, addr + 48, 12, (int64_t)at)) memcpy(cur->arena->ours + at, rgb, 12);
+    if (ours(cur, addr + (uint64_t)row * 16, 12, (int64_t)at)) memcpy(cur->arena->ours + at, rgb, 12);
     vmaFlushAllocation(vk_ctx()->vma, cur->arena->alloc, at, 12);
     return 1;
 }
