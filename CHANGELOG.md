@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- Adjust the brightness and colour of light cast by lamps, torches and fires, with or without ray tracing.
+
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
   lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
   through floors and walls.

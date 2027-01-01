@@ -36,6 +36,8 @@ typedef struct { Grains set; Arena *arena; int ours; } Snap;    // arena NULL: n
 static Snap snap[2], *cur = &snap[0], *prev = &snap[1];
 
 static int mode = -1;                   // TOTK_UBO_SNAPSHOT
+static uint64_t lamps[256];
+static unsigned nlamps;
 static uint64_t submission, generation;
 static int scene;                       // it draws the scene
 static PlatMutex lock = PLAT_MUTEX_INIT;        // drops, which come from many threads
@@ -178,6 +180,7 @@ static void changed(void) { __atomic_fetch_add(&generation, 1, __ATOMIC_RELAXED)
 static void usnap_run(const uint64_t *handles, int n, uint64_t fence, const p_bind_buf *binds, uint32_t nbinds, int has_binds) {
     if (mode < 0) mode = rt_knob("UBO_SNAPSHOT", "1"), nvn_submit_ubo_log(mode != 0);
     if (sums.with + sums.without >= 3600) log_sums();
+    nlamps = 0;
     submission = fence;
     gr_clear(&cur->set);
     vk_frame_edit_begin();
@@ -332,6 +335,25 @@ const uint8_t *vk_usnap_bytes(uint64_t addr, uint64_t size) {
     if (place < 0) return NULL;
     const uint8_t *quick = ours(cur, addr, size, place);
     return quick ? quick : cur->arena->map + place;
+}
+
+// Only the serial draw or the scan edits a lamp, before any chunks record it. A second draw of
+// the same block (or a second scan) must see the first colour without multiplying it again.
+int vk_usnap_lamp(uint64_t addr, uint64_t size, float rgb[3]) {
+    int64_t place = find(cur, addr, size, UINT32_MAX);
+    if (place < 0 || size < 4 * 16 || (uint64_t)place % vk_ctx()->props.limits.minUniformBufferOffsetAlignment) return 0;
+    uint64_t at = (uint64_t)place + 3 * 16;
+    for (unsigned i = 0; i < nlamps; i++)
+        if (lamps[i] == addr) {
+            memcpy(rgb, cur->arena->map + at, 12);
+            return 1;
+        }
+    if (nlamps == sizeof lamps / sizeof *lamps) return 0;
+    lamps[nlamps++] = addr;
+    memcpy(cur->arena->map + at, rgb, 12);
+    if (ours(cur, addr + 48, 12, (int64_t)at)) memcpy(cur->arena->ours + at, rgb, 12);
+    vmaFlushAllocation(vk_ctx()->vma, cur->arena->alloc, at, 12);
+    return 1;
 }
 
 int vk_usnap_prev(uint64_t addr, uint64_t size, uint64_t align, VkDescriptorBufferInfo *out, const uint8_t **bytes) {

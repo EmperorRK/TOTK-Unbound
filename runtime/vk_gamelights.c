@@ -1,7 +1,7 @@
 // The game's own lamps as data. After its half-size lighting pass the game draws a sphere for each torch, lantern, fire
 // and glowing thing in view, which adds that light to the pass's light image (17 in one frame at Hateno's campfire at
 // night), and the block bound to that draw says where the light stands, how far it reaches and what colour it has. This file reads those blocks at the draws, so an
-// effect can use the lights (the volumetric fog, vk_vfog.c, and their ray-traced shadows, vk_hwrt.c); nothing of the game's drawing changes.
+// effect can use the lights (the volumetric fog, vk_vfog.c, and their ray-traced shadows, vk_hwrt.c).
 //
 // The block is cGamePointLight of the game's AglLightShader file (fragment uniform slot 1; the file is byte-identical in
 // 1.2.1 and 1.4.3). Rows:
@@ -28,12 +28,14 @@
 #include <math.h>
 #include <string.h>
 
+#include "cfg.h"
 #include "gfx.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
 #include "vk_hwrt.h"
+#include "vk_memory.h"
 #include "vk_pass.h"
 #include "vk_textures.h"
 #include "vk_vfog.h"
@@ -64,24 +66,60 @@ static int cube_of(const VkExec *ex, const GfxShader *fs) {
     return -1;
 }
 
+// The scan and the serial replay share one thread. Use the sky hue scale and blend
+// from the original RGB to the chosen hue at the lamp's own luminance.
+static float strength = 1, tint, hue[3];
+static int colors_on(void) {
+    static unsigned seen_cfg = ~0u;
+    unsigned v = cfg_version();
+    if (seen_cfg != v) {
+        seen_cfg = v;
+        strength = fminf(fmaxf((float)cfg_double("TOTK_LAMP_STRENGTH"), 0), 300) / 100;
+        tint = fminf(fmaxf((float)cfg_double("TOTK_LAMP_TINT"), 0), 100) / 100;
+        vk_frame_tint((float)cfg_double("TOTK_LAMP_HUE"), 1, hue);
+    }
+    return (strength != 1 || tint != 0) && !vk_hwrt_test_lamp_colors_off();
+}
+
+static void recolor(Seen *s, const p_bind_buf *u, const p_bind_buf *camera) {
+    // Check the draw's own view-to-world transform before touching the copy.
+    if (camera->size < 160) return;
+    const uint8_t *bytes = vk_usnap_bytes(camera->addr, 160);
+    if (!bytes) return;
+    float m[3][4], *v = s->r[5], *c = s->r[3];
+    memcpy(m, bytes + 7 * 16, sizeof m);
+    for (int i = 0; i < 3; i++) {
+        float w = m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2] + m[i][3];
+        if (!(fabsf(w - s->r[4][i]) < 0.1f)) return;
+    }
+    float y = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2], rgb[3];
+    for (int i = 0; i < 3; i++) rgb[i] = strength * ((1 - tint) * c[i] + tint * y * hue[i]);
+    if (vk_usnap_lamp(u->addr, u->size, rgb)) memcpy(c, rgb, sizeof rgb);
+}
+
 static void look(const VkExec *ex, const GfxShader *fs) {
-    if (ex->pass_ncolor != 3 || (!vk_vfog_lamps_wanted() && !vk_hwrt_game_lights_wanted())) return;
+    if (ex->pass_ncolor != 3) return;
     // The lamps' pass by its targets: diffuse and reflected light, layers 0 and 1 of one image, and an RGBA8. The size is
     // left open: the blocks prove themselves
     const VkExecTarget *a = &ex->color[0], *b = &ex->color[1];
     if (a->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 || !a->image || a->image != b->image ||
         a->base_layer || b->base_layer != 1 || ex->color[2].format != VK_FORMAT_R8G8B8A8_UNORM)
         return;
+    int edit = colors_on();
+    if (!edit && !vk_vfog_lamps_wanted() && !vk_hwrt_game_lights_wanted()) return;
     uint64_t frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
     if (frame != seen_frame) seen_frame = frame, nseen = 0;   // a frame without the late stage left its lights
     const p_bind_buf *u = &ex->ubo[1][1];
-    if (!u->addr || u->size < sizeof seen[0].r || nseen == MAX_SEEN || !mem_guest_readable(u->addr, sizeof seen[0].r)) return;
-    Seen *s = &seen[nseen];
-    memcpy(s->r, (const void *)(uintptr_t)u->addr, sizeof s->r);
+    if (!u->addr || u->size < sizeof seen[0].r || !mem_guest_readable(u->addr, sizeof seen[0].r)) return;
+    Seen overflow, *s = nseen < MAX_SEEN ? &seen[nseen] : &overflow;
+    const uint8_t *copy = edit ? vk_usnap_bytes(u->addr, sizeof s->r) : NULL;
+    memcpy(s->r, copy ? copy : (const uint8_t *)(uintptr_t)u->addr, sizeof s->r);
     float reach = s->r[0][0], k = s->r[0][1] * reach * reach;
     if (!(reach > 0.05f && reach < 1000.0f && k > 0.5f && k < 2.0f)) return;
     for (int i = 0; i < 3; i++)
         if (!(s->r[3][i] >= 0 && s->r[3][i] < 1e6f) || !(fabsf(s->r[4][i]) < 1e5f) || !(fabsf(s->r[5][i]) < 1e5f)) return;
+    if (copy) recolor(s, u, &ex->ubo[1][0]);
+    if (nseen == MAX_SEEN) return;
     for (int i = 0; i < nseen; i++)   // the same light drawn again (its reflections, its mask)
         if (seen[i].addr == u->addr) return;
     s->addr = u->addr;

@@ -219,6 +219,13 @@ Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to w
 them, and so do the ray-traced lamp shadows (`hwrt_game_lights`). The file also holds spot, line, circle and search lights
 with blocks of their own, which it leaves alone.
 
+With `lamp_tint` above zero or `lamp_strength` away from 100%, the serial draw or the chunk scan checks the position
+against slot 0's view-to-world rows. It mixes row 3 RGB towards the chosen hue at the original luminance (using
+`vk_frame_tint`'s gain limit), then scales the result. `vk_usnap_lamp` writes those three floats once per address in
+the submission copy and flushes them. Without a usable copy the lamp keeps its own colour. Fog and shadow weights
+use the same RGB as the sphere, and light picked up from the lit scene already includes the edit. The block has
+no reliable source type to distinguish a fire from a coloured lamp.
+
 ## Changing what the game itself computes
 
 An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from

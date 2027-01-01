@@ -96,14 +96,14 @@ typedef struct {
 // at a second G-buffer of a frame, "noambient" leaves the ambient light to the game (rt_ambient), "nolamps" the game's lamps
 // without ray-traced shadows (hwrt_game_lights). Read once; without TOTK_AB every frame is an A frame.
 enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS, HWRT_AB_NOCHARS,
-       HWRT_AB_RECAPTURE, HWRT_AB_NOAMBIENT, HWRT_AB_NOLAMPS };
+       HWRT_AB_RECAPTURE, HWRT_AB_NOAMBIENT, HWRT_AB_NOLAMPS, HWRT_AB_NOCOLORS };
 
 static int hwrt_test(void) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
     if (m >= 0) return m;
     static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars", "recapture",
-                                        "noambient", "nolamps"};
+                                        "noambient", "nolamps", "nocolors"};
     const char *v = cfg_get("TOTK_HWRT_AB");
     int want = HWRT_AB_NONE;
     for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
@@ -2822,6 +2822,8 @@ _Static_assert(sizeof(LampUbo) <= LAMP_UBO_STRIDE, "the lamps' uniform block out
 #define LAMP_CLEAR  0.45f   // m before the lamp at which a ray stops: lanterns, logs and bowls stand around their light
 
 static int game_lights_for(const HwrtSnap *s) { return s->game_lights && !H.lm_failed && !H.ad_failed && sky_view(s); }
+
+int vk_hwrt_test_lamp_colors_off(void) { return hwrt_test() == HWRT_AB_NOCOLORS && rt_ab(); }
 
 int vk_hwrt_game_lights_wanted(void) {
     if (!vk_hwrt_xfb_enabled()) return 0;
