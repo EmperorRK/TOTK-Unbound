@@ -11,7 +11,6 @@ void descend_init(void);
 void descend_input(uint64_t *buttons);
 
 // 1 while Ascend aims down (the menu, the log).
-int descend_aiming_down(void);
 
 // 1 when descend_init switched the port's Descend on: the built-in Descend (set `descend`) stays off then
 // (ui/menu.cpp qol_apply).

@@ -94,6 +94,14 @@ int main(int argc, char **argv) {
 
     int more_health = percent(health), more_damage = percent(damage);
     if (more_health < 0 || more_damage < 0) { fprintf(stderr, "--enemy-health and --enemy-damage are percent, from 0 to %d\n", COOP_DIFFICULTY_MOST); return 2; }
+    // Companion supplies both from the same profile. The public status line must stay a single bounded record.
+    const char *list = getenv("TOTK_COOP_MOD_LIST");
+    const char *base64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+    if (list && (!*list || strlen(list) > 30000 || list[strspn(list, base64)]
+                 || !mods || strlen(mods) != 8 || strspn(mods, "0123456789abcdef") != 8 || !s || service)) {
+        fprintf(stderr, "Expected a co-op mod list with a matching mods hash and a status port.\n");
+        return 2;
+    }
 
     char folder[480] = "", areas[512];
 #ifdef _WIN32
@@ -117,7 +125,7 @@ int main(int argc, char **argv) {
     if (!*folder) say("coop server: no --state-dir: the world ends with the server");
     int ok = relay_run(&(RelayOptions){.hooks = {.log = say}, .port = p, .local_only = local_only, .first_id = 1, .players = most,
                                        .broker = broker, .room_code = code, .most_damage = MOST_DAMAGE, .enemy_health = more_health, .enemy_damage = more_damage, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
-                                       .state_dir = *folder ? folder : NULL, .status_port = s, .control_port = c});
+                                       .state_dir = *folder ? folder : NULL, .status_port = s, .control_port = c, .mod_list = list});
     say(ok ? "coop server: stopped" : "coop server: cannot listen on port %d", p);
     ended = 1;
     fflush(stdout);

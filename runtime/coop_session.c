@@ -55,6 +55,7 @@ int coop_self(void) { return role == 1 ? 0 : role == 2 && joined ? number : -1; 
 static int leads(void) { return role == 1 || (coop_self() > 0 && leader == number); }
 int coop_world_role(void) { return leads() ? 1 : role == 2 && joined ? 2 : 0; }
 const char *coop_join_error(void) { return refused; }
+void coop_refuse(const char *why) { refused = why; }
 int coop_retrying(void) { return trying; }
 int coop_net_state(int *players) {
     *players = 0;
@@ -355,7 +356,7 @@ static int complete_client_kx(const char *line, const char *tail, size_t tail_le
     coop_derive_session_keys(&keys, shared, up.srv_pk, up.cli_pk, (uint8_t)id);
     coop_wipe(shared, sizeof shared);
 
-    // Send cleartext "~kx x25519:<pub>\n" first via up.part, then activate encryption for "~proto 13 ..." and all following lines.
+    // Send cleartext "~kx x25519:<pub>\n" first via up.part, then activate encryption for "~proto ..." and all following lines.
     char pk_hex[65];
     coop_hex_encode(up.cli_pk, 32, pk_hex);
     up.at = 0;
