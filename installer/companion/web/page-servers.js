@@ -31,6 +31,7 @@ Companion.page('servers', {
     const sPort = h('input', { type: 'number', value: '5578', min: 1, max: 65533, style: 'width:90px', 'aria-label': 'Port' });
     const sLimit = h('input', { type: 'number', value: '4', min: 2, max: 8, style: 'width:70px', 'aria-label': 'Player limit' });
     const sPass = h('input', { type: 'password', placeholder: 'Optional password', 'aria-label': 'Password' });
+    const shareMods = h('input', { type: 'checkbox' });
 
     const addName = h('input', { placeholder: 'Nickname (optional)', 'aria-label': 'Server nickname' });
     const addAddr = h('input', { placeholder: 'Invite link or host:port (e.g. 100.64.0.5:5578)', style: 'min-width:280px', 'aria-label': 'Server address' });
@@ -67,23 +68,32 @@ Companion.page('servers', {
           h('h2', null, 'Run my own server — Running'),
           h('p', null, `${l.name} on port ${l.port} (up to ${l.players} players${l.has_password ? ', password set' : ''}).`),
           h('p', { class: 'dim' }, `Online (${players.length}/${l.players}): ${who}`),
+          l.share_mods && (l.status?.shares_mods
+            ? h('p', null, 'Sharing the mod list from server start. Restart the server to share a different list.')
+            : h('p', { class: 'warn' }, 'Mod list unavailable. Refresh to check again or export a .totkmods file.')),
           h('div', { class: 'row' }, h('code', null, l.invite), copyBtn, stopBtn));
       } else {
         const startBtn = h('button', { class: 'primary', onclick: async () => {
+          startBtn.disabled = true;
           try {
             await post('/api/servers/start', {
               name: sName.value,
               port: Number(sPort.value) || 5578,
               players: Number(sLimit.value) || 4,
               password: sPass.value,
+              share_mods: shareMods.checked,
             });
+            shareMods.checked = false;
             say('ok', 'Server started.');
             refresh();
           } catch (e) { say('bad', e.message); }
+          finally { startBtn.disabled = false; }
         } }, 'Start server');
         localBox.replaceChildren(
           h('h2', null, 'Run my own server'),
-          h('p', { class: 'dim' }, 'Starts totk-coop-server in the background and saves the world in coop-server-world. It keeps running when you close this window: come back here to stop it. Traffic is encrypted (X25519 + ChaCha20-Poly1305); set a room password before exposing it beyond your home network or Tailscale. Windows may ask to let the server through the firewall.'),
+          h('p', { class: 'dim' }, 'The server runs in the background and saves the world in coop-server-world. Come back here to stop it. Game traffic is encrypted. Set a room password before sharing outside your home network or Tailscale.'),
+          h('label', { class: 'row' }, shareMods, 'Share my active profile’s mod list and require its load order'),
+          h('p', { class: 'dim' }, 'Anyone who can reach the status port can read the list, even with a room password. It includes mod names, options and download references. Mod files and saves stay on your PC.'),
           h('div', { class: 'row' }, sName, h('label', null, 'Port ', sPort), h('label', null, 'Players ', sLimit), sPass, startBtn));
       }
     }
@@ -100,9 +110,15 @@ Companion.page('servers', {
           : 'Offline or status port closed';
         const names = p.online && p.players.length ? 'Playing: ' + p.players.map(x => x.name).join(', ') : '';
         const useBtn = h('button', { class: 'primary', onclick: async () => {
+          useBtn.disabled = true;
+          useBtn.textContent = 'Checking mods…';
           try {
+            const { manifest, invalid } = await post('/api/servers/mods', { id: s.id });
+            if (c.stale()) return;
             const outcome = await CoopSync.openJoinSync(c, {
-              roomId: s.id, roomName: s.name, manifest: s.manifest, allowSkip: !s.manifest,
+              roomId: s.id, roomName: s.name, manifest, allowSkip: true,
+              notice: invalid ? 'The server sent an invalid mod list. Ask the host for a .totkmods file.'
+                : manifest ? 'This list came from the public status port. Review the mods and download sources before accepting.' : '',
             });
             if (!outcome.synced && !outcome.skipped) return;
             if (outcome.synced) {
@@ -110,8 +126,18 @@ Companion.page('servers', {
               coopBanner.refresh();
             }
             await post('/api/servers/use', { address: `${s.host}:${s.port}` });
-            say('ok', `Set game to join ${s.host}:${s.port}. Start the game from Play.`);
+            say('ok', `Ready to join ${s.host}:${s.port}. `);
+            const playBtn = h('button', { class: 'primary', onclick: async () => {
+              playBtn.disabled = true;
+              try {
+                await post('/api/play/start');
+                say('ok', 'Starting the game…');
+              } catch (e) { say('bad', e.message); }
+            } }, 'Start game');
+            msg.append(playBtn);
+            msg.scrollIntoView({ block: 'nearest' });
           } catch (e) { say('bad', e.message); }
+          finally { useBtn.disabled = false; useBtn.textContent = 'Join in game'; }
         } }, 'Join in game');
         const rmBtn = h('button', { onclick: async () => {
           await post('/api/servers/remove', { id: s.id });
@@ -121,6 +147,7 @@ Companion.page('servers', {
           h('b', null, s.name),
           h('span', { class: 'dim' }, `${s.host}:${s.port}`),
           h('span', { class: p.online ? 'ok' : 'dim' }, statusText),
+          p.shares_mods && h('span', null, 'Mod list available on join'),
           names ? h('span', { class: 'dim' }, names) : null,
           h('div', { class: 'row' }, useBtn, rmBtn));
       }));

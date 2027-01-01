@@ -7,7 +7,6 @@ typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
 
 int  vk_dof_wanted(void);     // live check: 1 when DoF should run this frame (off / freecam / always)
-int  vk_dof_any_enabled(void); // 1 when TOTK_DOF_ENABLE != off (so scene buffer gets STORAGE_BIT)
 void vk_dof_exec(VkExec *ex, const VkExecJob *j);
 void vk_dof_release(void);
 // The distance at the centre of the frame in metres (0.5..200), as the last DoF pass measured it (manual focus too);

@@ -376,7 +376,6 @@ static int tex_upload(const MenuTarget *t, const unsigned char *px, int w, int h
 
 static int g_shown;
 
-int menu_bg_shown(void) { return g_shown; }
 const char *menu_bg_error(void) { return g.error; }
 
 VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsigned char *pixels, int width, int height, bool changed) {

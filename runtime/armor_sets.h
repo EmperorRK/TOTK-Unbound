@@ -129,7 +129,8 @@ int armor_hood_available(void);                  // this build can put the worn 
 void armor_hood_request(void);                   // input.c, TOTK_HOOD_KEY / _PAD: the hood the other way
 void armor_hood_put(int up);        // up or down by itself: nothing when it is that way already, or without a hood
 int armor_cold(void);                // 1 where Link is cold without protection, by the last reading
-void armor_sets_hotkey(int back);                // input.c: 0 the next set, 1 the outfit worn before
+enum { ARMOR_KEY_NEXT, ARMOR_KEY_BACK, ARMOR_KEY_PREV };   // the next set, the outfit worn before, the previous set
+void armor_sets_hotkey(int what);                // hotkeys.c: ARMOR_KEY_*
 void armor_sets_wear(int set);                   // the menu: put set 0..ARMOR_SETS-1 on
 void armor_sets_save(int set);                   // the menu: what Link wears becomes that set
 void armor_sets_clear(int set);

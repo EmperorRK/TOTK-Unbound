@@ -12,7 +12,6 @@ typedef struct VkExecTarget VkExecTarget;
 int  vk_msaa_max_samples(void);           // highest supported sample count on GPU (1, 2, 4, or 8)
 int  vk_msaa_upscaler_blocked(void);      // 1 if DLSS / FSR 3 / FSR 4 temporal upscaling is active (MSAA yields)
 int  vk_msaa_samples(void);               // effective live sample count (1 = off, or 2 / 4 / 8)
-int  vk_msaa_sample_shading(void);        // 1 if TOTK_MSAA_SHADING=supersample and GPU supports sampleRateShading
 int  vk_msaa_wanted(void);                // 1 when MSAA is active (samples > 1)
 
 // Called on OP_CLEAR_COLOR / OP_CLEAR_DS before 1x clear so MSAA companions use LOAD_OP_CLEAR cleanly (no MSAA ClearImage VUID).
