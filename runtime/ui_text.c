@@ -1502,6 +1502,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
                                 "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
                                 "the stamp menu. Game version 1.2.1.",
+    [UI_MENU_MAP_FOG] = "Fog of war on the map",
+    [UI_MENU_MAP_FOG_DESC] = "Darkens the parts of the Purah Pad's map you have never been near, also where a Skyview "
+                             "Tower has already revealed them. Going there clears the fog. It follows the Hero's Path "
+                             "of the save you play, so places you visited before are clear from the start. Higher is "
+                             "darker; 0 is off.",
     [UI_MENU_MAP_ZGW_CHESTS] = "ZGW chests on the map",
     [UI_MENU_MAP_ZGW_CHESTS_DESC] = "Shows a chest on the Purah Pad's map at each of ZGW's own chests you have opened, "
                                     "on the layer it is on. Chests you have not opened stay hidden. Nothing is written "

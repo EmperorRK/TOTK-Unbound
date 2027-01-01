@@ -2021,6 +2021,11 @@
 # enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
 # Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
 # skip_blood_moon = 0
+# Fog of war on the map: the parts of the Purah Pad's map you have never been near are shaded, also where a Skyview Tower has
+# already revealed them; going there clears them. How dark, in percent, 0 to 100. It follows the Hero's Path of the save
+# you play, on each layer by itself. Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off (0) by default.
+# Changes while the game runs take effect at once.
+# map_fog = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.

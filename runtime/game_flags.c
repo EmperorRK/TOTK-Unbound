@@ -26,7 +26,7 @@
 #define BOOL_VTABLE MAIN_AT(0x39403d0, 0x45f8148)   // proves that the pointer leads to one
 enum { TABLES = 8, TABLE_STEP = 0x60, MOST = 200000 };
 
-typedef enum { F_BOOL, F_INT, F_FLOAT, F_ENUM, F_VEC3, F_STR64, F_INTS, F_ENUMS, F_VEC2S, F_VEC3S, F_STRS, KINDS } Kind;
+typedef enum { F_BOOL, F_INT, F_FLOAT, F_ENUM, F_VEC3, F_STR64, F_INTS, F_ENUMS, F_VEC2S, F_VEC3S, F_STRS, F_UINTS, KINDS } Kind;
 
 // A plain value lies inside its entry at live / saved. Texts and arrays are elsewhere: a text's address is the word
 // there, an array has its element count there and the elements' address in the next word.
@@ -43,6 +43,7 @@ static const Layout kKinds[KINDS] = {
     [F_VEC3S] = {'3', 11, 12, .array = 1, .live = 0x28, .saved = 0x38},
     [F_STR64] = {'S', 16, 64, .pointer = 1, .entry = 264, .live = 0x68, .saved = 0xb8},
     [F_STRS] = {'s', 17, 0x50, .array = 1, .entry = 144, .live = 0x70, .saved = 0x80, .text = 0xc},
+    [F_UINTS] = {'u', 21, 4, .array = 1, .entry = 64, .live = 0x20, .saved = 0x30},
 };
 
 typedef struct { uint64_t entries, map; uint32_t count, slots, entry; int state; } Table;   // state: 1 found, -1 not as expected
@@ -162,6 +163,26 @@ int game_flag_read_bool(uint64_t manager, uint32_t hash) {
     if (!manager || !read_table(manager, F_BOOL, &table)) return -1;
     uint64_t entry = find_entry(&table, hash);
     return entry && peek(entry + kKinds[F_BOOL].live, &b, 1) ? b != 0 : -1;
+}
+
+uint64_t game_flags_manager(void) {
+    uint64_t slot = rt_game_version == 121 ? 0x462E3D8 : rt_game_version == 143 ? 0x395DFF0 : 0, at = 0, manager = 0;
+    return slot && peek(0x7000000000ull + slot, &at, 8) && peek(at, &manager, 8) && !(manager & 7) ? manager : 0;
+}
+
+int game_flag_read_int(uint64_t manager, uint32_t hash, int32_t *value) {
+    Table table;
+    uint64_t entry = manager && read_table(manager, F_INT, &table) ? find_entry(&table, hash) : 0;
+    return entry && peek(entry + kKinds[F_INT].live, value, 4);
+}
+
+uint64_t game_flag_read_uints(uint64_t manager, uint32_t hash, uint32_t *count) {
+    Table table;
+    struct { uint32_t count, pad; uint64_t first; } a;
+    uint64_t entry = manager && read_table(manager, F_UINTS, &table) ? find_entry(&table, hash) : 0;
+    if (!entry || !peek(entry + kKinds[F_UINTS].live, &a, sizeof a) || !a.first) return 0;
+    *count = a.count;
+    return a.first;
 }
 
 // Where element i of a flag is (i 0 for a single value), the running or the saved one; how many there are.
