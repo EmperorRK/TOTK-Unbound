@@ -1990,6 +1990,19 @@ static void rows_freecam(void) {
     opt_choice("TOTK_SCREENSHOT_CROP", UI_MENU_SHOT_CROP, crops, 6, UI_MENU_SHOT_CROP_DESC);
     opt_slider("TOTK_SCREENSHOT_TIMER", UI_MENU_SHOT_TIMER, 0, 10, UI_MENU_SHOT_TIMER_DESC, 1, "%.0f s");
     opt_toggle("TOTK_SCREENSHOT_CLIPS", UI_MENU_SHOT_CLIPS, UI_MENU_SHOT_CLIPS_DESC);
+    static const UiTextId clip_res[] = {UI_MENU_CLIP_RES_480, UI_MENU_CLIP_RES_720, UI_MENU_CLIP_RES_1080};
+    opt_choice("TOTK_SCREENSHOT_CLIP_RES", UI_MENU_CLIP_RES, clip_res, 3, UI_MENU_CLIP_RES_DESC);
+    static const UiTextId clip_fps[] = {UI_MENU_CLIP_FPS_15, UI_MENU_CLIP_FPS_30, UI_MENU_CLIP_FPS_60};
+    opt_choice("TOTK_SCREENSHOT_CLIP_FPS", UI_MENU_CLIP_FPS, clip_fps, 3, UI_MENU_CLIP_FPS_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_TIME", UI_MENU_CLIP_TIME, 5, 60, UI_MENU_CLIP_TIME_DESC, 5, "%.0f s");
+    static const UiTextId clip_qual[] = {UI_MENU_CLIP_QUAL_LOW, UI_MENU_CLIP_QUAL_MED, UI_MENU_CLIP_QUAL_HIGH};
+    opt_choice("TOTK_SCREENSHOT_CLIP_QUALITY", UI_MENU_CLIP_QUALITY, clip_qual, 3, UI_MENU_CLIP_QUALITY_DESC);
+    opt_toggle("TOTK_SCREENSHOT_CLIP_AUDIO", UI_MENU_CLIP_AUDIO, UI_MENU_CLIP_AUDIO_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_HOLD", UI_MENU_CLIP_HOLD, 0.2f, 2.0f, UI_MENU_CLIP_HOLD_DESC, 0.1f, "%.1f s");
+    static ActionNote clips_note;
+    if (opt_button("##clips_open", UI_MENU_CLIP_OPEN, UI_MENU_CLIP_OPEN_DESC, action_value(clips_note, UI_MENU_CLIP_OPEN)) &&
+        !gameplay_clip_open_folder())
+        action_done(clips_note, false);
     opt_toggle("TOTK_SCREENSHOT_CLEAN", UI_MENU_SHOT_CLEAN, UI_MENU_SHOT_CLEAN_DESC);
     opt_toggle("TOTK_SCREENSHOT_HIDE_HUD", UI_MENU_SHOT_HIDE_HUD, UI_MENU_SHOT_HIDE_HUD_DESC);
     opt_toggle("TOTK_PAD_PHOTO_FULL", UI_MENU_PAD_PHOTO_FULL, UI_MENU_PAD_PHOTO_FULL_DESC);

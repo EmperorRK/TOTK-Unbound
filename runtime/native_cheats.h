@@ -15,7 +15,6 @@ extern "C" {
 
 int native_cheats_count(void);
 const char *native_cheats_key(int i);    // "TOTK_CHEAT_ARROWS", the row's setting
-const char *native_cheats_where(int i);  // "main+0x15D66C0", the offset(s) the set replaces on this game version
 int native_cheats_on(int i);             // the switch: 1 when its set is switched on
 int native_cheats_live(int i);           // 1 when this build carries the set (the game version has the sites)
 // 1 when a live native switch is the same effect as this cheat of a mod's file: the Cheats tab hides that mod entry
@@ -31,8 +30,6 @@ void native_cheats_frame(void);
 // has none). The Cheats tab draws the row as a selector, opt_choice_text; this table switches the set the value names.
 int native_cheats_choice_count(void);
 const char *native_cheats_choice_key(int i);     // "TOTK_CHEAT_GLIDER", the row's setting
-const char *native_cheats_choice_name(int i);    // "damage multiplier", the log's name
-const char *native_cheats_choice_where(int i);   // the offsets every variant's set replaces
 int native_cheats_choice_n(int i);               // the number of values (Off included)
 const char *native_cheats_choice_value(int i, int j);   // the cfg value, "2"
 const char *native_cheats_choice_label(int i, int j);   // the shown name, "2x"

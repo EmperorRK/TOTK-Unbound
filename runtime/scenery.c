@@ -52,8 +52,6 @@ static const char *const setting_names[SCENERY_COUNT] = {
     [SCENERY_SKY_BIOMES] = "TOTK_SCENERY_SKY_BIOMES",
 };
 
-const char *scenery_setting_name(int s) { return s >= 0 && s < SCENERY_COUNT ? setting_names[s] : NULL; }
-
 // Each percent's range; the menu and cfg_table.c use the same bounds. INDOOR_FOG, CLOUD_HIGH and SKY_BIOMES are switches
 // (0 or 1).
 static const float lo[SCENERY_COUNT] = {
