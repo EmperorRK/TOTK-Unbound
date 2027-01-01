@@ -103,6 +103,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
   loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
   black.
+- **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
+  their updates arrive unevenly, so they stutter far less.
+- **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
+  (it stopped with "missing or damaged").
 
 ## 2.0.3 — 2027-01-01
 
