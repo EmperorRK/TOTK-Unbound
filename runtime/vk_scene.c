@@ -2,6 +2,7 @@
 #include "vk_cfx.h"
 #include "vk_scene.h"
 #include "vk_color_grade.h"
+#include "vk_distfade.h"
 #include "vk_dof.h"
 #include "vk_eyelight.h"
 #include "vk_gtao.h"
@@ -724,6 +725,7 @@ static const struct {
     {"eye light", vk_eyelight_exec, vk_eyelight_wanted, 0},            // characters' catchlights and iris floor
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
     {"wet surfaces", vk_wet_exec, vk_wet_wanted, 0},                   // rain on ground, stone and grass, puddles
+    {"distance fade-in", vk_distfade_exec, vk_distfade_wanted, 0},     // smooth fade-in for newly appearing distant scenery
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
 
@@ -871,6 +873,7 @@ void vk_scene_release(void) {
     vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();
+    vk_distfade_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

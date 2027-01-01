@@ -8,6 +8,7 @@
 #include "cfg.h"
 #include "coop_chat.h"
 #include "first_person.h"
+#include "frame_rate.h"
 #include "freecam_input.h"
 #include "host.h"
 #include "input.h"
@@ -124,6 +125,7 @@ static Hotkey table[] = {
     {KEYS("ARMOR_BACK"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_back, STATE},
     {KEYS("SPAWN_AGAIN"),    HOT_PLAY,   0,       spawn_again, STATE},
     {KEYS("PAUSE"),          HOT_PLAY,   PAUSE,   true_pause_toggle, STATE},
+    {KEYS("FPS_PANIC"),      HOT_VIEW,   0,       frame_rate_panic_toggle, STATE},
 };
 enum { ROWS = sizeof table / sizeof *table };
 _Static_assert(ROWS < 32, "one bit per hotkey plus the screenshot hold");
