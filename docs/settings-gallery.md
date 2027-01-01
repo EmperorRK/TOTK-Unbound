@@ -383,7 +383,7 @@ Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and t
 
 [![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
 
-Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
+Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, change an enemy's or animal's health, kill it so that it leaves its drops, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
 
 ## Online
 

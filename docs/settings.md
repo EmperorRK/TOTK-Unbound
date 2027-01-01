@@ -238,9 +238,11 @@ Weapon durability: weapons, bows and shields wear out `1` to `10` times slower a
 - **Freeze** skips its behaviour and its motion each frame, so it stands where it is, in the air too, and is still drawn. Its animation stops with it, down to the ears and loose clothing. Hits do nothing to a frozen enemy, also not later: it takes damage again once it is let go, and its animation goes on from the same pose.
 - **Hide** stops drawing it and what it holds. It is still there and still acts.
 - **Move** puts it at typed coordinates or two metres from Link, with its own rotation.
+- **Set health**, for enemies and animals, gives it any health from 1 to its full health when the slider is let go. **Full health** fills it.
+- **Kill** hits it for more than its health in the game's own damage update, so it falls as in a fight and leaves its drops. A frozen actor is let go first. A Stalnox has no Kill: the game keeps it at 1 health until its eye is destroyed.
 - **Delete** takes it out of the world, as the spawner takes its actors away. What the map places comes back when the game loads that place again.
 
-The list is read ten times a second from the game's own table of live actors (`runtime/actors.c`), only while the page is open. A row keeps the actor's number, not its address, so a row whose actor is gone does nothing (`runtime/actor_tools.c`). Link and the gear he carries cannot be changed. Game versions 1.2.1 and 1.4.3.
+The list is read ten times a second from the game's own table of live actors (`runtime/actors.c`), only while the page is open. A row keeps the actor's number, not its address, so a row whose actor is gone does nothing (`runtime/actor_tools.c`). A health change is made on the actor's own next step (`runtime/player_cheats.c`, patch set `player_life`): it waits while the menu holds the game or the actor is too far away for the game to run it, and is dropped when the actor is gone. The bosses whose fights go by stages of a story step (the temple bosses, Moragia, Ganondorf and his phantoms, Master Kohga's machines) and the dragons keep their health, since a change could leave the fight stuck. Link and the gear he carries cannot be changed. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: frozen actors go on, hidden ones show again, the marker goes and nothing is read.
 
