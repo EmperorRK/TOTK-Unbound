@@ -54,6 +54,7 @@ int coop_self(void) { return role == 1 ? 0 : role == 2 && joined ? number : -1; 
 static int leads(void) { return role == 1 || (coop_self() > 0 && leader == number); }
 int coop_world_role(void) { return leads() ? 1 : role == 2 && joined ? 2 : 0; }
 const char *coop_join_error(void) { return refused; }
+void coop_refuse(const char *why) { refused = why; }
 int coop_retrying(void) { return trying; }
 int coop_net_state(int *players) {
     *players = 0;

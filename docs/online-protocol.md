@@ -209,6 +209,12 @@ The status port (the game's plus 1) answers every connection with lines of tab-s
 | `r` | reference, Blood Moons, rests |
 | `k` | progress values, beaten enemies, 1 when the world is whole |
 | `e` | when, what happened; oldest first, the last 20 |
+| `M` | optional, last line. Required eight-digit lowercase mod hash, then the co-op `.totkmods` JSON encoded as UTF-8, compressed with zlib and encoded with standard base64 |
+
+Companion sets `TOTK_COOP_MOD_LIST` and `TOTK_COOP_MODS_HASH` together when the host enables sharing.
+The list is limited to 256 KiB before compression and 30,000 base64 characters. This status response is public
+and unauthenticated. Joining clients validate the list and ask for approval before downloading or switching profiles.
+The gameplay handshake is unchanged.
 
 The control port (plus 2) listens on 127.0.0.1 only and takes one line: `list`, `reset` or `rollback <backup>`. The last two disconnect everyone. The answer begins with `ok` or `error`; `list` answers `b <file> <bytes>` for every backup, newest first, and a `k` line with the counts and how many are kept.
 

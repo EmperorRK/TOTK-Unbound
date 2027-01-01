@@ -10,7 +10,6 @@ int actor_tools_do(int what, ActorRef r, const float pos[3]);   // queued for th
                                                                 // 0 when the queue is full
 int actor_tools_frozen(ActorRef r);
 int actor_tools_hidden(ActorRef r);
-int actor_tools_held(void);               // how many actors are frozen or hidden here
 void actor_tools_release_all(void);       // wake and show them all again (the watcher switched off)
 int actor_tools_is_link(ActorRef r);      // Link and what he carries are never touched
 

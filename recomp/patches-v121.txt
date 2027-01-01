@@ -2143,8 +2143,6 @@ site coop main 1586bf0 97fff13d @host:1700   # bl 0x15830e4 -> +0x1700: a thing 
 site coop main 676f4c 9401a2ef @host:1710   # bl 0x6dfb08 -> +0x1710: and does
 site coop main 15b68b4 97d7f043 @host:1740   # bl 0xbb29c0 -> +0x1740: drops made ahead are let go
 site coop main bb28fc 94000031 @host:1740   # bl 0xbb29c0 -> +0x1740: drops made ahead are let go
-site coop main 821504 94000ab5 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
-site coop main 245510c 978f3bb3 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
 site coop main cfa8e8 940002bb @host:18c0   # bl 0xcfb3d4 -> +0x18c0: the list of awaited actors (coop_actors.c)
 site coop main bae200 b944254a @host:1920   # ldr w10, [x10, #0x424] -> +0x1920: ActorLink::getActor: hide our temporary STATE_ALL
 # Shots (coop_shots.c) and hits.
@@ -2248,6 +2246,12 @@ site coop main c7f8d4 52802001 52820001   # mov w1, #0x1000: its bytes
 site coop main c7f8e8 52800409 52804009   # mov w9, #0x200: entries of the ring
 site coop main c7f7a0 52800401 52804001   # mov w1, #0x200: entries of the list it is sorted in
 site coop main 1592128 540001ca 5400022a   # b.ge 0x159216c: no room: past the marking
+
+# Where other players' things are drawn (coop_pins.c), on +0x1470. A set of its own: Master Cycle Zero changes the same calls
+# on 1.2.1, and a mod's code turns off the whole set it clashes with.
+set cooppins TOTK_COOP_PINS      1
+site cooppins main 821504 94000ab5 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
+site cooppins main 245510c 978f3bb3 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
 
 # What ore deposits and boulders give (coop_drops.c), on +0x1840.
 set coopdrop TOTK_COOP_DROPS     1

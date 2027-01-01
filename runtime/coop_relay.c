@@ -722,6 +722,7 @@ static void send_status(coop_sock sock) {
     if (room.world) world_counts(room.world, &flags, &beaten), text_add(&t, "k\t%d\t%d\t%d\n", flags, beaten, world_whole(room.world));
     for (int i = room.nnews > NEWS ? room.nnews - NEWS : 0; i < room.nnews; i++)
         text_add(&t, "e\t%lld\t%s\n", room.news[i % NEWS].at, room.news[i % NEWS].text);
+    if (room.o.mod_list) text_add(&t, "M\t%s\t%s\n", room.mods, room.o.mod_list);
     part_with(sock, t.b, t.n);
     text_free(&t);
 }

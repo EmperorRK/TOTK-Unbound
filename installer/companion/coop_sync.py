@@ -466,6 +466,11 @@ def _activate(install, report, copy_saves):
     here = play.current(install, entries)
     room_id, room_name = report['room_id'], report['room_name']
     entry, name = _profile(entries, room_id, room_name)
+    # Before the first game launch Main can exist only in memory. Give restore a folder to return to.
+    if here['id'] == play.MAIN and not here['dir']:
+        play.folder_of(install, here).mkdir(exist_ok=True)
+    elif not play.folder_of(install, here).is_dir():
+        raise Refused('The active profile folder is missing. Restore it before switching to co-op.')
     required = [m for m in report['mods'] if not m['optional']]
     on = report['order']['target_order'] + report['approval_plan']['keep_textures']
     rest = [n for n in mods._split(play.mod_list(install)['mods_order']) if n not in on]

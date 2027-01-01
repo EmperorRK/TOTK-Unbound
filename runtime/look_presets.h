@@ -21,7 +21,6 @@ int look_preset_list(char names[][LOOK_NAME], int max);
 int look_preset_save(const char *name);         // the player's own picture settings, never a fading preset's
 int look_preset_load(const char *name);         // makes the preset the player's own settings, after look_preset_keep
 int look_preset_delete(const char *name);
-const char *look_preset_backup(void);           // the file look_preset_load keeps the settings before it in
 int look_preset_name_ok(const char *name);      // 1 for a name that can be a file on every system
 int look_preset_folder(char *out, size_t cap);  // the folder's path, made when missing
 

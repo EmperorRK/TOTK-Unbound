@@ -62,7 +62,7 @@ MUTANTS = [
     ('cfg.c', 'return v ? v : cfg_device_default(key);', 'return v;'),
     ('cfg.c', 'if (v && *v) return v;\n    if (!s', 'if (v) return v;\n    if (!s'),
     ('cfg.c', 'if (on && !strcmp(on, "0")) return "0";', '(void)on;'),
-    ('cfg.c', 'if (!RT_V143) return NULL;', ''),
+    ('cfg.c', 'if (RT_V110) return NULL;', ''),
     ('cfg.c', 'return s && s->bypassed ? s->bypassed : cfg_own_value(name);', 'return s && s->bypassed && !over(s) ? s->bypassed : cfg_own_value(name);'),
     ('cfg.c', 'return o ? strcmp(o, cfg_meta(name)->def) != 0 : cfg_stored_is_set(name);', 'return o || cfg_stored_is_set(name);'),
     ('cfg.c', '&& isfinite(d)) return d;', ') return d;'),

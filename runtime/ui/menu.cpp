@@ -573,7 +573,9 @@ static void test_apply_sets(uint64_t frame) {
                     if (!strcmp(rest + 1, words[w])) when = w;
                 armor_sets_auto(n, when);
             }
-            else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
+            else if (!strcmp(what, "next")) armor_sets_hotkey(ARMOR_KEY_NEXT);
+            else if (!strcmp(what, "prev")) armor_sets_hotkey(ARMOR_KEY_PREV);
+            else if (!strcmp(what, "back")) armor_sets_hotkey(ARMOR_KEY_BACK);
         }
         else if (!strcmp(t.key, "TOTK_DYE_TEST")) {
             // the dye rows without the menu: all, head, body or legs:N (0..15); skin, hair, eyes or nails:N, with :own
@@ -1988,6 +1990,19 @@ static void rows_freecam(void) {
     opt_choice("TOTK_SCREENSHOT_CROP", UI_MENU_SHOT_CROP, crops, 6, UI_MENU_SHOT_CROP_DESC);
     opt_slider("TOTK_SCREENSHOT_TIMER", UI_MENU_SHOT_TIMER, 0, 10, UI_MENU_SHOT_TIMER_DESC, 1, "%.0f s");
     opt_toggle("TOTK_SCREENSHOT_CLIPS", UI_MENU_SHOT_CLIPS, UI_MENU_SHOT_CLIPS_DESC);
+    static const UiTextId clip_res[] = {UI_MENU_CLIP_RES_480, UI_MENU_CLIP_RES_720, UI_MENU_CLIP_RES_1080};
+    opt_choice("TOTK_SCREENSHOT_CLIP_RES", UI_MENU_CLIP_RES, clip_res, 3, UI_MENU_CLIP_RES_DESC);
+    static const UiTextId clip_fps[] = {UI_MENU_CLIP_FPS_15, UI_MENU_CLIP_FPS_30, UI_MENU_CLIP_FPS_60};
+    opt_choice("TOTK_SCREENSHOT_CLIP_FPS", UI_MENU_CLIP_FPS, clip_fps, 3, UI_MENU_CLIP_FPS_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_TIME", UI_MENU_CLIP_TIME, 5, 60, UI_MENU_CLIP_TIME_DESC, 5, "%.0f s");
+    static const UiTextId clip_qual[] = {UI_MENU_CLIP_QUAL_LOW, UI_MENU_CLIP_QUAL_MED, UI_MENU_CLIP_QUAL_HIGH};
+    opt_choice("TOTK_SCREENSHOT_CLIP_QUALITY", UI_MENU_CLIP_QUALITY, clip_qual, 3, UI_MENU_CLIP_QUALITY_DESC);
+    opt_toggle("TOTK_SCREENSHOT_CLIP_AUDIO", UI_MENU_CLIP_AUDIO, UI_MENU_CLIP_AUDIO_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_HOLD", UI_MENU_CLIP_HOLD, 0.2f, 2.0f, UI_MENU_CLIP_HOLD_DESC, 0.1f, "%.1f s");
+    static ActionNote clips_note;
+    if (opt_button("##clips_open", UI_MENU_CLIP_OPEN, UI_MENU_CLIP_OPEN_DESC, action_value(clips_note, UI_MENU_CLIP_OPEN)) &&
+        !gameplay_clip_open_folder())
+        action_done(clips_note, false);
     opt_toggle("TOTK_SCREENSHOT_CLEAN", UI_MENU_SHOT_CLEAN, UI_MENU_SHOT_CLEAN_DESC);
     opt_toggle("TOTK_SCREENSHOT_HIDE_HUD", UI_MENU_SHOT_HIDE_HUD, UI_MENU_SHOT_HIDE_HUD_DESC);
     opt_toggle("TOTK_PAD_PHOTO_FULL", UI_MENU_PAD_PHOTO_FULL, UI_MENU_PAD_PHOTO_FULL_DESC);
@@ -2628,6 +2643,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
+        {"TOTK_ARMOR_PREV_KEY", UI_MENU_ARMOR_PREV_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
@@ -2656,7 +2672,8 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_PREV_KEY", "TOTK_ARMOR_BACK_KEY",
+        "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_HOOD_KEY", "TOTK_PAUSE_KEY", "TOTK_EFFECTS_BYPASS_KEY",
         "TOTK_EMITTER_KEY", "TOTK_ANIM_KEY", "TOTK_ZGW_POSE_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
@@ -2734,6 +2751,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
+        {"TOTK_ARMOR_PREV_PAD", UI_MENU_ARMOR_PREV_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
@@ -3007,12 +3025,14 @@ static void row_emitter_key(void) {
 // The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
 static void rows_armor_keys(void) {
     if (rt_patch_set("armor_sets") < 0) return;
-    static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
+    static char note[3][64], lr[3][128], zlzr[3][128], pad_note[3][64];
     static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
+    static const char *const prev_combos[] = {"none", "l+r+dpad_left", "zl+zr+dpad_left"};
     static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
-    const char *names[2][3];
-    for (int k = 0; k < 2; k++) {
-        const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
+    static const int lasts[] = {PAD_DPAD_RIGHT, PAD_RSTICK, PAD_DPAD_LEFT};
+    const char *names[3][3];
+    for (int k = 0; k < 3; k++) {
+        const int last = lasts[k];
         snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
         snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
                  binds_pad_label(last));
@@ -3024,6 +3044,10 @@ static void rows_armor_keys(void) {
                     -1, pad_taken("TOTK_ARMOR_NEXT_PAD", pad_note[0], sizeof pad_note[0]));
     binds_key_row("TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY, UI_MENU_ARMOR_NEXT_KEY_DESC,
                   key_taken("TOTK_ARMOR_NEXT_KEY", note[0], sizeof note[0]));
+    opt_choice_list("TOTK_ARMOR_PREV_PAD", UI_MENU_ARMOR_PREV_PAD, prev_combos, names[2], 3, UI_MENU_ARMOR_PREV_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_PREV_PAD", pad_note[2], sizeof pad_note[2]));
+    binds_key_row("TOTK_ARMOR_PREV_KEY", UI_MENU_ARMOR_PREV_KEY, UI_MENU_ARMOR_PREV_KEY_DESC,
+                  key_taken("TOTK_ARMOR_PREV_KEY", note[2], sizeof note[2]));
     opt_choice_list("TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD, back_combos, names[1], 3, UI_MENU_ARMOR_BACK_PAD_DESC,
                     -1, pad_taken("TOTK_ARMOR_BACK_PAD", pad_note[1], sizeof pad_note[1]));
     binds_key_row("TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY, UI_MENU_ARMOR_BACK_KEY_DESC,
@@ -3538,6 +3562,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD", "GLOSS_PICK_KEY", "GLOSS_PICK_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
+            "ARMOR_PREV_KEY", "ARMOR_PREV_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "HOOD_KEY", "HOOD_PAD", "ANIM_KEY", "ANIM_PAD",
             "ZGW_POSE_KEY", "ZGW_POSE_PAD",
             "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",

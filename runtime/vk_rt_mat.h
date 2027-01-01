@@ -33,7 +33,6 @@ void vk_rt_mat_view_gone(VkImageView view);                 // the view is being
 void vk_rt_mat_dummy_prime(VkCommandBuffer cb);            // first trace dispatch: make the dummy sampleable
 uint8_t *vk_rt_mat_meta_ptr(uint32_t ring);                 // one frame's RT_MAT_META_MAX records
 void vk_rt_mat_meta_flush(uint32_t ring);                   // before the trace dispatch
-uint32_t vk_rt_mat_used(void);
 
 #ifdef __cplusplus
 }

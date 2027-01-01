@@ -200,13 +200,13 @@ static void probe_table(void) {
     cfg_set("TOTK_MOUSE_SENS", "3");
     CHECK(cfg_double("TOTK_MOUSE_SENS") == 3 && cfg_int("TOTK_MOUSE_SENS") == 3, "a value that is set is over the default");
 
-    // Online co-op: only 1.4.3 lets the menu or the environment turn it on
+    // Online co-op: every version but 1.1.0 lets the menu or the environment turn it on
     static const char *const coop[][3] = {{"TOTK_COOP", "host:5578", "host:5578"}, {"TOTK_COOP_MODE", "host", "host:5578"}};
     plat_setenv("TOTK_ONLINE_TAB", "1");
-    CHECK(cfg_online() == RT_V143, "online_tab = 1 in this build");
+    CHECK(cfg_online() == !RT_V110, "online_tab = 1 in this build");
     for (int i = 0; i < 2; i++) {
         plat_setenv(coop[i][0], coop[i][1]);
-        expect(coop[i][0], cfg_get("TOTK_COOP"), RT_V143 ? coop[i][2] : NULL);
+        expect(coop[i][0], cfg_get("TOTK_COOP"), RT_V110 ? NULL : coop[i][2]);
         plat_setenv(coop[i][0], NULL);
     }
     plat_setenv("TOTK_ONLINE_TAB", NULL);
