@@ -33,6 +33,7 @@
 #include "vk_exposure.h"
 #include "vk_mblur.h"
 #include "scene_motion.h"
+#include "true_pause.h"
 #include "vk_post.h"
 #include "vk_shafts.h"
 #include "vk_water.h"
@@ -68,6 +69,7 @@ static struct {
     VkExecTarget interior;             // VkExecJob.interior of this frame
     int vols;                          // the light volumes after this frame's lighting pass have begun
     int lit;                           // a lighting pass ran and its composite has not started yet
+    uint64_t sky_kept;                 // the last frame sky_cube was fresh, or held by a pause that began while it was
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
@@ -373,6 +375,22 @@ VkScenePassKind vk_scene_classify_pass(const VkExec *ex) {
 
 static int fill_job(VkExecJob *j);
 
+// The game's environment cube for a job. The game renders it again every few frames while the world moves and not at all in
+// a pause, in which the free camera can still fly. One last rendered more than a few frames ago may be freed by now (a
+// loading screen), so in a pause it is held only while its texture still names the image seen before the pause.
+static void give_cube(VkExecJob *j, uint64_t now, int hold) {
+    if (!S.sky_cube.img) return;
+    if (now - S.sky_frame <= 3) {
+        j->sky_cube = S.sky_cube;
+        S.sky_kept = now;
+    } else if (now - S.sky_kept <= 3 && true_pause_active()) {
+        const VkTexImage *cube = vk_texture_get(S.sky_cube.tex);
+        if (!cube || cube->image != S.sky_cube.image) return;
+        S.sky_kept = now;
+        if (hold) j->sky_held = S.sky_cube, j->sky_held.img = cube;
+    }
+}
+
 int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (pass) {
         VkPassGbuf g;
@@ -527,11 +545,10 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->depth = S.depth;
             j->obj_id = S.obj_id;
             j->gamelights = (uint8_t)vk_gamelights_plan(&fr, 0);
-            // This frame's shadow cascades and the environment cube when it is fresh (a cube last rendered more than
-            // a few frames ago may be freed by now)
+            // This frame's shadow cascades and the environment cube
             uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
             if (S.shadow.img && S.shadow_frame == now) j->shadow = S.shadow;
-            if (S.sky_cube.img && now - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
+            give_cube(j, now, vk_vfog_wanted());
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
             if (S.reproj_near && S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
                 memcpy(j->reproj, S.reproj, sizeof j->reproj);
@@ -615,9 +632,7 @@ static int fill_job(VkExecJob *j) {
     j->albedo = S.albedo;
     j->normal = S.normal;
     j->obj_id = S.obj_id;
-    // A cube last rendered more than a few frames ago may be freed by now (a loading screen): none then
-    if (S.sky_cube.img && __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - S.sky_frame <= 3)
-        j->sky_cube = S.sky_cube;
+    give_cube(j, __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), vk_wet_wanted());
     memcpy(j->view, S.cam.view, sizeof j->view);
     j->pc[0] = px;      j->pc[1] = py;      j->pc[2] = zfar;   j->pc[3] = 0.0f;
     j->pc[4] = sv[0];   j->pc[5] = sv[1];   j->pc[6] = sv[2];  j->pc[7] = 0.0f;

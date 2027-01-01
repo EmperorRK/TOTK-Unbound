@@ -112,6 +112,7 @@ typedef struct VkExecJob {
     VkExecTarget albedo, normal;            // of the G-buffer: slots 1 and 3
     VkExecTarget obj_id, hw_depth;          // slot 0, the class of what is drawn, and the depth buffer
     VkExecTarget sky_cube;                  // the game's cube of the surroundings
+    VkExecTarget sky_held;                  // the same one kept through a pause of the world, for wet ground and the fog
     VkExecTarget shadow;                    // the sun's cascades: four layers of D16, with their matrices in fr
     VkExecTarget encl;                      // contact shadows: the game's cube of what is enclosed (vk_pass_is_enclosure)
     VkFrame fr;                             // the game's camera and light blocks, by name
