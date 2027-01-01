@@ -2,7 +2,7 @@
 // that come from the other players. Off, and none of it runs, without TOTK_COOP:
 //   TOTK_COOP=host:<port>              this game is the room, up to three others join it
 //   TOTK_COOP=join:<address>:<port>    it joins one, or a server (server/totk_coop_server.c)
-// 1.4.3 only. How the games agree on things: docs/online-protocol.md.
+// The game's versions 1.2.1 and 1.4.3. How the games agree on things: docs/online-protocol.md.
 #include <string.h>
 
 #include "cfg.h"
@@ -14,6 +14,7 @@
 #include "coop_devices.h"
 #include "coop_effects.h"
 #include "coop_figures.h"
+#include "coop_fireworks.h"
 #include "coop_foes.h"
 #include "coop_game.h"
 #include "coop_glue.h"
@@ -60,6 +61,7 @@ void coop_line(char *line) {
     case 'a': coop_solo_line(line); break;
     case 'f': coop_places_line(line); break;
     case 'x': case 'h': coop_effects_line(line); break;
+    case 'k': coop_fireworks_line(line); break;
     case 'C': case 'r': coop_clock_line(line); break;
     case 'K': if (!coop_travelers_line(line)) coop_weather_line(line); break;
     case 'G': case 'S': case 'A': case 'M': case 'Q': case 'N': case 'q': coop_progress_line(line); break;
@@ -125,6 +127,7 @@ static void frame(Cpu *c) {
     COOP_LOAD(LOAD_MOVES, (coop_moves_tick(c, wall), coop_made_tick(c, wall), coop_glue_tick(c, wall)));
     COOP_LOAD(LOAD_DEVICES, coop_devices_tick(c, wall));
     COOP_LOAD(LOAD_TRIGGERS, coop_trg_tick());
+    coop_fireworks_tick(wall);
     coop_trade_tick(c);
     coop_clock_tick(t);
     coop_keys_tick(c);
@@ -147,7 +150,12 @@ static void start(void *arg) {
     const char *what = cfg_get("TOTK_COOP");
     int role = !what || !*what ? 0 : !strncmp(what, "host:", 5) ? 1 : !strncmp(what, "join:", 5) ? 2 : -1;
     if (!role) return;
-    if (role < 0 || !RT_V143) { rt_log("coop: %s", RT_V143 ? "TOTK_COOP is host:<port> or join:<address>:<port>" : "it needs the game's version 1.4.3"); return; }
+    if (role < 0 || RT_V110) { rt_log("coop: %s", !RT_V110 ? "TOTK_COOP is host:<port> or join:<address>:<port>" : "it needs the game's version 1.2.1 or 1.4.3"); return; }
+    if (!rt_patch_enabled(rt_patch_set("coop"))) {   // half a co-op would harm saves: most of it, guards too, hangs on these places
+        rt_log("coop: it does not start: its patch set is off, most often because a mod's code changes the same places (see \"replaces\" above)");
+        coop_refuse("A mod with code of its own changes the same parts of the game. Turn it off to play together; totk.log names it.");
+        return;
+    }
     coop_player_start();
     coop_progress_start(role == 1);
     coop_beaten_start();
@@ -156,7 +164,7 @@ static void start(void *arg) {
 // Before the guest starts. Where online co-op is not offered its places in the game run the game's own code.
 void coop_patches_start(void) {
     if (cfg_online() || cfg_get("TOTK_COOP")) return;
-    static const char *const sets[] = {"coop", "coopdrop"};
+    static const char *const sets[] = {"coop", "cooppins", "coopdrop"};
     for (size_t i = 0; i < sizeof sets / sizeof *sets; i++) {
         int set = rt_patch_set(sets[i]);
         if (rt_patch_enabled(set)) rt_patch_disable(set);

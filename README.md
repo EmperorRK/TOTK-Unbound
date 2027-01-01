@@ -13,7 +13,7 @@ graphics controls, mod merging and gameplay options. [How it works](docs/archite
 
 > [!IMPORTANT]
 > **No game files are included.** Use your own legally obtained base game and update dumped from your console.
-> **1.2.1** is the most tested. **1.4.3** also works, and is the version for online co-op (beta). Setup accepts **1.1.0**, which is untested here.
+> **1.2.1** is the most tested. **1.4.3** also works. Both have online co-op (beta). Setup accepts **1.1.0**, which is untested here.
 > The port and game have separate version numbers. **Game update 1.5.0** is unsupported ([request #52](https://github.com/EmperorRK/TOTK-Unbound/issues/52)).
 > The program built on your machine contains game data. Keep it private. We don't provide dumping instructions.
 
@@ -22,16 +22,20 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 2.0.1
+## What's in 2.0.2
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **2.0.0 saves kept safe, live startup progress & 12-language translations:** fresh installs save into `<install>/profile` again with automatic 2.0.0 recovery, startup shows live milestones with a Linux loading panel and 30 s stall reports, and every 2.0.0/2.0.1 menu setting is translated across all 12 languages.
-- **Gameplay clips & Inventory+ upgrades:** hold the screenshot button for 20-second clips (*F1 › Camera › Photos*), search Inventory+ item tabs (**Ctrl+F**), fast-scroll Materials, see fused base weapon damage, view all multi-part armor variants, apply outfit cards to upgraded armor, click top tab icons with prompt-aware hints, and decode more custom mod icons.
-- **Co-op, Companion & fixes:** encrypted co-op sessions with self-hostable room codes and isolated mod syncing, Companion benchmark comparison, high-FPS follow camera and ragdoll crash guard on 1.2.1/1.4.3, Windows borderless/exclusive fullscreen and Win10 SSE4.2 fixes, mod-replaced built-in patch conflict fix, Setup CPU thread picker, ZGW Zora Royal Sash waterfall climb (*F1 › Mods*), and Linux fixes (awaiting hardware confirmation).
+- **Fireworks for New Year:** place spots that send up shells over Hyrule (*F1 › Graphics › Particles › Placed particles*).
+- **Save profiles:** keep several playthroughs apart, each with its own saves ([how it works](docs/save-profiles.md)).
+- **Co-op on game version 1.2.1 too (beta),** and between Windows and Linux.
+- **More choices:** armor looks, rain and thunder, tap to sprint, two buttons per action, no Blood Moon cutscene and hidden
+  Ultrahand glue (*F1 › Game*, *Controls* and *Cheats*).
+- **Cheaper ray tracing and fixes:** the High level costs less, saves reach their folder again, and Setup makes the co-op
+  files it left out in 2.0.x.
 
 > [!WARNING]
-> **Online co-op is a beta (game 1.4.3 on Windows only). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
+> **Online co-op is a beta (Windows and Linux; everyone in a room on the same game version, 1.2.1 or 1.4.3). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
 > it for good. The game can crash at very high speed, and boss fights and cutscenes differ between players. Traffic is now encrypted, and online room codes need a self-hosted broker address. Read [how to play](docs/online.md), [what each option does to your save](docs/online.md#what-it-does-to-your-save)
 > and the [known problems](docs/online.md#known-problems).
 
@@ -42,6 +46,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[2.0.1](CHANGELOG.md#201--2026-12-29)** recovered misplaced 2.0.0 saves and added gameplay clips, startup progress, item search and menu texts in 12 languages.
 - **[2.0.0](CHANGELOG.md#200--2026-12-27)** renamed the port to **TOTK: Unbound** and introduced online co-op (beta, 1.4.3), redesigned Inventory+ screens, 32 placed lights/spotlights, ray-traced ambient light and the rewritten core.
 
 - **[1.9.3](CHANGELOG.md#193--2026-12-26)** fixed dream homes of more than 31 rooms, saves held open by backup tools and a calf shadow.
@@ -71,7 +76,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Graphics → Ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 2.0.1 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.1/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 2.0.2 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.2/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search every page.
 
@@ -192,7 +197,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 2.0.1](#whats-in-201) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 2.0.2](#whats-in-202) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [Also included](#also-included). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
@@ -246,6 +251,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Master volume up to 200%](docs/settings-gallery.md#master-volume) | System › Sound | both | 100% |
 | [Custom resolution and exact render scale](docs/settings-gallery.md#screen) | Graphics › Screen, Image quality | both | 1920×1080, game scale |
 | [Window mode](docs/settings-gallery.md#window-mode): windowed, borderless or exclusive fullscreen | Graphics › Screen; `F11` | both | windowed |
+| One borderless window over all monitors, or the ones you choose (Windows) | Graphics › Screen | both | off |
 | [SDR and HDR Chroma](docs/settings-gallery.md#color) | Graphics › Color | both | 100% |
 | [Camera paths and depth of field](docs/settings-gallery.md#camera) | Camera › Camera paths, Photos | both | blur off |
 | [Photo tools](docs/settings-gallery.md#take-photos): self-timer, framing guides, photo shapes, saved views, a camera that follows Link | Camera › Photos, Free camera | both | off |
@@ -543,6 +549,8 @@ Both are off by default and need no mod cheat or data mod, so they work beside Z
   A greyed-out Descend row names the conflicting mod. [See an example](docs/settings-gallery.md#descend-conflicts).
   Based on [Ultimate Ascend](https://gamebanana.com/mods/734679) (MIT).
 - **Unlimited Ultrahand parts** (*Game › Quality of life*): the part limit raised from 21 to 128 (on by default).
+- **More dropped items** (*Game › Quality of life*, off by default): what you drop stays on the ground until 63
+  materials, and 63 weapons, bows and shields, lie there. The game keeps 21 of each and lets the oldest vanish.
 - **[Armor browser](docs/inventory-plus.md)** (*Game › Inventory*) and **Durability numbers** (*Game › Gear*, off by default and hidden with infinite durability enabled: shows the hovered weapon's, bow's or shield's remaining uses above the D-pad quick-select frame, hidden while sliding).
 - **Sound mutes** (*System › Sound*, seven switches, each off by default and applied at the next start): the item pickup
   chime; the cue when you press A to talk; the cue of the other A-button actions (open, examine, take, sit, ...); the

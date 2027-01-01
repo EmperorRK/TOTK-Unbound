@@ -13,6 +13,7 @@
 
 #include "actor_tools.h"
 #include "anim_player.h"
+#include "armor_look.h"
 #include "bench_flight.h"
 #include "cfg.h"
 #include "host.h"
@@ -21,6 +22,8 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "player_cheats.h"
+#include "problem_report.h"
+#include "screenshot.h"
 #include "spawner.h"
 #include "teleport.h"
 #include "true_pause.h"
@@ -60,12 +63,16 @@ static void do_pause(const Line *l) { (void)l; true_pause_toggle(); }
 static void do_flight(const Line *l) { (void)l; bench_flight_toggle(); }
 static void do_save(const Line *l) { (void)l; quicksave_request(0); }
 static void do_load(const Line *l) { (void)l; quicksave_request(1); }
+// The hotkey itself reads the controller before the script has its turn (input.c)
+static void do_screenshot(const Line *l) { (void)l; screenshot_request(); }
+static void do_clip(const Line *l) { (void)l; gameplay_clip_request(); }
 static void do_path(const Line *l) { freecam_path_command(rest_of(l)); }
 static void do_anim(const Line *l) { anim_command(rest_of(l)); }
 static void tell_refused(const Line *l, int ok) { if (!ok) rt_log("input: script: refused %s", l->text); }
 static void do_spawn(const Line *l) { tell_refused(l, spawner_command(rest_of(l))); }
 static void do_actor(const Line *l) { tell_refused(l, actor_tools_command(rest_of(l))); }
 static void do_cheat(const Line *l) { tell_refused(l, player_cheats_command(rest_of(l))); }
+static void do_armor(const Line *l) { tell_refused(l, armor_look_command(rest_of(l))); }
 static int setting(const char *rest, char key[80], char value[96]) {   // key=value or key value, with or without TOTK_
     char name[64];
     if (sscanf(rest, "%63[^= \t]%*[= \t]%95s", name, value) != 2) return 0;
@@ -97,9 +104,11 @@ static const struct { const char *word; void (*once)(const Line *); int needs; c
     {"TELEPORT", do_teleport, 3, "x y z"}, {"CAMERA", do_camera, 6, "x y z and the target's x y z"},
     {"GOTO", do_goto, 3, "east north height"}, {"PAUSE", do_pause, 0, ""}, {"FLIGHT", do_flight, 0, ""},
     {"QUICKSAVE", do_save, 0, ""}, {"QUICKLOAD", do_load, 0, ""},
+    {"SCREENSHOT", do_screenshot, 0, ""}, {"CLIP", do_clip, 0, ""},
     {"SPAWN", do_spawn, TEXT, "an actor"}, {"ACTOR", do_actor, TEXT, "an actor"}, {"SET", do_set, SETTING, "key=value or <setting> <value>"},
     {"PATH", do_path, 0, ""}, {"ANIM", do_anim, 0, ""}, {"GLOSS", do_gloss, GLOSS, "<type> <percent>"},
-    {"GLOSSPICK", do_gloss_pick, 0, ""}, {"CHEAT", do_cheat, 0, ""}};
+    {"GLOSSPICK", do_gloss_pick, 0, ""}, {"CHEAT", do_cheat, 0, ""},
+    {"ARMOR", do_armor, TEXT, "look <head|body|legs> <actor, - or worn> [dye], or delete <actor>"}};
 
 static int numbers(const char *s, double *v, int room) {
     int n = 0;

@@ -20,7 +20,13 @@ int pouch_save_fit(const uint8_t *in, size_t n, int file, const int places[3], u
 // 0 when it cannot be read.
 int pouch_save_used(const uint8_t *in, size_t n, int used[3]);
 
-// Has every pouch this many places? 0 also when it cannot be read.
+// How many bytes at the start of a save hold its table; 0: not a save. in needs its first 0x20 bytes only, n is the file's size.
+size_t pouch_save_table(const uint8_t *in, size_t n);
+
+// Where the length of pouch column i (pouch_schema.h) stands, by the table alone; 0 when it is not there.
+size_t pouch_save_length_at(const uint8_t *in, size_t n, int i);
+
+// Has every pouch this many places? Reads the table and the lengths only. 0 also when it cannot be read.
 int pouch_save_is(const uint8_t *in, size_t n, int file, int places);
 
 // Adds to the open places of the inventory in use, within least[]..most[]. 0 when progress.sav cannot be read.

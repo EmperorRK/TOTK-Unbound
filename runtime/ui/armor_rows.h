@@ -80,6 +80,10 @@ inline bool can_remove(const Names &worn, const Names &pick, int part, const cha
            same(pick, Names{}) && !strcmp(worn.actor[part], actor);
 }
 
+// The A that put a piece on is often pressed twice: for a moment after it, A takes nothing off.
+constexpr uint64_t REMOVE_AFTER_NS = 700000000;
+inline bool settled(uint64_t wear_ns, uint64_t now) { return !wear_ns || now - wear_ns >= REMOVE_AFTER_NS; }
+
 // What Link has on with the picks over his own clothes.
 inline Names shown(const Names &worn, const Names &pick) {
     Names out = worn;

@@ -46,6 +46,7 @@ TOOLS_FILES = [
     'shader_list.py', 'ultrawide_layout.py', 'modcode.py', 'cheats.py', 'exefs_patches.py', 'exefs_plugins.py', 'plugin_record.py',
     'plugin_hooks.py', 'plugin_code.py', 'txtg.py',
     'imgops.py', 'ground_bands.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'matl_index.py',
+    'zgw_arm.py', 'ainb_graph.py',
 ]
 TOOLS_DIRS = ['data', 'coop']
 RUNTIME_SUFFIXES = {'.h', '.inc', '.ico'}

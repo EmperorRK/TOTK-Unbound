@@ -54,8 +54,9 @@ def parts_root(mod):
 
 def split_mods(dest, disabled=()):
     """The switched-on mod folders of <dest>/mods that still have to be joined, by name."""
+    from .merge import mods_directory
     try:
-        entries = sorted((Path(dest) / 'mods').iterdir(), key=lambda p: p.name)
+        entries = sorted(mods_directory(Path(dest)).iterdir(), key=lambda p: p.name)
     except OSError:
         return []
     return [p for p in entries if p.name not in disabled and '|' not in p.name and p.is_dir() and not is_link(p)

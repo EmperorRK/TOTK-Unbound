@@ -53,6 +53,8 @@ VkImageView vk_exec_target_view(const VkTexImage *t, VkFormat f, VkImageViewType
                                 uint32_t n, int s) {
     return (void)t, (void)f, (void)y, (void)a, (void)l, (void)b, (void)n, (void)s, (VkImageView)(uintptr_t)1;
 }
+int fireworks_on(void) { return 0; }
+int fireworks_lights(FwLight out[FW_LIGHTS]) { return (void)out, 0; }
 VkImageView vk_scene_normal_view(const VkExecTarget *a, const VkExecTarget *b) { return (void)a, (void)b, (VkImageView)(uintptr_t)1; }
 void vk_texture_storage_written(const VkTexImage *t) { (void)t; }
 VkProfSpan vk_prof_begin(VkCommandBuffer cb, VkProfScope p) { return (void)cb, (void)p, (VkProfSpan){0}; }

@@ -6,13 +6,13 @@
 
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_math.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define MANAGER (MAIN + 0x395dfe8)
-#define WAKE (MAIN + 0x5993d0)          // (record, &options): as the manager does for one that Ultrahand marks
-#define RECORD_KIND (MAIN + 0x2d027d8)
+#define MANAGER MAIN_AT(0x395dfe8, 0x462e3c8)
+#define WAKE MAIN_AT(0x5993d0, 0xb1b154)   // (record, &options): as the manager does for one that Ultrahand marks
+#define RECORD_KIND MAIN_AT(0x2d027d8, 0x3812c74)
 enum { ROWS = 2048, ROW_SIZE = 0x68, RECORD = 0x100, TABLE = 1 << 17, A_FRAME = 1500, ASKED_MS = 10000, ROWS_MS = 200 };
 enum { AT_ACTOR = 0x20, AT_POS = 0x40, AT_FLAGS = 0x98, MAKING = 0xc0000 };
 

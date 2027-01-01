@@ -1,4 +1,4 @@
-// The session on the game's own map and minimap, 1.4.3: a dot for every friend, and the connection's state above the minimap
+// The session on the game's own map and minimap: a dot for every friend, and the connection's state above the minimap
 // ("● Online · 2"). coop_hooks.c calls it when the game builds the map layout and once a frame for the map or minimap shown.
 //
 // Both are the game's own interface parts, copied with its own copy function and hung into its layout, so they move, scale, fade
@@ -18,6 +18,7 @@
 #include <uchar.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_chat.h"
 #include "coop_game.h"
 #include "coop_player.h"
@@ -42,15 +43,15 @@ enum { SHOWN = 1, MOVED = 0x10 };   // flags; MOVED: its matrix is worked out ag
 typedef struct { uint64_t vtable, b, c, pane; uint8_t d[0x78]; } Part;
 _Static_assert(sizeof(Part) == 0x98 && offsetof(Part, pane) == 0x18, "the game's part");
 
-#define FIND_PART 0x7000406accull       // (layout, name) -> the part
-#define FIND_COPY 0x7000401920ull       // (layout, name) -> the entry of a part made since, its Part at +0xe8; or 0
-#define GAME_ALLOC 0x700006a920ull      // (size, heap, align)
-#define COPY_PART 0x7000402848ull       // (memory, part, name, 0)
-#define APPEND 0x7000406094ull          // (parent pane, pane)
-#define LAYER_AT 0x7000401ad0ull        // (place, 0) -> the map layer it belongs to
-#define SET_MESSAGE 0x700074a328ull     // (text pane, message, 0)
-#define SET_STRING 0x700074a390ull      // at vtable+0x1a0 of the text pane this was written for
-#define GRAPHICS_DEVICE 0x700395ec38ull // [[[here]]+0x170]
+#define FIND_PART MAIN_AT(0x406acc, 0x70156c)           // (layout, name) -> the part
+#define FIND_COPY MAIN_AT(0x401920, 0x701650)           // (layout, name) -> the entry of a part made since, its Part at +0xe8; or 0
+#define GAME_ALLOC MAIN_AT(0x6a920, 0x7fa8f0)           // (size, heap, align)
+#define COPY_PART MAIN_AT(0x402848, 0x6fef9c)           // (memory, part, name, 0)
+#define APPEND MAIN_AT(0x406094, 0x700480)              // (parent pane, pane)
+#define LAYER_AT MAIN_AT(0x401ad0, 0xd23780)            // (place, 0) -> the map layer it belongs to
+#define SET_MESSAGE MAIN_AT(0x74a328, 0x1afebf8)        // (text pane, message, 0)
+#define SET_STRING MAIN_AT(0x74a390, 0x22acbe0)         // at vtable+0x1a0 of the text pane this was written for
+#define GRAPHICS_DEVICE MAIN_AT(0x395ec38, 0x462ef88)   // [[[here]]+0x170], on 1.2.1 +0x48
 
 static int is_ptr(uint64_t p) { return p >= 0x10000000ull && p < RT_ADDRESS_LIMIT && !(p & 7); }
 static uint64_t at(uint64_t p) { return is_ptr(p) ? LD64(p) : 0; }
@@ -169,7 +170,7 @@ static int make_state(Cpu *c, uint64_t icons, uint64_t heap, uint64_t screen) {
     for (int up = 0; cut && up < 2; up++) cut = pane(cut->parent);   // Pa_MapIcon_00 > N_MapIcon_00 > N_Cut_02
     if (!is_ptr(layout) || !cut || strncmp(cut->name, "N_Cut_02", sizeof cut->name)) return 0;
     Pane *p = copy_part(c, layout, heap, "Pa_Time_00", "Pa_CoopNet_00", cut), *text = p ? named(p, "T_Time_00", 8) : NULL;
-    uint64_t device = at(at(at(GRAPHICS_DEVICE)) + 0x170);
+    uint64_t device = at(at(at(GRAPHICS_DEVICE)) + VER(0x170, 0x48));
     if (!text || !is_ptr(text->vtable) || at(text->vtable + 0x1a0) != SET_STRING || !is_ptr(device)) return 0;
     // room for the text: the readout's holds 8 characters
     rt_call(c, at(text->vtable + 0x138), 4, addr(text), device, (uint64_t)TEXT_CHARS, (uint64_t)TEXT_CHARS);

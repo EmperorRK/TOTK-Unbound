@@ -28,6 +28,8 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_fireworks.h"
+#include "fireworks.h"
 #include "host.h"
 #include "particles_fs_spv.h"
 #include "particles_mv_spv.h"
@@ -38,10 +40,11 @@
 #include "vk_dlaa.h"
 #include "vk_emitters.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_prof.h"
 #include "world_state.h"
 
-enum { SLOTS = 8, UBO_STRIDE = 512, DRIPS = 1024, MAX_DRAWS = PART_KINDS + MAX_EMITTERS };
+enum { SLOTS = 8, UBO_STRIDE = 512, DRIPS = 1024, MAX_DRAWS = PART_KINDS + MAX_EMITTERS + FW_SHELLS };
 #define CLOCK_WRAP 1024.0        // the shaders' clock (s); every speed and swing there is a whole number of turns in it
 #define ENV_LEVEL 3              // the environment cube's level the light is read from: 8x8 texels a face
 #define DRIP_TRIES 2600.0        // places a second rain_drips.comp looks at for an edge, at 100 %
@@ -56,6 +59,7 @@ static const struct { const char *key; int count, verts; float box[3], size, glo
     [PART_SNOW]      = {"TOTK_PARTICLES_SNOW", 14000, 6, {26, 14, 26}, 0.016f, 0.0f, 0.8f},
     [PART_DRIP]      = {"TOTK_RAIN_DRIPS", DRIPS, 6, {0, 0, 0}, 0.014f, 0.0f, 0.0f},
     [PART_SPARKLE]   = {NULL, 0, 6, {0, 0, 0}, 0.035f, 7.0f, 0.0f},
+    [PART_FIREWORK]  = {NULL, 0, 6, {0, 0, 0}, 0.13f, 30.0f, 0.0f},
 };
 // An emitter's particles at 100 % for a reach of 4 m, and the height of its column (m)
 static const struct { int count; float height; } EM[PART_KINDS] = {
@@ -127,7 +131,7 @@ static void read_cfg(void) {
 
 int vk_particles_wanted(void) {
     read_cfg();
-    return __atomic_load_n(&P.any, __ATOMIC_RELAXED) || vk_emitters_wanted();
+    return __atomic_load_n(&P.any, __ATOMIC_RELAXED) || vk_emitters_wanted() || coop_fireworks_any();
 }
 
 int vk_particles_lens(float *wet, float *clock, int *in_houses) {
@@ -236,7 +240,22 @@ void vk_particles_plan(VkExecJob *j) {
     }
     Emitter em[MAX_EMITTERS];
     int nem = vk_emitters_list(em);
+    FwShell shell[FW_SHELLS];
+    int shells = fireworks_step(dt, f->cam_world, f->view, shell);
+    for (int i = 0; i < shells; i++) {
+        const FwShell *w1 = &shell[i];
+        float a = 1.0f, rel[3];
+        for (int k = 0; k < 3; k++) rel[k] = (float)(w1->burst[k] - cam[k]);
+        a -= ramp(FW_FAR * 0.8f, FW_FAR, sqrtf(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]));
+        // par.z: below 0, so no interior hides it; which type it is
+        s->d[s->ndraws].pc = (PartPC){.box = {w1->age, w1->radius, w1->lean[0], w1->lean[1]},
+                                      .off = {rel[0], rel[1], rel[2], PART_FIREWORK},
+                                      .wind = {w1->rgb[0], w1->rgb[1], w1->rgb[2], a},
+                                      .par = {K[PART_FIREWORK].size, K[PART_FIREWORK].glow, -(float)w1->type, (float)w1->seed}};
+        s->d[s->ndraws].verts = 6, s->d[s->ndraws++].count = FW_SPARKS;
+    }
     for (int i = 0; i < nem; i++) {
+        if (em[i].kind == PART_FIREWORK) continue;
         double d[3] = {em[i].pos[0] - cam[0], em[i].pos[1] - cam[1], em[i].pos[2] - cam[2]};
         double far2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
         if (far2 > 160.0 * 160.0) continue;
@@ -474,14 +493,6 @@ static int init(VkCtx *c) {   // under G.lock
     return G.ok = 1;
 }
 
-static void barrier(VkCommandBuffer cb, VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds,
-                    VkAccessFlags2 da) {
-    VkMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = ss, .srcAccessMask = sa,
-                          .dstStageMask = ds, .dstAccessMask = da};
-    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &d);
-}
-
 typedef struct { VkImageView depth, shadow, cube, interior; } Views;
 
 // The slot's inputs as they are now: a chunk of a parallel replay may run after an image was made again
@@ -574,22 +585,22 @@ void vk_particles_exec(VkExec *ex, const VkExecJob *j) {
         G.drips_fresh = 0;
         vkCmdFillBuffer(cb, G.drips, 0, 16, 0);
         vkCmdFillBuffer(cb, G.drips, 16, VK_WHOLE_SIZE, 0xbf800000u);
-        barrier(cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS | VS, SR | SW);
+        vk_mem_barrier(cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS | VS, SR | SW);
         ex->recorded += 2;
     }
     if (s->drip_pc.box[0] >= 1.0f) {
-        barrier(cb, VS, 0, CS, SR | SW);   // the frame before has read them
+        vk_mem_barrier(cb, VS, 0, CS, SR | SW);   // the frame before has read them
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.p_find);
         bind(cb, VK_PIPELINE_BIND_POINT_COMPUTE, s, &v);
         vkCmdPushConstants(cb, G.layout, STAGES, 0, sizeof(PartPC), &s->drip_pc);
         vkCmdDispatch(cb, ((uint32_t)s->drip_pc.box[0] + 15) / 16, 1, 1);
-        barrier(cb, CS, SW, CS | VS | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, SR | SW);
+        vk_mem_barrier(cb, CS, SW, CS | VS | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, SR | SW);
         ex->recorded += 6;
     }
     if (s->ndraws) draw_all(ex, s, &v, G.p_draw, scene_v, j->scene.width, j->scene.height);
     vk_prof_end(cb, &span, (uint32_t)s->ndraws);
     vk_texture_storage_written(j->scene.img);   // a write-back snapshot of the scene colour made before is stale
-    barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_mem_barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     ex->recorded++;
     plat_mutex_unlock(&G.lock);
 }
@@ -604,9 +615,9 @@ void vk_particles_motion(VkExec *ex, uint8_t part, VkImageView mv_view, uint32_t
     if (G.ok && s->ndraws && views_of(s, &v)) {
         const VkPipelineStageFlags2 ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
         const VkAccessFlags2 RW = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
-        barrier(ex->cb, ALL, RW, ALL, RW);
+        vk_mem_barrier(ex->cb, ALL, RW, ALL, RW);
         draw_all(ex, s, &v, G.p_mv, mv_view, w, h);
-        barrier(ex->cb, ALL, RW, ALL, RW);
+        vk_mem_barrier(ex->cb, ALL, RW, ALL, RW);
         ex->recorded += 2;
     }
     plat_mutex_unlock(&G.lock);

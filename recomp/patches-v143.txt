@@ -1499,6 +1499,14 @@ site ultrahand main 272584 7100591f 7102051f
 site ultrahand main 1c09fbc 7100591f 7102051f
 site ultrahand main 1d6712c 7100591f 7102051f
 
+# More dropped items (TOTK_MORE_DROPPED_ITEMS), as in patches-v121.txt. The update is main+0x1fb6280, the limits come from
+# main+0x1fb61b4 and main+0x2098590 sorts what Link drops. Off by default.
+set dropped_items TOTK_MORE_DROPPED_ITEMS 0
+# Before the first one goes: w28 is the group's number, w10 the count and w8 the limit
+site dropped_items main 1fb6504 6b08015f 5100078c 53017d8c 5100058c 131f7d8c 2a4c6908 6b08015f
+# After each one: x24 points at the group's limit, 0x68 behind its number; w8 is the count and w9 the limit
+site dropped_items main 1fb659c 6b09011f b859830c 5100058c 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f
+
 # Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD), as in patches-v121.txt. Off by default.
 set free_autobuild TOTK_FREE_AUTOBUILD 0
 site free_autobuild main 81ad78 b9404808 2a1f03e8   # HUD initial cost sum: ldr w8, [x0, #0x48] -> mov w8, wzr
@@ -1576,6 +1584,15 @@ site armor_sets main 724514 b90a6f58 @host:e80   # str w24, [x26, #0xa6c] -> bl 
 # field name; the same field offsets, this+0x16c), and every path ends at the same `mov w0, w21` with x20 = the param.
 set full_set_bonus TOTK_FULL_SET_BONUS 0
 site full_set_bonus main 9fc9a8 2a1503e0 @host:e70   # mov w0, w21 -> bl page+0xe70
+
+# Armor look (runtime/armor_look.c; TOTK_ARMOR_LOOK, off by default and switched while the game runs): Link shows another
+# piece than he wears. The function that adds up defense, effects and the set bonus of the clothes that are on ends every
+# path at its load of the owner; the host call does that load and puts the worn pieces' values back. The second site is in
+# the equip function, past its prologue, and tells that the game dressed Link itself. ZGW hooks that function's first
+# instruction and the copy of the effects before the first site; both still run. Host functions: patch page +0xda0, +0xdb0.
+set armor_look TOTK_ARMOR_LOOK 0
+site armor_look main 49ce40 f9400f48 @host:da0   # ldr x8, [x26, #0x18] -> bl page+0xda0
+site armor_look main c48af8 aa0003f4 @host:db0   # mov x20, x0 -> bl page+0xdb0
 
 # ---- Native cheats, the 1.2.1 third tranche on 1.4.3 (docs/cheats-native.md, "The third tranche on 1.4.3"). Each
 # site is the 1.2.1 site's counterpart in 1.4.3 main (277178B7DBA1B6D4), found by the 1.4.3 cheat file's own address
@@ -1673,6 +1690,14 @@ set heapwatch TOTK_HEAP_WATCH 1
 site heapwatch main 440c8 aa1f03f3 @call:main+3adfec0 aa1f03f3   # mov x19, xzr
 site heapwatch main 163608 b40001aa @call:main+3adfee0 b40001aa   # cbz x10, 0x16363c
 site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x16363c
+# operator new's own copies of both allocations: heap x19, size x21, alignment w20; page +0xed0
+site heapwatch main 6b0c8 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6b228 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6550c aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 65870 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6f89c aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+# the fourth: heap x21, size x23, alignment w22; page +0xe00
+site heapwatch main 70114 aa1f03fa @call:main+3adfe00 aa1f03fa   # mov x26, xzr
 
 # Hide lens flare on 1.4.3: the same request block and bit (the setter is main+0x21cff9c here); the copy is at
 # main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.
@@ -1830,7 +1855,7 @@ site photolook main 28406a4 a941a009 @call:main+3adfd70 a941a009   # ldp x9, x8,
 site photolook main 28408b0 a941d015 @call:main+3adfd70 a941d015   # ldp x21, x20, [x0, #0x18] -> host call, the ldp
 
 # ---- Online co-op (runtime/coop*.c). The sites call runtime/coop_hooks.c, which has the reasons, through the patch page: +0x1400 to
-# +0x1960, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
+# +0x1970, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
 set coop     TOTK_COOP_PATCH     1
 # Whom enemies see, and where he is (coop_target.c).
 site coop main 43ae48 940099ae @host:1da0   # bl 0x461500 -> +0x1da0: a target record is brought up to date
@@ -1873,9 +1898,6 @@ site coop main 1b28320 97ffeeec @host:1700   # bl 0x1b23ed0 -> +0x1700: a thing 
 site coop main 475c78 94021d51 @host:1710   # bl 0x4fd1bc -> +0x1710: and does
 site coop main 1c77bf8 97fffef0 @host:1740   # bl 0x1c777b8 -> +0x1740: drops made ahead are let go
 site coop main 1fa4468 97f34cd4 @host:1740   # bl 0x1c777b8 -> +0x1740: drops made ahead are let go
-site coop main 245654 9400472f @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
-site coop main 28b5fc 97ff2f45 @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
-site coop main 2afaa54 975d722f @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
 site coop main 752910 94000320 @host:18c0   # bl 0x753590 -> +0x18c0: the list of awaited actors (coop_actors.c)
 site coop main 1b0a8c b944254a @host:1920   # ldr w10, [x10, #0x424] -> +0x1920: ActorLink::getActor: hide our temporary STATE_ALL
 # Shots (coop_shots.c) and hits.
@@ -1906,6 +1928,7 @@ site coop main 23fa500 978b0906 @host:1810   # bl 0x6bc918 -> +0x1810: and close
 site coop main 2791910 94000174 @host:16f0   # bl 0x2791ee0 -> +0x16f0: an AI that wears what is in the pouch
 site coop main 2526eac 979e643d @host:1910   # bl 0x0cbffa0 -> +0x1910: OneShotEquipmentUserRequestCreateStaticEquipment: not on a figure
 site coop main 25270ac 979e63bd @host:1910   # bl 0x0cbffa0 -> +0x1910: the same, by blackboard
+site coop main c48afc 940002c8 @host:1970   # bl 0xc4961c -> +0x1970: a piece is put on: on a figure, only by the co-op
 site coop main a09bec 94000181 @host:1570   # bl 0xa0a1f0 -> +0x1570: the animations of an actor are joined (char_model.c)
 # ZGW's look and sheathed weapons, for each player as they set it: ZGW's two animation nodes, and where a weapon on a back sits.
 site coop main 2228f24 97914ad5 @host:1860   # bl 0x67ba78 -> +0x1860: ExecuteASSetAndSetFrame
@@ -1977,6 +2000,13 @@ site coop     main b79584 52800415 52804015   # mov w21, #0x200: entries of the 
 site coop     main b79590 52802001 52820001   # mov w1, #0x1000: its bytes
 site coop     main b795c8 52800401 52804001   # mov w1, #0x200: entries of the list it is sorted in
 site coop     main e2122c 540001ca 5400022a   # b.ge 0xe21270: no room: past the marking
+
+# Where other players' things are drawn (coop_pins.c), on +0x1470. A set of its own: Master Cycle Zero changes the same calls
+# on 1.2.1, and a mod's code turns off the whole set it clashes with.
+set cooppins TOTK_COOP_PINS      1
+site cooppins main 245654 9400472f @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
+site cooppins main 28b5fc 97ff2f45 @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
+site cooppins main 2afaa54 975d722f @host:1470   # bl 0x257310 -> +0x1470: an actor's place from its body (coop_pins.c)
 
 # What ore deposits and boulders give (coop_drops.c), on +0x1840.
 set coopdrop TOTK_COOP_DROPS     1
@@ -2071,9 +2101,16 @@ site pouch_slots main 20b8f3c 52800809 52801009   # mov w9, #64 -> #128: the roo
 site pouch_slots main 20b95c4 710006ff @call:main+3adf690 710006ff   # items
 site pouch_slots main 20b9928 b976abe8 @call:main+3adf6a0 b976abe8   # order
 site pouch_slots main 20b9a84 52800809 52801009   # mov w9, #64 -> #128: the room set after that call
-# The game data takes a fixed number of writes to arrays in a frame, a list for each type, and aborts past it. Taking every item away
-# (loading a save, a story event) writes each value of each place up to twice, and a few more: about 4000 integers a pass, 5100 seen in one frame, with these
-# places and ZGW's longer pouches.
+# The game data takes a fixed number of writes to arrays in a frame, a list for each type, and aborts past it. Loading a save
+# (and a story event) takes every item away, which writes each value of each place up to twice: about 5100 integers waited in one
+# frame with these places and ZGW's longer pouches.
 site pouch_slots main d403d8 f2c2000b f2c8000b   # integers, 4096 -> 16384
 site pouch_slots main d40408 f2c08009 f2c20009   # enums, 1024 -> 4096
 site pouch_slots main d4043c f2c20008 f2c40008   # texts, 4096 -> 8192
+
+# People react to ZGW's Princess' New Clothes (see patches-v121.txt). Here the worn name is in x10 and the bare one is made
+# in x9. ZGW hooks the instruction before the last site, as on 1.2.1.
+set new_clothes TOTK_ZGW_NEW_CLOTHES_SITES 0
+site new_clothes main 4c4e94 eb09015f @call:main+3adf7d0 eb09015f   # cmp x10, x9: the top's name
+site new_clothes main 4c529c eb09015f @call:main+3adf7d0 eb09015f   # cmp x10, x9: the trousers' name
+site new_clothes main 1b75748 eb08013f @call:main+3adf7e0 eb08013f   # cmp x9, x8: ZGW hooks the instruction before it

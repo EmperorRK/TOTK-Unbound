@@ -49,13 +49,12 @@ layout(push_constant, scalar) uniform PC {
     vec4 flags;          // x: relative distance difference that rejects a history tap, rest unused
 } pc;
 
+shared uint wg_s[6];   // 0: s[11] move, 1: s[12] usable, 2: s[13] had, 3: s[14] accepted, 4: s[17] hits, 5: s[18] far
+
 // The view distance of a linear depth value (hwrt_trace.comp lin_z)
 float lin_z(float d) { return d * (pc.tuning.w - pc.tuning.z) + pc.tuning.z; }
 
-void main() {
-    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 isz = ivec2(pc.viewport.xy);
-    if (p.x >= isz.x || p.y >= isz.y) return;
+void accumulate(ivec2 p, ivec2 isz) {
     vec2 size = pc.viewport.xy;
 
     vec3 src = texelFetch(u_raw, p, 0).rgb;
@@ -120,8 +119,8 @@ void main() {
     m2 /= 9.0;
     vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0.0)));
 
-    if (min(src.r, src.g) < 0.95) atomicAdd(u_tstats.s[17], 1u);
-    if (z > 145.0) atomicAdd(u_tstats.s[18], 1u);
+    if (min(src.r, src.g) < 0.95) atomicAdd(wg_s[4], 1u);
+    if (z > 145.0) atomicAdd(wg_s[5], 1u);
 
     vec3 outv = src;
     if (accepted) {
@@ -133,11 +132,11 @@ void main() {
     }
 
     if (usable) {
-        atomicAdd(u_tstats.s[12], 1u);
-        atomicAdd(u_tstats.s[11], uint(min(length(move), 255.0) * 16.0));
+        atomicAdd(wg_s[1], 1u);
+        atomicAdd(wg_s[0], uint(min(length(move), 255.0) * 16.0));
     }
-    if (had) atomicAdd(u_tstats.s[13], 1u);
-    if (accepted) atomicAdd(u_tstats.s[14], 1u);
+    if (had) atomicAdd(wg_s[2], 1u);
+    if (accepted) atomicAdd(wg_s[3], 1u);
 
     int dbg = int(pc.viewport.w + 0.5);
     if (dbg == 12) outv = vec3(move.x / size.x * 8.0 + 0.5, move.y / size.y * 8.0 + 0.5, 0.5);
@@ -146,4 +145,22 @@ void main() {
 
     // The distance is stored as a 16-bit float: keep it finite
     imageStore(u_out, p, vec4(outv, min(z, 60000.0)));
+}
+
+// Even lanes outside the last partial tile must reach both barriers.
+void main() {
+    if (gl_LocalInvocationIndex < 6u) wg_s[gl_LocalInvocationIndex] = 0u;
+    barrier();
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 isz = ivec2(pc.viewport.xy);
+    if (all(lessThan(p, isz))) accumulate(p, isz);
+    barrier();
+    if (gl_LocalInvocationIndex == 0u) {
+        if (wg_s[0] != 0u) atomicAdd(u_tstats.s[11], wg_s[0]);
+        if (wg_s[1] != 0u) atomicAdd(u_tstats.s[12], wg_s[1]);
+        if (wg_s[2] != 0u) atomicAdd(u_tstats.s[13], wg_s[2]);
+        if (wg_s[3] != 0u) atomicAdd(u_tstats.s[14], wg_s[3]);
+        if (wg_s[4] != 0u) atomicAdd(u_tstats.s[17], wg_s[4]);
+        if (wg_s[5] != 0u) atomicAdd(u_tstats.s[18], wg_s[5]);
+    }
 }

@@ -78,8 +78,9 @@ uint32_t combo_held(const HotInput *in, uint32_t combo) {
     return held;
 }
 
-static void outfit_next(void) { armor_sets_hotkey(0); }
-static void outfit_back(void) { armor_sets_hotkey(1); }
+static void outfit_next(void) { armor_sets_hotkey(ARMOR_KEY_NEXT); }
+static void outfit_prev(void) { armor_sets_hotkey(ARMOR_KEY_PREV); }
+static void outfit_back(void) { armor_sets_hotkey(ARMOR_KEY_BACK); }
 static void spawn_again(void) {
     if (!spawner_again()) rt_log("input: spawn again: nothing was spawned yet");
 }
@@ -119,6 +120,7 @@ static Hotkey table[] = {
     {KEYS("WORLD_LIGHT"),    HOT_PLAY,   0,       vk_wlight_hotkey, STATE},
     {KEYS("EMITTER"),        HOT_PLAY,   0,       vk_emitters_hotkey, STATE},
     {KEYS("ARMOR_NEXT"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_next, STATE},
+    {KEYS("ARMOR_PREV"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_prev, STATE},
     {KEYS("ARMOR_BACK"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_back, STATE},
     {KEYS("SPAWN_AGAIN"),    HOT_PLAY,   0,       spawn_again, STATE},
     {KEYS("PAUSE"),          HOT_PLAY,   PAUSE,   true_pause_toggle, STATE},
@@ -148,7 +150,12 @@ static uint32_t picture_press(Hotkey *h, int fresh, int blocked, uint32_t tap) {
         return 0;
     }
     int held = picture_key ? h->key_held : h->whole;
-    if (held && plat_now_ns() - picture_since < 500000000ull) return 0;
+    double hold_s = cfg_double("TOTK_SCREENSHOT_CLIP_HOLD");
+    if (!(hold_s > 0.0)) hold_s = 0.5;
+    if (hold_s < 0.2) hold_s = 0.2;
+    else if (hold_s > 2.0) hold_s = 2.0;
+    uint64_t hold_ns = (uint64_t)(hold_s * 1e9 + 0.5);
+    if (held && plat_now_ns() - picture_since < hold_ns) return 0;
     picture_key = picture_pad = 0;
     return held ? CLIP_BIT : tap;
 }

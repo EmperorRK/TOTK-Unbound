@@ -1,6 +1,7 @@
 // runtime/sys_text.c: the game's language, the Portuguese text for 1.2.1 and the console's fonts.
 #include "system_host.h"
 #include MODULE
+int cfg_bool(const char *name) { return !strcmp(cfg_value(name), "1"); }
 #define PACK "C:\\game/romfs-pt-br/Mals/EUen.Product.121.sarc.zs"
 
 static const char *language(const char *set_to, const char *locale, const char *pc) {
@@ -25,6 +26,8 @@ static void languages_test(void) {
         {"english-GB", "en-US"}, {"averyveryverylongword-GB", "en-US"}, {"en--GB", "en-GB"}, {"en-a", "en-US"}, {"es-variant", "es"}, {"es-1a", "es"}};
     for (unsigned i = 0; i < sizeof as_set / sizeof *as_set; i++) SPEAKS(as_set[i], "fr", "de", as_set[i]);
     SPEAKS("auto", "fr", "de", "fr");              // what an earlier Setup called following the system
+    SPEAKS("ar", NULL, "", "en-US");
+    SPEAKS("he", NULL, "", "en-US");
     for (unsigned i = 0; i < sizeof l / sizeof *l; i++) {
         SPEAKS(NULL, l[i].locale, "en-US", l[i].code);
         SPEAKS("", "", l[i].locale, l[i].code);

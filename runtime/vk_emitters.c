@@ -1,6 +1,6 @@
 // Placed emitters (TOTK_EMITTERS, off by default): up to MAX_EMITTERS spots the player sets down in the world with a key
 // (TOTK_EMITTER_KEY, TOTK_EMITTER_PAD) or the menu's button, each giving off one kind of particle: fireflies,
-// butterflies, leaves, embers, snow or sparkles. This file keeps the list; vk_particles.c draws them.
+// butterflies, leaves, embers, snow, sparkles or fireworks (fireworks.c). This file keeps the list; vk_particles.c draws them.
 //
 // They work like the placed lights (vk_wlight.c): one press sets an emitter at Link's feet, or below the free camera's
 // place while that is on, with the kind, amount and reach the settings hold at that moment (each keeps its own). A
@@ -24,6 +24,7 @@
 static const struct { const char *name; uint8_t kind; } kinds[] = {
     {"fireflies", PART_FIREFLY}, {"butterflies", PART_BUTTERFLY}, {"leaves", PART_LEAF},
     {"embers", PART_ASH},        {"snow", PART_SNOW},             {"sparkles", PART_SPARKLE},
+    {"fireworks", PART_FIREWORK},
 };
 enum { NKINDS = sizeof kinds / sizeof kinds[0] };
 

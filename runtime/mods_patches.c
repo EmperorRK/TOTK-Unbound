@@ -238,6 +238,7 @@ static const struct { int code; const char *id, *set; int restart; } code_patche
     {MOD_PATCH_AUTO_GEAR, "zgw-auto-gear", NULL, 0},
     {MOD_PATCH_AUTO_HOOD, "zgw-auto-hood", "armor_sets", 0},
     {MOD_PATCH_ZORA_WATERFALL, "zgw-zora-waterfall", NULL, 1},
+    {MOD_PATCH_NEW_CLOTHES, "zgw-new-clothes", "new_clothes", 0},
 };
 
 static char zgw_poses[2200];

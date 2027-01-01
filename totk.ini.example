@@ -283,6 +283,18 @@
 # here. Changes while the game runs take effect at once.
 # window_size = 1920x1080
 # fullscreen = 0
+# Monitors the borderless window (fullscreen = 1) covers, on Windows: one (the default), the monitor the game is on; all;
+# or their numbers, such as 1,2. Monitors are numbered from left to right, those at the same place from top to bottom.
+# The window is one rectangle, so a monitor between two chosen ones is covered too. When a chosen monitor is unplugged
+# the window shrinks to those left, and to the game's own monitor when only one is. The picture keeps its shape: set
+# output_res to the window's shape (7680x2160 for two 4K monitors, 5760x1080 or 7680x1440 for three) to fill them.
+# hud_width = 16:9 keeps the HUD on the middle one of three. Exclusive fullscreen always has one monitor. Changes while
+# the game runs take effect at once. On Linux this has no effect.
+# borderless_monitors = one
+# What that window covers when the monitors differ in size or are not level: shared, the default, only the height (or, one
+# above the other, the width) that all of them show, so nothing is cut off and the rest of a larger monitor keeps the
+# desktop; full all of them, where the picture beyond a smaller monitor's edge cannot be seen.
+# borderless_area = shared
 # 1, the default: the game keeps running while you are in another window; the keyboard stays quiet until the window is
 # in front again. 0: it pauses when its window loses focus, as it does on the Switch when Home is pressed; a load
 # interrupted that way can stop for good. Read at each focus change.
@@ -311,13 +323,13 @@
 # Game resolution: the size the game draws its picture and interface in (1280x720 to 7680x4320). Above 1920x1080 the
 # game's texture heap and memory pool grow with it. Another shape than 16:9, such as 3440x1440 on a 21:9 monitor or the
 # Steam Deck's 1280x800 (16:10), gives the camera's view that shape and lays the HUD out for it. Any shape from 4:3 to
-# 32:9 works: 21:9 monitors (2560x1080, 3440x1440, 3840x1600, 5120x2160), 32:9 ones (3840x1080, 5120x1440, 7680x2160;
-# hud_width below keeps the HUD in the middle), 16:10 and 3:2 screens, 4:3 (1440x1080, 2048x1536 on an iPad) and phone
+# 48:9 works: 21:9 monitors (2560x1080, 3440x1440, 3840x1600, 5120x2160), 32:9 ones (3840x1080, 5120x1440, 7680x2160;
+# hud_width below keeps the HUD in the middle), three 16:9 monitors in one window (5760x1080, 7680x1440), 16:10 and 3:2 screens, 4:3 (1440x1080, 2048x1536 on an iPad) and phone
 # screens streamed to (2340x1080 or 3120x1440 at 19.5:9, 2400x1080 at 20:9). The installer makes the UI layout for the
 # shapes of the connected displays and of this setting; at a shape it has none for, the game draws the largest 16:9 size
 # that fits inside it with bars and makes the layout in the background for the next start (a source build: make it with
 # tools/make_romfs_patches.py --aspect WxH). With vert_plus = 1 a shape narrower than 16:9 keeps the width of the 16:9
-# view and shows more above and below. Portrait shapes and shapes outside 4:3..32:9 draw 16:9 with bars. Read at start.
+# view and shows more above and below. Portrait shapes and shapes outside 4:3..48:9 draw 16:9 with bars. Read at start.
 # Default: 1920x1080, or on a primary display of 21:9, 32:9, 16:10, 3:2 or 4:3 the smallest size of that shape at least
 # 1080 high that fits the display (1920x1280 on a 3:2 laptop, 2560x1080 on a 21:9 monitor), so the picture fills the
 # screen without black bars, with prompts = xbox or pc too (on an install by an older setup, which built the Xbox
@@ -728,9 +740,9 @@
 # more than 32 replaces the oldest. They are kept in world-emitters.txt beside totk.exe. 0 hides them and turns the key off. The
 # three keys below are those of the next spot placed. Live.
 # emitters = 0
-# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow or sparkles
+# emitter_kind = fireflies           # fireflies, butterflies, leaves, embers, snow, sparkles or fireworks
 # emitter_amount = 100               # percent, 10 to 300
-# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20
+# emitter_radius = 4                 # how far the particles spread, in metres, 1 to 20 (fireworks: about four times that)
 # Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's
 # half-open shutter): the world blurs along the camera's movement in turns and fast runs. Characters stay sharp. Only
 # the camera's own movement is followed, so a thing that moves by itself is not blurred along its own path.
@@ -992,6 +1004,9 @@
 # @language of a translation file in the lang folder (docs/translating.md). Default: the Windows display language
 # (Simplified Chinese for any Chinese), English if it is none of them.
 # menu_lang = en
+# Right-to-left (Arabic / Hebrew) text support: 1 enables user-supplied RTL text packs in lang/ar/romfs or
+# lang/he/romfs beside totk.exe and merges Arabic/Hebrew glyphs into the menu font. Off by default. Read at start.
+# rtl_text = 0
 
 [discord]
 # Rich Presence: "Playing TotK Recomp" with the play time in your Discord status while the game runs, through the
@@ -1194,8 +1209,20 @@
 # Changes while the game runs.
 # quicksave_key = f6
 # quickload_key = f7
-# Tap for a screenshot or hold for half a second to save up to 20 seconds of video and game audio in clips/.
+# Tap for a screenshot or hold to save recent gameplay as an AVI in clips/. Changes while the game runs.
 # screenshot_clips = 0
+# Maximum resolution of saved gameplay clips: 480p (854x480), 720p (1280x720) or 1080p (1920x1080). Never upscaled past the window.
+# screenshot_clip_res = 720p
+# Frame rate of saved gameplay clips: 15, 30 or 60.
+# screenshot_clip_fps = 30
+# Length of saved gameplay clips in seconds (5 to 60). The frames take at most 512 MiB of memory: the highest settings together give fewer seconds.
+# screenshot_clip_time = 20
+# Image quality of saved gameplay clips: low, medium or high.
+# screenshot_clip_quality = medium
+# Include mono game audio in saved gameplay clips (0 = video only).
+# screenshot_clip_audio = 1
+# Seconds to hold the screenshot button or key to save a clip instead of a screenshot (0.2 to 2.0).
+# screenshot_clip_hold = 0.5
 # A press saves a PNG in screenshots/ beside totk.exe (window picture, HDR tonemapped). Use + for a combo.
 # guide is Home. capture is Capture on Switch Pro, Share on Xbox Series or mute on DualSense. none disables it.
 # The buttons keep their game functions. Changes while the game runs.
@@ -1330,13 +1357,15 @@
 # and a gamepad combo, as for the HUD toggle above. Live.
 # emitter_key = none
 # emitter_pad = none
-# Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
+# Armor sets (armor_sets below): put the next or the previous saved set on, and put back the outfit worn before the last change
 # (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
-# for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
+# for the next set, none, l+r+dpad_left or zl+zr+dpad_left for the previous set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
 # buttons while they are held together. Live.
 # armor_next_key = f4
+# armor_prev_key = none
 # armor_back_key = f2
 # armor_next_pad = none
+# armor_prev_pad = none
 # armor_back_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.
@@ -1458,6 +1487,13 @@
 # removes the patch). Read by the setup; switch the patch off and
 # on in the Mods tab.
 # zgw_clean_skin = 1
+# With ZGW among the mods, on: the setup gives ZGW's Zelda her own right arm in place of the Zonai arm, made from your
+# own ZGW files as the mod patch mod-patches/zgw-arm: her left arm mirrored, with ZGW's nails, and skin and nail colors
+# that follow ZGW's dyes. It loads with cel shading on and off. rings: the same arm with the Zonai rings kept on her
+# fingers; tattoos: with ZGW's markings kept on it; rings+tattoos: both. off: ZGW's Zonai arm, as the game gives it (the
+# setup then removes the patch). A changed value makes the patch again at the next setup run. If the setup does not
+# know your ZGW version, its log says so and ZGW keeps its own arm. Read by the setup. Default: off.
+# zgw_arm = off
 # ZGW's treasure chests that turn out to be monsters: normal (as in ZGW), fewer (about half are taken out), more (some
 # plain crates and barrels in the same areas become mimics too; real chests are never touched) or off (none). The Mods tab shows it
 # under ZGW. Read at start. Default: normal.
@@ -1505,6 +1541,10 @@
 # Automatic boot save snapshots kept in <profile>/save-backup/ (0 to 50; default 10, 0 turns them off). Taken on
 # startup before mounting the save and skipped when the save content matches the newest snapshot. Live.
 # save_boot_backups = 10
+# Retain every unique manual save in a -manual-history archive beside the save folder, separate from rotating
+# autosaves. F1 > Game > Saves and the Companion list them. No copy is deleted on its own, and each takes
+# about 3 MB. Off by default. Live.
+# save_manual_history = 0
 # Folder the Autobuild tab lists blueprints from (.cai, .txt, or a text file with a share code) and saves exports to.
 # Default: autobuild next to totk.exe. Live.
 # autobuild_dir =
@@ -1675,9 +1715,15 @@
 # gerudo_desert, gerudo_highlands, gerudo_snow, eldin, death_mountain, akkala, lanayru, hateno, faron, south_necluda,
 # dark_woods (the sky turns black, day and night), lost_woods, korok_forest, sky_islands, hebra_sky, gerudo_sky,
 # depths. Cloud pattern: 0 the game's own, 1-20 another one.
+# weather_rain_freq and weather_thunder_freq (runtime/weather_freq.c): how often it rains and how often thunderstorms come:
+# normal, less (a third), more (three times), never or always. The forecast still changes as usual, and regions without
+# rain or storms stay that way. weather_rain_intensity: normal, light or heavy rain.
 # world_time = game
 # world_time_min = 0
 # world_weather = game
+# weather_rain_freq = normal
+# weather_thunder_freq = normal
+# weather_rain_intensity = normal
 # world_climate = game
 # world_clouds = 0
 # world_blood_sky = 0
@@ -1824,7 +1870,8 @@
 # hood_pad = none
 
 # Inventory+ (menu page Inventory+): one switch over the inventory options below (inv_cam, durability_numbers,
-# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview). 0 turns all of them off, whatever their own lines
+# fast_quick_menu, mute_pouch_full_cue, full_set_bonus, armor_sets, armor_browser, armor_preview,
+# armor_look, armor_delete). 0 turns all of them off, whatever their own lines
 # say, and keeps those lines for when it is 1 again. Default: 1.
 # inventory_plus = 1
 
@@ -1861,6 +1908,12 @@
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
 # gates, not one number. On by default; off is vanilla, where a 22nd part is refused. Builds past ~40 untested.
 # ultrahand_parts = 1
+# More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie
+# there. Off by default; off is the game's limit of 21 each, where the oldest vanish. Enemies' drops keep the game's
+# limits, and items still go when you travel or leave them far behind. Game versions 1.2.1 and 1.4.3. Changes while the
+# game runs take effect at once; turned off, what lies over the limit vanishes the next time an item is dropped or
+# picked up.
+# more_dropped_items = 0
 # Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. Off
 # restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
 # the game runs take effect at once.
@@ -1869,6 +1922,11 @@
 # between them stays green. They still behave as Zonaite copies (they vanish when taken off the build). Game versions
 # 1.2.1 and 1.4.3. Changes while the game runs apply to the next build.
 # autobuild_normal_look = 0
+# Hide Ultrahand glue: the green glue between the parts of a build is not drawn; the parts hold and come apart as before.
+# With glue_in_ultrahand the glue is drawn while Ultrahand is in use (0: hidden then too). Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once.
+# glue_hide = 0
+# glue_in_ultrahand = 1
 # Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are
 # drawn above the selection frame (hidden while the strip slides). Game versions 1.2.1 and 1.4.3; nothing is drawn
 # while cheat_durability is on. Off by default; off leaves the strip stock. Changes while the
@@ -1934,6 +1992,13 @@
 # closing the inventory brings the worn outfit back; until ZR or A, the save
 # and the equipment are not touched. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_preview = 0
+# Armor look: Link shows the pieces picked in the menu (Gear > Armor look) for head, body and legs, and keeps the
+# defense, effects and set bonus of the armor he wears. The save is not changed. Kept in the profile folder
+# (armor-look.txt). Game versions 1.2.1 and 1.4.3. Off by default; changes while the game runs take effect at once.
+# armor_look = 0
+# Removing armor: each piece in the menu's armor list (armor_browser) gets a Remove choice, which takes this one copy out
+# of the inventory for good after a second press. Not for a piece Link wears. Game versions 1.2.1 and 1.4.3. Default: 0.
+# armor_delete = 0
 # Armor sets: what Link wears (head, body, legs) is saved as one of up to 50 sets in the menu (Inventory+ > Armor).
 # Sets 1 to 9 are the quick sets, put on again with armor_next_key / armor_next_pad, with no game menu; armor_back_key puts back the outfit before. The
 # sets list shows each set's defense, effects and set bonus, and pieces no longer in the inventory. A set can go on

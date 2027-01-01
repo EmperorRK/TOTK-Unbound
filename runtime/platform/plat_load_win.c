@@ -25,10 +25,20 @@ static void pdh_load(void *unused) {
 
 // Counters that are read together. NULL stands for one that this system does not have.
 typedef struct { PDH_HQUERY query; PDH_HCOUNTER of[2]; } Counters;
+// Windows tells programs without administrator rights only the temperatures of the firmware's thermal zones, not the
+// processor's own sensor. Firmware may give a zone one fixed value for ever, so a zone counts once its value has changed.
+typedef struct {
+    char name[256];
+    float first;   // °C
+    int moved;
+} Zone;
 struct PlatLoad {
     uint64_t idle, busy_and_idle, ours;   // at the last call; busy_and_idle is 0 before the first
     Counters heat, gpu;                   // gpu: how busy each engine is, memory in use of each adapter
     char adapter[40];                     // "luid_0x<high>_0x<low>", or empty for any
+    Zone zone[32];
+    int zones;
+    float hottest;                        // of the zones that count, in this reading; -1: none
 };
 
 static void counters_open(Counters *c, const wchar_t *first, const wchar_t *second) {
@@ -78,10 +88,21 @@ void plat_load_close(PlatLoad *l) {
     free(l);
 }
 
-static void hottest(const char *zone, double kelvin, void *ctx) {
-    (void)zone;
-    float *most = ctx, c = (float)(kelvin - 273.15);
-    if (c > *most && c < 150) *most = c;   // some firmware reports nonsense
+static void add_zone(const char *name, double kelvin, void *ctx) {
+    PlatLoad *l = ctx;
+    float c = (float)(kelvin - 273.15);
+    if (!(c > 0 && c < 150)) return;   // some firmware reports nonsense, which is no change either
+    int k = 0;
+    while (k < l->zones && strcmp(l->zone[k].name, name)) k++;
+    if (k == sizeof l->zone / sizeof *l->zone) return;
+    Zone *z = &l->zone[k];
+    if (k == l->zones) {
+        snprintf(z->name, sizeof z->name, "%s", name);
+        z->first = c;
+        l->zones++;
+    }
+    if (c != z->first) z->moved = 1;
+    if (z->moved && c > l->hottest) l->hottest = c;
 }
 
 void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c) {
@@ -99,7 +120,9 @@ void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c
         l->busy_and_idle = all;
         l->ours = ours;
     }
-    if (l->heat.query && !pdh.collect(l->heat.query)) counter_each(l->heat.of[0], hottest, temp_c);
+    l->hottest = -1;
+    if (l->heat.query && !pdh.collect(l->heat.query)) counter_each(l->heat.of[0], add_zone, l);
+    *temp_c = l->hottest;
 }
 
 // Engines are named "pid_<process>_luid_0x.._0x.._phys_<n>_eng_<n>_engtype_<type>": the shares of all processes and of all

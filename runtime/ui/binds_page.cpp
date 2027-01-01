@@ -146,16 +146,20 @@ static void set_note(int action, UiTextId format, const char *first, const char 
 
 static const char *action_name(int action) { return menu_text(nth(UI_BIND_A, action)); }
 
-enum { PAD_CELL = 2, CELLS = 3 };   // cells 0 and 1 hold a key each
+enum { PAD_CELL = 2, CELLS = OPT_BIND_CELLS };   // cells 0 and 1 hold a key each, 2 and 3 a controller button
 
-// input: a KEY_* or PAD_* id, 0 (none in both) empties the cell. A key has one action, so another action loses it; two
-// controller buttons change places, so that no action is left without one.
+// input: a KEY_* or PAD_* id, 0 (none in both) empties the cell. A key has one action, so another action loses it. Two
+// controller buttons change places, so that no action is left without one; in an empty cell there is nothing to give back,
+// and the button moves as a key does.
 static void bind(int action, int cell, int input) {
     InputMap edited;
     input_map_snapshot(&edited);
-    if (cell == PAD_CELL) {
-        const int swapped = input_map_set_pad(&edited, action, layout_shown(), input);
-        if (swapped >= 0) set_note(action, UI_BINDS_SWAPPED, action_name(action), action_name(swapped));
+    if (cell >= PAD_CELL) {
+        const int slot = cell - PAD_CELL;
+        const bool replaces = slot < edited.of[action].npads;
+        const int other = input_map_set_pad(&edited, action, slot, layout_shown(), input);
+        if (other >= 0 && replaces) set_note(action, UI_BINDS_SWAPPED, action_name(action), action_name(other));
+        else if (other >= 0) set_note(action, UI_BINDS_TAKEN, binds_pad_label(input), action_name(other));
     } else {
         const int robbed = input_map_set_key(&edited, action, cell, input);
         if (robbed >= 0) set_note(action, UI_BINDS_TAKEN, key_name(input).c_str(), action_name(robbed));
@@ -178,7 +182,7 @@ void binds_setting_keys(char names[ACTION_COUNT][BINDS_KEY_LEN], const char *key
 
 // ---- the wait for a press
 
-// The cell that waits: one of an action's three, or the only one of a key setting.
+// The cell that waits: one of an action's four, or the only one of a key setting.
 struct Cell {
     int action, index;
     const char *setting;   // a key setting's TOTK_ name with label; NULL: the action's cell
@@ -186,7 +190,7 @@ struct Cell {
 
     const char *title() const { return setting ? menu_text(label) : action_name(action); }
     // Whether it takes this kind of press. The other device's presses mean something else.
-    bool takes(int press) const { return press == (index == PAD_CELL ? INPUT_CAPTURE_PAD : INPUT_CAPTURE_KEY); }
+    bool takes(int press) const { return press == (index >= PAD_CELL ? INPUT_CAPTURE_PAD : INPUT_CAPTURE_KEY); }
     void put(int input) const {
         if (setting) store_key(setting, input_key_name(input));
         else bind(action, index, input);
@@ -230,7 +234,7 @@ static void wait_window(void) {
     const ImGuiWindowFlags plain = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration;
     if (!ImGui::BeginPopupModal(id, nullptr, plain)) return;
     char line[256];
-    snprintf(line, sizeof line, menu_text(g_cell.index == PAD_CELL ? UI_BINDS_PRESS_PAD : UI_BINDS_PRESS_KEY),
+    snprintf(line, sizeof line, menu_text(g_cell.index >= PAD_CELL ? UI_BINDS_PRESS_PAD : UI_BINDS_PRESS_KEY),
              g_cell.title());
     ImGui::TextUnformatted(line);
     snprintf(line, sizeof line, menu_text(UI_BINDS_CANCEL_HINT), g_wait.seconds_left(now));
@@ -250,7 +254,7 @@ static void wait_window(void) {
 template <class Clear>
 static void cells_row(const char *id, const char *label, UiTextId desc, const std::string (&text)[CELLS],
                       const bool (&open)[CELLS], const char *note, const Cell &cell, Clear &&clear) {
-    const char *const shown[CELLS] = {text[0].c_str(), text[1].c_str(), text[2].c_str()};
+    const char *const shown[CELLS] = {text[0].c_str(), text[1].c_str(), text[2].c_str(), text[3].c_str()};
     const int did = opt_bind_row(id, label, desc, shown, open, note);
     if (did < 0 || g_wait.shown()) return;
     const bool cleared = did >= 10;   // opt_bind_row: 10 + the cell
@@ -272,12 +276,13 @@ static void action_row(const InputMap &map, int layout, int action) {
     std::string text[CELLS];
     for (int i = 0; i < PAD_CELL && i < key_count; i++) text[i] = key_name(keys[i]);
     if (!has_button) text[PAD_CELL] = menu_text(kind == MOVE_STICK ? UI_PAD_LSTICK : UI_PAD_RSTICK);
-    else if (input_map_pads_of(&map, action, layout, pads, INPUT_PAD_BINDING_MAX)) text[PAD_CELL] = binds_pad_label(pads[0]);
+    const int pad_count = has_button ? input_map_pads_of(&map, action, layout, pads, INPUT_PAD_BINDING_MAX) : 0;
+    for (int i = 0; i < CELLS - PAD_CELL && i < pad_count; i++) text[PAD_CELL + i] = binds_pad_label(pads[i]);
 
     char id[BINDS_KEY_LEN];
     snprintf(id, sizeof id, "BIND_%s", input_action_name(action));
     const bool told = g_aside.action == action && plat_now_ns() < g_aside.until;
-    cells_row(id, action_name(action), description_of(action), text, {true, true, has_button},
+    cells_row(id, action_name(action), description_of(action), text, {true, true, has_button, has_button},
               told ? g_aside.text : nullptr, {action, 0, nullptr, UI_BIND_A}, [&](int cell) { bind(action, cell, 0); });
 }
 
@@ -286,7 +291,7 @@ void binds_key_row(const char *setting, UiTextId label, UiTextId desc, const cha
     const char *value = cfg_value(setting);
     const int key = input_key_id(value);
     const std::string text[CELLS] = {key != KEY_NONE ? key_name(key) : strcasecmp(value, "none") ? value : ""};
-    cells_row(setting + strlen("TOTK_"), menu_text(label), desc, text, {true, false, false}, note,
+    cells_row(setting + strlen("TOTK_"), menu_text(label), desc, text, {true, false, false, false}, note,
               {0, 0, setting, label}, [&](int) { store_key(setting, "none"); });
 }
 
@@ -306,7 +311,10 @@ void binds_rows(float scale, const char *layout_note) {
             input_map_snapshot(&map);
             layout = layout_shown();
             opt_text(UI_BINDS_HELP);
-            opt_bind_header(UI_BINDS_COL_KEY1, UI_BINDS_COL_KEY2, UI_BINDS_COL_PAD);
+            const std::string controller = menu_text(UI_BINDS_COL_PAD), pad1 = controller + " 1", pad2 = controller + " 2";
+            const char *const titles[CELLS] = {menu_text(UI_BINDS_COL_KEY1), menu_text(UI_BINDS_COL_KEY2), pad1.c_str(),
+                                               pad2.c_str()};
+            opt_bind_header(titles);
         }
         for (int i = 0; i < group.count; i++) action_row(map, layout, group.actions[i]);
     }

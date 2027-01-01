@@ -61,7 +61,7 @@ static const struct { const char *part, *decides; } GROUPS[] = {
 // totk.ini keeps what the player chose for when it is on again. cfg_get, which the menu's rows show, still gives that.
 static const char *const INVENTORY[] = {
     "INV_CAM", "DURABILITY_NUMBERS", "FAST_QUICK_MENU", "ARMOR_BROWSER", "ARMOR_PREVIEW", "ARMOR_SETS", "FULL_SET_BONUS",
-    "MUTE_POUCH_FULL_CUE",
+    "MUTE_POUCH_FULL_CUE", "ARMOR_LOOK", "ARMOR_DELETE",
 };
 
 // The effects bypass (fx_bypass.c): every effect the port adds to the picture, with the value that leaves the game's own
@@ -210,7 +210,7 @@ const char *cfg_get(const char *name) {
     const Setting *s = setting(key, strlen(key));
     const char *v = raw(name, s);
     if (cfg_same(key, strlen(key), "COOP")) {
-        if (!RT_V143) return NULL;
+        if (RT_V110) return NULL;
         const char *tab = v && *v ? NULL : coop_from_tab();
         if (tab) return tab;
     }
@@ -281,7 +281,7 @@ int cfg_bool(const char *name) { return as_bool(cfg_value(name)); }
 int cfg_own_bool(const char *name) { return as_bool(cfg_own_value(name)); }
 int cfg_stored_bool(const char *name) { return as_bool(cfg_stored(name)); }
 
-int cfg_online(void) { return RT_V143 && cfg_bool("TOTK_ONLINE_TAB"); }
+int cfg_online(void) { return !RT_V110 && cfg_bool("TOTK_ONLINE_TAB"); }
 
 const char *cfg_scene_upscaler(void) {
     static const char *const engines[] = {"dlss", "fsr3", "fsr4", "taa"};

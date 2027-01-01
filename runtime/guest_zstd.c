@@ -17,6 +17,8 @@
 #include <zstd.h>
 
 #include "audio_cat.h"
+#include "rtl_text.h"
+#include "sarc.h"
 #include "cfg.h"
 #include "host.h"
 #include "loadtime.h"
@@ -202,6 +204,17 @@ void guest_zstd_call(Cpu *c, uint64_t original, int args) {
                    (unsigned long long)k.in, why(taken, result));
         by_the_game(c, original, args, x);
         return;
+    }
+    // Mals archives contain little-endian MSBT messages. Keep every member and offset in place.
+    if (result >= 32 && !memcmp(at(k.out), "SARC", 4) && cfg_bool("TOTK_RTL_TEXT")) {
+        Sarc a;
+        if (sarc_open(&a, at(k.out), result)) {
+            for (size_t i = 0; i < a.n; i++) {
+                SarcFile f = sarc_at(&a, i);
+                if (f.size >= 32 && !memcmp(f.data, "MsgStdBn", 8))
+                    rtl_shape_msbt((uint8_t *)f.data, f.size);
+            }
+        }
     }
     c->x[0] = result;
     done(k.size, result, kern_now_ns() - t0);

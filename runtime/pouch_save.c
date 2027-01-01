@@ -160,6 +160,14 @@ int pouch_save_used(const uint8_t *in, size_t n, int used[3]) {
     return 1;
 }
 
+size_t pouch_save_table(const uint8_t *in, size_t n) { return values_of(in, n); }
+
+size_t pouch_save_length_at(const uint8_t *in, size_t n, int i) {
+    const PouchColumn *c = &pouch_columns[i];
+    size_t values = values_of(in, n), e = values ? pair_of(in, values, c->hash, SECTION_OF[c->kind]) : 0, at = e ? get(in, e + 4) : 0;
+    return at < values || at > n - 4 ? 0 : at;
+}
+
 int pouch_save_is(const uint8_t *in, size_t n, int file, int places) {
     size_t values = values_of(in, n);
     for (int i = 0; values && i < pouch_ncolumns; i++) {

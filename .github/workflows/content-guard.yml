@@ -90,3 +90,6 @@ jobs:
       - name: Ground texture bands
         if: ${{ !cancelled() }}
         run: python tests/ground_bands_test.py
+      - name: ZGW right arm
+        if: ${{ !cancelled() }}
+        run: python tests/zgw_arm_setup_test.py

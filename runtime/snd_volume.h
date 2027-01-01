@@ -4,4 +4,5 @@
 
 float snd_volume_voice(SndVoice *v);      // of the voice's category, 1 while music, effects and voices are all at 100
 float snd_volume_player(void);            // TOTK_VOLUME, 0 to 2
+float snd_volume_effects(void);           // TOTK_VOLUME_SFX, 0 to 1
 int snd_volume_wants_silence(void);       // TOTK_BG_MUTE is on and the game's window is not in front

@@ -471,7 +471,7 @@ static void held_files(int unused) {
     for (int g = 2; g < 5; g++) {
         put_save(save_store_work(&s), g);
         CHECK(save_store_commit(&s).result == SAVE_NEW && !save_store_settle(&s) && s.ready && gen_of(save_store_newest(&s)) == g && gen_of(save_store_committed(&s)) == 1, "a commit waits");
-        CHECK(count_of(p, "save-tx") == 2, "it and the working copy: %d", count_of(p, "save-tx"));
+        CHECK(count_of(p, "save-tx") == 3 && gen_of(s.folder[WHOLE]) == 1, "the waiting commit, working copy and original save");
     }
     save_store_drop_work(&s), save_store_make_work(&s);
     CHECK(gen_of(save_store_work(&s)) == 4, "the game gets the one that waits");

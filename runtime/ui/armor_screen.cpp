@@ -101,7 +101,7 @@ static void read(void *) {
 static const std::set<unsigned> &all_letters(void);
 
 bool ready(uint32_t width, uint32_t height) {
-    if (!cfg_bool("TOTK_ARMOR_BROWSER")) return false;
+    if (!cfg_bool("TOTK_ARMOR_BROWSER") && !cfg_bool("TOTK_ARMOR_LOOK")) return false;
     static uint64_t asked;
     const uint64_t now = plat_now_ns();
     if (now - asked > 2000000000ull) armor_sets_refresh(), asked = now;
@@ -114,7 +114,8 @@ bool ready(uint32_t width, uint32_t height) {
     }
     if (!armor_pouch_snapshot(&latest)) return false;
     if (!job.load() && (!stocked || latest.capacity != stock.pouch.capacity || latest.count != stock.pouch.count ||
-                        memcmp(latest.actor, stock.pouch.actor, latest.count * ARMOR_ACTOR))) {
+                        memcmp(latest.actor, stock.pouch.actor, latest.count * ARMOR_ACTOR) ||
+                        memcmp(latest.entry, stock.pouch.entry, latest.count * sizeof *latest.entry))) {
         incoming.pouch = latest;
         // as sharp as the largest place on the screen needs, while the texture stays within about 50 MB
         const float need = 134 * fminf(width / 1280.f, height / 720.f);
@@ -125,6 +126,7 @@ bool ready(uint32_t width, uint32_t height) {
     }
     if (stocked) {
         memcpy(stock.pouch.worn, latest.worn, sizeof stock.pouch.worn);
+        memcpy(stock.pouch.worn_entry, latest.worn_entry, sizeof stock.pouch.worn_entry);
         if (width && height) game_art::warm(fminf(width / 1280.f, height / 720.f), all_letters());
     }
     return stocked;
@@ -237,6 +239,7 @@ struct Row {
 };
 static struct {
     uint64_t seen, appeared;
+    uint64_t wear_ns;        // when A last put something on
     unsigned opened;         // which opening of the tab this is
     int row;
     bool outfits, find;
@@ -510,6 +513,7 @@ static void act_name(int what) {
 
 static bool can_remove_row(void) {
     if (v.outfits || v.find || v.naming || v.row < 0 || v.row >= ARMOR_PARTS) return false;
+    if (!armor_rows::settled(v.wear_ns, plat_now_ns())) return false;
     const Row &r = v.rows[v.row];
     return r.at >= 0 && r.at < (int)r.list.size() &&
            armor_rows::can_remove(worn(), v.pick, v.row, stock.pouch.actor[r.list[r.at]], v.outfits);
@@ -532,7 +536,7 @@ static void act(int what, uint64_t now) {
     case ARMOR_ACT_LEFT: go(v.row, -1, now); break;
     case ARMOR_ACT_RIGHT: go(v.row, 1, now); break;
     case ARMOR_ACT_WEAR:
-        if (!armor_rows::same(v.pick, Names{})) armor_pouch_wear(v.pick.actor);
+        if (!armor_rows::same(v.pick, Names{})) armor_pouch_wear(v.pick.actor), v.wear_ns = plat_now_ns();
         else if (can_remove_row()) armor_pouch_remove(v.row, worn().actor[v.row]);
         break;
     case ARMOR_ACT_OUTFITS:

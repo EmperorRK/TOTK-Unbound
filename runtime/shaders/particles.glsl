@@ -23,10 +23,13 @@ layout(push_constant) uniform PC {
                      // camera (m), w: the kind (KIND_*)
     vec4 wind;       // xyz: the wind's move since the frame before (m), w: opacity 0..1
     vec4 par;        // x: size (m), y: brightness of its own light, z: 1 = stays out of interiors, w: seed
+    // A firework's shell (KIND_FIREWORK) has its own: box x the seconds since its launch, y its radius (m), zw how far it
+    // leans east and south as it rises (m); off xyz the burst relative to the camera; wind rgb its colour; par z minus
+    // its type (runtime/fireworks.h FW_*)
 } pc;
 
 const int KIND_FIREFLY = 0, KIND_BUTTERFLY = 1, KIND_LEAF = 2, KIND_ASH = 3, KIND_SNOW = 4, KIND_DRIP = 5,
-          KIND_SPARKLE = 6;
+          KIND_SPARKLE = 6, KIND_FIREWORK = 7;
 
 // The view depth (m) of the game's linear depth: (depth - near) / (far - near), the sky at the far end
 float lin_z(float d) {

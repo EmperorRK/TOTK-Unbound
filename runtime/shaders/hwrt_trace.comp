@@ -37,6 +37,9 @@ layout(set = 0, binding = 4) buffer RtStats {
     uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
     uint t_usable, t_hista, t_depthok, t_rejected;   // Phase 10C, written by hwrt_temporal.comp (t_motion too)
     uint cam_sky;   // 1 + how many of the camera's own 64 sky rays met nothing (main); 0: not shot in this frame
+    uint t_hits;    // temporal pass counter (s[17])
+    uint t_far;     // temporal pass counter (s[18])
+    uint alpha_base; // first triangle index of live BLAS geometry 1 (alpha-tested draws, s[19])
 } u_stats;
 layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
 layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];               // the bindless material heap (vk_rt_mat.c)
@@ -48,7 +51,7 @@ layout(set = 0, binding = 6, rgba8) uniform writeonly image2D u_lvis;     // hal
 layout(set = 0, binding = 7) uniform sampler2D u_class;                   // full-res G-buffer slot 0: object class in green, material type in red (11 hair); read only with mode bit 4
 
 layout(push_constant) uniform HwrtTracePC {
-    vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both; 4: u_class is the class target)
+    vec4 proj;   // x: px, y: py, z: zfar, w: mode_bits (1=RTAO, 2=RT Shadows, 3=both; 4: u_class is the class target, 8: reuse previous samples)
     vec4 sun;    // xyz: normalized WORLD-space dir toward sun, w: sun_cone_tan
     vec4 size;   // x: half_w, y: half_h, z: full_w, w: full_h
     vec4 opt;    // x: rtao_radius_m, y: shadow_max_dist_m, z: frame_jitter, w: debug_mode (0..9)
@@ -154,11 +157,10 @@ float gi_escape(vec3 orig, vec3 n, float max_t, float h0, float h1, bool cut) {
 //   when the ground it lands on sees the sky itself, asked with one ray up from there. The underside of a boulder in a
 //   field keeps its light that way, and a cave's ceiling loses it with the floor below it.
 // Any hit settles a ray (sun_ray: the frame's geometry, then the static cells outside the picture).
-float sky_visibility(vec3 orig, vec3 n, float tmin, float reach, float h0, float h1, bool cut) {
-    const int N_SKY = 4;
+float sky_visibility(vec3 orig, vec3 n, float tmin, float reach, float h0, float h1, bool cut, int n_sky) {
     float vis = 0.0;
-    for (int i = 0; i < N_SKY; i++) {
-        vec3 d = cosine_dir(n, fract(h0 + (float(i) + 0.5) / float(N_SKY)), fract(h1 + float(i) * 0.6180339887));
+    for (int i = 0; i < n_sky; i++) {
+        vec3 d = cosine_dir(n, fract(h0 + (float(i) + 0.5) / float(n_sky)), fract(h1 + float(i) * 0.6180339887));
         if (d.y >= 0.0) {
             vis += sun_ray(orig, d, tmin, reach, cut, false);
             continue;
@@ -174,7 +176,7 @@ float sky_visibility(vec3 orig, vec3 n, float tmin, float reach, float h0, float
         vec3 up = cosine_dir(vec3(0.0, 1.0, 0.0), fract(h1 + float(i) * 0.4142135624), fract(h0 + float(i) * 0.7548776662));
         vis += sun_ray(orig + d * max(t - 0.06, 0.0), up, 0.05, reach, cut, false);
     }
-    return vis / float(N_SKY);
+    return vis / float(n_sky);
 }
 
 // 10D: one-bounce sun GI. Cosine-weighted rays leave the visible surface; a ray that reaches the sky returns full ambient, a ray
@@ -252,7 +254,8 @@ void main() {
             if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
                 t[k] = rayQueryGetIntersectionTEXT(rq, true);
             if (k == 0 && t[0] > 0.0 &&
-                (u_meta.m[rayQueryGetIntersectionPrimitiveIndexEXT(rq, true)] & RT_TRI_COVER_BIT) != 0u)
+                (u_meta.m[live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, true),
+                                   rayQueryGetIntersectionPrimitiveIndexEXT(rq, true))] & RT_TRI_COVER_BIT) != 0u)
                 cover = 1.0;
         }
         imageStore(u_out, hpx, vec4(t, cover, 1.0));
@@ -307,7 +310,8 @@ void main() {
     }
 
     float z0 = lin_z(d0);
-    if (z0 > 145.0) {
+    int dbg = int(pc.opt.w + 0.5);
+    if (z0 > 145.0 || (dbg == 0 && z0 >= 140.0)) {
         imageStore(u_out, hpx, untraced);
         return;
     }
@@ -317,7 +321,7 @@ void main() {
     vec3 P = view_to_world_rel(P_view);
     vec3 N = normalize(view_to_world_rel(N_view));
     int mode = int(pc.proj.w + 0.5);
-    int dbg = int(pc.opt.w + 0.5);
+    bool temporal = (mode & 8) != 0;
     bool cut = pc.alpha.y > 0.5;
 
     // Phase 10A DEBUG=8: BLAS / Instance World-Cache Heatmap (kept exactly as it was; the opaque ray flag commits every
@@ -448,16 +452,16 @@ void main() {
             float cone = pc.sun.w;
             float max_t = pc.opt.y;
             float lit = 0.0;
-            const int N_SUN = 4;
-            for (int i = 0; i < N_SUN; i++) {
-                float r_disk = sqrt((float(i) + 0.5) / float(N_SUN));
+            int n_sun = temporal ? 2 : 4;
+            for (int i = 0; i < n_sun; i++) {
+                float r_disk = sqrt((float(i) + 0.5) / float(n_sun));
                 float phi = float(i) * 2.39996323 + h0 * 2.0 * PI;
                 vec2 disk = vec2(cos(phi), sin(phi)) * (r_disk * cone);
                 vec3 dir = normalize(L + LT * disk.x + LB * disk.y);
                 lit += sun_ray(orig, dir, tmin, max_t, cut, false);
             }
             float dist_fade = 1.0 - smoothstep(95.0, 140.0, z0);
-            sun_vis = mix(1.0, lit / float(N_SUN), dist_fade * smoothstep(0.02, 0.22, ndotl));
+            sun_vis = mix(1.0, lit / float(n_sun), dist_fade * smoothstep(0.02, 0.22, ndotl));
         }
     }
 
@@ -473,15 +477,15 @@ void main() {
         if (is_character(c)) who = c.r == 11 ? 2 : 1;
     }
     float rtao_vis = 1.0;
-    if ((mode & 1) != 0 && who != 2) {
+    if ((mode & 1) != 0 && who != 2 && z0 < 110.0) {
         float ao_tmin = who == 1 ? max(tmin, 0.30) : tmin;
         vec3 T, B;
         build_basis(N, T, B);
         float rad = clamp(pc.opt.x + z0 * 0.03, pc.opt.x, pc.opt.x * 2.2);
         float occ = 0.0;
-        const int N_AO = 6;
-        for (int i = 0; i < N_AO; i++) {
-            float u1 = fract(h0 + (float(i) + 0.5) / float(N_AO));
+        int n_ao = temporal ? 3 : 6;
+        for (int i = 0; i < n_ao; i++) {
+            float u1 = fract(h0 + (float(i) + 0.5) / float(n_ao));
             float u2 = fract(h1 + float(i) * 0.61803399);
             float phi = 2.0 * PI * u1;
             float r_disk = sqrt(clamp(u2, 0.02, 0.96));
@@ -493,7 +497,7 @@ void main() {
             occ += h * h;
         }
         float dist_fade = 1.0 - smoothstep(65.0, 110.0, z0);
-        rtao_vis = mix(1.0, clamp(1.0 - (occ / float(N_AO)) * 1.45, 0.0, 1.0), dist_fade);
+        rtao_vis = mix(1.0, clamp(1.0 - (occ / float(n_ao)) * 1.45, 0.0, 1.0), dist_fade);
     }
 
     // Three signals: r the shadow term, g RTAO, b the sky visibility, or the GI escape probe while that is on (the
@@ -505,7 +509,7 @@ void main() {
     } else if (sky_on) {
         // Fades out with the distance like the other signals, where the captured scene thins out
         float dist_fade = 1.0 - smoothstep(95.0, 140.0, z0);
-        gi = mix(1.0, sky_visibility(orig, N, tmin, sky_reach, h0, h1, cut), dist_fade);
+        gi = mix(1.0, sky_visibility(orig, N, tmin, sky_reach, h0, h1, cut, temporal ? 2 : 4), dist_fade);
     }
     imageStore(u_out, hpx, vec4(sun_vis, rtao_vis, gi, 1.0));
 }

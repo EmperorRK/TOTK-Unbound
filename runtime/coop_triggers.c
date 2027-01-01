@@ -24,6 +24,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_known.h"
 #include "coop_player.h"
 #include "coop_triggers.h"
@@ -96,7 +97,7 @@ static void sort_new(void) {
     int left = 0;
     for (int i = 0; i < fresh_n; i++) {
         uint64_t g = fresh[i].group;
-        if (coop_get64(g + 0x40) != MAIN + 0x3945990) {   // still being made
+        if (coop_get64(g + 0x40) != MAIN_AT(0x3945990, 0x45fd6c0)) {   // still being made
             if (++fresh[i].tries < TRIES) fresh[left++] = fresh[i];
             continue;
         }
@@ -124,7 +125,7 @@ static uint64_t find_node(const Binding *b, int n, const Trigger *t) {
     for (const Binding *end = b + n; b < end; b++) {
         if (!b->node || b->placement != t->placement) continue;
         uint64_t module = coop_get64(b->node + 8), node = b->node;
-        if (coop_get64(module) != MAIN + 0x3920e68) continue;
+        if (coop_get64(module) != MAIN_AT(0x3920e68, 0x45d81d0)) continue;
         if ((uint16_t)coop_get32(node + 0x1c) != t->node) {
             if (t->node >= coop_get32(module + 0x28)) continue;
             node = coop_get64(coop_get64(module + 0x30) + 0x18ull * t->node);
@@ -138,8 +139,8 @@ static uint64_t find_node(const Binding *b, int n, const Trigger *t) {
 static void find_outputs(Signal *s, uint32_t name) {
     uint64_t kind = coop_get64(s->node) - MAIN;
     s->on = s->off = (Output){0};
-    if (kind == 0x3945ee0) s->on.at = device_output(coop_get64(s->node + 0x20), name, 0);
-    else if ((kind == 0x36bf260 || kind == 0x36bf7c0) && name == IS_HIT) s->on.at = s->node + 0x60, s->off.at = s->node + 0x68;
+    if (kind == VER(0x3945ee0, 0x45fdc60)) s->on.at = device_output(coop_get64(s->node + 0x20), name, 0);
+    else if ((kind == VER(0x36bf260, 0x4377be8) || kind == VER(0x36bf7c0, 0x4378148)) && name == IS_HIT) s->on.at = s->node + 0x60, s->off.at = s->node + 0x68;
     if (!s->on.at) s->node = 0;
 }
 
@@ -203,7 +204,7 @@ static void group_pass(uint64_t g, int me, uint64_t now) {
     static Binding bound[4096];
     uint64_t holder = coop_get64(g + 0x20), hash = coop_get64(g + 8);
     int n = 0;
-    if (coop_get64(holder) == MAIN + 0x36328e0) n = (int)coop_get32(holder + 0x28);
+    if (coop_get64(holder) == MAIN_AT(0x36328e0, 0x42eb288)) n = (int)coop_get32(holder + 0x28);
     if (n < 0 || n > (int)(sizeof bound / sizeof *bound) || !coop_get(coop_get64(holder + 0x30), bound, sizeof *bound * (size_t)n)) n = 0;
     for (int i = first_of(hash); i < COUNT && kTriggers[i].group == hash; i++) {
         const Trigger *t = &kTriggers[i];

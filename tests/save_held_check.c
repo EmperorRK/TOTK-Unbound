@@ -58,10 +58,10 @@ static void game_saves(int n) {   // the two files of slot_00 are written, the o
 
 // A program that reads the file and lets nobody rename or delete it meanwhile.
 typedef struct { void *h; } Held;
-static Held hold(const char *root) {
-    char *p = join(root, "slot_01/keep");
+static Held hold(const char *root, const char *name) {
+    char *p = join(root, name);
 #ifdef _WIN32
-    Held held = {CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL)};
+    Held held = {CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)};
     assert(held.h != INVALID_HANDLE_VALUE);
 #else
     Held held = {fopen(p, "rb")};   // holds nothing back on Linux
@@ -86,9 +86,10 @@ static int number(const char *name) {   // what the game loads
 }
 
 // <profile> load                    prints "loaded a b keep"
-// <profile> <none|save|commit> [k]  saves 1 to 4: another program holds a file of the committed save during 2 and 3 (save),
-//                                   one of the waiting commit from 3 on (commit), or none at all (none). k: ends at that
-//                                   change of the disk, in save 4 or with load in the start
+// <profile> <none|save|commit|dir> [k]  saves 1 to 4: another program holds a file of the committed save during 2 and 3
+//                                   (save), one of the waiting commit from 3 on (commit), a slot folder of the committed
+//                                   save throughout (dir), or nothing (none). k: ends at that change of the disk, in
+//                                   save 4 or with load in the start
 int main(int argc, char **argv) {
     assert(argc >= 3);
     int k = argc > 3 ? atoi(argv[3]) : 0, load = !strcmp(argv[2], "load");
@@ -103,10 +104,13 @@ int main(int argc, char **argv) {
     int save = !strcmp(argv[2], "save"), commit = !strcmp(argv[2], "commit");
     game_saves(1);
     Held h = {0};
-    if (save || commit) h = hold(save_store_committed(&store));
+    int dir = !strcmp(argv[2], "dir");
+    if (dir) h = hold(save_store_committed(&store), "slot_00");
+    if (save || commit) h = hold(save_store_committed(&store), commit ? "slot_00/b" : "slot_01/keep");
     game_saves(2);
+    if (dir) assert(!store.ready);
     if (commit) {
-        Held waiting = hold(save_store_newest(&store));
+        Held waiting = hold(save_store_newest(&store), "slot_01/keep");
         let_go(h), h = waiting;
     }
     game_saves(3);

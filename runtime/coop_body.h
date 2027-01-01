@@ -1,5 +1,5 @@
 // Things of the world as the shared-object modules see them: a thing's rigid body and where it is, whether a player here has
-// hold of it, and the game's own calls that move, make and remove it. 1.4.3. All on the game thread.
+// hold of it, and the game's own calls that move, make and remove it. All on the game thread.
 #pragma once
 #include <stdint.h>
 

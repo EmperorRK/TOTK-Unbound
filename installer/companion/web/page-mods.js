@@ -14,15 +14,35 @@
     const say = (cls, text) => msg.replaceChildren(h('span', { class: cls }, text));
     const busy = m.running;
     const rows = m.mods.map(x => ({ ...x }));
+    const draft = () => ({ order: rows.map(r => r.name), disabled: rows.filter(r => !r.enabled).map(r => r.name) });
+    const report = h('div', { role: 'status' });
+    const preview = h('button', { disabled: !rows.length, onclick: async () => {
+      const line = h('p', { class: 'dim' }, 'Checking shared RomFS files…');
+      report.replaceChildren(line);
+      preview.disabled = true;
+      try {
+        const { job } = await post('/api/mods/preview', draft());
+        const result = await Companion.job(job, line);
+        if (line.parentNode !== report) return;
+        report.replaceChildren(h('div', { class: 'card' },
+          h('strong', null, `${result.count} shared RomFS files to merge`),
+          h('p', { class: 'dim' }, 'Uses the switches and order shown below. The first mod listed has priority for edits to the same entry. Loose replacements such as textures are excluded.'),
+          result.pending.length ? h('p', { class: 'warn' }, 'Preview incomplete. Run setup to prepare these mods and check again — ' + result.pending.join(', ')) : null,
+          result.count > result.files.length ? h('p', null, 'Showing the first ' + result.files.length + ' files.') : null,
+          result.files.map(f => h('div', { class: 'item' }, h('div', { class: 'what' },
+            h('div', null, f.path), h('div', { class: 'dim' }, f.mods.join(' → ') + (f.gameText ? ' → game text' : '')))))));
+      } catch (e) { if (line.parentNode === report) report.replaceChildren(h('p', { class: 'bad' }, e.message)); }
+      finally { preview.disabled = false; }
+    } }, 'Preview merge');
     const save = h('button', { class: 'primary', disabled: true, onclick: async () => {
       try {
-        await post('/api/mods/state', { order: rows.map(r => r.name), disabled: rows.filter(r => !r.enabled).map(r => r.name) });
+        await post('/api/mods/state', draft());
         say('ok', 'Saved. The game uses the new order and switches at its next start.');
         save.disabled = true;
       } catch (e) { say('bad', e.message); }
     } }, 'Save order and switches');
     const body = h('div', { class: 'list' });
-    const dirty = () => { save.disabled = busy; };
+    const dirty = () => { save.disabled = busy; report.replaceChildren(); };
     function draw() {
       body.replaceChildren(...rows.map((r, i) => h('div', { class: r.enabled ? 'item' : 'item off' },
         h('div', { class: 'order' },
@@ -31,7 +51,7 @@
         h('input', { type: 'checkbox', id: 'mod-' + i, checked: r.enabled, onchange: e => { r.enabled = e.target.checked; e.target.closest('.item').classList.toggle('off', !r.enabled); dirty(); } }),
         h('label', { class: 'what', for: 'mod-' + i }, h('div', { class: r.bad_name ? 'bad' : null }, r.name),
           h('div', { class: 'dim' }, (r.parts.map(p => PART[p] || p).join(', ') || 'empty') + ' · ' + (r.last ? r.last.verdict : 'new since the last start'))),
-          r.archive ? h('button', { onclick: () => optionsPanel(c, m, r.name, panel, redraw) }, 'Options…') : null,
+          r.archive ? h('button', { onclick: () => { report.replaceChildren(); optionsPanel(c, m, r.name, panel, redraw, null, report); } }, 'Options…') : null,
           r.project ? h('button', { disabled: busy, title: 'Pack this TKMM project into a .tkcl archive so its options can be chosen and merged',
             onclick: async () => {
               const line = h('span', { class: 'dim' }, 'Packing ' + r.name + '…');
@@ -69,10 +89,11 @@
       h('div', { class: 'row set-bar' },
         h('button', { onclick: stageFile }, 'Install from a file…'),   // unpacks into staging; Install itself waits
         h('button', { title: m.dir, onclick: () => post('/api/mods/open-folder') }, 'Open the mods folder'),
-        save),
+        preview, save),
       h('p', { class: 'dim' }, 'A mod higher in the list wins whatever two mods both change. ' +
         (m.unpack_7z ? 'Files: .zip, .7z, .rar or a TKMM .tkcl.' : 'Files: .zip or a TKMM .tkcl (.7z and .rar need tar.exe or bsdtar).')),
       msg,
+      report,
       staged ? stagedCard(c, m, redraw) : null,
       panel,
       rows.length ? body : h('p', null, 'No mods yet. Install one from a file, or look on GameBanana.'),
@@ -84,7 +105,7 @@
 
   // A TKMM archive's options, as F1 › Mods shows them: a single-choice group takes one, a required group at least one.
   // Saved in totk.ini [mods] mods_options; the setup merges the archive again with them at the next start.
-  async function optionsPanel(c, m, name, panel, redraw, saved) {
+  async function optionsPanel(c, m, name, panel, redraw, saved, report) {
     const { h, get, post } = c;
     if (!saved) panel.replaceChildren(h('p', { class: 'dim' }, 'Reading the options of ' + name + '…'));
     let o = saved;
@@ -112,7 +133,8 @@
     const store = async value => {
       try {
         const r = await post('/api/mods/options', { name, chosen: value });
-        optionsPanel(c, m, name, panel, redraw, r);
+        report.replaceChildren();
+        optionsPanel(c, m, name, panel, redraw, r, report);
       } catch (e) { note.className = 'bad'; note.textContent = e.message; }
     };
     panel.replaceChildren(h('div', { class: 'card' },

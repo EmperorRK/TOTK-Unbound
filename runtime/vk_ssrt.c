@@ -16,6 +16,7 @@
 #include "ssrt_temporal_spv.h"
 #include "nvn_api.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_matlayer.h"
 #include "vk_scene.h"
 
@@ -104,33 +105,6 @@ static struct {
     uint32_t frame;
 } R = {.lock = PLAT_MUTEX_INIT};
 
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
-                        VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa,
-                               .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = new_l,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static int make_pipe(VkCtx *c, VkPipelineLayout layout, const uint32_t *code, size_t bytes, VkPipeline *out) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return 0;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS;
-}
-
 static int init_ssrt(VkCtx *c) {
     R.tried = 1;
     R.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
@@ -189,12 +163,12 @@ static int init_ssrt(VkCtx *c) {
         vkCreatePipelineLayout(c->device, &la, NULL, &R.l_apply) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ns, NULL, &R.near_samp) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ls, NULL, &R.lin_samp) != VK_SUCCESS ||
-        !make_pipe(c, R.l_trace, ssrt_ssr_spv, sizeof ssrt_ssr_spv, &R.p_ssr) ||
-        !make_pipe(c, R.l_trace, ssrt_ssgi_spv, sizeof ssrt_ssgi_spv, &R.p_ssgi) ||
-        !make_pipe(c, R.l_trace, ssrt_temporal_spv, sizeof ssrt_temporal_spv, &R.p_temporal) ||
-        !make_pipe(c, R.l_trace, ssrt_ssr_temporal_spv, sizeof ssrt_ssr_temporal_spv, &R.p_stemp) ||
-        !make_pipe(c, R.l_den, ssrt_denoise_spv, sizeof ssrt_denoise_spv, &R.p_den) ||
-        !make_pipe(c, R.l_apply, ssrt_apply_spv, sizeof ssrt_apply_spv, &R.p_apply)) {
+        !vk_make_pipe(c, R.l_trace, ssrt_ssr_spv, sizeof ssrt_ssr_spv, &R.p_ssr) ||
+        !vk_make_pipe(c, R.l_trace, ssrt_ssgi_spv, sizeof ssrt_ssgi_spv, &R.p_ssgi) ||
+        !vk_make_pipe(c, R.l_trace, ssrt_temporal_spv, sizeof ssrt_temporal_spv, &R.p_temporal) ||
+        !vk_make_pipe(c, R.l_trace, ssrt_ssr_temporal_spv, sizeof ssrt_ssr_temporal_spv, &R.p_stemp) ||
+        !vk_make_pipe(c, R.l_den, ssrt_denoise_spv, sizeof ssrt_denoise_spv, &R.p_den) ||
+        !vk_make_pipe(c, R.l_apply, ssrt_apply_spv, sizeof ssrt_apply_spv, &R.p_apply)) {
         rt_log("vk_ssrt: init failed");
         return 0;
     }
@@ -298,8 +272,8 @@ static int ensure_imgs(VkCtx *c, uint32_t fw, uint32_t fh) {
     img_list(is, as, vs);
     VkCommandBuffer cb = vk_upload_begin();
     for (int i = 0; i < SSRT_IMGS; i++)
-        img_barrier(cb, *is[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                    VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+        vk_img_barrier(cb, *is[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                       VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     if (!R.env_none_ready) {   // once: the cube stays when the scene's size changes
         VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 6};
         VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -325,10 +299,10 @@ static void run_atrous(VkCommandBuffer cb, VkImage src_img, VkImageView src_v,
                        VkImage dst_img, VkImageView dst_v, VkImageView depth_v,
                        float step_sz, float zfar, float znear, float is_ssr) {
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    img_barrier(cb, src_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, dst_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, src_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, dst_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     float pc[12] = {(float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh, step_sz, zfar, is_ssr > 0.5f ? 0.025f : 0.04f, is_ssr,
                     znear};
     VkDescriptorImageInfo d0 = {R.near_samp, src_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -387,16 +361,16 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     uint32_t fgx = (R.fw + 7) / 8, fgy = (R.fh + 7) / 8;
 
     // 1. Copy current lit HDR scene -> R.sc_copy so rays sample clean radiance
-    img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
-    img_barrier(cb, R.sc_copy, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vk_img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+    vk_img_barrier(cb, R.sc_copy, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     VkImageCopy cp = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .extent = {R.fw, R.fh, 1}};
     vkCmdCopyImage(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, R.sc_copy, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
-    img_barrier(cb, R.sc_copy, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, R.sc_copy, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
 
     uint32_t fr = R.frame++;
 
@@ -405,8 +379,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     if (do_ssr) {
         VkProfSpan p_ssr = vk_prof_begin(cb, PROF_SSRT_SSR);
         static const float ssr_steps[4] = {0, 24.0f, 40.0f, 64.0f};
-        img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         // The game's environment cube, where a ray that finds nothing on screen ends (ssrt_ssr.comp). Sampled as the
         // game samples it: a cube view of level 0 in the ray's world direction.
         // Only with the G-buffer's object classes at the scene's size, which tell the trace where water is: water
@@ -443,8 +417,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &d5},
             {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &d6},
         };
-        img_barrier(cb, R.ssr_len, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, R.ssr_len, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.p_ssr);
         rec_push(R.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, R.l_trace, 0, 7, w);
         vkCmdPushConstants(cb, R.l_trace, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
@@ -457,14 +431,14 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
         int hist_ok = j->reproj_ok && R.shist_frame && now - R.shist_frame <= 2;
         int dst = !R.shist;
-        img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, R.ssr_len, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, R.ssr_h[R.shist], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, R.ssr_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.ssr_len, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.ssr_h[R.shist], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.ssr_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         float pt[28] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
         memcpy(pt + 8, j->reproj, 16 * sizeof(float));
         pt[24] = znear;
@@ -488,8 +462,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         run_atrous(cb, R.ssr_h[dst], R.ssr_h_view[dst], R.ssr_b, R.ssr_b_view, depth_v, 1.0f, zfar, znear, 1.0f);
         run_atrous(cb, R.ssr_b, R.ssr_b_view, R.ssr_a, R.ssr_a_view, depth_v, 2.0f, zfar, znear, 1.0f);
         vk_prof_end(cb, &p_sd, 3);
-        img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.ssr_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     }
 
     // 3. Pass 2: SSGI -> gi_a, the temporal pass into the history, then 3x A-Trous denoise (history -> gi_b -> gi_a
@@ -499,8 +473,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         VkProfSpan p_gi = vk_prof_begin(cb, PROF_SSRT_SSGI);
         static const float gi_rays[4]  = {0, 2.0f, 4.0f, 6.0f};
         static const float gi_steps[4] = {0, 10.0f, 14.0f, 18.0f};
-        img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         float pc[16] = {px, py, zfar, s.ssgi_bounce,
                         (float)R.hw, (float)R.hh, 1.0f / (float)R.hw, 1.0f / (float)R.hh,
                         gi_rays[s.ssgi_q], gi_steps[s.ssgi_q], (float)R.fw, (float)R.fh,
@@ -529,12 +503,12 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
         int hist_ok = j->reproj_ok && R.hist_frame && now - R.hist_frame <= 2;
         int dst = !R.hist;
-        img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, R.gi_h[R.hist], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, R.gi_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, R.gi_a, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.gi_h[R.hist], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.gi_h[dst], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         float pt[28] = {px, py, zfar, hist_ok ? 1.0f : 0.0f, (float)R.hw, (float)R.hh, (float)R.fw, (float)R.fh};
         memcpy(pt + 8, j->reproj, 16 * sizeof(float));
         pt[24] = znear;
@@ -557,14 +531,14 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
         run_atrous(cb, R.gi_b, R.gi_b_view, R.gi_a, R.gi_a_view, depth_v, 2.0f, zfar, znear, 0.0f);
         run_atrous(cb, R.gi_a, R.gi_a_view, R.gi_b, R.gi_b_view, depth_v, 4.0f, zfar, znear, 0.0f);
         vk_prof_end(cb, &p_gd, 4);
-        img_barrier(cb, R.gi_b, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, R.gi_b, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         gi_final_v = R.gi_b_view;
     }
 
     // 4. Pass 4: Full-res joint-bilateral upsample & energy-conserving HDR composite onto j->scene
-    img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     VkProfSpan p_ap = vk_prof_begin(cb, PROF_SSRT_APPLY);
     float pc_a[12] = {(float)R.fw, (float)R.fh, (float)R.hw, (float)R.hh,
                       do_ssr ? 1.0f : 0.0f, do_gi ? s.ssgi_bounce : 0.0f, zfar, (float)s.debug, znear};
@@ -599,8 +573,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
     vk_prof_end(cb, &p_ap, 1);
 
     vk_texture_storage_written(j->scene.img);
-    img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     ex->recorded += 40;
     if (!R.logged) {
         R.logged = 1;

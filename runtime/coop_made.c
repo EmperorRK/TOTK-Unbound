@@ -13,14 +13,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_moves.h"
 #include "coop_player.h"
 #include "coop_solo.h"
 #include "host.h"
 
-#define FROM_POUCH 0x7003a81668ull       // what the create job says made it, when no actor did
-#define FROM_AUTOBUILD 0x7003a4e008ull
+#define FROM_POUCH MAIN_AT(0x3a81668, 0x46cbc88)   // what the create job says made it, when no actor did
+#define FROM_AUTOBUILD MAIN_AT(0x3a4e008, 0x4698ba0)
 enum { THINGS = 256, SETS = 512, WAYS = 4, IN = 64, NAMED = 64, GONE = 64, DEAD = 64, BOSS = 256 };
 enum { MADE_IN_PLAY = 0x400000 };        // a record's flag
 #define COPY_REACH_M 250.0f              // no copy farther than the world is loaded

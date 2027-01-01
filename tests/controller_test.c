@@ -9,6 +9,7 @@
 #include "bench_flight.h"
 #include "fps_scene.h"
 #include "gfx.h"
+#include "glue_hide.h"
 #include "input.h"
 #include "look_presets.h"
 #include "menu_cam.h"
@@ -28,9 +29,10 @@ ONCE_PER_READ(actors_guest) ONCE_PER_READ(actor_tools_guest)
 void fps_scene_guest(void) { per_read++; }
 void world_state_poll(void) { per_read++; }
 void animals_calm_guest(void) { per_read++; }
+void glue_hide_guest(void) { per_read++; }
 uint64_t vk_reflex_frame(void) { return 77; }
 void vk_reflex_marker(int marker, uint64_t frame) { if (marker == 6 && frame == 77) per_read++; }
-enum { FEATURES = 18 };
+enum { FEATURES = 19 };
 
 static int handheld;
 int ov_handheld(void) { return handheld; }

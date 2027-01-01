@@ -42,6 +42,11 @@ float snd_volume_player(void) {
     return set.player;
 }
 
+float snd_volume_effects(void) {
+    follow_settings();
+    return set.kind[AUDIO_CAT_SFX];
+}
+
 int snd_volume_wants_silence(void) {
     follow_settings();
     return set.mute_behind && !gfx_window_focused();

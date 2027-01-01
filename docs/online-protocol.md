@@ -59,6 +59,7 @@ Each side sends a beat four times a second with what it has received, so the oth
 | `y` `z` `w` `g` `v` `T` | moved things, pushes, things made in play, glue, devices, triggers (below) | everyone |
 | `V` | devices, from builds before 1.8 | everyone |
 | `N` | enemies beaten, for the counts (below) | everyone |
+| `k` | placed fireworks: `k <own number> <show clock>`, then six numbers a spot (`runtime/coop_fireworks.c`); every two seconds, without spots when they were taken away | everyone |
 | `G` `S` `A` `M` `Q` `D` `b` `q` | progress, chests with a Sage's Will, items, map stamps and pins, quests, beaten enemies, broken things, rewards | everyone; a server keeps them |
 | `C` `K` | clock, weather | everyone, from the reference only |
 | `r` | a rest | the reference |
@@ -208,6 +209,12 @@ The status port (the game's plus 1) answers every connection with lines of tab-s
 | `r` | reference, Blood Moons, rests |
 | `k` | progress values, beaten enemies, 1 when the world is whole |
 | `e` | when, what happened; oldest first, the last 20 |
+| `M` | optional, last line. Required eight-digit lowercase mod hash, then the co-op `.totkmods` JSON encoded as UTF-8, compressed with zlib and encoded with standard base64 |
+
+Companion sets `TOTK_COOP_MOD_LIST` and `TOTK_COOP_MODS_HASH` together when the host enables sharing.
+The list is limited to 256 KiB before compression and 30,000 base64 characters. This status response is public
+and unauthenticated. Joining clients validate the list and ask for approval before downloading or switching profiles.
+The gameplay handshake is unchanged.
 
 The control port (plus 2) listens on 127.0.0.1 only and takes one line: `list`, `reset` or `rollback <backup>`. The last two disconnect everyone. The answer begins with `ok` or `error`; `list` answers `b <file> <bytes>` for every backup, newest first, and a `k` line with the counts and how many are kept.
 

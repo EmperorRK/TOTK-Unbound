@@ -24,6 +24,8 @@ const CfgMeta cfg_rows[] = {
     // ---- the picture
     {"FULLSCREEN", "0", "0|1|exclusive", LIVE, "display"},
     {"WINDOW_SIZE", "1920x1080", NULL, LIVE, "display"},
+    {"BORDERLESS_MONITORS", "one", NULL, LIVE, "display"},   // window_span.c: one, all, or numbers from left to right
+    {"BORDERLESS_AREA", "shared", "shared|full", LIVE, "display"},
     {"VK_PRESENT", "mailbox", "mailbox|fifo|immediate|adaptive", LIVE, "display"},
     {"GPU_INDEX", "", NULL, RESTART, "display"},
     {"PERF_OVERLAY", "off", "off|fps|full|pipeline", LIVE, "display"},
@@ -95,7 +97,8 @@ const CfgMeta cfg_rows[] = {
     {"TRAVEL_FREEZE_FIX", "1", "0|1", RESTART, "frame rate"},   // patch set travelfreeze
     {"LIGHTNING_FIX", "1", "0|1", RESTART, "frame rate"},
     {"HORSE_SPUR_CHIME_FIX", "1", "0|1", RESTART, "frame rate"},
-    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR", RESTART, "language"},
+    {"LANG", "", "ja|en-US|fr|de|it|es|zh-CN|ko|nl|pt|ru|zh-TW|en-GB|fr-CA|es-419|zh-Hans|zh-Hant|pt-BR|ar|he", RESTART, "language"},
+    {"RTL_TEXT", "0", "0|1", RESTART, "language"},   // rtl_text.c, rom_patches.c: user-supplied Arabic/Hebrew text packs and RTL shaping
     {"OPERATION_MODE", "docked", "docked|handheld", RESTART, "language"},
     {"ASSUME_FOCUS", "1", "0|1", LIVE, "display"},   // asked whenever the focus changes
     {"COOP_CHARACTER", "link", "link|zelda|zelda_dress|riju|tulin|purah|teba|yona|mineru", LIVE, "online"},   // char_model.c; tools/coop/characters.py, MODELS
@@ -119,6 +122,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},
+    {"COOP_FIREWORKS", "1", "0|1", LIVE, NULL},   // coop_fireworks.c
     {"COOP_ARROWS", "1", "0|1", LIVE, NULL},
     {"COOP_PROGRESS", "0", "0|1", RESTART, NULL},
     {"COOP_PING_HUD", "always", "off|problems|always", LIVE, NULL},
@@ -221,6 +225,12 @@ const CfgMeta cfg_rows[] = {
     {"SCREENSHOT_CROP", "off", "off|square|4x5|9x16|4x3|21x9", LIVE, "input"},
     {"SCREENSHOT_TIMER", "0", "0..10", LIVE, "input"},
     {"SCREENSHOT_CLIPS", "0", "0|1", LIVE, "input"},
+    {"SCREENSHOT_CLIP_RES", "720p", "480p|720p|1080p", LIVE, "input"},
+    {"SCREENSHOT_CLIP_FPS", "30", "15|30|60", LIVE, "input"},
+    {"SCREENSHOT_CLIP_TIME", "20", "5..60", LIVE, "input"},
+    {"SCREENSHOT_CLIP_QUALITY", "medium", "low|medium|high", LIVE, "input"},
+    {"SCREENSHOT_CLIP_AUDIO", "1", "0|1", LIVE, "input"},
+    {"SCREENSHOT_CLIP_HOLD", "0.5", "0.2..2.0", LIVE, "input"},
     {"SCREENSHOT_CLEAN", "1", "0|1", LIVE, "input"},
     {"SCREENSHOT_HIDE_HUD", "0", "0|1", LIVE, "input"},
     {"PAD_PHOTO_FULL", "0", "0|1", LIVE, "input"},
@@ -306,8 +316,10 @@ const CfgMeta cfg_rows[] = {
     {"EMITTER_KEY", "none", NULL, LIVE, "input"},
     {"EMITTER_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_NEXT_KEY", "f4", NULL, LIVE, "input"},
+    {"ARMOR_PREV_KEY", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_KEY", "f2", NULL, LIVE, "input"},
     {"ARMOR_NEXT_PAD", "none", NULL, LIVE, "input"},
+    {"ARMOR_PREV_PAD", "none", NULL, LIVE, "input"},
     {"ARMOR_BACK_PAD", "none", NULL, LIVE, "input"},
     // hotkeys.c / spawner.c: the key and gamepad combo that spawn the last spawned setup again
     {"SPAWN_AGAIN_KEY", "insert", NULL, LIVE, "input"},
@@ -652,7 +664,7 @@ const CfgMeta cfg_rows[] = {
     {"RAIN_DRIPS", "0", "0..200", LOOK, "display"},
     // vk_emitters.c: the placed emitters. Kind, amount and reach are those of the next one placed
     {"EMITTERS", "0", "0|1", LIVE, "display"},
-    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles", LIVE, "display"},
+    {"EMITTER_KIND", "fireflies", "fireflies|butterflies|leaves|embers|snow|sparkles|fireworks", LIVE, "display"},
     {"EMITTER_AMOUNT", "100", "10..300", LIVE, "display"},
     {"EMITTER_RADIUS", "4", "1..20", LIVE, "display"},
     // vk_eyelight.c: the catchlight's strength (0 = the pass is off), the floor and the sky reflection, percent
@@ -763,8 +775,11 @@ const CfgMeta cfg_rows[] = {
     {"RANDOM_SIZES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_SEED", "1", NULL, RESTART, "cheats"},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
+    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // what Link drops stays up to 63 of a kind, not 21
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
+    {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
+    {"GLUE_IN_ULTRAHAND", "1", "0|1", LIVE, "cheats"},   // drawn after all while Ultrahand is in use
     // Inventory+ (cfg.c INVENTORY): one switch over the inventory options; on keeps each one's own value
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},
@@ -781,6 +796,8 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_SETS", "0", "0|1", LIVE, "cheats"},
+    {"ARMOR_LOOK", "0", "0|1", LIVE, "cheats"},   // armor_look.c: Link shows another piece than he wears
+    {"ARMOR_DELETE", "0", "0|1", LIVE, "cheats"},   // ui/menu.cpp: the armor list can take a piece out of the inventory
     // ui/outfits_page.cpp: what an outfit's code or card carries beside the pieces, and the name under it
     {"OUTFIT_DYES", "1", "0|1", LIVE, "cheats"},
     {"OUTFIT_COLORS", "1", "0|1", LIVE, "cheats"},
@@ -814,6 +831,7 @@ const CfgMeta cfg_rows[] = {
     {"COORDS_FEED", "0", "0|1", LIVE, "display"},
     {"SAVE_BACKUPS", "3", "1..50", LIVE, "files"},   // save_backup.c
     {"SAVE_BOOT_BACKUPS", "10", "0..50", LIVE, "files"},   // save_backup.c (0 turns boot snapshots off)
+    {"SAVE_MANUAL_HISTORY", "0", "0|1", LIVE, "files"},   // save_history.c: archive unique manual saves beside the save folder
     {"LOD_BIAS", "0", "-1..1", LIVE, "display"},
     {"CHEAT_HEALTH", "0", "0|1", LIVE, "cheats"},
     {"CHEAT_DURABILITY", "0", "0|1", LIVE, "cheats"},
@@ -899,6 +917,9 @@ const CfgMeta cfg_rows[] = {
     {"WORLD_TIME", "game", "game|hold|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23", LIVE, "cheats"},
     {"WORLD_TIME_MIN", "0", "0..59", LIVE, "cheats"},
     {"WORLD_WEATHER", "game", "game|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sunshower", LOOK_WX, "cheats"},
+    {"WEATHER_RAIN_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_THUNDER_FREQ", "normal", "normal|less|more|never|always", LIVE, "cheats"},
+    {"WEATHER_RAIN_INTENSITY", "normal", "normal|light|heavy", LIVE, "cheats"},
     {"WORLD_CLIMATE", "game", "game|hyrule_field|north_hyrule|hebra|tabanta|snowfield|gerudo_desert|gerudo_highlands|gerudo_snow|eldin|death_mountain|akkala|lanayru|hateno|faron|south_necluda|dark_woods|lost_woods|korok_forest|sky_islands|hebra_sky|gerudo_sky|depths", LOOK_WX, "cheats"},
     {"WORLD_CLOUDS", "0", "0..20", LOOK_WX, "cheats"},
     {"WORLD_BLOOD_SKY", "0", "0..100", LOOK_WX, "cheats"},
@@ -1117,6 +1138,7 @@ const CfgName cfg_names[] = {
     {"XLATE_ID", NULL},
     {"XLATE_KEEP", NULL},
     {"XLATE_PROCS", NULL},
+    {"ZGW_ARM", "mods"},
     {"ZGW_CLEAN_SKIN", "mods"},
 };
 const int cfg_name_count = sizeof cfg_names / sizeof *cfg_names;

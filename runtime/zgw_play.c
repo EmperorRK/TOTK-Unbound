@@ -27,6 +27,7 @@
 #include "mods.h"
 #include "platform/platform.h"
 #include "world_state.h"
+#include "zgw_clothes.h"
 #include "zgw_play.h"
 
 #if __has_include("patches.h")
@@ -465,6 +466,7 @@ static void hood_step(const WorldState *w, uint64_t now) {
 
 void zgw_play_step(int buttons) {
     if (!mods_zgw_poses()) return;
+    zgw_clothes_step();
     WorldState w = {0};
     world_state_get(&w);
     uint64_t now = plat_now_ms();

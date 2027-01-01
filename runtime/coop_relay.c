@@ -35,6 +35,7 @@ static const uint8_t kRule[128] = {
     ['y'] = TO_ALL, ['z'] = TO_ALL, ['w'] = TO_ALL, ['g'] = TO_ALL, ['v'] = TO_ALL, ['V'] = TO_ALL,            // physics, building
     ['G'] = TO_ALL | KEEP, ['S'] = TO_ALL | KEEP, ['A'] = TO_ALL | KEEP, ['M'] = TO_ALL | KEEP, ['Q'] = TO_ALL | KEEP,   // progress
     ['D'] = TO_ALL | KEEP, ['b'] = TO_ALL | KEEP, ['q'] = TO_ALL | KEEP, ['N'] = TO_ALL, ['T'] = TO_ALL,
+    ['k'] = TO_ALL | OWN,                                                                                       // fireworks
     ['C'] = FROM_REF, ['K'] = FROM_REF, ['r'] = TO_REF,                                                        // time, weather
     ['!'] = TALK, ['@'] = TALK, ['%'] = TALK,
 };
@@ -721,6 +722,7 @@ static void send_status(coop_sock sock) {
     if (room.world) world_counts(room.world, &flags, &beaten), text_add(&t, "k\t%d\t%d\t%d\n", flags, beaten, world_whole(room.world));
     for (int i = room.nnews > NEWS ? room.nnews - NEWS : 0; i < room.nnews; i++)
         text_add(&t, "e\t%lld\t%s\n", room.news[i % NEWS].at, room.news[i % NEWS].text);
+    if (room.o.mod_list) text_add(&t, "M\t%s\t%s\n", room.mods, room.o.mod_list);
     part_with(sock, t.b, t.n);
     text_free(&t);
 }

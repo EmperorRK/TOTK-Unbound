@@ -3,10 +3,11 @@
 // mod that changes armour shows its own values. Nothing here touches the game's memory.
 //
 // The files (1.2.1 and 1.4.3 alike):
-// - Pack/Actor/<actor>.pack.zs member Component/ArmorParam/<actor>.game__component__ArmorParam.bgyml: BaseDefense,
-//   Rank (absent: 1), SeriesName and ArmorEffect (a list of {ArmorEffectType}). An upgraded piece is an actor of its
-//   own whose table names the one it upgrades as $parent (Work/Component/ArmorParam/<parent>.game__component__
-//   ArmorParam.gyml) and holds only what differs; Default is the root every chain ends at.
+// - Pack/Actor/<actor>.pack.zs member Component/ArmorParam/<name>.game__component__ArmorParam.bgyml, <name> being the
+//   actor's own or the one its ActorParam gives as ArmorRef (armor_table.h): BaseDefense, Rank (absent: 1), SeriesName
+//   and ArmorEffect (a list of {ArmorEffectType}). An upgraded piece is an actor of its own whose table names the one
+//   it upgrades as $parent (Work/Component/ArmorParam/<parent>.game__component__ArmorParam.gyml) and holds only what
+//   differs; Default is the root every chain ends at.
 // - GameParameter/SeriesArmorEffectParamList/Default.game__equipment__SeriesArmorEffectParamList.bgyml: each series'
 //   set bonus (SeriesArmorEffectList: {SeriesName, ArmorEffect}). The game grants it when all three pieces are of one
 //   series and each has ActivateSetBonus (a bool the data sets from two stars on, rank 3; inherited through $parent).
@@ -17,6 +18,7 @@
 #include <string.h>
 
 #include "armor_sets.h"
+#include "armor_table.h"
 #include "pouch_icon_alias.h"
 #include "tex.h"
 
@@ -29,8 +31,6 @@ _Static_assert(sizeof(((PouchIconAlias *)0)->name) <= ARMOR_ACTOR, "alias name f
 #include "mods.h"
 #include "platform/platform.h"
 #include "ui_text.h"
-
-int sarc_member(const uint8_t *p, size_t n, const char *name, size_t *at, size_t *size);   // sarc.c
 
 // Formats that decode_icon and armor_picture_nvn understand.
 enum { ICON_NONE, ICON_RGBA8, ICON_BGRA8, ICON_BC1, ICON_BC2, ICON_BC3, ICON_BC4, ICON_BC7, ICON_ASTC };
@@ -487,13 +487,12 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
     snprintf(cur, sizeof cur, "%s", actor);
     int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, have_splits = 0, have_hides = 0, found = 0;
     for (int depth = 0; depth < 8 && cur[0] && strcmp(cur, "Default"); depth++) {
-        char rel[160], member[200];
+        char rel[160];
         snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", cur);
-        snprintf(member, sizeof member, "Component/ArmorParam/%s.game__component__ArmorParam.bgyml", cur);
-        size_t n = 0, at, size;
+        size_t n = 0;
         uint8_t *pack = romfs_read_plain(rel, &n);
         Byml b;
-        if (!pack || !sarc_member(pack, n, member, &at, &size) || !byml_open(&b, pack + at, size)) {
+        if (!pack || !armor_table(pack, n, cur, &b)) {
             free(pack);
             break;
         }
@@ -516,14 +515,7 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
         if (!have_splits) have_splits = byml_groups(&b, "HiddenMaterialGroupList", pc->splits);
         if (!have_hides) have_hides = byml_groups(&b, "HideMaterialGroupNameList", pc->hides);
         // the next table: Work/Component/ArmorParam/<name>.game__component__ArmorParam.gyml
-        const char *parent = byml_str(&b, b.root, "$parent");
-        const char *slash = parent ? strrchr(parent, '/') : NULL;
-        const char *dot = slash ? strchr(slash, '.') : NULL;
-        cur[0] = 0;
-        if (dot && dot - slash - 1 < ARMOR_ACTOR) {
-            memcpy(cur, slash + 1, (size_t)(dot - slash - 1));
-            cur[dot - slash - 1] = 0;
-        }
+        if (!armor_path_name(byml_str(&b, b.root, "$parent"), cur)) cur[0] = 0;
         free(pack);
         if (have_def && have_rank && have_series && have_fx && have_bonus && have_splits && have_hides) break;
     }

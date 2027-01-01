@@ -22,7 +22,6 @@ enum {
     SCENERY_COUNT
 };
 
-const char *scenery_setting_name(int s);          // "TOTK_SCENERY_SKY_FOG", ...
 float scenery_clamp(int s, float percent);        // the setting's range
 int scenery_is_switch(int s);                     // 1 for the 0|1 settings (indoor fog, raised clouds, sky biomes)
 void scenery_factors_default(float f[SCENERY_COUNT]);

@@ -1,0 +1,64 @@
+#version 450
+// Single-pass shared-memory 5x5 depth-aware Gaussian bilateral filter over the half-res RT signal (r = sun_vis,
+// g = rtao_vis, b = sky_vis or GI). Runs once per frame at half-res so hwrt_sunlight.frag and hwrt_skylight.frag can
+// read a single tap and hwrt_denoise.comp (full-res) only needs a 2x2 joint-bilateral upsample.
+// Output alpha stores the half-res linear depth (or -1.0 for sky) so the full-res upsample avoids extra depth fetches.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D u_raw;                  // half-res RT signal (raw or temporally accumulated)
+layout(binding = 1) uniform sampler2D u_depth;                // full-res R32F linear depth
+layout(binding = 2, rgba16f) uniform writeonly image2D u_out; // half-res filtered RGB + linear depth in A
+
+layout(push_constant) uniform BilatPC {
+    vec4 size;   // x: half_w - 1, y: half_h - 1, z: full_w - 1, w: full_h - 1
+    vec4 depth;  // x: zfar, y: znear, z: unused, w: unused
+} pc;
+
+shared vec4 s_tile[12][12];
+
+float lin_z(float d) { return d * (pc.depth.x - pc.depth.y) + pc.depth.y; }
+
+void main() {
+    ivec2 hlim = ivec2(pc.size.xy);
+    ivec2 flim = ivec2(pc.size.zw);
+    ivec2 base = ivec2(gl_WorkGroupID.xy) * 8 - 2;
+
+    for (uint idx = gl_LocalInvocationIndex; idx < 144u; idx += 64u) {
+        int ly = int(idx / 12u);
+        int lx = int(idx - uint(ly) * 12u);
+        ivec2 q = clamp(base + ivec2(lx, ly), ivec2(0), hlim);
+        float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
+        float zq = (dq > 0.0 && dq < 0.999) ? lin_z(dq) : -1.0;
+        s_tile[ly][lx] = vec4(texelFetch(u_raw, q, 0).rgb, zq);
+    }
+    barrier();
+
+    ivec2 hc = ivec2(gl_GlobalInvocationID.xy);
+    if (hc.x > hlim.x || hc.y > hlim.y) return;
+
+    int cx = int(gl_LocalInvocationID.x) + 2;
+    int cy = int(gl_LocalInvocationID.y) + 2;
+    vec4 center = s_tile[cy][cx];
+    float z0 = center.a;
+    if (z0 < 0.0) {
+        imageStore(u_out, hc, vec4(center.rgb, -1.0));
+        return;
+    }
+
+    float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
+    const float gw[3] = float[3](1.0, 0.6065, 0.1353);
+    vec3 acc = vec3(0.0);
+    float wsum = 0.0;
+    for (int dy = -2; dy <= 2; dy++) {
+        float wy = gw[abs(dy)];
+        for (int dx = -2; dx <= 2; dx++) {
+            vec4 s = s_tile[cy + dy][cx + dx];
+            float dz = s.a >= 0.0 ? abs(s.a - z0) * inv_dz : 12.0;
+            float w = gw[abs(dx)] * wy * exp(-dz * dz * 2.5);
+            acc += s.rgb * w;
+            wsum += w;
+        }
+    }
+    vec3 filtered = wsum > 1e-4 ? (acc / wsum) : vec3(1.0);
+    imageStore(u_out, hc, vec4(filtered, min(z0, 60000.0)));
+}

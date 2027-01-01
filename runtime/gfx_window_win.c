@@ -20,6 +20,7 @@
 #include "ui/menu.h"
 #include "vk.h"
 #include "window_ask.h"
+#include "window_span.h"
 #include <vulkan/vulkan_win32.h>
 
 enum { MSG_SETTINGS = WM_APP + 1, MSG_FIRST_FULL };
@@ -32,6 +33,8 @@ static struct {
     int behind;                 // TOTK_BACKGROUND_WINDOW: for test runs, never in front of the user's windows
     int full_later;             // the setting asks for fullscreen, the window has not been in front yet
     int awake;                  // the display is kept on
+    int spanned;                // fullscreen covers several monitors (window_span.h)
+    SpanMemory chosen;
     HMONITOR rated;             // the monitor whose refresh rate was told last
     WINDOWPLACEMENT framed;     // where the window goes back to from fullscreen
 } win = {.dpi = USER_DEFAULT_SCREEN_DPI, .framed = {.length = sizeof(WINDOWPLACEMENT)}};
@@ -56,6 +59,51 @@ int gfx_window_monitor_size(int *w, int *h) {
     if (!gfx_window_handle() || !monitor_rect(own_monitor(), &r)) return 0;
     *w = r.right - r.left, *h = r.bottom - r.top;
     return 1;
+}
+
+static uint64_t name_id(const WCHAR *device) {   // FNV-1a
+    uint64_t h = 14695981039346656037ull;
+    for (; *device; device++) h = (h ^ *device) * 1099511628211ull;
+    return h;
+}
+
+typedef struct { SpanMonitor *out; int n, max; } Listing;
+static BOOL CALLBACK list_one(HMONITOR m, HDC dc, RECT *r, LPARAM arg) {
+    Listing *l = (Listing *)arg;
+    MONITORINFOEXW mi = {.cbSize = sizeof mi};
+    (void)dc, (void)r;
+    if (l->n < l->max && GetMonitorInfoW(m, (MONITORINFO *)&mi))
+        l->out[l->n++] = (SpanMonitor){{mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom}, name_id(mi.szDevice)};
+    return TRUE;
+}
+
+int gfx_window_monitors(SpanMonitor *out, int max) {
+    Listing l = {out, 0, max};
+    EnumDisplayMonitors(NULL, NULL, list_one, (LPARAM)&l);
+    window_span_sort(out, l.n);
+    return l.n;
+}
+
+int gfx_window_max_side(void) {
+    const VkCtx *c = vk_ctx();
+    const int side = c ? (int)c->props.limits.maxImageDimension2D : 0;
+    return side > 0 ? side : 16384;
+}
+
+// Where the fullscreen window belongs: over its own monitor, or over several. Never over several with the exclusive mode:
+// that is one monitor's. Returns 1 for several.
+static int full_rect(HMONITOR own, RECT *r) {
+    SpanMonitor m[SPAN_MONITORS];
+    SpanRect s;
+    // Asked in every mode: win.chosen keeps which monitors the numbers mean while all are plugged in
+    const int several = window_span(cfg_value("TOTK_BORDERLESS_MONITORS"), !strcmp(cfg_value("TOTK_BORDERLESS_AREA"), "full"), m,
+                                    gfx_window_monitors(m, SPAN_MONITORS), gfx_window_max_side(), &win.chosen, &s);
+    if (several && gfx_cfg_fullscreen() != GFX_FS_EXCLUSIVE) {
+        *r = (RECT){s.left, s.top, s.right, s.bottom};
+        return 1;
+    }
+    if (!monitor_rect(own, r)) memset(r, 0, sizeof *r);
+    return 0;
 }
 
 // The exact rate of the display that shows the desktop device of this name (59.94 rather than 59), 0 when not found.
@@ -114,13 +162,26 @@ static void picture_size(int w, int h) {
     SetWindowPos(win.h, NULL, 0, 0, s.cx, s.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-static void cover(HMONITOR m, HWND after, UINT flags) {
-    RECT r;
-    if (monitor_rect(m, &r)) SetWindowPos(win.h, after, r.left, r.top, r.right - r.left, r.bottom - r.top, flags);
+// The monitor of a fullscreen window: a window over several goes back to the one its frame was on.
+static HMONITOR home_monitor(void) {
+    return win.spanned ? MonitorFromRect(&win.framed.rcNormalPosition, MONITOR_DEFAULTTONEAREST) : own_monitor();
 }
 
-// Fullscreen is a window without a frame over the whole monitor; what the exclusive mode adds is the swapchain's
-// (wsys_swapchain_pnext). The cursor is let go meanwhile: it is held inside the window's old rectangle.
+static void cover(HMONITOR own, HWND after, UINT flags) {
+    RECT r;
+    const int spanned = full_rect(own, &r);
+    if (IsRectEmpty(&r)) return;
+    if (spanned || win.spanned)
+        rt_log("gfx: borderless over %s: %ldx%ld at %ld,%ld", spanned ? "several monitors" : "one monitor", r.right - r.left,
+               r.bottom - r.top, r.left, r.top);
+    win.spanned = spanned;
+    input_cursor_suspend(1);   // the mouse is held inside the old rectangle
+    SetWindowPos(win.h, after, r.left, r.top, r.right - r.left, r.bottom - r.top, flags);
+    input_cursor_suspend(0);
+}
+
+// Fullscreen is a window without a frame over the whole monitor, or several (full_rect); what the exclusive mode adds is
+// the swapchain's (wsys_swapchain_pnext). The cursor is let go meanwhile: it is held inside the window's old rectangle.
 static void set_full(int full) {
     const UINT quiet = win.behind ? SWP_NOZORDER | SWP_NOACTIVATE : 0, changed = SWP_FRAMECHANGED | SWP_NOOWNERZORDER;
     const LONG other = GetWindowLongW(win.h, GWL_STYLE) & ~(LONG)(WS_OVERLAPPEDWINDOW | WS_POPUP);
@@ -133,6 +194,7 @@ static void set_full(int full) {
     if (full) {
         cover(own_monitor(), HWND_TOP, changed | quiet);
     } else {
+        win.spanned = 0;
         if (win.behind) win.framed.showCmd = SW_SHOWNOACTIVATE;
         SetWindowPlacement(win.h, &win.framed);
         SetWindowPos(win.h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | changed | quiet);
@@ -151,7 +213,10 @@ static void follow_settings(void) {
         if (IsZoomed(win.h)) ShowWindow(win.h, SW_RESTORE);
         picture_size(ask.w, ask.h);
     }
+    const int was_full = is_full();
     if (ask.mode) set_full(ask.full != GFX_FS_WINDOWED);
+    if (was_full && is_full() && (ask.span || ask.mode)) cover(home_monitor(), NULL, SWP_NOZORDER | SWP_NOACTIVATE);
+    else if (ask.span) full_rect(own_monitor(), &now);   // for the numbers, before a monitor goes
 }
 
 // ---- messages
@@ -175,7 +240,7 @@ static void dpi_changed(UINT dpi, const RECT *proposed) {
     if (is_full()) {
         // the window to go back to gets the new frame around the same picture
         win.framed.rcNormalPosition.right += is.cx - was.cx, win.framed.rcNormalPosition.bottom += is.cy - was.cy;
-        cover(MonitorFromRect(proposed, MONITOR_DEFAULTTONEAREST), NULL, SWP_NOZORDER | SWP_NOACTIVATE);
+        cover(win.spanned ? home_monitor() : MonitorFromRect(proposed, MONITOR_DEFAULTTONEAREST), NULL, SWP_NOZORDER | SWP_NOACTIVATE);
     } else {
         SetWindowPos(win.h, NULL, proposed->left, proposed->top, proposed->right - proposed->left,
                      proposed->bottom - proposed->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -202,7 +267,8 @@ static int on_message(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *res) {
         return 1;
     case WM_MOVE: tell_rate(0); return 0;   // by hand, or by Windows' keys, onto another monitor perhaps
     case WM_DISPLAYCHANGE:
-        if (is_full()) cover(own_monitor(), NULL, SWP_NOZORDER | SWP_NOACTIVATE);   // the monitor has another size now
+        // another size, or a monitor came or went
+        if (is_full()) cover(home_monitor(), NULL, SWP_NOZORDER | SWP_NOACTIVATE);
         tell_rate(1);
         return 0;
     case WM_GETDPISCALEDSIZE:   // the size to have at DPI w; without an answer the picture is scaled with it
@@ -282,6 +348,7 @@ static int open_window(void) {
     __atomic_store_n(&win.dpi, (int)dpi, __ATOMIC_RELEASE);
     __atomic_store_n(&win.h, made, __ATOMIC_RELEASE);
     window_ask_given();
+    full_rect(own_monitor(), &(RECT){0});   // which monitors the settings' numbers mean
     s = framed_size(w, h, dpi);   // Windows chose the monitor, whose frame may be thicker than the main one's
     SetWindowPos(made, HWND_BOTTOM, 0, 0, s.cx, s.cy, SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     if (!win.behind) {
@@ -359,7 +426,7 @@ void *wsys_swapchain_pnext(int exclusive, void *buf, size_t cap, VkExtent2D ext,
     }
     HMONITOR m = own_monitor();
     RECT r;
-    if (!is_full() || win.behind || !monitor_rect(m, &r)) return next;
+    if (!is_full() || win.behind || win.spanned || !monitor_rect(m, &r)) return next;
     if (ext.width != (uint32_t)(r.right - r.left) || ext.height != (uint32_t)(r.bottom - r.top)) return next;
     *chain = (Chain){
         {VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, &chain->where, VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT},

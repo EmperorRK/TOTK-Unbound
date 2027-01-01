@@ -127,6 +127,17 @@ def _list(app, query, body):
     return 200, out
 
 
+@route('POST', '/api/mods/preview')
+@_guard
+def _preview(app, query, body):
+    install = _install(app)
+    order, disabled = body.get('order'), body.get('disabled')
+    if not isinstance(order, list) or not isinstance(disabled, list) or \
+            not all(isinstance(n, str) for n in order + disabled):
+        return 400, {'error': 'order and disabled are lists of names'}
+    return _job(lambda progress: mods.merge_preview(install, order, disabled), 'Checking shared RomFS files')
+
+
 @route('POST', '/api/mods/state')
 @_guard
 def _state(app, query, body):

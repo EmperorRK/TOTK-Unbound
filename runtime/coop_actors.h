@@ -25,6 +25,11 @@ enum { COOP_PART_BIND = 0x18, COOP_PART_BODIES = 0x50, COOP_PART_ATTACH = 0x120,
 uint64_t coop_actor_part(uint64_t actor, int which);
 uint64_t coop_worn(uint64_t who, int slot);     // the piece it wears there: 0 weapon, 3 bow, 4 shield
 int coop_clothes_of(uint64_t who, char out[3][48]);   // the names of what it has on now: head, upper, lower, "" nothing found; 0: nothing at all
+uint64_t coop_piece_owner(uint64_t piece);      // who holds this weapon, bow or shield; 0 nobody. Clothes do not say
+uint64_t coop_hangs_from(uint64_t actor);       // whose body it is fixed to, as clothes and sheaths are; 0 nobody's
+// Any thread. Which of n actors this one is or is worn by: 4 * its number + 0 head, 1 upper, 2 lower, 3 the actor itself; -1: none of
+// them, or no clothes. The piece is asked whose body it is fixed to.
+int coop_wearer_part(uint64_t actor, const uint64_t *who, int n);
 uint64_t coop_fused_to(uint64_t piece);         // what is fused to a weapon or shield
 
 // An actor remembered: coop_ref is 0 once it is gone, also when another has its address since. coop_linked: the game's own such link.

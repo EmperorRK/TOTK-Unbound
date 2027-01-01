@@ -16,7 +16,7 @@
 // place, and old goes to the backups. Any of this can fail while another program has a file open: the commit then waits
 // as ready-<n>, is still what the game loads, and the next commit or start tries again.
 //
-// A committed save that is a link, or on another volume, cannot be renamed. Its contents are changed in place instead,
+// When the committed folder is a link, on another volume or busy, its contents are changed in place,
 // with a whole copy of it kept until that is done:
 //
 //   <profile>/save-tx/backup-staging/    that copy being made

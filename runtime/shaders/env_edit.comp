@@ -1,6 +1,6 @@
 #version 450
-// The environment block's part of the environment colour and of the cloud shadows (runtime/vk_skycolor.c): a copy of the
-// block with the rows that hold them changed. The GPU has just written part of the block, so the CPU cannot do it.
+// The environment block's part of the environment colour, of the cloud shadows and of the game's ambient occlusion
+// (runtime/vk_skycolor.c): a copy of the block with the rows that hold them changed. The GPU has just written part of the block, so the CPU cannot do it.
 layout(local_size_x = 1) in;
 
 layout(binding = 0, std430) readonly buffer Game { vec4 row[]; } game;   // the block as the game made it (VK_C13_BYTES)
@@ -9,6 +9,7 @@ layout(binding = 1, std430) writeonly buffer Ours { vec4 row[]; } ours;
 layout(push_constant) uniform EnvPC {
     vec4 k;        // rgb: the colour factor of the far ambient light, a: its saturation
     float clouds;  // the most that may be added to the map of cloud shadows (VK_C13_CLOUDS)
+    float ao;      // the factor on VK_C13_AO_COLOR
 } pc;
 
 vec4 recolor(vec4 c) {
@@ -20,6 +21,9 @@ void main() {
     vec4 r = game.row[1];
     r.z = min(r.z, pc.clouds);
     ours.row[1] = r;
+    r = game.row[30];
+    r.w *= pc.ao;
+    ours.row[30] = r;
     ours.row[38] = recolor(game.row[38]);
     ours.row[39] = recolor(game.row[39]);
 }

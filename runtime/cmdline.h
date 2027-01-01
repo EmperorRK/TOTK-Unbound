@@ -20,4 +20,6 @@ const Mode *cmdline_read(int argc, char **argv, RtConfig *c);
 // counts from exe's folder; or a folder beside exe if it looks right (profile is also beside exe when both exefs and romfs are);
 // or what c has, the place the build was made with. So an installed game can be moved.
 void cmdline_folders(const char *exe, RtConfig *c);
+// Applies --save-profile or <exe_dir>/save_profile.txt when neither --profile nor TOTK_PROFILE_DIR was set.
+void cmdline_apply_save_profile(const char *exe, RtConfig *c, int explicit_profile);
 #endif

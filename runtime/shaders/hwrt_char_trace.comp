@@ -45,6 +45,9 @@ layout(set = 0, binding = 4) buffer RtStats {
     uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
     uint t_usable, t_hista, t_depthok, t_rejected;
     uint cam_sky;
+    uint t_hits;
+    uint t_far;
+    uint alpha_base;
 } u_stats;
 layout(set = 0, binding = 5) uniform sampler2D u_class;                   // full-size G-buffer slot 0: object class in green, material type in red (11 hair)
 layout(set = 0, binding = 6) uniform sampler2D u_normal;                  // full-size G-buffer normal, view space (cel_off.glsl main decodes it alike)
@@ -163,7 +166,8 @@ float skin_near(vec3 orig, vec3 dir, vec3 n, float rise, float tmax, vec3 k, boo
         if (rayQueryGetIntersectionTypeEXT(rq, false) != gl_RayQueryCandidateIntersectionTriangleEXT) continue;
         float t = rayQueryGetIntersectionTEXT(rq, false);
         float w = max(smoothstep(k.x, k.y, t * rise), smoothstep(0.6 * tmax, tmax, t));
-        uint tri = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
+        uint tri = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, false),
+                            rayQueryGetIntersectionPrimitiveIndexEXT(rq, false));
         vec3 face = oct_decode(u_uv.u[tri * 3u].zw);
         float same = abs(dot(face, n));
         w = max(w, smoothstep(0.006, 0.02, t) * (1.0 - smoothstep(0.35, 0.75, same)));

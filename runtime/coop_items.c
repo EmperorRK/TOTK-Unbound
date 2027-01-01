@@ -1,4 +1,5 @@
 #include "coop_items.h"
+#include "coop_at.h"
 #include "coop_mimic.h"
 
 #include <math.h>
@@ -19,11 +20,10 @@
 #include "coop_solo.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define PICK_UP_CHECKED (MAIN + 0x1bd9f24)   // (item part, 0): the button's way, with the game's checks (room in the pouch)
-#define PICK_UP (MAIN + 0x1bd80b8)           // (item part, 0)
-#define FUSE_WITH (MAIN + 0x1b23ed0)         // (attach part, link to who fuses it)
-#define WIELDER (MAIN + 0x2fb468)            // (piece part): who has it
+#define PICK_UP_CHECKED MAIN_AT(0x1bd9f24, 0x1586c30)   // (item part, 0): the button's way, with the game's checks (room in the pouch)
+#define PICK_UP MAIN_AT(0x1bd80b8, 0x1628c08)           // (item part, 0)
+#define FUSE_WITH MAIN_AT(0x1b23ed0, 0x15830e4)         // (attach part, link to who fuses it)
+#define WIELDER MAIN_AT(0x2fb468, 0x666e24)             // (piece part): who has it
 enum { STATE_LIVE = 4, ASKED_AT = 0x28, ASKED_DELETE = 0x20000 };   // of an actor
 
 // Lines, all of the owner's number for it (its actor's address there):

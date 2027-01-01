@@ -508,7 +508,7 @@ void inv_items_step(uint64_t screen, int32_t cursor, int gear) {
     move_to(action, -9000, -9000);   // out of the picture on both axes so horizontal slide animations cannot flash it back
     if (window) read_choices(screen, action);
     read_hold(screen);
-    if (inv_items_tab() >= ITEM_ZONAI) read_panel(screen, cursor);
+    if (!gear) read_panel(screen, cursor);
     if (gear || inv_items_tab() == ITEM_KEY || any_needed_pictures()) read_pictures(screen, inv_items_tab(), now);
     move_to(window_of(screen, "Pa_SortWindow_00"), gear ? 955 : 1265, SORT_Y - 560);   // it comes in at the left edge, over our list
     if (atomic_exchange(&popup, window) != window) pressing = 0, rt_log("item screen: the game's window %s", window ? "opens" : "closes");

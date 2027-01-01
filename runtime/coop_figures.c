@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_ground.h"
 #include "coop_hooked.h"
 #include "coop_items.h"
@@ -24,17 +25,17 @@
 
 // The game's own calls on what an actor wears and holds (its EquipmentUser). Clothes and the like sit in fixed places, 0x18
 // bytes each from 0xe0; what is held in others from 0x20: 0 the weapon, 3 the bow, 4 the shield.
-#define WEAR 0x7000c48ac0ull          // (gear, slot, &name, colour, 0, 1): a piece by its actor's name
-#define TAKE_OFF 0x7001b7c028ull      // (gear, place, 0)
-#define HOLD 0x7000af100cull          // (gear, slot, &name, state, life, extra life, &fused, 1; on the stack 0, 0, 0, extra life, 0, ..)
-#define LET_GO 0x7001b70a04ull        // (gear, held place, 0, 0, 0, 0, 1)
-#define SET_STATE 0x70004f59ecull     // (gear, held place, 1 drawn / 2 put away)
-#define ARROW_ON 0x7001b75888ull      // (gear)
-#define ARROW_OFF 0x70006c54d0ull
-#define DEVICE_ON 0x7001b6f608ull     // (gear, &on, held place)
-#define DEVICE_OFF 0x7001b6f674ull    // (gear, held place)
-#define SHOW 0x7001b87b50ull          // (model component, visible)
-#define OVERLAPS 0x700049d82cull      // (gear): hides what one worn piece says of another; only with bit 22 of gear + 0x4600
+#define WEAR MAIN_AT(0xc48ac0, 0x67d1a4)         // (gear, slot, &name, colour, 0, 1): a piece by its actor's name
+#define TAKE_OFF MAIN_AT(0x1b7c028, 0x13444ac)   // (gear, place, 0)
+#define HOLD MAIN_AT(0xaf100c, 0xd40ea4)         // (gear, slot, &name, state, life, extra life, &fused, 1; on the stack 0, 0, 0, extra life, 0, ..)
+#define LET_GO MAIN_AT(0x1b70a04, 0xf7d3e8)      // (gear, held place, 0, 0, 0, 0, 1)
+#define SET_STATE MAIN_AT(0x4f59ec, 0xfa905c)    // (gear, held place, 1 drawn / 2 put away)
+#define ARROW_ON MAIN_AT(0x1b75888, 0x15cf508)   // (gear)
+#define ARROW_OFF MAIN_AT(0x6c54d0, 0xd15f00)
+#define DEVICE_ON MAIN_AT(0x1b6f608, 0x15d093c)   // (gear, &on, held place)
+#define DEVICE_OFF MAIN_AT(0x1b6f674, 0x6a9e30)   // (gear, held place)
+#define SHOW MAIN_AT(0x1b87b50, 0x157bba4)        // (model component, visible)
+#define OVERLAPS MAIN_AT(0x49d82c, 0x66f370)      // (gear): hides what one worn piece says of another; only with bit 22 of gear + 0x4600
 enum { HELD_STATES = 0x3ec4, HELD_ARROW = 0x3efc, HELD_CHARGE = 0x3f00, PLACE_BATTERY = 11, PLACE_HAIR = 7, SLOT_BATTERY = 18, SLOT_ARM = 19, SLOT_HAIR = 15, SLOT_CLOTHES = 9 };
 enum { DRAWN = 1, AWAY = 2 };
 // What a player does not want seen on them (plugins_pose_options).
@@ -80,10 +81,6 @@ int coop_figure_player(uint64_t actor) {
 uint64_t coop_figure_of(int player) { int s = slot_of(player); return s >= 0 ? figure_actor(s) : 0; }
 static int is_figure(uint64_t actor) { return coop_figure_player(actor) >= 0; }
 static uint64_t held_piece(uint64_t gear, int place) { return gear ? coop_linked(gear + 0x20 + 0x18 * (uint64_t)place) : 0; }
-static uint64_t piece_owner(uint64_t a) {   // who holds this piece of equipment
-    uint64_t p = coop_actor_part(a, COOP_PART_PIECE);
-    return p ? coop_linked(p + 0x20) : 0;
-}
 // Every piece a figure ever held and what is fused to it: after a swap or with the figure gone nothing else says so any more, and
 // it is still no loot for this player. The hooks only read.
 static CoopRef g_theirs[128];
@@ -100,7 +97,7 @@ int coop_figure_holds(uint64_t a) {   // the piece, or what is fused to it, belo
     for (size_t i = 0; i < sizeof g_theirs / sizeof *g_theirs; i++)
         if (g_theirs[i].actor == a && coop_ref(&g_theirs[i])) return 1;
     uint64_t part = coop_thing_fused(a) ? coop_actor_part(a, COOP_PART_ATTACH) : 0, on = part ? coop_linked(part + 0x2f0) : 0;
-    if (is_figure(piece_owner(a)) || (on && is_figure(piece_owner(on)))) return 1;
+    if (is_figure(coop_piece_owner(a)) || (on && is_figure(coop_piece_owner(on)))) return 1;
     for (int s = 0; s < SLOTS; s++) {
         uint64_t eu = actor_eu(figure_actor(s));
         for (int k = 0; eu && k < 3; k++) {
@@ -122,17 +119,14 @@ static uint64_t worn_named(uint64_t eu, const char *name) {
 
 // ---- ZGW on a figure (coop_hooks.c, plugins.c): its player's own choices instead of this player's
 
-// Asked for every value ZGW animates on any actor, so the actor is looked at first: which figure's, and which part of it
-// (0 head, 1 upper, 2 lower, 3 the body); -1 nobody's.
+// Which figure's actor this is, and which part of it (0 head, 1 upper, 2 lower, 3 the body); -1 nobody's. Asked for every value ZGW
+// animates on any actor. Not by Figure.cloth: a new piece is in that list only some frames after it is there, and ZGW's scripts on it
+// run at once. Taken for this player's, they gave it his colours, and wrote its name down as what he wears: his own clothes then got
+// the colours that belong to the other player's (issue #553).
 int coop_figure_part(uint64_t actor) {
-    for (int s = 0; actor && s < SLOTS; s++) {
-        uint64_t figure = figure_actor(s);
-        if (!figure) continue;
-        if (figure == actor) return 4 * s + 3;
-        for (int k = 0; k < 3; k++)
-            if (g_figure[s].cloth[k].actor == actor) return 4 * s + k;
-    }
-    return -1;
+    uint64_t figure[SLOTS];
+    for (int s = 0; s < SLOTS; s++) figure[s] = figure_actor(s);
+    return coop_wearer_part(actor, figure, SLOTS);
 }
 int coop_figure_zgw(int part, const char *key, float *out) {
     static const struct { const char *key; int kind; } kKey[] = {{"ZGW_Skin", 0}, {"ZGW_Skin_Frame", 0}, {"ZGW_Hair", 1}, {"ZGW_Eye", 2}, {"ZGW_Eye_Frame", 2},
@@ -158,7 +152,7 @@ int coop_peer_placement_vector(uint64_t object, uint64_t owner, int rotation, fl
     int s = 0;
     for (; owner && s < SLOTS; s++) {
         uint64_t a = figure_actor(s), eu = a ? actor_eu(a) : 0;
-        if (a && (a == owner || piece_owner(owner) == a || (eu && (held_piece(eu, 0) == owner || held_piece(eu, 3) == owner || held_piece(eu, 4) == owner)))) break;
+        if (a && (a == owner || coop_piece_owner(owner) == a || (eu && (held_piece(eu, 0) == owner || held_piece(eu, 3) == owner || held_piece(eu, 4) == owner)))) break;
     }
     char name[64] = "", other[64] = "";
     if (!owner || s == SLOTS || !(table = plugins_zgw_placement_table()) || !coop_get(coop_get64(coop_get64(object + 0x18) + 0x18), name, 63)) return 0;
@@ -215,8 +209,8 @@ int coop_battery_own(float out[2]) {   // any thread; 0: he has none, or it was 
 // COOP_FAR_AREAS of them. With more players those go to the nearest who need one: whoever stands by this Link has his. Farther
 // ones have no world here, only a name and a sign on the map, until somebody comes nearer than one who has a place.
 static uint64_t centre_holder(void) {
-    uint64_t h = STEPS(MAIN, 0x3ad7450, 0);
-    return h && coop_get64(h + 8) == MAIN + 0x36cce88 ? h + 8 : 0;
+    uint64_t h = STEPS(MAIN, VER(0x3ad7450, 0x4722920), 0);
+    return h && coop_get64(h + 8) == MAIN_AT(0x36cce88, 0x4385b18) ? h + 8 : 0;
 }
 static int in_the_open(int id) { return coop_ground_own() > COOP_GROUND_NONE && coop_ground_of(id) > COOP_GROUND_NONE; }
 #define BESIDE_M 60.0f     // so near, this Link's own area is theirs too
@@ -267,17 +261,27 @@ static void centre(Cpu *c, int slot, const float *pos, float far) {   // NULL: n
     if (!pos) g_place[place].slot = 0;
     coop_ground_area(slot, id_of(slot), h ? pos : NULL);
     if (!h) return;
-    if (pos) memcpy(at, pos, sizeof at), rt_call(c, 0x7001f35ba0ull, 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + place));
-    else rt_call(c, 0x7001f35c28ull, 2, h, (uint64_t)(2 + place));
+    if (pos) memcpy(at, pos, sizeof at), rt_call(c, MAIN_AT(0x1f35ba0, 0x27f25b0), 3, h, (uint64_t)(uintptr_t)at, (uint64_t)(2 + place));
+    else rt_call(c, MAIN_AT(0x1f35c28, 0x27f262c), 2, h, (uint64_t)(2 + place));
 }
 
 // ---- dressing
 
+// Only the co-op dresses a figure. ZGW's plugin (its PouchPartArmorFixer) puts whatever this game's Link puts on, dyes included, on the
+// inventory's Link too, and takes a figure, which is made from that one, for him (issue #553). Nothing took it off again: Figure.worn
+// still said what the figure's player wears. So every call for its clothes that is not ours is refused (coop_hooks.c, clothes_put_on).
+static __thread int by_us;
+int coop_figure_clothes_refused(uint64_t eu, int slot) {
+    return !by_us && slot >= SLOT_CLOTHES && slot < SLOT_CLOTHES + 3 && coop_figure_eu(eu);
+}
 int gear_wear(Cpu *c, uint64_t eu, int slot, const char *name, uint32_t colour) {
     static char text[64];
     static const char *ref = text;
     snprintf(text, sizeof text, "%s", name);
-    return (int)(rt_call(c, WEAR, 6, eu, (uint64_t)slot, (uint64_t)(uintptr_t)&ref, (uint64_t)colour, (uint64_t)0, (uint64_t)1) & 1);
+    by_us++;
+    uint64_t ok = rt_call(c, WEAR, 6, eu, (uint64_t)slot, (uint64_t)(uintptr_t)&ref, (uint64_t)colour, (uint64_t)0, (uint64_t)1);
+    by_us--;
+    return (int)(ok & 1);
 }
 static int hair(Cpu *c, uint64_t eu, int on) {   // Link's two layers of it
     int ok = 0;

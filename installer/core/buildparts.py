@@ -11,6 +11,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ..merge import mods_directory
 from .engine import Failed, Part, replace
 
 WINDOWS = sys.platform == 'win32'
@@ -298,7 +299,7 @@ EXEFS = ('exefs', f'atmosphere/contents/{TITLE}/exefs', f'contents/{TITLE}/exefs
 def mod_roots(folder):
     """The folders that hold mods with code: the player's own and what the merge took out of archives."""
     merged = Path(folder) / 'build-cache/mods-merged'
-    roots = [Path(folder) / 'mods'] + ([merged / 'extracted'] if (merged / 'merge.stamp').is_file() else [])
+    roots = [mods_directory(Path(folder))] + ([merged / 'extracted'] if (merged / 'merge.stamp').is_file() else [])
     return sorted((mod for root in roots if root.is_dir() for mod in root.iterdir() if mod.is_dir()), key=lambda m: m.name)
 
 
@@ -493,7 +494,8 @@ class _Code(_Build):
         shutil.rmtree(parts, ignore_errors=True)
         none = parts / 'none/mods'
         none.mkdir(parents=True)
-        source, exefs = folder / 'mods' if mods and (folder / 'mods').is_dir() else none, folder / 'exefs'
+        directory = mods_directory(folder)
+        source, exefs = directory if mods and directory.is_dir() else none, folder / 'exefs'
         self.step(job, 'cheats', 'tools/cheats.py', '--exefs', exefs, '--mods', source, '--patches',
                   self.kit / f'recomp/patches-{self.tag}.txt', '--out', parts / 'cheats.txt', '--status', parts / 'cheats.status')
         self.step(job, 'patches', 'tools/exefs_patches.py', '--exefs', exefs, '--mods', source, '--patches',
@@ -600,7 +602,7 @@ class Translate(_Code):
 
     @property
     def after(self):        # the first install has no mods and need not wait for the game data
-        return ('kit', 'data', 'settings', 'mods') if (self.folder / 'mods').is_dir() else ('kit',)
+        return ('kit', 'data', 'settings', 'mods') if mods_directory(self.folder).is_dir() else ('kit',)
 
     @property
     def outputs(self):

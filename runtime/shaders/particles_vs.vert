@@ -108,16 +108,118 @@ void gone() {
     o_uv = vec2(0.0), o_light = vec4(0.0), o_a = vec4(0.0), o_mv = vec2(0.0), o_in = vec2(0.0);
 }
 
+// This frame's and the last one's place on the screen
+void place(vec3 rel, vec3 move) {
+    vec3 P = to_view(rel), prel = rel + u.dcam.xyz - move;
+    vec3 Q = vec3(dot(u.pview[0].xyz, prel), dot(u.pview[1].xyz, prel), dot(u.pview[2].xyz, prel));
+    if (P.z > -0.05) { gone(); return; }
+    vec2 ndc = vec2(u.proj.x * P.x, -u.proj.y * P.y) / -P.z;
+    vec2 pndc = Q.z < -0.05 ? vec2(u.jit.z * Q.x, -u.jit.w * Q.y) / -Q.z : ndc;
+    o_mv = (pndc - ndc) * 0.5 * u.size.xy;
+    ndc += u.jit.xy * 2.0 * u.size.zw;
+    gl_Position = vec4(ndc * -P.z, 0.0, -P.z);
+}
+
+// ---- Fireworks. A shell's quads: 0..449 its 150 sparks, each a head and two pieces of tail, 450 the flash of the burst,
+// 451..490 the trail it leaves as it rises. All relative to the burst.
+const float RISE = 1.5;                       // FW_RISE
+const int SPARK_QUADS = 450, TRAIL = 40;
+const int RING = 1, WILLOW = 2, CRACKLE = 3, TRIFORCE = 4;
+
+vec3 shell_at(float t) {   // the rising shell, slowing down until it opens
+    float s = 1.0 - clamp(t / RISE, 0.0, 1.0);
+    return vec3(-pc.box.z * s, -(20.0 + 2.5 * pc.box.y) * s * s, -pc.box.w * s);   // fireworks_height
+}
+
+// A spark thrown out at dir (1 = the shell's full radius), a seconds after the burst: air stops it, then it sinks
+vec3 spark_at(vec3 dir, float a, float drag, float fall) {
+    a = max(a, 0.0);
+    float gone_out = 1.0 - exp(-drag * a);
+    return dir * pc.box.y * gone_out - vec3(0.0, fall * (a - gone_out / drag), 0.0);
+}
+
+vec3 spark_dir(int type, int i, vec3 a, vec3 b) {
+    if (type == TRIFORCE) {   // the outlines of its three triangles, upright and facing the camera
+        const vec2 C[3] = vec2[](vec2(0.0, 1.0), vec2(-0.866, -0.5), vec2(0.866, -0.5));
+        int side = i % 3, tri = i / 3 % 3;
+        vec2 p = C[tri] * 0.5 + mix(C[side], C[(side + 1) % 3], (float(i / 9) + 0.5) / 17.0) * 0.44;
+        vec3 across = normalize(vec3(-pc.off.z, 0.0, pc.off.x) + vec3(1e-4, 0.0, 0.0));
+        return across * p.x + vec3(0.0, p.y, 0.0);
+    }
+    float h = 1.0 - 2.0 * a.x, w = TAU * a.y;
+    vec3 ball = vec3(sqrt(max(1.0 - h * h, 0.0)) * vec2(cos(w), sin(w)), h).xzy;
+    if (type == RING && i % 3 != 0) {   // a tilted ring round a small ball
+        vec3 n = normalize(rnd(9999u, 4u) - vec3(0.5, -0.2, 0.5)), r0 = normalize(cross(n, vec3(0.31, 0.2, 0.93)));
+        return (r0 * cos(w) + cross(n, r0) * sin(w)) * (0.97 + 0.03 * b.x);
+    }
+    return ball * (type == RING ? 0.4 : 0.82 + 0.18 * b.x);
+}
+
+void firework(int id, vec2 q) {
+    int type = int(0.5 - pc.par.z);
+    float t = pc.box.x, dt = u.dcam.w, since = t - RISE, alpha = pc.wind.w, size = pc.par.x;
+    vec3 a = rnd(uint(id / 3), 1u), b = rnd(uint(id / 3), 2u), c = pc.wind.rgb * pc.par.y, head, tail, move;
+    if (id == SPARK_QUADS) {
+        if (since < 0.0 || since > 0.4) { gone(); return; }
+        float f = 1.0 - since / 0.4, s = pc.box.y * 0.7;
+        place(pc.off.xyz + (u.view[0].xyz * q.x + u.view[1].xyz * q.y) * s, vec3(0.0));
+        o_uv = q, o_light = vec4(mix(c, vec3(pc.par.y), 0.35) * 0.08, alpha * f * f);
+        o_a = vec4(float(KIND_FIREWORK), -to_view(pc.off.xyz).z, 0.0, 2.0), o_in = vec2(0.0);
+        return;
+    }
+    if (id > SPARK_QUADS) {
+        float from = float(id - SPARK_QUADS - 1) / float(TRAIL) * RISE, age = t - from, life = 0.3 + 0.4 * a.x;
+        if (age < 0.0 || age > life) { gone(); return; }
+        vec3 slip = (b - 0.5) * vec3(1.6, 1.0, 1.6) - vec3(0.0, 1.0, 0.0);
+        head = shell_at(from) + slip * age, tail = shell_at(from - RISE / float(TRAIL)) + slip * age;
+        move = slip * dt;
+        c = vec3(1.0, 0.55, 0.18) * pc.par.y * 0.5;
+        alpha *= 1.0 - age / life, size *= 0.7;
+    } else {
+        int i = id / 3, piece = id % 3;
+        float drag = type == WILLOW ? 1.7 : type == TRIFORCE ? 3.6 : 2.5;
+        float fall = type == WILLOW ? 7.0 : type == TRIFORCE ? 0.8 : 4.5;
+        float life = type == WILLOW ? 3.2 + 0.9 * a.z : type == TRIFORCE ? 2.6 + 0.3 * a.z : 1.5 + 0.7 * a.z;
+        float tail_s = type == WILLOW ? 0.22 : 0.07, at = since - float(piece) * tail_s;
+        if (at <= 0.0 || since > life) { gone(); return; }
+        vec3 dir = spark_dir(type, i, a, b);
+        head = spark_at(dir, at, drag, fall), tail = spark_at(dir, at - tail_s, drag, fall);
+        move = head - spark_at(dir, at - dt, drag, fall);
+        if (type != TRIFORCE && type != WILLOW && i % 3 == 0) c = mix(c, vec3(1.0, 0.72, 0.35) * pc.par.y, 0.75);
+        c = mix(vec3(pc.par.y), c, smoothstep(0.0, 0.35, since));   // white-hot as it opens
+        alpha *= (1.0 - smoothstep(0.45, 1.0, since / life)) * (piece == 0 ? 1.0 : piece == 1 ? 0.45 : 0.18);
+        if (type == CRACKLE) {   // it dims, then flickers white
+            float on = step(0.72, fract(sin(floor(t * 24.0) * 12.9 + b.y * 78.2) * 437.5));
+            float late = smoothstep(0.35, 0.5, since / life);
+            c = mix(c, vec3(1.0, 0.95, 0.85) * pc.par.y * 2.5, late), alpha *= mix(1.0, on, late);
+        }
+    }
+    vec3 mid = pc.off.xyz + 0.5 * (head + tail), along = head - tail;
+    float len = length(along), z = -to_view(mid).z;
+    // Whoever stands at the spot has the rocket climbing past the lens: streaks there stay thin and are gone before they
+    // reach it, their near end included
+    alpha *= smoothstep(2.5, 8.0, z - 0.5 * len);
+    size = min(size, 0.008 * z);
+    if (alpha <= 0.002) { gone(); return; }
+    float thick = max(size, 0.9 * z / (u.proj.y * 0.5 * u.size.y));   // never thinner than a pixel, dimmed instead
+    alpha *= size / thick;
+    vec3 ay = len > 1e-3 ? along / len : u.view[1].xyz, ax = cross(ay, normalize(mid));
+    ax = dot(ax, ax) > 1e-6 ? normalize(ax) : u.view[0].xyz;
+    place(mid + ax * q.x * thick + ay * q.y * (0.5 * len + thick), move);
+    o_uv = q, o_light = vec4(c, alpha), o_a = vec4(float(KIND_FIREWORK), z, b.y, 0.3), o_in = vec2(0.0);
+}
+
 void main() {
     int kind = int(pc.off.w);
     uint id = uint(gl_InstanceIndex);
     int corner = gl_VertexIndex % 6;
     vec2 q = vec2(corner == 1 || corner == 2 || corner == 4 ? 1.0 : -1.0, corner >= 2 && corner != 3 ? 1.0 : -1.0);
+    if (kind == KIND_FIREWORK) { firework(int(id), q); return; }
     vec3 a = rnd(id, 1u), b = rnd(id, 2u), e = rnd(id, 3u);
     float t = u.time.x, dt = u.dcam.w, tp = t - dt, alpha = pc.wind.w, size = pc.par.x * (0.7 + 0.6 * e.x);
     bool ember = kind == KIND_ASH && e.y < (pc.box.x > 0.0 ? 0.35 : 0.85);   // a placed one is a fire: mostly embers
     if (ember) size *= 1.7;
-    vec3 rel, prel, move;   // relative to the camera, world axes (m); the move since the frame before
+    vec3 rel, move;   // relative to the camera, world axes (m); the move since the frame before
 
     if (kind == KIND_DRIP) {
         vec4 at = drips.d[id].at;
@@ -243,15 +345,8 @@ void main() {
     }
 
     // ---- now and a frame ago
-    P = to_view(rel);
-    prel = rel + u.dcam.xyz - move;
-    vec3 Q = vec3(dot(u.pview[0].xyz, prel), dot(u.pview[1].xyz, prel), dot(u.pview[2].xyz, prel));
-    if (P.z > -0.05) { gone(); return; }
-    vec2 ndc = vec2(u.proj.x * P.x, -u.proj.y * P.y) / -P.z;
-    vec2 pndc = Q.z < -0.05 ? vec2(u.jit.z * Q.x, -u.jit.w * Q.y) / -Q.z : ndc;
-    o_mv = (pndc - ndc) * 0.5 * u.size.xy;
-    ndc += u.jit.xy * 2.0 * u.size.zw;
-    gl_Position = vec4(ndc * -P.z, 0.0, -P.z);
+    if (to_view(rel).z > -0.05) { gone(); return; }
+    place(rel, move);
     o_uv = uv;
     o_light = vec4(c, alpha);
     float soft = kind == KIND_FIREFLY ? 0.06 : kind == KIND_BUTTERFLY || kind == KIND_LEAF ? 0.03 : 0.05;

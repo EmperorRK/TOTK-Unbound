@@ -289,6 +289,21 @@ def fnv32(data: bytes) -> int:
     return h
 
 
+def mods_directory(dest: Path) -> Path:
+    """Resolve the same mod directory for Companion, setup and runtime/mods.c find_folder."""
+    value = os.environ.get('TOTK_MODS_DIR')
+    if not value:
+        try:
+            lines = (dest / 'totk.ini').read_text(encoding='utf-8-sig', errors='replace').splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            key, sep, raw = line.partition('=')
+            if sep and key.strip().lower() in ('mods_dir', 'totk_mods_dir'):
+                value = raw.strip().strip('"')
+    return dest / (value or 'mods')
+
+
 def read_ini_mods(dest: Path) -> tuple[list[str], set[str], str]:
     """Read mods_order, mods_disabled, and mods_merge from <dest>/totk.ini. The game's section headers only group
     (runtime/cfg.c), and it writes a key without a line of its own at the top, so the keys count wherever they are."""
@@ -332,7 +347,7 @@ def discover_all_tkcl(dest: Path) -> list[TkclInput]:
 
 
 def _scan_tkcl(dest: Path, with_disabled: bool) -> list[TkclInput]:
-    mods_dir = dest / 'mods'
+    mods_dir = mods_directory(dest)
     if not mods_dir.is_dir():
         return []
     order, disabled, mode = read_ini_mods(dest)
@@ -416,7 +431,7 @@ def resolve_folder_romfs(mod_dir: Path) -> Path | None:
 
 def discover_folder_mods(dest: Path) -> list[FolderModInput]:
     """Enabled loose folder mods with a RomFS directory in <dest>/mods/, sorted in TOTK_MODS_ORDER."""
-    mods_dir = dest / 'mods'
+    mods_dir = mods_directory(dest)
     if not mods_dir.is_dir():
         return []
     order, disabled, mode = read_ini_mods(dest)
@@ -452,6 +467,19 @@ def scan_folder_mergeable(romfs: Path) -> dict[str, str]:
     return out
 
 
+def folder_writers(target, folder_maps, prepared_indexes, base):
+    """Shared merge targets involving a folder, with each mod counted once across message locales."""
+    writers = {}
+    for folder, paths in folder_maps:
+        for rel in {text_layer_path(r, target) for r in paths}:
+            writers.setdefault(rel, []).append(folder.name)
+    for name, paths in (prepared_indexes or {}).items():
+        for rel in {text_layer_path(r, target) for r in paths if is_mergeable_path(r)}:
+            if rel in writers:
+                writers[rel].append(name)
+    return {rel: names for rel, names in writers.items() if len(names) >= 2 or (base and rel == target)}
+
+
 def folder_conflicts(
     dest: Path,
     prepared_indexes: dict[str, dict[str, str]] | None = None,
@@ -473,18 +501,7 @@ def folder_conflicts(
 
     target = text_target(dest)
     folder_maps: list[tuple[FolderModInput, dict[str, str]]] = [(f, scan_folder_mergeable(f.romfs)) for f in folders]
-    counts: dict[str, int] = {target: 1} if base else {}
-    has_folder: set[str] = set()
-    for _, fmap in folder_maps:
-        for rel in {text_layer_path(r, target) for r in fmap}:
-            counts[rel] = counts.get(rel, 0) + 1
-            has_folder.add(rel)
-    if prepared_indexes:
-        for idx in prepared_indexes.values():
-            for rel in {text_layer_path(r, target) for r in idx if is_mergeable_path(r)}:
-                counts[rel] = counts.get(rel, 0) + 1
-
-    shared = sorted(rel for rel, cnt in counts.items() if cnt >= 2 and rel in has_folder)
+    shared = sorted(folder_writers(target, folder_maps, prepared_indexes, base))
     if not shared:
         return [], [], []
     shared_set = set(shared)
@@ -881,10 +898,11 @@ def inspect_and_estimate(helper: Path, dest: Path) -> MergePreview | None:
         free_bytes = 0
 
     warnings: list[str] = []
-    if (dest / 'mods' / 'ZGW').is_dir() and any('zgw' in m.name.lower() for m in mods):
+    directory = mods_directory(dest)
+    if (directory / 'ZGW').is_dir() and any('zgw' in m.name.lower() for m in mods):
         warnings.append('Both mods\\ZGW folder and a ZGW .tkcl archive are enabled; disable one to avoid double loading.')
-    if (dest / 'mods').is_dir():
-        bad = sorted(e.name for e in (dest / 'mods').iterdir()
+    if directory.is_dir():
+        bad = sorted(e.name for e in directory.iterdir()
                      if e.is_file() and e.suffix.lower() == '.tkcl' and '|' in e.name)
         if bad:
             warnings.append(f'{bad[0]} has "|" in its name, which the mod order list uses; rename the file to merge it.')

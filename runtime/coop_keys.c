@@ -8,16 +8,16 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_clock.h"
 #include "coop_reset.h"
 #include "game_flags.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define SAVE_ROOT (MAIN + 0x395dff0)
-#define KEY_WRITE (MAIN + 0x2ab6dcc)      // (table's owner, value, key)
-#define MARK_DEAD (MAIN + 0x195321c)      // (actor, 1: in the save too)
-#define NOT_SAVED 0x2e23f646u             // while this flag is on, the game itself writes no such key
+#define SAVE_ROOT MAIN_AT(0x395dff0, 0x462e3d8)
+#define KEY_WRITE MAIN_AT(0x2ab6dcc, 0x1406498)   // (table's owner, value, key)
+#define MARK_DEAD MAIN_AT(0x195321c, 0x6d6c04)    // (actor, 1: in the save too)
+#define NOT_SAVED 0x2e23f646u                     // while this flag is on, the game itself writes no such key
 enum { AT_COUNT = 0xc58, AT_ROWS = 0xc60, AT_ROOM = 0xc68, AT_QUEUED = 0xc78, QUEUED_BITS = 0xfffff };
 enum { A_FRAME = 4, FORGET = 4096 };
 typedef struct { uint64_t key; uint32_t resets; uint8_t gone, pad[3]; } Row;
@@ -60,9 +60,9 @@ static int is_there(uint64_t function, const uint32_t begins[4]) {   // another 
     return 0;
 }
 static int key_write(Cpu *c, uint64_t place, int gone) {
-    static const uint32_t begins[4] = {0xb40003c2, 0xaa0003e8, 0x91316000, 0xb940000a};
+    static const uint32_t at_143[4] = {0xb40003c2, 0xaa0003e8, 0x91316000, 0xb940000a}, at_121[4] = {0x91316000, 0x12000021, 0x1440867f, 0xa9bd7bfd};
     uint64_t s = save();
-    if (!s || written >= A_FRAME || ((coop_get32(s + AT_QUEUED) & QUEUED_BITS) + A_FRAME) * 2 >= coop_get32(s + AT_ROOM) || !is_there(KEY_WRITE, begins)) return 0;
+    if (!s || written >= A_FRAME || ((coop_get32(s + AT_QUEUED) & QUEUED_BITS) + A_FRAME) * 2 >= coop_get32(s + AT_ROOM) || !is_there(KEY_WRITE, VER(at_143, at_121))) return 0;
     rt_call(c, KEY_WRITE, 3, s, (uint64_t)gone, place);
     return ++written;
 }
@@ -76,8 +76,8 @@ int coop_key_set_gone(Cpu *c, uint64_t place) {
     return key_write(c, place, 1);
 }
 int coop_mark_dead(Cpu *c, uint64_t actor) {
-    static const uint32_t begins[4] = {0xd10103ff, 0xa9017bfd, 0xf90013f5, 0xa9034ff4};
-    if (!is_there(MARK_DEAD, begins)) return 0;
+    static const uint32_t at_143[4] = {0xd10103ff, 0xa9017bfd, 0xf90013f5, 0xa9034ff4}, at_121[4] = {0xd10103ff, 0xa9017bfd, 0x910043fd, 0xf90013f5};
+    if (!is_there(MARK_DEAD, VER(at_143, at_121))) return 0;
     rt_call(c, MARK_DEAD, 2, actor, (uint64_t)1);
     return 1;
 }

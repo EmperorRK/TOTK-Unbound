@@ -6,6 +6,7 @@ has the rules both sides share. Files in mods/ stay as they are, except TKMM's e
 """
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def mod_folders(folder):
     are switched off come last."""
     order, off, _ = merge.read_ini_mods(folder)
     found = {}
-    for entry in _entries(folder / 'mods'):
+    for entry in _entries(merge.mods_directory(folder)):
         if entry.is_dir() and '|' not in entry.name:
             romfs = merge.resolve_folder_romfs(entry)
             if romfs:
@@ -314,6 +315,100 @@ class Zgw(_ModPatch):
                     "label=Recomp no-cel-shading changes for ZGW's Zelda", 'when=cel_off')
 
 
+class ZgwArm(_ModPatch):
+    """ZGW's Zelda with her own right arm in place of the Zonai arm (tools/zgw_arm.py): the left arm mirrored, with ZGW's
+    nails and skin dyes. totk.ini zgw_arm: off (the default, ZGW's arm), on, or the extras rings (the Zonai rings on her
+    fingers) and tattoos (ZGW's markings on the arm), alone or together: rings+tattoos."""
+    name, target, MARK = 'zgw_arm', PATCHES + '/zgw-arm', '.zgw-arm'
+    after = _ModPatch.after + ('zgw',)
+    TOOLS = ('zgw_arm.py', 'ainb_graph.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py',
+             'zgw_outfit_maps.py', 'imgops.py', 'txtg.py', 'matl_index.py', 'coop/gamefiles.py')
+    # The ZGW files the tool reads (tools/zgw_arm.py sources), and with rings also the ring textures (RINGS).
+    SOURCES = ('Model/Link.Link_RaulSkin_RightHand.bfres.mc', 'Model/Armor_Default.Armor_Default_RaulSkin_Upper.bfres.mc',
+               'Model/ZGW_ArmorDye_Upper.anim.bfres.zs', 'Pack/Actor/PlayerRaulHand.pack.zs',
+               'Pack/Actor/Armor_Default_Upper.pack.zs', 'AI/ZGW_Armor_Dye_Upper.root.ainb',
+               'AI/Armor_SlimeGirl_Upper.root.ainb', 'TexToGo/ZeldaV3_RaulSkin_Monyou_Emc.txtg',
+               'TexToGo/ZeldaV3_RaulSkin_Monyou_Gn5.txtg', 'TexToGo/ZeldaV3_RaulSkinNailUpper_Nrm.txtg',
+               'TexToGo/ZeldaV3_RaulSkin_Alb.0.txtg', 'TexToGo/ZeldaV3_RaulSkinNailUpper_Alb.0.txtg')
+    RINGS = ('Link_RaulSkin_Ring_', 'Link_RaulSkin_Ornaments_Time_')
+    CHECKED = 'build-cache/zgw-arm.json'      # the key of the last run that met a ZGW the tool cannot use
+
+    EXTRAS = ('rings', 'tattoos')
+
+    def mode(self):
+        """off, on, rings, tattoos or rings+tattoos, as totk.ini says. The extras may come in any order, joined by +, a
+        comma or spaces; a value with anything else counts as off."""
+        value = (setting(self.folder / 'totk.ini', 'zgw_arm') or 'off').strip().lower()
+        if value in ('on', '1', 'true', 'yes'):
+            return 'on'
+        words = set(re.split(r'[\s,+]+', value)) - {''}
+        if not words or not words <= set(self.EXTRAS):
+            return 'off'
+        return '+'.join(e for e in self.EXTRAS if e in words)
+
+    def extras(self):
+        return set(self.mode().split('+')) & set(self.EXTRAS)
+
+    def mod(self):
+        return zgw_of(self.folder) if self.mode() != 'off' else None
+
+    def sources(self, romfs):
+        files = [f for f in self.SOURCES if (romfs / f).is_file()]
+        if 'rings' in self.extras():
+            files += sorted('TexToGo/' + p.name for p in _entries(romfs / 'TexToGo') if p.name.startswith(self.RINGS))
+        return files
+
+    @property
+    def outputs(self):
+        if not self.mod() or self.theirs(self.folder / self.target):
+            return ()
+        return () if read_json(self.folder / self.CHECKED).get('failed') == self.key() else (self.target + '/patch.txt',)
+
+    def ready(self, folder):
+        return bool(self.mod()) or not (folder / self.target / self.MARK).is_file()
+
+    def key(self):
+        mod = self.mod()
+        if not mod:
+            return None
+        previous = getattr(self, '_source_hashes', {})     # read once in a run of Setup, as Zgw does
+        current, files = {}, []
+        for path in self.sources(mod[1]):
+            info = (mod[1] / path).stat()
+            identity = (str(mod[1] / path), info.st_size, info.st_mtime_ns)
+            current[identity] = previous.get(identity) or digest_file(mod[1] / path)
+            files.append([path, current[identity]])
+        self._source_hashes = current
+        tools = self.kit.source / 'tools'
+        return [mod[0], self.mode(), files, merge.game_key(self.folder), digest(*(tools / n for n in self.TOOLS))]
+
+    def make(self, job):
+        target, mod = job.folder / self.target, self.mod()
+        if self.theirs(target):
+            job.log(f'{target} is a folder of yours: left as it is')
+            return
+        _clear(target)
+        if not mod:
+            return
+        name, romfs = mod
+        work = job.folder / WORK / 'zgw-arm'
+        _clear(work)
+        extras = tuple(f'--{e}' for e in self.EXTRAS if e in self.extras())
+        code, last = self.kit.tool(job, 'tools/zgw_arm.py', '--zgw', romfs.parent, '--out', work,
+                                   '--romfs', job.folder / 'romfs', *extras)
+        if code:
+            # A ZGW the tool does not know: the game runs with ZGW's own Zonai arm, as without this setting, and the
+            # next run tries again only when ZGW, the setting or the tool changed.
+            _clear(work)
+            write_json(job.folder / self.CHECKED, {'failed': self.key()})
+            job.warn('zgw_arm', '\n'.join(last[-3:]))
+            return
+        (job.folder / self.CHECKED).unlink(missing_ok=True)
+        # order=1: its nail normal map wins over zgw-clean-skin's, which is made from the same ZGW file.
+        self.finish(work, target, romfs, self.sources(romfs), f'target={name}', 'order=1',
+                    "label=Zelda's own right arm for ZGW")
+
+
 class Ground(_ModPatch):
     """The ground texture of a 4K pack without the pack's reddish lines."""
     name, FILE, MARK = 'ground', 'TexToGo/MaterialAlb.txtg', '.ground-bands'
@@ -375,10 +470,10 @@ class Ground(_ModPatch):
 class Coop(_Build):
     """The mod with the other players for online co-op, made from the player's own game files and ZGW's, and the server program.
 
-    Only for the game version online co-op is written for, and only in a Setup that has tools/coop, as every release does
+    Only for the game versions online co-op is written for, and only in a Setup that has tools/coop, as every release does
     (tools/release_common.py, Package.check_coop)."""
     name, needs, after, optional, heavy = 'coop', ('data',), ('kit', 'mods', 'settings'), True, True
-    TOOL, VERSION = 'tools/coop/build_mod.py', '1.4.3'
+    TOOL, VERSIONS = 'tools/coop/build_mod.py', ('1.2.1', '1.4.3')
     MOD, MARK = 'CoopPeer', '.coop-peer.stamp'      # MARK: in the mod Setup made; a folder without it is the player's own
     SERVER = 'totk-coop-server' + EXE
     USED = ('Pack/Actor/Player.pack.zs', 'Model/Link.Link_RaulSkin.bfres.mc')      # of ZGW, beside its actor tables
@@ -389,7 +484,7 @@ class Coop(_Build):
 
     @classmethod
     def wanted(cls, kit, version):
-        return version == cls.VERSION and (Path(kit) / cls.TOOL).is_file()
+        return version in cls.VERSIONS and (Path(kit) / cls.TOOL).is_file()
 
     @property
     def outputs(self):
@@ -457,4 +552,4 @@ class Coop(_Build):
             self.set(folder, 'mods_order', '|'.join(dict.fromkeys((self.MOD, *order, *others))), 'mods')
 
 
-ALL = (Merge, Zgw, Ground, Coop)
+ALL = (Merge, Zgw, ZgwArm, Ground, Coop)

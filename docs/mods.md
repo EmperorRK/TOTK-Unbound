@@ -107,6 +107,15 @@ again. `mods_without_code = 1` under `[mods]` holds the switch on for every mod.
 
 ### Mods that change the same files
 
+In Companion, open **Mods → Installed → Preview merge** to check the order and switches on screen before saving.
+The preview shows up to 100 shared paths, with the highest priority mod first. **Game text** means the setup uses
+the game's language archive as a base for mod messages. If an archive or split export still needs preparation,
+run setup and preview again. The preview skips loose replacements such as textures.
+
+When installing an archive, you can select separate options even if some contain bare game folders such as
+`Pack` or `Voice` and others include a `romfs` wrapper. Install only the variants you want. If you keep your mods
+elsewhere, set `mods_dir` under `[mods]` in `totk.ini`. A relative path starts in the game folder.
+
 Mods kept apart in `mods` are combined the way a TKMM merge combines them. When two enabled mods (folders,
 `.tkcl` archives or one of each) change the same pack, archive, map unit or data table, the game finds this at
 start, logs `mods: A: N pack or data files that another enabled mod changes too; the setup merges them ...` and starts the setup's
@@ -193,6 +202,9 @@ These are listed in the same places, off by default, and work at once unless not
   ([controls.md](controls.md)) keeps its say in between. The change is part of your save, as with the key.
 - **Zora Royal Sash climbs waterfalls** (`zgw-zora-waterfall`, applies at the next start): adds waterfall climbing to
   ZGW's Zora Royal Sash across all upgrade ranks, matching the Zora Armor.
+- **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
+  nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
+  every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.
@@ -238,6 +250,30 @@ The same tool writes a standalone mod folder for use without this port (an emula
 python tools/zgw_skin.py --zgw <your ZGW mod folder> --out <new folder> [--size 4096]
 ```
 
+Put that folder above ZGW in your mod manager.
+
+### Zelda's own right arm for ZGW
+
+ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` the setup gives her a right arm like her
+left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
+ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
+ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
+Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
+ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
+and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
+ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
+the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
+
+If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
+before with its Zonai arm, and the setup tries again when ZGW or the setting changes.
+
+For use without this port:
+
+```
+python tools/zgw_arm.py --zgw <your ZGW mod folder> --out <new folder> --romfs <game romfs> [--rings] [--tattoos] [--relaxed-idle]
+```
+
+`--tattoos` keeps ZGW's shoulder markings, and `--relaxed-idle` gives the right wrist and fingers the left hand's pose when she stands still.
 Put that folder above ZGW in your mod manager.
 
 ## TKMM archives (.tkcl)

@@ -286,6 +286,30 @@ class Strokes(unittest.TestCase):
         away[:, 196:204] = False
         self.assertLess(np.abs(got - clean)[away].max(), 1)                   # and the stroke is gone on both colours
 
+    def test_a_tones_own_tattoo_survives_the_stroke_fill(self):
+        import zgw_skin
+        skin = np.zeros((300, 300), np.float32)
+        skin[20:280, 20:280] = 1
+        area = np.zeros((300, 300), np.float32)
+        area[110:190, 60:240] = 1                         # the stroke's fill area, found on tone 0
+        wide = imgops.dilate_disk((area > 0).astype(np.uint8), zgw_skin.OWN_REACH).astype(np.float32)
+
+        def tone(level):
+            img = np.full((300, 300, 3), level, np.float32) * skin[..., None]
+            img[148:152, 80:220] -= level * 0.1           # the stroke, painted alike in every tone
+            return img
+
+        ref = zgw_skin.tone_offset(tone(160), wide, skin)
+        self.assertFalse(zgw_skin.own_marks(tone(160), ref, wide, skin).any())   # tone 0 has nothing of its own
+        dark = tone(70)
+        self.assertFalse(zgw_skin.own_marks(dark, ref, wide, skin).any())        # nor a darker copy of it
+        dark[120:180, 140:146] = 150                     # a light tattoo line across the spine, as ZGW's dark skin has
+        keep = zgw_skin.own_marks(dark, ref, wide, skin)
+        got, _ = zgw_skin.clean_colour(dark, area, [], skin, keep)
+        self.assertTrue(np.array_equal(got[120:180, 140:146], dark[120:180, 140:146]))   # the tattoo stays whole
+        self.assertLess(np.abs(got[148:152, 90:130] - 70).max(), 3)                       # the stroke beside it goes
+        self.assertLess(np.abs(got[125:175, 100:130] - 70).max(), 3)    # and no light is smeared from the tattoo
+
     def test_finds_the_blush_hatching(self):
         import zgw_skin
         face = np.full((512, 512, 4), 255, np.uint8)

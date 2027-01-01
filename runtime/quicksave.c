@@ -19,8 +19,9 @@
 #include "true_pause.h"
 #include "ui/menu.h"
 
-enum { SAVE, LOAD, NOTHING };
+enum { SAVE, LOAD, LOAD_DIR, NOTHING };
 static int wanted = NOTHING;            // the request: the first one stays until a game thread took it
+static char wanted_dir[1200];
 static PlatMutex turn = PLAT_MUTEX_INIT;
 
 static struct { const char *var, *ini; int key, down; } keys[] = {
@@ -91,6 +92,18 @@ void quicksave_request(int load) {
     swap_wanted(NOTHING, load ? LOAD : SAVE);
 }
 
+void quicksave_request_load_dir(const char *dir) {
+    if (!dir || !*dir || !coop_quicksave_want(1)) return;
+    if (!RT_V143) {
+        rt_log("save_history: in-game checkpoint load requires game 1.4.3");
+        return;
+    }
+    true_pause_end();
+    plat_mutex_lock(&turn);
+    if (swap_wanted(NOTHING, LOAD_DIR)) snprintf(wanted_dir, sizeof wanted_dir, "%s", dir);
+    plat_mutex_unlock(&turn);
+}
+
 void quicksave_keys(uint8_t *down, int act) {
     int pressed[2];
     for (int i = SAVE; i <= LOAD; i++) {
@@ -139,12 +152,13 @@ void quicksave_guest(Cpu *c) {
 int quicksave_busy(void) { return quickload_running(); }
 
 int quicksave_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
-    if (!quickload_running() && !quickload_reading() && !is_wanted(LOAD)) return 0;
+    if (!quickload_running() && !quickload_reading() && !is_wanted(LOAD) && !is_wanted(LOAD_DIR)) return 0;
     uint64_t now = plat_now_ms();
     int running;
     if (plat_mutex_trylock(&turn)) {
         if (!quickload_running() && quickload_reading()) quickload_watch(now);
-        if (take(LOAD) && !quickload_running() && quicksave_on()) quickload_start(now);
+        if (take(LOAD_DIR) && !quickload_running() && wanted_dir[0]) quickload_start_dir(now, wanted_dir);
+        else if (take(LOAD) && !quickload_running() && quicksave_on()) quickload_start(now);
         running = quickload_running();
         if (running) quickload_step(now);
         plat_mutex_unlock(&turn);

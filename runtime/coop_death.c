@@ -16,6 +16,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_player.h"
 #include "coop_rescue.h"
@@ -23,10 +24,9 @@
 #include "coop_strike.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define PAUSE_MANAGER (MAIN + 0x3add388)
+#define PAUSE_MANAGER MAIN_AT(0x3add388, 0x4728688)
 #define GAME_OVER_PAUSE 0xb5b0a658u   // the game's hash of the pause's name
-#define DEATH_REASONS (MAIN + 0x3a82e70)
+#define DEATH_REASONS MAIN_AT(0x3a82e70, 0x46cd480)
 enum { LEAST_LIFE = 12, TOO_LONG_MS = 25000, ASKED_MS = 6000 };   // the game's own way back never gives fewer than 3 hearts
 
 // ---- the last save: his place in the data follows him, so it is the save's only at the moment of saving or loading
@@ -118,7 +118,7 @@ void coop_game_over(uint64_t player) {
     if (!coop_role() || !on()) return;
     uint64_t reasons = coop_get64(DEATH_REASONS);
     char why[32];
-    snprintf(why, sizeof why, "reason %d", reasons ? (int)coop_get32(reasons + 0x764) : -1);
+    snprintf(why, sizeof why, "reason %d", reasons ? (int)coop_get32(reasons + VER(0x764, 0x71c)) : -1);
     go(DYING, why);
 }
 int coop_death_keeps_gear(int slot) {

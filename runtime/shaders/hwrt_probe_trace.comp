@@ -41,7 +41,7 @@ layout(set = 0, binding = 4) buffer RtStats {
     uint candidates, alpha_tested, alpha_cut, confirmed;
     uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
     uint t_usable, t_hista, t_depthok, t_rejected;
-    uint cam_sky, pad17, pad18, pad19;
+    uint cam_sky, pad17, pad18, alpha_base;
     // What the probes' rays found, for the next frame: the summed colour (0..255 a channel) of the hits the colour
     // cache knew and how many there were (the stand-in colour of the others), then the rays that met something and
     // those that met a back face

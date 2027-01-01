@@ -82,6 +82,7 @@ HOOK(actor_path_guest) HOOK(actors_guest) HOOK(actor_tools_guest)
 void fps_scene_guest(void) { strcat(order, "fps_scene "); }
 void world_state_poll(void) { strcat(order, "world_state "); }
 void animals_calm_guest(void) { strcat(order, "animals "); }
+void glue_hide_guest(void) { strcat(order, "glue "); }
 void vk_reflex_marker(int m, uint64_t id) { if (m == 6 && id == 9) strcat(order, "reflex"); }
 uint64_t vk_reflex_frame(void) { return 9; }
 
@@ -128,7 +129,7 @@ int main(void) {
     order[0] = 0;
     CHECK(call(pads[0], P(&s), 16, P(&player), 0) == 1 && s.on == 1 && s.number == first + 1 && s.buttons == 0x123 && s.s[0] == 1 && s.s[1] == -2 && s.s[2] == 3 && s.s[3] == -4);
     CHECK(!strcmp(order, "true_pause_guest fps_scene input quicksave_guest m1_durability_guest map_travel_guest freecam_subject_guest freecam_warp_guest "
-                         "menu_cam_guest bench_flight_guest world_env_guest world_state look_auto_guest spawner_guest actor_path_guest actors_guest animals actor_tools_guest reflex"));
+                         "menu_cam_guest bench_flight_guest world_env_guest world_state look_auto_guest spawner_guest actor_path_guest actors_guest animals glue actor_tools_guest reflex"));
     polls = 0;
     for (int i = 1; i < 5; i++) CHECK(call(pads[i], P(&s), 1, P(&player), 0) == 1 && !s.on && !s.buttons);
     CHECK(call(pads[0], P(&s), 1, P(&console), 0) == 1 && !s.on && !polls);

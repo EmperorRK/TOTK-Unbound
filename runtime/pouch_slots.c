@@ -87,14 +87,23 @@ int pouch_slots_to_disk(int file, const uint8_t *in, size_t n, uint8_t **out, si
 }
 
 // ---- is there a save with the longer pouches? One on the disk has an item in an extra place (pouch_slots_to_disk).
+// Only its table and the lengths are read, a tenth of it: the archive of manual saves can hold hundreds.
 static int is_long(const char *path) {
+    enum { HEADER = 0x20 };
     int error, yes = 0;
     PlatFile *f = plat_fs_open(path, 0, &error);
     PlatFileId id;
     if (!f) return 0;
-    if (plat_file_id(f, &id) && id.size < 1u << 28) {
-        uint8_t *b = malloc((size_t)id.size + 1);
-        if (b && plat_file_pread(f, b, (uint32_t)id.size, 0) == (int64_t)id.size) yes = pouch_save_is(b, (size_t)id.size, 0, POUCH_PLACES);
+    if (plat_file_id(f, &id) && id.size >= HEADER && id.size < 1u << 28) {
+        size_t n = (size_t)id.size, table = 0;
+        uint8_t *b = calloc(1, n);
+        if (b && plat_file_pread(f, b, HEADER, 0) == HEADER) table = pouch_save_table(b, n);
+        yes = table && plat_file_pread(f, b, (uint32_t)table, 0) == (int64_t)table;
+        for (int i = 0; yes && i < pouch_ncolumns; i++) {
+            size_t at = pouch_columns[i].file ? 0 : pouch_save_length_at(b, n, i);
+            yes = pouch_columns[i].file || (at && plat_file_pread(f, b + at, 4, at) == 4);
+        }
+        yes = yes && pouch_save_is(b, n, 0, POUCH_PLACES);
         free(b);
     }
     plat_file_close(f);

@@ -29,6 +29,9 @@ typedef struct VkSceneCam VkSceneCam;
 // casts no ray-traced shadow and no occlusion: blades shading each other streaked the grass dark and, since they sway,
 // made it flicker.
 #define RT_DRAW_GROUND     16u
+// Only a draw with a registered alpha texture needs shader confirmation during traversal.
+// This bit is for slice ordering only. RT_DRAW_ALPHA still describes the original fragment stage.
+#define RT_DRAW_CUTOUT     32u
 
 int  vk_rt_scene_init(VkCtx *c, uint32_t cells);   // cells: RT_STATIC_CELLS_MIN to RT_STATIC_CELLS
 void vk_rt_scene_release(VkCtx *c);
@@ -40,8 +43,10 @@ void vk_rt_scene_frame_begin(void);
 // (16 doubles). Returns 0 when the slice table is full and the draw must not be captured.
 int vk_rt_scene_record_draw(uint32_t tri_start, uint32_t tri_end, uint32_t byte_off, uint32_t flags, uint32_t mat_id,
                             uint32_t stride, uint32_t uv_off, const double *clip_to_world);
+// The uploaded slice order defines the two triangle ranges. The XFB byte offsets stay in capture order.
 void vk_rt_scene_upload_slices(VkCtx *c, const VkSceneCam *cam, VkBuffer *buf_out, VkDeviceSize *off_out,
-                               VkDeviceSize *size_out, uint32_t *count_out);
+                               VkDeviceSize *size_out, uint32_t *count_out, int split_alpha,
+                               uint32_t *raw_opaque_out, uint32_t *raw_alpha_out);
 // This frame's triangles as the compactor wrote them (hwrt_compact.comp), for the static cell bake.
 typedef struct {
     VkBuffer verts;      // 9 floats per triangle, camera-relative world space

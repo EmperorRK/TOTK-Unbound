@@ -53,6 +53,7 @@
 extern "C" {
 #include "amiibo.h"
 #include "armor_dye.h"
+#include "armor_look.h"
 #include "armor_preview.h"
 #include "armor_sets.h"
 #include "bench.h"
@@ -67,11 +68,13 @@ extern "C" {
 #include "teleport.h"
 #include "true_pause.h"
 #include "anim_player.h"
+#include "glue_hide.h"
 #include "zgw_play.h"
 #include "inv_cam.h"
 #include "inv_look.h"
 #include "fs.h"
 #include "input.h"
+#include "save_history.h"
 #include "ov.h"
 #include "ptbr_import.h"
 #include "ui_text_user.h"
@@ -570,7 +573,9 @@ static void test_apply_sets(uint64_t frame) {
                     if (!strcmp(rest + 1, words[w])) when = w;
                 armor_sets_auto(n, when);
             }
-            else if (!strcmp(what, "next") || !strcmp(what, "back")) armor_sets_hotkey(what[0] == 'b');
+            else if (!strcmp(what, "next")) armor_sets_hotkey(ARMOR_KEY_NEXT);
+            else if (!strcmp(what, "prev")) armor_sets_hotkey(ARMOR_KEY_PREV);
+            else if (!strcmp(what, "back")) armor_sets_hotkey(ARMOR_KEY_BACK);
         }
         else if (!strcmp(t.key, "TOTK_DYE_TEST")) {
             // the dye rows without the menu: all, head, body or legs:N (0..15); skin, hair, eyes or nails:N, with :own
@@ -771,6 +776,7 @@ static void tab_display(float scale) {
     opt_group(UI_MENU_GRP_WINDOW);
     static const UiTextId window_mode[] = {UI_MENU_WM_WINDOWED, UI_MENU_WM_BORDERLESS, UI_MENU_WM_EXCLUSIVE};
     opt_choice("TOTK_FULLSCREEN", UI_MENU_WINDOW_MODE, window_mode, 3, UI_MENU_WINDOW_MODE_DESC, window_mode_note());
+    row_borderless_monitors();
     row_window_size();
     // in cfg_table.c's value order (mailbox|fifo|immediate|adaptive): opt_choice pairs names and values by position
     static const UiTextId present[] = {UI_MENU_PRESENT_MAILBOX, UI_MENU_PRESENT_VSYNC, UI_MENU_PRESENT_IMMEDIATE,
@@ -1175,8 +1181,9 @@ static void tab_lighting(float scale) {
     opt_toggle("TOTK_EMITTERS", UI_MENU_EMITTER, UI_MENU_EMITTER_DESC);
     if (strcmp(cfg_value("TOTK_EMITTERS"), "0")) {
         static const UiTextId em_kind[] = {UI_MENU_PART_FIREFLIES, UI_MENU_PART_BUTTERFLIES, UI_MENU_PART_LEAVES,
-                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES};
-        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 6, UI_MENU_EMITTER_KIND_DESC);
+                                           UI_MENU_EMITTER_EMBERS, UI_MENU_PART_SNOW, UI_MENU_EMITTER_SPARKLES,
+                                           UI_MENU_EMITTER_FIREWORKS};
+        opt_choice("TOTK_EMITTER_KIND", UI_MENU_EMITTER_KIND, em_kind, 7, UI_MENU_EMITTER_KIND_DESC);
         opt_slider("TOTK_EMITTER_AMOUNT", UI_MENU_EMITTER_AMOUNT, 10, 300, UI_MENU_EMITTER_AMOUNT_DESC, 10, "%.0f %%");
         opt_slider("TOTK_EMITTER_RADIUS", UI_MENU_EMITTER_RADIUS, 1, 20, UI_MENU_EMITTER_RADIUS_DESC, 1, "%.0f m");
         static char em_count[48];
@@ -1983,6 +1990,19 @@ static void rows_freecam(void) {
     opt_choice("TOTK_SCREENSHOT_CROP", UI_MENU_SHOT_CROP, crops, 6, UI_MENU_SHOT_CROP_DESC);
     opt_slider("TOTK_SCREENSHOT_TIMER", UI_MENU_SHOT_TIMER, 0, 10, UI_MENU_SHOT_TIMER_DESC, 1, "%.0f s");
     opt_toggle("TOTK_SCREENSHOT_CLIPS", UI_MENU_SHOT_CLIPS, UI_MENU_SHOT_CLIPS_DESC);
+    static const UiTextId clip_res[] = {UI_MENU_CLIP_RES_480, UI_MENU_CLIP_RES_720, UI_MENU_CLIP_RES_1080};
+    opt_choice("TOTK_SCREENSHOT_CLIP_RES", UI_MENU_CLIP_RES, clip_res, 3, UI_MENU_CLIP_RES_DESC);
+    static const UiTextId clip_fps[] = {UI_MENU_CLIP_FPS_15, UI_MENU_CLIP_FPS_30, UI_MENU_CLIP_FPS_60};
+    opt_choice("TOTK_SCREENSHOT_CLIP_FPS", UI_MENU_CLIP_FPS, clip_fps, 3, UI_MENU_CLIP_FPS_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_TIME", UI_MENU_CLIP_TIME, 5, 60, UI_MENU_CLIP_TIME_DESC, 5, "%.0f s");
+    static const UiTextId clip_qual[] = {UI_MENU_CLIP_QUAL_LOW, UI_MENU_CLIP_QUAL_MED, UI_MENU_CLIP_QUAL_HIGH};
+    opt_choice("TOTK_SCREENSHOT_CLIP_QUALITY", UI_MENU_CLIP_QUALITY, clip_qual, 3, UI_MENU_CLIP_QUALITY_DESC);
+    opt_toggle("TOTK_SCREENSHOT_CLIP_AUDIO", UI_MENU_CLIP_AUDIO, UI_MENU_CLIP_AUDIO_DESC);
+    opt_slider("TOTK_SCREENSHOT_CLIP_HOLD", UI_MENU_CLIP_HOLD, 0.2f, 2.0f, UI_MENU_CLIP_HOLD_DESC, 0.1f, "%.1f s");
+    static ActionNote clips_note;
+    if (opt_button("##clips_open", UI_MENU_CLIP_OPEN, UI_MENU_CLIP_OPEN_DESC, action_value(clips_note, UI_MENU_CLIP_OPEN)) &&
+        !gameplay_clip_open_folder())
+        action_done(clips_note, false);
     opt_toggle("TOTK_SCREENSHOT_CLEAN", UI_MENU_SHOT_CLEAN, UI_MENU_SHOT_CLEAN_DESC);
     opt_toggle("TOTK_SCREENSHOT_HIDE_HUD", UI_MENU_SHOT_HIDE_HUD, UI_MENU_SHOT_HIDE_HUD_DESC);
     opt_toggle("TOTK_PAD_PHOTO_FULL", UI_MENU_PAD_PHOTO_FULL, UI_MENU_PAD_PHOTO_FULL_DESC);
@@ -2381,6 +2401,7 @@ static void tab_general(float scale) {
     row_game_lang();
     row_pt_br_import();
     row_menu_lang();
+    opt_toggle("TOTK_RTL_TEXT", UI_MENU_RTL_TEXT, UI_MENU_RTL_TEXT_DESC);
     rows_translations();
 
     // A picture of the player's own behind the menu (ui/menu_bg.cpp), and the menu's colour theme. The folder is read
@@ -2622,6 +2643,7 @@ static const char *key_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_KEY", UI_MENU_WLIGHT_KEY},
         {"TOTK_EMITTER_KEY", UI_MENU_EMITTER_KEY},
         {"TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY},
+        {"TOTK_ARMOR_PREV_KEY", UI_MENU_ARMOR_PREV_KEY},
         {"TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY},
         {"TOTK_SPAWN_AGAIN_KEY", UI_MENU_SPAWN_AGAIN_KEY},
     };
@@ -2650,7 +2672,8 @@ static int port_key_taken(const char *setting) {
         "TOTK_FREECAM_PATH_PLAY_KEY", "TOTK_FREECAM_VIEW_NEXT_KEY", "TOTK_FREECAM_VIEW_SAVE_KEY",
         "TOTK_FREECAM_LOCK_KEY", "TOTK_FREECAM_FLIGHT_REC_KEY", "TOTK_FREECAM_FLIGHT_PLAY_KEY",
         "TOTK_QUICKLOAD_KEY", "TOTK_CURSOR_KEY", "TOTK_WALK_KEY", "TOTK_HUD_TOGGLE_KEY", "TOTK_DOF_MEASURE_KEY",
-        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_BACK_KEY", "TOTK_FIRST_PERSON_KEY",
+        "TOTK_WORLD_LIGHT_KEY", "TOTK_ARMOR_NEXT_KEY", "TOTK_ARMOR_PREV_KEY", "TOTK_ARMOR_BACK_KEY",
+        "TOTK_FIRST_PERSON_KEY",
         "TOTK_RAGDOLL_KEY", "TOTK_HOOD_KEY", "TOTK_PAUSE_KEY", "TOTK_EFFECTS_BYPASS_KEY",
         "TOTK_EMITTER_KEY", "TOTK_ANIM_KEY", "TOTK_ZGW_POSE_KEY",
         "TOTK_COOP_CHAT_KEY", "TOTK_COOP_LOCAL_KEY", "TOTK_COOP_PRIVATE_KEY",
@@ -2728,6 +2751,7 @@ static const char *pad_taken(const char *setting, char *note, size_t size) {
         {"TOTK_WORLD_LIGHT_PAD", UI_MENU_WLIGHT_PAD},
         {"TOTK_EMITTER_PAD", UI_MENU_EMITTER_PAD},
         {"TOTK_ARMOR_NEXT_PAD", UI_MENU_ARMOR_NEXT_PAD},
+        {"TOTK_ARMOR_PREV_PAD", UI_MENU_ARMOR_PREV_PAD},
         {"TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD},
         {"TOTK_SPAWN_AGAIN_PAD", UI_MENU_SPAWN_AGAIN_PAD},
     };
@@ -3001,12 +3025,14 @@ static void row_emitter_key(void) {
 // The armor sets' keys and combos (armor_sets.c), shown while the feature can run on this build
 static void rows_armor_keys(void) {
     if (rt_patch_set("armor_sets") < 0) return;
-    static char note[2][64], lr[2][128], zlzr[2][128], pad_note[2][64];
+    static char note[3][64], lr[3][128], zlzr[3][128], pad_note[3][64];
     static const char *const next_combos[] = {"none", "l+r+dpad_right", "zl+zr+dpad_right"};
+    static const char *const prev_combos[] = {"none", "l+r+dpad_left", "zl+zr+dpad_left"};
     static const char *const back_combos[] = {"none", "l+r+rstick", "zl+zr+rstick"};
-    const char *names[2][3];
-    for (int k = 0; k < 2; k++) {
-        const int last = k ? PAD_RSTICK : PAD_DPAD_RIGHT;
+    static const int lasts[] = {PAD_DPAD_RIGHT, PAD_RSTICK, PAD_DPAD_LEFT};
+    const char *names[3][3];
+    for (int k = 0; k < 3; k++) {
+        const int last = lasts[k];
         snprintf(lr[k], sizeof lr[k], "%s + %s + %s", binds_pad_label(PAD_L), binds_pad_label(PAD_R), binds_pad_label(last));
         snprintf(zlzr[k], sizeof zlzr[k], "%s + %s + %s", binds_pad_label(PAD_ZL), binds_pad_label(PAD_ZR),
                  binds_pad_label(last));
@@ -3018,6 +3044,10 @@ static void rows_armor_keys(void) {
                     -1, pad_taken("TOTK_ARMOR_NEXT_PAD", pad_note[0], sizeof pad_note[0]));
     binds_key_row("TOTK_ARMOR_NEXT_KEY", UI_MENU_ARMOR_NEXT_KEY, UI_MENU_ARMOR_NEXT_KEY_DESC,
                   key_taken("TOTK_ARMOR_NEXT_KEY", note[0], sizeof note[0]));
+    opt_choice_list("TOTK_ARMOR_PREV_PAD", UI_MENU_ARMOR_PREV_PAD, prev_combos, names[2], 3, UI_MENU_ARMOR_PREV_PAD_DESC,
+                    -1, pad_taken("TOTK_ARMOR_PREV_PAD", pad_note[2], sizeof pad_note[2]));
+    binds_key_row("TOTK_ARMOR_PREV_KEY", UI_MENU_ARMOR_PREV_KEY, UI_MENU_ARMOR_PREV_KEY_DESC,
+                  key_taken("TOTK_ARMOR_PREV_KEY", note[2], sizeof note[2]));
     opt_choice_list("TOTK_ARMOR_BACK_PAD", UI_MENU_ARMOR_BACK_PAD, back_combos, names[1], 3, UI_MENU_ARMOR_BACK_PAD_DESC,
                     -1, pad_taken("TOTK_ARMOR_BACK_PAD", pad_note[1], sizeof pad_note[1]));
     binds_key_row("TOTK_ARMOR_BACK_KEY", UI_MENU_ARMOR_BACK_KEY, UI_MENU_ARMOR_BACK_KEY_DESC,
@@ -3532,6 +3562,7 @@ static void tab_keybinds(float scale) {
             "COLOR_BYPASS_KEY", "QUICKSAVE_KEY", "QUICKLOAD_KEY", "CURSOR_KEY", "WALK_KEY",
             "HUD_TOGGLE_KEY", "HUD_TOGGLE_PAD", "DOF_MEASURE_KEY", "DOF_MEASURE_PAD", "GLOSS_PICK_KEY", "GLOSS_PICK_PAD",
             "WORLD_LIGHT_KEY", "WORLD_LIGHT_PAD", "ARMOR_NEXT_KEY", "ARMOR_BACK_KEY", "ARMOR_NEXT_PAD", "ARMOR_BACK_PAD",
+            "ARMOR_PREV_KEY", "ARMOR_PREV_PAD",
             "FIRST_PERSON_KEY", "FIRST_PERSON_PAD", "RAGDOLL_KEY", "RAGDOLL_PAD", "HOOD_KEY", "HOOD_PAD", "ANIM_KEY", "ANIM_PAD",
             "ZGW_POSE_KEY", "ZGW_POSE_PAD",
             "COOP_CHAT_KEY", "COOP_LOCAL_KEY", "COOP_PRIVATE_KEY", "COOP_TEAM_KEY",
@@ -3785,6 +3816,7 @@ static void qol_apply(void) {
     first = 0, seen = v;
     static const struct { const char *set, *key; } owned[] = {
         {"ultrahand", "TOTK_ULTRAHAND_PARTS"},
+        {"dropped_items", "TOTK_MORE_DROPPED_ITEMS"},
         {"free_autobuild", "TOTK_FREE_AUTOBUILD"},
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
@@ -3793,7 +3825,7 @@ static void qol_apply(void) {
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -3907,14 +3939,89 @@ static void rows_dye(void) {
 }
 
 static bool armor_ready;   // the pouch is read; asked for as soon as the menu opens, so the rows do not come late
+
+// Armor look (armor_look.c): for each part the piece Link shows, among those he has, with a dye of its own.
+static void rows_armor_look(void) {
+    if (!armor_look_available()) return;
+    opt_group(UI_MENU_GRP_ARMOR_LOOK);
+    opt_toggle("TOTK_ARMOR_LOOK", UI_MENU_ARMOR_LOOK, UI_MENU_ARMOR_LOOK_DESC);
+    if (!cfg_bool("TOTK_ARMOR_LOOK")) return;
+    if (!armor_ready) {
+        opt_text(UI_MENU_ARMOR_LOADING, false);
+        return;
+    }
+    ArmorLook look;
+    armor_look_get(&look);
+    const auto &stock = armor_screen::stock;
+    static const char *const ids[ARMOR_PARTS] = {"##look_head", "##look_body", "##look_legs"};
+    static const char *const dye_ids[ARMOR_PARTS] = {"##look_dye_head", "##look_dye_body", "##look_dye_legs"};
+    const UiTextId parts[ARMOR_PARTS] = {UI_MENU_WARDROBE_HEAD, UI_MENU_WARDROBE_BODY, UI_MENU_WARDROBE_LEGS};
+    const UiTextId dye_parts[ARMOR_PARTS] = {UI_MENU_ARMOR_LOOK_DYE_HEAD, UI_MENU_ARMOR_LOOK_DYE_BODY, UI_MENU_ARMOR_LOOK_DYE_LEGS};
+    const char *dyes[ARMOR_DYES];
+    for (int i = 0; i < ARMOR_DYES; i++) dyes[i] = menu_text((UiTextId)(UI_MENU_DYE_0 + i));
+    for (int p = 0; p < ARMOR_PARTS; p++) {
+        // a name once, however many copies and star levels of the piece there are
+        static std::vector<const char *> actors, names;
+        static ArmorPiece gone;   // a look whose piece is no longer in the inventory stays on and in the list
+        actors = {"", ARMOR_LOOK_BARE};
+        names = {menu_text(UI_MENU_ARMOR_LOOK_WORN), menu_text(UI_MENU_ARMOR_LOOK_BARE)};
+        int cur = !look.actor[p][0] ? 0 : !strcmp(look.actor[p], ARMOR_LOOK_BARE) ? 1 : -1;
+        for (int i = 0; i < stock.pouch.count; i++) {
+            if (stock.pieces[i].slot_tag - 1 != p) continue;
+            const char *name = stock.pieces[i].name;
+            const bool chosen = !strcmp(look.actor[p], stock.pouch.actor[i]);
+            size_t k = 2;
+            while (k < names.size() && strcmp(names[k], name)) k++;
+            if (k == names.size()) names.push_back(name), actors.push_back(stock.pouch.actor[i]);
+            if (chosen) actors[k] = stock.pouch.actor[i], cur = (int)k;
+        }
+        std::vector<size_t> order(names.size());
+        for (size_t k = 0; k < order.size(); k++) order[k] = k;
+        std::sort(order.begin() + 2, order.end(), [&](size_t a, size_t b) { return strcmp(names[a], names[b]) < 0; });
+        static std::vector<const char *> sorted;
+        sorted.clear();
+        int at = -1;
+        for (size_t k = 0; k < order.size(); k++) {
+            sorted.push_back(names[order[k]]);
+            if (cur == (int)order[k]) at = (int)k;
+        }
+        if (at < 0) {
+            armor_piece(look.actor[p], &gone);
+            at = (int)sorted.size(), sorted.push_back(gone.name);
+        }
+        const int was = at;
+        if ((opt_pick_text(ids[p], menu_text(parts[p]), sorted.data(), (int)sorted.size(), &at, menu_text(UI_MENU_ARMOR_LOOK_PICK_DESC)) ||
+             at != was) && at < (int)order.size() && at != was)
+            armor_look_set(p, actors[order[at]], -1), armor_look_get(&look);
+        if (at < 2) continue;
+        static ArmorPiece shown[ARMOR_PARTS];
+        static char shown_for[ARMOR_PARTS][ARMOR_ACTOR];
+        if (strcmp(shown_for[p], look.actor[p])) {
+            snprintf(shown_for[p], ARMOR_ACTOR, "%s", look.actor[p]);
+            armor_piece(look.actor[p], &shown[p]);
+        }
+        if (!shown[p].dyeable) continue;
+        int dye = look.dye[p] + 1;   // the list starts with the piece's own color, the game's numbers with the first dye
+        if (dye < 0 || dye >= ARMOR_DYES) dye = 0;
+        const int dye_was = dye;
+        if (opt_pick_text(dye_ids[p], menu_text(dye_parts[p]), dyes, ARMOR_DYES, &dye, menu_text(UI_MENU_ARMOR_LOOK_DYE_DESC)) || dye != dye_was)
+            if (dye != dye_was) armor_look_set(p, look.actor[p], dye - 1);
+    }
+}
+
 static void rows_armor_browser(void) {
     opt_toggle("TOTK_ARMOR_BROWSER", UI_MENU_ARMOR_BROWSER, UI_MENU_ARMOR_BROWSER_DESC);
     if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
+    opt_toggle("TOTK_ARMOR_DELETE", UI_MENU_ARMOR_DELETE, UI_MENU_ARMOR_DELETE_DESC);
     if (!armor_ready) {
         opt_text(UI_MENU_ARMOR_LOADING, false);
         return;
     }
     static std::string expanded, query;
+    static int armed = -1;   // the entry of the piece whose row was chosen once: the second time takes it out
+    static char armed_for[ARMOR_ACTOR];
+    static uint64_t armed_at;
+    if (armed >= 0 && plat_now_ns() - armed_at > 5000000000ull) armed = -1;
     std::vector<std::string> &pins = armor_screen::favorites();
     static bool complete, save_error;
     static int page;
@@ -3995,7 +4102,22 @@ static void rows_armor_browser(void) {
                 line += std::string(" · ") + buf;
             }
             for (int j = 0; j < pc.nfx; j++) line += std::string(" · ") + armor_fx_text(pc.fx[j], buf, sizeof buf);
-            opt_text_str(line.c_str(), false);
+            if (!cfg_bool("TOTK_ARMOR_DELETE")) {
+                opt_text_str(line.c_str(), false);
+                continue;
+            }
+            const int entry = stock.pouch.entry[i];
+            const char *actor = stock.pouch.actor[i];
+            const bool worn = std::find(stock.pouch.worn_entry, stock.pouch.worn_entry + ARMOR_PARTS, entry) != stock.pouch.worn_entry + ARMOR_PARTS;
+            const bool sure = armed == entry && !strcmp(armed_for, actor);
+            char row[48];
+            snprintf(row, sizeof row, "##wardrobe_delete_%d", entry);
+            if (worn) opt_disable_next(UI_MENU_ARMOR_DELETE_WORN);
+            if (opt_text_row(row, line.c_str(), menu_text(sure ? UI_MENU_ARMOR_DELETE_SURE : UI_MENU_ARMOR_DELETE_ROW), nullptr,
+                             menu_text(UI_MENU_ARMOR_DELETE_ROW_DESC), false) != 2 || worn)
+                continue;
+            if (sure) armor_pouch_delete(entry, actor), armed = -1;
+            else armed = entry, armed_at = plat_now_ns(), snprintf(armed_for, sizeof armed_for, "%s", actor);
         }
     }
 }
@@ -4130,6 +4252,42 @@ static void tab_gameplay(float scale) {
     rows_quicksave();
     opt_slider("TOTK_SAVE_BACKUPS", UI_MENU_SAVE_BACKUPS, 1, 50, UI_MENU_SAVE_BACKUPS_DESC, 1, "%.0f");
     opt_slider("TOTK_SAVE_BOOT_BACKUPS", UI_MENU_SAVE_BOOT_BACKUPS, 0, 50, UI_MENU_SAVE_BOOT_BACKUPS_DESC, 1, "%.0f");
+    opt_toggle("TOTK_SAVE_MANUAL_HISTORY", UI_MENU_SAVE_MANUAL_HISTORY, UI_MENU_SAVE_MANUAL_HISTORY_DESC);
+    {
+        static SaveHistoryEntry hist[SAVE_HISTORY_MAX_ENTRIES];
+        static const char *labels[SAVE_HISTORY_MAX_ENTRIES];
+        static char shown[SAVE_HISTORY_MAX_ENTRIES][96];
+        static uint32_t seen_gen = ~0u;
+        static int hist_n = 0, hist_sel = 0;
+        uint32_t gen = save_history_generation();
+        if (gen != seen_gen) {
+            hist_n = save_history_list(hist, SAVE_HISTORY_MAX_ENTRIES);
+            for (int i = 0; i < hist_n; i++) {
+                snprintf(shown[i], sizeof shown[i], "%s%s%s",
+                         hist[i].created_utc[0] ? hist[i].created_utc : hist[i].id,
+                         hist[i].game_version[0] ? " (" : "",
+                         hist[i].game_version[0] ? hist[i].game_version : "");
+                if (hist[i].game_version[0]) strncat(shown[i], ")", sizeof shown[i] - strlen(shown[i]) - 1);
+                labels[i] = shown[i];
+            }
+            if (hist_sel >= hist_n) hist_sel = 0;
+            seen_gen = gen;
+        }
+        if (hist_n > 0) {
+            opt_pick_text("##save_history_pick", menu_text(UI_MENU_SAVE_HISTORY_PICK), labels, hist_n, &hist_sel,
+                          menu_text(UI_MENU_SAVE_HISTORY_PICK_DESC));
+            if (rt_game_version != 143) opt_disable_next(UI_MENU_QUICKSAVE_V143);
+            if (opt_button("##save_history_load", UI_MENU_SAVE_HISTORY_LOAD, UI_MENU_SAVE_HISTORY_LOAD_DESC)) {
+                char verified[1024];
+                if (save_history_verified(hist[hist_sel].id, verified, sizeof verified)) {
+                    menu_set_open(false);
+                    quicksave_request_load_dir(verified);
+                } else menu_toast(UI_QS_LOAD_FAILED, 3500);
+            }
+        } else {
+            opt_text(UI_MENU_SAVE_HISTORY_EMPTY);
+        }
+    }
     opt_end();
 }
 
@@ -4229,10 +4387,16 @@ static void tab_qol(float scale) {
 
     opt_group(UI_MENU_GRP_QOL_BUILDING);
     opt_toggle("TOTK_ULTRAHAND_PARTS", UI_MENU_QOL_ULTRAHAND, UI_MENU_QOL_ULTRAHAND_DESC);
+    if (rt_patch_set("dropped_items") >= 0)
+        opt_toggle("TOTK_MORE_DROPPED_ITEMS", UI_MENU_QOL_DROPPED_ITEMS, UI_MENU_QOL_DROPPED_ITEMS_DESC);
     if (rt_patch_set("free_autobuild") >= 0)
         opt_toggle("TOTK_FREE_AUTOBUILD", UI_MENU_QOL_FREE_AUTOBUILD, UI_MENU_QOL_FREE_AUTOBUILD_DESC);
     if (rt_patch_set("autobuild_look") >= 0)
         opt_toggle("TOTK_AUTOBUILD_NORMAL_LOOK", UI_MENU_QOL_AUTOBUILD_LOOK, UI_MENU_QOL_AUTOBUILD_LOOK_DESC);
+    if (glue_hide_supported()) {
+        opt_toggle("TOTK_GLUE_HIDE", UI_MENU_QOL_GLUE_HIDE, UI_MENU_QOL_GLUE_HIDE_DESC);
+        if (cfg_bool("TOTK_GLUE_HIDE")) opt_toggle("TOTK_GLUE_IN_ULTRAHAND", UI_MENU_QOL_GLUE_SHOW, UI_MENU_QOL_GLUE_SHOW_DESC);
+    }
     // The house's save tables get their size at start (dream_home.c), so this never switches in a running world.
     if (dream_home_refused()) {
         opt_disable_next_text("");
@@ -4327,6 +4491,7 @@ static void tab_inventory(float scale) {
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_dye();
+        rows_armor_look();
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -4505,8 +4670,9 @@ static void tab_mods(float scale) {
             {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
             {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
             {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
+            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
         };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_ZORA_WATERFALL + 1);
+        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
         const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
         for (int k = m->patch_count - 1; k >= 0; k--) {
             const ModPatch *p = &m->patches[k];

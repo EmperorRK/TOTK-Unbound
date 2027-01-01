@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_body.h"
 #include "coop_clock.h"
 #include "coop_game.h"
@@ -34,7 +35,6 @@
 #include "coop_solo.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
 enum { EXPLODED_BY_ANCIENT = 2, FIRE = 3, ICE = 4, EXPLODED = 8, BURNED = 9, FROZEN = 10, SHOCKED = 11, LIFE_OVER = 16, MELTED = 18 };   // reasons
 enum { STAYS, TREE, BURNT, FUSED };
 enum { MOST = 1024, SLOTS = 4096, A_FRAME = 48 };
@@ -186,7 +186,7 @@ size_t coop_breaks_list(char *out, size_t cap, int *from, int ours) {
 
 // What a lumberjack's tree falls by is a part of its own: hits give it the way to fall, and its update then makes the trunk and
 // the stump and only after that lets the tree die. A death from outside skips all of it.
-#define LUMBER_UPDATE (MAIN + 0xe2b5ac)   // (part, &seconds)
+#define LUMBER_UPDATE MAIN_AT(0xe2b5ac, 0xfbfca8)   // (part, &seconds)
 enum { PART_LUMBER = 0x320, AT_OWNER = 0x18, AT_WHAT = 0x50, AT_FLAGS = 0x40, AT_STATE = 0x44, AT_RUNS = 0x48, AT_WAY = 0x1980 };
 enum { STANDING = 1, FELLED = 3, FALL_NOW = 1 << 3 };
 static uint64_t lumber_part(uint64_t actor) {   // 0 also for low trees, which leave no trunk
@@ -410,14 +410,16 @@ static void theirs(Work *w) {   // under the lock
 // How a thing dies here is a row of its own table, by the reason. The same reason is right unless that row waits for a word from
 // the thing's own mind, which it gives only when it was hit here (an ore deposit); or it drops ores, which the miner has for all.
 // Then it melts: that is gone without a drop, until the game brings it back.
-#define DEATH_ROW (MAIN + 0x1b4c180)      // (life part, reason)
-#define ROW_DOES (MAIN + 0x1b4f9dc)       // each: (row), a pointer to the value
-#define ROW_DROPS (MAIN + 0x1b4febc)
-#define ROW_IGNORES (MAIN + 0x1b4f910)
-#define ROW_WAITS (MAIN + 0x1b4fa4c)
+#define DEATH_ROW MAIN_AT(0x1b4c180, 0x1582558)   // (life part, reason)
+#define ROW_DOES MAIN_AT(0x1b4f9dc, 0x15a903c)    // each: (row), a pointer to the value
+#define ROW_DROPS MAIN_AT(0x1b4febc, 0x15aaeac)
+#define ROW_IGNORES MAIN_AT(0x1b4f910, 0x15a8f60)
+#define ROW_WAITS MAIN_AT(0x1b4fa4c, 0x15a99a0)
 static int row_says(Cpu *c, uint64_t row, uint64_t what) {
     uint8_t yes = 0;
-    return row && coop_get(rt_call(c, what, 1, row), &yes, 1) && yes;
+    if (!row) return 0;
+    if (!RT_V143 && what == ROW_IGNORES) return (int)rt_call(c, what, 1, row) & 1;   // on 1.2.1 this one gives the value itself
+    return coop_get(rt_call(c, what, 1, row), &yes, 1) && yes;
 }
 static int reason_here(Cpu *c, uint64_t actor, const char *name, int reason) {   // -1: it cannot be
     enum { DELETES = 2, FADES = 3 };

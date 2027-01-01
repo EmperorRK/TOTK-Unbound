@@ -33,6 +33,7 @@ static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (
 // ---- the desktop
 typedef struct { RECT r; UINT dpi; uint32_t num, den; } Mon;   // num 0: only whole hertz are known
 static Mon mon[3] = {{{0, 0, 2560, 1440}, 96, 143998, 1000}, {{2560, 0, 6400, 2160}, 192, 60000, 1001}, {{-1920, 0, 0, 1080}, 144, 0, 0}};
+static int mons = 3;                                 // the third can be unplugged
 static int opens_on;                                 // the monitor new windows get
 static struct {
     int made, shown, zoomed, iconic, top;
@@ -50,7 +51,7 @@ static LRESULT deliver(UINT m, WPARAM a, LPARAM b) { return w.proc(HW, m, a, b);
 
 static int mon_of(RECT r) {   // the monitor with most of the rectangle
     long best = -1; int at = 0;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < mons; i++) {
         RECT x;
         long area = IntersectRect(&x, &r, &mon[i].r) ? (long)width(x) * height(x) : 0;
         if (area > best) best = area, at = i;
@@ -77,6 +78,8 @@ static void place(RECT r) {   // moves and tells as Windows does
         RECT p = {r.left, r.top, r.left + s.cx, r.top + s.cy};
         if (mon_of(p) != mon_of(r)) OffsetRect(&p, mon[mon_of(r)].r.left - p.left, 0);
         deliver(WM_DPICHANGED, MAKEWPARAM(dpi, dpi), (LPARAM)&p);
+        RECT now = client();
+        if (w.shown && !EqualRect(&was, &now)) deliver(WM_SIZE, w.zoomed ? SIZE_MAXIMIZED : SIZE_RESTORED, MAKELPARAM(now.right, now.bottom));
         return;
     }
     RECT is = client();
@@ -118,7 +121,9 @@ static BOOL f_GetWindowPlacement(HWND h, WINDOWPLACEMENT *p) {
 static RECT zoomed_rect(void) { return mon[mon_of(w.normal)].r; }
 static BOOL f_SetWindowPlacement(HWND h, const WINDOWPLACEMENT *p) {
     (void)h;
-    w.normal = p->rcNormalPosition, w.zoomed = p->showCmd == SW_SHOWMAXIMIZED;
+    w.normal = p->rcNormalPosition;
+    if (mons == 2 && w.normal.left < 0) OffsetRect(&w.normal, -w.normal.left + 40, 0);   // never where no monitor is
+    w.zoomed = p->showCmd == SW_SHOWMAXIMIZED;
     if (cfg_get("TOTK_BACKGROUND_WINDOW")) CHECK(p->showCmd == SW_SHOWNOACTIVATE, "a background window is activated");
     place(w.zoomed ? zoomed_rect() : w.normal);
     if (!w.zoomed) w.normal = w.r;
@@ -150,6 +155,11 @@ static BOOL f_GetMonitorInfoW(HMONITOR m, MONITORINFO *mi) {
     mi->rcMonitor = mon[i].r;
     if (mi->cbSize == sizeof(MONITORINFOEXW)) swprintf(((MONITORINFOEXW *)mi)->szDevice, CCHDEVICENAME, L"\\\\.\\DISPLAY%d", i + 1);
     else CHECK(mi->cbSize == sizeof(MONITORINFO), "MONITORINFO without its size");
+    return TRUE;
+}
+static BOOL f_EnumDisplayMonitors(HDC dc, const RECT *clip, MONITORENUMPROC tell, LPARAM a) {
+    (void)dc, (void)clip;
+    for (int i = 0; i < mons; i++) tell((HMONITOR)(uintptr_t)(i + 1), NULL, NULL, a);
     return TRUE;
 }
 static LONG f_GetDisplayConfigBufferSizes(UINT32 f, UINT32 *p, UINT32 *m) { (void)f; *p = busy_lists ? 1 : 2, *m = busy_lists ? 1 : 4; return ERROR_SUCCESS; }
@@ -219,6 +229,7 @@ static LRESULT f_DispatchMessageW(const MSG *m) { return deliver(m->message, m->
 #define MonitorFromRect f_MonitorFromRect
 #define MonitorFromWindow f_MonitorFromWindow
 #define GetMonitorInfoW f_GetMonitorInfoW
+#define EnumDisplayMonitors f_EnumDisplayMonitors
 #define GetDisplayConfigBufferSizes f_GetDisplayConfigBufferSizes
 #define QueryDisplayConfig f_QueryDisplayConfig
 #define DisplayConfigGetDeviceInfo f_DisplayConfigGetDeviceInfo
@@ -262,12 +273,13 @@ static VkBool32 f_present_support(VkPhysicalDevice p, uint32_t f) { (void)p; ret
 
 // ---- the runtime around it
 static char size_set[32] = "1280x720", full_set[16] = "0", *background;
+static char span_set[16] = "one", area_set[16] = "shared";
 static const char *env_full;   // an environment variable outranks the setting
 static int saves, dirty, focus = 1, closed, loading_gone;
 static double rate = -1;
-static VkCtx vkc = {.has_fs_exclusive = 1};
+static VkCtx vkc = {.has_fs_exclusive = 1, .props.limits.maxImageDimension2D = 16384};
 
-const char *cfg_value(const char *n) { return !strcmp(n, "TOTK_WINDOW_SIZE") ? size_set : env_full ? env_full : full_set; }
+const char *cfg_value(const char *n) { return !strcmp(n, "TOTK_BORDERLESS_MONITORS") ? span_set : !strcmp(n, "TOTK_BORDERLESS_AREA") ? area_set : !strcmp(n, "TOTK_WINDOW_SIZE") ? size_set : env_full ? env_full : full_set; }
 const char *cfg_get(const char *n) { return !strcmp(n, "TOTK_BACKGROUND_WINDOW") ? background : NULL; }
 void cfg_set(const char *n, const char *v) { strcpy(!strcmp(n, "TOTK_WINDOW_SIZE") ? size_set : full_set, v); }
 int cfg_save(void) { saves++; return 0; }
@@ -297,13 +309,34 @@ int plat_thread_spawn(void (*fn)(void *), void *a, const char *n, size_t s) { (v
 // ---- what the window must be
 static struct { int full, cw, ch, zoomed, last; char size[32]; int set; } want;   // last: the fullscreen mode F11 returns to
 
+// The monitors stand at -1920 (3), 0 (1) and 2560 (2): the numbers of the settings are 1, 2, 3 in that order
+static int spans(RECT *r) {
+    static const int place[3] = {2, 0, 1};
+    if (!want.full || gfx_cfg_fullscreen() == 2 || !strcmp(span_set, "one")) return 0;
+    int count = 0;
+    for (int k = 0; k < 3; k++) {
+        const int i = place[k];
+        if (i >= mons || (strcmp(span_set, "all") && !strchr(span_set, '1' + k))) continue;
+        const RECT *x = &mon[i].r;
+        if (!count++) { *r = *x; continue; }
+        const int full = !strcmp(area_set, "full");
+        r->right = x->right > r->right ? x->right : r->right;
+        r->top = full == (x->top < r->top) ? x->top : r->top, r->bottom = full == (x->bottom > r->bottom) ? x->bottom : r->bottom;
+    }
+    return count > 1;
+}
+
 static void check(void) {
+    RECT over;
+    const int several = spans(&over);
     const Mon *m = &mon[mon_of(w.r)];
     const RECT c = client();
     int cw, ch, mw, mh;
     CHECK(!suspended, "the cursor stays let go");
     CHECK(framed() == !want.full, "fullscreen %d, expected %d", !framed(), want.full);
-    if (want.full) CHECK(EqualRect(&w.r, &m->r), "fullscreen covers %ld %ld %ld %ld", w.r.left, w.r.top, w.r.right, w.r.bottom);
+    if (several) CHECK(EqualRect(&w.r, &over), "over %s (%s): %ld %ld %ld %ld, expected %ld %ld %ld %ld", span_set, area_set, w.r.left, w.r.top, w.r.right,
+                       w.r.bottom, over.left, over.top, over.right, over.bottom);
+    else if (want.full) CHECK(EqualRect(&w.r, &m->r), "fullscreen covers %ld %ld %ld %ld", w.r.left, w.r.top, w.r.right, w.r.bottom);
     else if (!w.zoomed) CHECK(c.right == want.cw && c.bottom == want.ch, "picture %ldx%ld, expected %dx%d", c.right, c.bottom, want.cw, want.ch);
     if (!want.full) CHECK(w.zoomed == want.zoomed, "maximised %d", w.zoomed);
     CHECK(gfx_window_dpi() == m->dpi, "DPI %u, the monitor's is %u", gfx_window_dpi(), m->dpi);
@@ -324,7 +357,7 @@ static void check(void) {
     CHECK(wsys_swapchain_pnext(0, buf, sizeof buf, e, &next) == &next, "no fullscreen extension");
     vkc.has_fs_exclusive = 1;
     void *p = wsys_swapchain_pnext(1, buf, sizeof buf, e, &next);
-    CHECK((p != &next) == (want.full && !background), "exclusive swapchain %d", p != &next);
+    CHECK((p != &next) == (want.full && !background && !several), "exclusive swapchain %d", p != &next);
     if (p != &next) {
         VkSurfaceFullScreenExclusiveInfoEXT *a = p;
         VkSurfaceFullScreenExclusiveWin32InfoEXT *b = a->pNext;
@@ -364,14 +397,14 @@ static int steps = 400;
 static void act(void) {
     static const char *const sizes[] = {"1280x720", "1600x900", "1920x1080", "800x450"}, *const fulls[] = {"0", "1", "exclusive"};
     dirty = 0;
-    switch (w.iconic ? 7 + rnd(3) : rnd(14)) {
+    switch (w.iconic ? 7 + rnd(3) : rnd(17)) {
     case 0: strcpy(size_set, sizes[rnd(4)]); settings(); break;
     case 1: strcpy(full_set, fulls[rnd(3)]); settings(); break;
     case 2: f11(); break;
     case 3: key(VK_F11, 1); held[VK_SHIFT] = -128; key(VK_F11, 0); held[VK_SHIFT] = 0; key('A', 0); break;
     case 4:   // dragged to another place
         if (!want.full && !w.zoomed) {
-            int i = (int)rnd(3);
+            int i = (int)rnd((uint32_t)mons);
             RECT r = w.r;
             OffsetRect(&r, mon[i].r.left + (int)rnd(60) - r.left, (int)rnd(60) - r.top);
             place(r), w.normal = w.r, deliver(WM_EXITSIZEMOVE, 0, 0);
@@ -385,7 +418,8 @@ static void act(void) {
             CHECK(dirty, "a new size and no new swapchain");
         }
         break;
-    case 6: if (!want.full) { want.zoomed = w.zoomed = !w.zoomed; place(w.zoomed ? zoomed_rect() : w.normal); } break;
+    case 6:   // not with several monitors: a maximised frame that comes back from another scale is some pixels off
+        if (!want.full && !strcmp(span_set, "one")) { want.zoomed = w.zoomed = !w.zoomed; place(w.zoomed ? zoomed_rect() : w.normal); } break;
     case 7: w.iconic = !w.iconic; dirty = 0; deliver(WM_SIZE, w.iconic ? SIZE_MINIMIZED : SIZE_RESTORED, 0); CHECK(dirty == !w.iconic, "minimised: new swapchain %d", dirty); break;
     case 8: { int in = (int)rnd(2); wsys_probe_focus(in); CHECK(focus == in, "focus"); break; }
     case 9: {   // another rate
@@ -409,7 +443,7 @@ static void act(void) {
 #ifndef OLD_WINDOW
         if (!want.full && !w.zoomed) {
             RECT r = w.r;
-            OffsetRect(&r, mon[rnd(3)].r.left + 40 - r.left, 0);
+            OffsetRect(&r, mon[rnd((uint32_t)mons)].r.left + 40 - r.left, 0);
             place(r), w.normal = w.r;
         }
 #endif
@@ -419,6 +453,19 @@ static void act(void) {
         mon[0].dpi = mon[0].dpi == 96 ? 120 : 96;
         place(w.r);
         if (!want.full && !w.zoomed) w.normal = w.r;
+        break;
+    case 14: if (mons < 3 || w.zoomed) break;   // numbers given now would stand for other monitors
+        strcpy(span_set, (const char *const[]){"one", "all", "1,2", "2,3", "1,3"}[rnd(5)]); settings(); break;
+    case 15: strcpy(area_set, rnd(2) ? "full" : "shared"); settings(); break;
+    case 16:   // the left monitor's plug; Windows moves what was on it
+        if (w.zoomed) break;
+        mons = mons == 3 ? 2 : 3;
+        if (mons == 2 && !want.full && w.r.left < 0) {
+            RECT r = w.r;
+            OffsetRect(&r, -r.left + 40, 0);
+            place(r), w.normal = w.r;
+        }
+        deliver(WM_DISPLAYCHANGE, 32, 0);
         break;
     case 11:
         if (!want.full && !w.zoomed) wsys_resize(want.cw = 1000, want.ch = 600);

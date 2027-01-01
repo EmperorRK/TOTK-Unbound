@@ -1,13 +1,14 @@
-// The game's live actors: 1.4.3. [[main+0x3ad7450]+0xf0]+0x170 begins a ring of them, linked at 0x188 of each.
+// The game's live actors. [[ACTOR_MANAGER]+0xf0]+0x170 begins a ring of them, linked at 0x188 of each.
 #include "coop_actors.h"
 
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "host.h"
 #include "platform/platform.h"
 
-#define ACTOR_MANAGER 0x7003ad7450ull
+#define ACTOR_MANAGER MAIN_AT(0x3ad7450, 0x4722920)
 enum { RING_AT = 0x188, NAME_AT = 0x218, ACTOR_PLACE = 0x2b4, PARTS_AT = 0x228, STATE_AT = 0x24, MOST = 20000 };
 
 double coop_now(void) { return (double)frame_step_world_us() / 1e6; }
@@ -90,7 +91,7 @@ uint64_t coop_linked(uint64_t link) {
 // The co-op runs on the thread that hands a frame to the display, while the main thread may be at the next one. One thing there cannot
 // stand state 4: the step through the list of actors somebody waits for (main+0x753590) reads through nothing for an actor that has
 // come. So either that step runs or the links are open, and who is second goes without: the step comes again with the next frame.
-#define ACTOR_SYSTEM 0x7003ad6d80ull
+#define ACTOR_SYSTEM MAIN_AT(0x3ad6d80, 0x4722268)
 enum { SYSTEM_STATE = 0x424, STATE_IDLE = 0, STATE_ALL = 4 };
 static uint8_t *system_state(void) {
     uint64_t s = coop_get64(ACTOR_SYSTEM);
@@ -143,20 +144,48 @@ uint64_t coop_worn(uint64_t who, int slot) {
     uint64_t worn = coop_actor_part(who, COOP_PART_WORN);
     return worn ? coop_linked(worn + 0x20 + 0x18 * (uint64_t)slot) : 0;
 }
-int coop_clothes_of(uint64_t who, char out[3][48]) {   // 32 places from 0xe0, found by how the names of clothes end
+static int clothes_kind(const char *name) {   // 0 head, 1 upper, 2 lower, by how the names of clothes end; -1 none of them
     static const char *const kEnd[3] = {"_Head", "_Upper", "_Lower"};
+    size_t n = strlen(name);
+    if (strncmp(name, "Armor_", 6)) return -1;
+    for (int k = 0; k < 3; k++) {
+        size_t e = strlen(kEnd[k]);
+        if (n > e && !strcmp(name + n - e, kEnd[k])) return k;
+    }
+    return -1;
+}
+uint64_t coop_piece_owner(uint64_t piece) {
+    uint64_t p = coop_actor_part(piece, COOP_PART_PIECE);
+    return p ? coop_linked(p + 0x20) : 0;
+}
+uint64_t coop_hangs_from(uint64_t actor) {
+    uint64_t p = coop_actor_part(actor, COOP_PART_BIND);
+    return p ? coop_linked(p + 0x70) : 0;
+}
+int coop_wearer_part(uint64_t actor, const uint64_t *who, int n) {
+    int any = 0;
+    for (int i = 0; actor && i < n; i++) {
+        if (who[i] == actor) return 4 * i + 3;
+        any |= who[i] != 0;
+    }
+    uint64_t owner = any ? coop_hangs_from(actor) : 0;
+    for (int i = 0; owner && i < n; i++) {
+        if (who[i] != owner) continue;
+        char name[48];
+        int kind = coop_actor_name(actor, name) ? clothes_kind(name) : -1;
+        return kind < 0 ? -1 : 4 * i + kind;
+    }
+    return -1;
+}
+int coop_clothes_of(uint64_t who, char out[3][48]) {   // 32 places from 0xe0
     uint64_t worn = coop_actor_part(who, COOP_PART_WORN);
     char name[48];
     int found = 0;
     memset(out, 0, 3 * 48);
     for (int i = 0; worn && i < 32; i++) {
         uint64_t piece = coop_linked(worn + 0xe0 + 0x18 * (uint64_t)i);
-        if (!piece || !coop_actor_name(piece, name) || strncmp(name, "Armor_", 6)) continue;
-        size_t n = strlen(name);
-        for (int k = 0; k < 3; k++) {
-            size_t e = strlen(kEnd[k]);
-            if (n > e && !strcmp(name + n - e, kEnd[k])) memcpy(out[k], name, sizeof name), found++;
-        }
+        int k = piece && coop_actor_name(piece, name) ? clothes_kind(name) : -1;
+        if (k >= 0) memcpy(out[k], name, sizeof name), found++;
     }
     return found;
 }

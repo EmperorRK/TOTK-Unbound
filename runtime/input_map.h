@@ -127,11 +127,11 @@ int input_map_pads_of(const InputMap *m, int action, int layout, uint8_t *out, i
 // Puts key in place `slot` of the action's keys (at the end when it has fewer), or takes that place away for KEY_NONE.
 // Every other action loses the key; returns the last of those, or -1.
 int input_map_set_key(InputMap *m, int action, int slot, int key);
-// Makes pad, as pressed in layout, the action's only gamepad button; PAD_NONE leaves it without one. Actions that had
-// that button get the action's previous first one instead; returns the last of those, or -1. A face button is stored by
-// its letter, so the other layouts follow. Once every action has its default button in `layout` again, the defaults
-// return as a whole, which also drops entries that only another layout shows.
-int input_map_set_pad(InputMap *m, int action, int layout, int pad);
+// The same for a gamepad button, with pad as pressed in layout. Actions that had the button get the one it replaces in
+// that place, and lose it without a replacement when the place was empty; returns the last of those, or -1. A face button
+// is stored by its letter, so the other layouts follow. Once every action has its default button in `layout` again, the
+// defaults return as a whole, which also drops entries that only another layout shows.
+int input_map_set_pad(InputMap *m, int action, int slot, int layout, int pad);
 // The bind_ line for the action's bindings; empty when they are the defaults and no line is needed. Always terminated.
 void input_map_line(const InputMap *m, int action, char *out, size_t n);
 

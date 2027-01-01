@@ -97,6 +97,7 @@ static void marker(Out *o, uint8_t m, uint16_t len) {   // len counts itself, no
 }
 
 static float dct_m[8][8];   // dct_m[u][x] = C(u)/2 cos((2x+1)u pi/16)
+static float dct_mt[8][8];  // the same turned: dct_mt[x][u]
 
 static void dct_init(void) {   // any thread: each writes the same values, [0][0] (the flag) last
     if (__atomic_load_n((const volatile uint32_t *)(const void *)&dct_m[0][0], __ATOMIC_ACQUIRE)) return;
@@ -105,24 +106,47 @@ static void dct_init(void) {   // any thread: each writes the same values, [0][0
         float v = (float)((u ? 0.5 : 0.5 / sqrt(2.0)) * cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0));
         uint32_t bits;
         memcpy(&bits, &v, 4);
+        __atomic_store_n((volatile uint32_t *)(void *)&dct_mt[x][u], bits, __ATOMIC_RELAXED);
         __atomic_store_n((volatile uint32_t *)(void *)&dct_m[u][x], bits, __ATOMIC_RELEASE);
     }
 }
 
+// Eight lanes at once; the compiler splits them where the CPU has narrower registers.
+typedef float V8 __attribute__((vector_size(32), aligned(4), may_alias));
+typedef int32_t V8i __attribute__((vector_size(32), aligned(4), may_alias));
+
 // in: 64 level-shifted samples; q: the divisors in natural order; out: the quantised coefficients in natural order.
 static void fdct_quant(const float in[64], const float qinv[64], int out[64]) {
+    const V8 *row = (const V8 *)in, *scale = (const V8 *)qinv;
     float t[64];
-    for (int y = 0; y < 8; y++)   // rows: t[y][u] = sum_x in[y][x] m[u][x]
-        for (int u = 0; u < 8; u++) {
-            float s = 0;
-            for (int x = 0; x < 8; x++) s += in[y * 8 + x] * dct_m[u][x];
-            t[y * 8 + u] = s;
-        }
-    for (int v = 0; v < 8; v++)   // columns: F[v][u] = sum_y t[y][u] m[v][y]
-        for (int u = 0; u < 8; u++) {
-            float s = 0;
-            for (int y = 0; y < 8; y++) s += t[y * 8 + u] * dct_m[v][y];
-            out[v * 8 + u] = (int)lrintf(s * qinv[v * 8 + u]);
+    for (int v = 0; v < 8; v++) {   // columns: t[v][x] = sum_y in[y][x] m[v][y]
+        V8 s = row[0] * dct_m[v][0];
+        for (int y = 1; y < 8; y++) s += row[y] * dct_m[v][y];
+        *(V8 *)&t[v * 8] = s;
+    }
+    for (int v = 0; v < 8; v++) {   // rows: F[v][u] = sum_x t[v][x] m[u][x]
+        V8 s = t[v * 8] * *(const V8 *)dct_mt[0];
+        for (int x = 1; x < 8; x++) s += t[v * 8 + x] * *(const V8 *)dct_mt[x];
+        s *= scale[v];
+        // to the nearest: half a step away from zero, then cut
+        V8 half = (V8)(((V8i)s & INT32_MIN) | 0x3F000000);
+        *(V8i *)&out[v * 8] = __builtin_convertvector(s + half, V8i);
+    }
+}
+
+// 16x16 pixels to four luma blocks and the two halved chroma blocks.
+static void mcu_ycc(const uint8_t *px, size_t stride, float yb[4][64], float cb[64], float cr[64]) {
+    memset(cb, 0, 64 * sizeof *cb), memset(cr, 0, 64 * sizeof *cr);
+    for (int y = 0; y < 16; y++, px += stride)
+        for (int side = 0; side < 2; side++) {
+            V8i p;
+            memcpy(&p, px + side * 32, sizeof p);
+            V8 r = __builtin_convertvector(p & 255, V8), g = __builtin_convertvector((p >> 8) & 255, V8),
+               b = __builtin_convertvector((p >> 16) & 255, V8);
+            *(V8 *)&yb[(y >> 3) * 2 + side][(y & 7) * 8] = 0.299f * r + 0.587f * g + 0.114f * b - 128.0f;
+            V8 u = 0.25f * (-0.168736f * r - 0.331264f * g + 0.5f * b), v = 0.25f * (0.5f * r - 0.418688f * g - 0.081312f * b);
+            float *cu = cb + (y >> 1) * 8 + side * 4, *cv = cr + (y >> 1) * 8 + side * 4;
+            for (int i = 0; i < 4; i++) cu[i] += u[2 * i] + u[2 * i + 1], cv[i] += v[2 * i] + v[2 * i + 1];
         }
 }
 
@@ -211,23 +235,19 @@ size_t jpeg_encode_rgba(const uint8_t *rgba, int w, int h, size_t stride, int qu
     int dc_y = 0, dc_cb = 0, dc_cr = 0;
     float yb[4][64], cb[64], cr[64];
     int coef[64];
+    uint8_t edge[16 * 64];
     for (int my = 0; my < h && !o.fail; my += 16)
         for (int mx = 0; mx < w && !o.fail; mx += 16) {
-            memset(cb, 0, sizeof cb), memset(cr, 0, sizeof cr);
-            for (int py = 0; py < 16; py++) {
-                int sy = my + py < h ? my + py : h - 1;
-                const uint8_t *row = rgba + (size_t)sy * stride;
-                for (int px = 0; px < 16; px++) {
-                    int sx = mx + px < w ? mx + px : w - 1;
-                    const uint8_t *p = row + (size_t)sx * 4;
-                    float r = p[0], g = p[1], b = p[2];
-                    int blk = (py >> 3) * 2 + (px >> 3);
-                    yb[blk][(py & 7) * 8 + (px & 7)] = 0.299f * r + 0.587f * g + 0.114f * b - 128.0f;
-                    int ci = (py >> 1) * 8 + (px >> 1);
-                    cb[ci] += 0.25f * (-0.168736f * r - 0.331264f * g + 0.5f * b);
-                    cr[ci] += 0.25f * (0.5f * r - 0.418688f * g - 0.081312f * b);
+            const uint8_t *px = rgba + (size_t)my * stride + (size_t)mx * 4;
+            size_t px_stride = stride;
+            if (mx + 16 > w || my + 16 > h) {   // past the edge: the last column and row again
+                for (int y = 0; y < 16; y++) {
+                    const uint8_t *row = rgba + (size_t)(my + y < h ? my + y : h - 1) * stride;
+                    for (int x = 0; x < 16; x++) memcpy(edge + y * 64 + x * 4, row + (size_t)(mx + x < w ? mx + x : w - 1) * 4, 4);
                 }
+                px = edge, px_stride = 64;
             }
+            mcu_ycc(px, px_stride, yb, cb, cr);
             for (int i = 0; i < 4; i++) {
                 fdct_quant(yb[i], qinv_l, coef);
                 encode_block(&o, coef, &dc_y, &hdl, &hal);
@@ -243,6 +263,7 @@ size_t jpeg_encode_rgba(const uint8_t *rgba, int w, int h, size_t stride, int qu
         free(o.p);
         return 0;
     }
-    *out = o.p;
+    uint8_t *fit = realloc(o.p, o.n);   // the recorder keeps thousands of these: give the spare room back
+    *out = fit ? fit : o.p;
     return o.n;
 }

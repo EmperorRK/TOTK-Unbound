@@ -359,14 +359,15 @@ window.CoopSync = (() => {
           o.onCancel ? h('button', { class: 'plain small', disabled: working, onclick: () => o.onCancel() }, 'Close') : null),
       ];
 
+      if (o.notice) kids.push(h('p', { class: 'warn' }, o.notice));
       if (!o.manifest) {
         kids.push(
           h('p', { class: 'dim' }, 'Load a host\'s .totkmods or co-op manifest to check version compatibility, download approved mods, and switch to an isolated co-op profile.'),
           h('div', { class: 'row' }, fileInput));
       }
 
-      if (o.onSkip && !manifest) {
-        kids.push(h('button', { disabled: working, onclick: o.onSkip }, 'Join without a mod list'));
+      if (o.onSkip && (!manifest || o.manifest)) {
+        kids.push(h('button', { disabled: working, onclick: o.onSkip }, manifest ? 'Join with my current mods' : 'Join without a mod list'));
       }
       kids.push(alertBox, okBox);
 
@@ -499,7 +500,7 @@ window.CoopSync = (() => {
 
       const mounted = panel(c, {
         ...o,
-        onSkip: o.allowSkip && !o.manifest ? () => finish({ synced: false, skipped: true }) : null,
+        onSkip: o.allowSkip ? () => finish({ synced: false, skipped: true }) : null,
         onReady: result => {
           finish({ synced: true, result });
           if (o.onReady) o.onReady(result);

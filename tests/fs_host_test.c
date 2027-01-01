@@ -464,6 +464,7 @@ static void longer_pouches(void) {
     for (int f = 0; f < 2; f++) CHECK(on_disk(disk, path[f] + 6) == n[f] && !memcmp(disk, small[f], n[f]), "the game's own pouches: file %d is left alone", f);
 
     more_places = 1, pouch_slots_served(1);
+    CHECK(pouch_slots_keep_save(), "no save is longer yet: a copy of them is kept first");
     size_t want = made_save(big, 0, longer, (const uint8_t[]){89, 91, 100}, long_names);
     strcpy((char *)big + long_names[0], "Weapon_1"), strcpy((char *)big + long_names[0] + 64 * 105, "Second_5");
     uint8_t *seen = read_all(path[0], &got);
@@ -482,6 +483,7 @@ static void longer_pouches(void) {
     CHECK(!c_write(h, 0, seen, got, &(int32_t){0}), "write"), c_close(h);
     CHECK(!c_commit("save"), "commit"), fs_save_flush();
     CHECK(on_disk(disk, path[0] + 6) == want && pouch_save_is(disk, want, 0, 100), "now the disk has the longer save");
+    CHECK(!pouch_slots_keep_save(), "and the next start finds it");
     uint8_t *again = read_all(path[0], &got);
     CHECK(got == want && !memcmp(again, seen, want), "and the game gets it back as it was");
     free(again);

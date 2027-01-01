@@ -18,7 +18,7 @@ layout(binding = 1) uniform sampler2D u_depth;   // full-size R32F linear depth,
 
 layout(push_constant) uniform HwrtSunlightPC {
     vec4 p;   // x: strength (0..1), y: test view, z: signal width - 1, w: signal height - 1
-    vec4 q;   // x: far plane, y: depth width - 1, z: depth height - 1, w: near plane (metres)
+    vec4 q;   // x: far plane, y: depth width - 1 (-1 for prefiltered visibility), z: depth height - 1, w: near plane (metres)
 } pc;
 
 layout(location = 0) out vec4 o_col;
@@ -30,24 +30,28 @@ void main() {
     ivec2 hlim = ivec2(pc.p.zw);
     ivec2 flim = ivec2(pc.q.yz);
     ivec2 hc = min(ivec2(gl_FragCoord.xy), hlim);
-    float d0 = texelFetch(u_depth, min(hc * 2, flim), 0).x;
     float vis = 1.0;
-    if (d0 > 0.0 && d0 < 0.999) {
-        float z0 = lin_z(d0);
-        float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
-        const float gw[3] = float[3](1.0, 0.6065, 0.1353);
-        float acc = 0.0, wsum = 0.0;
-        for (int dy = -2; dy <= 2; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
-                ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
-                float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
-                float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
-                float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
-                acc += texelFetch(u_rt, q, 0).r * w;
-                wsum += w;
+    if (pc.q.y < 0.0) {
+        vis = clamp(texelFetch(u_rt, hc, 0).r, 0.0, 1.0);
+    } else {
+        float d0 = texelFetch(u_depth, min(hc * 2, flim), 0).x;
+        if (d0 > 0.0 && d0 < 0.999) {
+            float z0 = lin_z(d0);
+            float inv_dz = 1.0 / (z0 * 0.022 + 0.035);
+            const float gw[3] = float[3](1.0, 0.6065, 0.1353);
+            float acc = 0.0, wsum = 0.0;
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    ivec2 q = clamp(hc + ivec2(dx, dy), ivec2(0), hlim);
+                    float dq = texelFetch(u_depth, min(q * 2, flim), 0).x;
+                    float dz = (dq > 0.0 && dq < 0.999) ? abs(lin_z(dq) - z0) * inv_dz : 12.0;
+                    float w = gw[abs(dx)] * gw[abs(dy)] * exp(-dz * dz * 2.5);
+                    acc += texelFetch(u_rt, q, 0).r * w;
+                    wsum += w;
+                }
             }
+            vis = wsum > 1e-4 ? clamp(acc / wsum, 0.0, 1.0) : 1.0;
         }
-        vis = wsum > 1e-4 ? clamp(acc / wsum, 0.0, 1.0) : 1.0;
     }
     vis = mix(1.0, vis, clamp(pc.p.x, 0.0, 1.0));
     // Test view 22 takes the sun away everywhere, the check that this alpha is the term the composite lights with: the

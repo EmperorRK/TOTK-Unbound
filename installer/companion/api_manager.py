@@ -142,6 +142,29 @@ def _restore(app, query, body):
     return 200, {'backup': before}
 
 
+def _checkpoint_target(app, body):
+    profile, user = _profile_user(app, body)
+    if body.get('profile') != str(profile):
+        raise manager.Refused('The profile changed. Reload the Saves page.')
+    return profile, user
+
+
+@route('POST', '/api/saves/history/restore')
+@_guard
+def _history_restore(app, query, body):
+    profile, user = _checkpoint_target(app, body)
+    before = manager.restore_history(profile, user, str((body or {}).get('id', '')))
+    return 200, {'backup': before}
+
+
+@route('POST', '/api/saves/history/delete')
+@_guard
+def _history_delete(app, query, body):
+    profile, user = _checkpoint_target(app, body)
+    manager.delete_history(profile, user, str((body or {}).get('id', '')))
+    return 200, {'ok': True}
+
+
 @route('POST', '/api/saves/import/preview')
 @_guard
 def _import_preview(app, query, body):
