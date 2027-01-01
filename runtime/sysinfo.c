@@ -5,6 +5,8 @@
 #include <string.h>
 #ifdef __x86_64__
 #include <cpuid.h>
+#elif defined(__APPLE__)
+#include <sys/sysctl.h>
 #endif
 
 #include "cfg.h"
@@ -21,6 +23,9 @@ void sysinfo_cpu_name(char *out, size_t n) {
     unsigned part[4];
     for (unsigned leaf = FIRST; leaf <= LAST && __get_cpuid(leaf, &part[0], &part[1], &part[2], &part[3]); leaf++)
         memcpy(name + 16 * (leaf - FIRST), part, 16);
+#elif defined(__APPLE__)
+    size_t room = sizeof name - 1;
+    if (sysctlbyname("machdep.cpu.brand_string", name, &room, NULL, 0)) *name = 0;
 #endif
     size_t from = strspn(name, " "), to = strlen(name);   // some CPUs pad it on either side
     while (to > from && name[to - 1] == ' ') to--;

@@ -75,11 +75,12 @@ void vk_validation_summary(char out[64], long errors);      // the words for so 
 // ---- what differs between makers and drivers (vk_caps.c)
 typedef struct {
     int amd, amd_prop, amd_sc;          // an AMD GPU; with AMD's own driver; with its branch for RDNA 1 and 2
-    int mesa, anv_discrete;             // RADV, ANV or NVK; ANV on an Arc card
+    int mesa, anv_discrete;             // RADV, ANV, NVK or KosmicKrisp; ANV on an Arc card
     int intel_igpu_win;                 // Intel's Windows driver on a GPU inside the CPU
     int float64;                        // shaders may use doubles; 0: they are translated to do without
     int demote;                         // and OpDemoteToHelperInvocation
     int gpl;                            // pipelines are linked from libraries (TOTK_GPL)
+    int fans_apart;                     // a pipeline that draws triangle fans has to be made for them (vk_fixedfn.c)
     int null_attach;                    // an empty colour slot gets a small image of our own (TOTK_NULL_ATTACH, vk_standin.c)
     uint32_t sbuf_align;                // storage buffers must start at a multiple of this and are bound from below; 0: they need not
     uint32_t sg_size;                   // sg_pin_stages are compiled for subgroups of this size

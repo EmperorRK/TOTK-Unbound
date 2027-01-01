@@ -148,6 +148,11 @@ static void sleeps(void) {   // the pace of the frames depends on it
 // The program starts itself, crashes in the way this variable names, and the report is read (crash.c)
 #define CRASH "TOTK_PROBE_KERNEL_CRASH_CHILD"
 enum { CRASH_EXIT_CODE = 71 };
+#ifdef __aarch64__
+#define KEPT_REGISTER "x21"
+#else
+#define KEPT_REGISTER "rbx"
+#endif
 static uint64_t near_rbx[5] = {[2] = 0x5ca1ab1e0c0de001}, near_x19[5] = {[2] = 0x5ca1ab1e0c0de002};
 
 // What the game calls a compound shape, with three children: the first without a shape, the second one switched off
@@ -188,7 +193,12 @@ __attribute__((noinline)) static void crash_here(Cpu *c) {
     if (!strcmp(how, "shape")) prepare_shape(c);
     c->sp -= 0x100;
     c->x[19] = (uintptr_t)&near_x19[2];
+#ifdef __aarch64__
+    register uint64_t kept __asm__("x21") = (uintptr_t)&near_rbx[2];
+    __asm__ volatile("mov x0, #0x10\nldr x0, [x0]" :: "r"(kept) : "x0", "memory");
+#else
     __asm__ volatile("movq %0, %%rbx\nmovq 0x10, %%rax" :: "r"(&near_rbx[2]) : "rax", "rbx", "memory");
+#endif
 }
 
 // Each line of the report that has first in it, as far as one of them has second too
@@ -215,14 +225,14 @@ static int has_symbols(void) {   // the file with the names of our functions, ne
 
 static void crash_reports(void) {
     static char rbx[32];
-    snprintf(rbx, sizeof rbx, "rbx %016llx", (unsigned long long)(uintptr_t)&near_rbx[2]);
+    snprintf(rbx, sizeof rbx, KEPT_REGISTER " %016llx", (unsigned long long)(uintptr_t)&near_rbx[2]);
     enum { NAMES = 1, CALLERS };   // needs totk.sym; and the calls that led there, which a report on Linux lacks
     static const struct { const char *how, *first, *second; int with; } expected[] = {
         {"host", "FATAL: access violation", "", 0},
         {"host", "reading address 0x10", "", 0},
         {"host", rbx, "", 0},
         {"host", "host code at rip-", "| 48 8b 04 25 10 00 00 00", 0},
-        {"host", "*5ca1ab1e0c0de001", "rbx", 0},
+        {"host", "*5ca1ab1e0c0de001", KEPT_REGISTER, 0},
         {"host", "*5ca1ab1e0c0de002", "x19", 0},
         {"host", "guest stack sp+0x00:", "", 0},
         {"host", "  memory commit: this process ", "", 0},

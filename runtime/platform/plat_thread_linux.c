@@ -14,6 +14,8 @@
 #include <ucontext.h>
 #include <unistd.h>
 
+#include "plat_signal_stack.h"
+
 // ---- start and end. The record belongs to the thread and to whoever holds the PlatThread; the second to let go frees
 // it, so a detach may come before the thread has read it or after it has ended.
 struct PlatThread {
@@ -26,24 +28,6 @@ struct PlatThread {
 
 static void let_go(PlatThread *t) {
     if (plat_dec32(&t->holders) == 0) free(t);
-}
-
-enum { SIGNAL_STACK = 64 << 10 };   // a signal frame with AVX-512 state alone takes several KiB
-
-static void *signal_stack_add(void) {
-    stack_t now;
-    if (sigaltstack(NULL, &now) || !(now.ss_flags & SS_DISABLE)) return NULL;   // it has one
-    void *p = mmap(NULL, SIGNAL_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (p == MAP_FAILED) return NULL;
-    sigaltstack(&(stack_t){.ss_sp = p, .ss_size = SIGNAL_STACK}, NULL);
-    return p;
-}
-
-void plat_linux_signal_stack(void) { signal_stack_add(); }
-
-// Given back by the thread itself while no handler runs on it.
-static void signal_stack_drop(void *p) {
-    if (p && !sigaltstack(&(stack_t){.ss_flags = SS_DISABLE}, NULL)) munmap(p, SIGNAL_STACK);
 }
 
 static void *thread_run(void *p) {

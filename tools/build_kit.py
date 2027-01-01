@@ -1,8 +1,9 @@
 """What the game is built with: the programs, the flags of every kind of file, the libraries, and how a path is written in a command.
 
-Three kinds of kit. On Windows, MSYS2's UCRT64 clang with its libraries, or with --toolchain an llvm-mingw folder and a folder of
+Four kinds of kit. On Windows, MSYS2's UCRT64 clang with its libraries, or with --toolchain an llvm-mingw folder and a folder of
 libraries (--deps); the second is what a release and the setup use. On Linux, the clang, lld and Ninja on PATH or of --toolchain, with
-the system's libraries, or --deps for the ones a release takes along.
+the system's libraries, or --deps for the ones a release takes along. On macOS (Apple silicon), a clang on PATH or of --toolchain and
+--deps, a folder with the libraries' include/ and lib/; SDKROOT may say where Apple's headers are.
 
 Standard library only.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # In a worktree build/ and generated/ are junctions into the main checkout (tools/worktree.py); this is where they lead
 MAIN_ROOT = (ROOT / 'build').resolve().parent
-WINDOWS = os.name == 'nt'
+WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
 UCRT = Path(r'C:\msys64\ucrt64\bin')
 DEFAULT_DEPS = ROOT / 'toolchain' / 'deps-mingw'
 
@@ -27,6 +28,11 @@ LINUX_LIBS = ['-lvulkan', '-lSDL3', '-lopus', '-lvpx', '-lzstd', '-l:libstdc++.a
 # No position independence: the tables of the lifted functions, hundreds of thousands of pointers, then need no work at every start.
 # The last one makes a libSDL3.so.0 beside the game come before the system's.
 LINUX_LINK = ['-fuse-ld=lld', '-no-pie', '-Wl,-z,noexecstack', "'-Wl,-rpath,$$ORIGIN'"]
+# Every program is position independent there. The main thread's stack is the size that all others have.
+MAC_LIBS = ['-lvulkan', '-lSDL3', '-lopus', '-lvpx', '-lzstd', '-lc++', '-framework ApplicationServices', '-framework IOKit']
+# Where the empty segments of runtime/memory.c (RT_GUEST_SEGMENTS) lie, which keep the guest's memory free: no access, now or later
+GUEST_SEGMENTS = [f'-Wl,-segaddr,{name},{at:#x},-segprot,{name},-,-' for name, at in (('__GUEST_LOW', 8 << 30), ('__GUEST_HIGH', 448 << 30))]
+MAC_LINK = ['-Wl,-stack_size,0x1000000', '-Wl,-rpath,@executable_path', *GUEST_SEGMENTS]
 
 # How lifted functions call each other (runtime/cpu.h RT_LIFTED_ABI); the others are for comparisons
 LIFTED_ABI = 2
@@ -65,7 +71,7 @@ class Kit:
         # -fno-strict-aliasing: both read the game's memory as whatever the moment asks for.
         # -fdenormal-fp-math=dynamic: the game chooses at run time whether denormals count as zero (FPCR.FZ, MXCSR here).
         # Without it clang tests a number that comes from a general register for 0.0 as an integer (tests/diff/random_func.py)
-        march = f'-march=x86-64-{o("cpu")}'
+        march = '-mcpu=apple-m1' if MAC and not windows else f'-march=x86-64-{o("cpu")}'
         abi = [f'-DRT_LIFTED_ABI={o("lifted_abi")}']
         if windows and o('lifted_abi') == 2:
             abi.append('-mno-red-zone')     # that convention lets a function use the stack below its own, where Windows writes
@@ -74,6 +80,8 @@ class Kit:
         self.rt = ['-O2', '-g', '-Wall', '-fno-strict-aliasing', march]
         if windows:
             self.rt.append('-D_WIN32_WINNT=0x0A00')     # Windows 10; llvm-mingw's headers would hide what came after Windows 7
+        if MAC and not windows:             # flags between threads are volatile here: in order on x86, and with this on Arm, too
+            self.rt += ['-fms-volatile', '-DRT_GUEST_SEGMENTS']
         self.rt += [f'-DRT_CPU_LEVEL={o("cpu")[1:]}', *abi]
         if o('pgo'):
             self._profile(o('pgo'), folder)
@@ -98,6 +106,10 @@ class Kit:
             cxx = ['libc++.a', 'libc++abi.a', 'libunwind.a'] if self.deps else ['libstdc++.a']
             self.libs = [*SYSTEM_LIBS, '-lvulkan-1', '-lSDL3', '-lopus', *(f'-l:{a}' for a in ('libvpx.a', 'libzstd.a', *cxx, 'libwinpthread.a'))]
             self.dlls = sorted((self.deps / 'bin').glob('*.dll')) if self.deps else [UCRT / d for d in ('SDL3.dll', 'libiconv-2.dll', 'libopus-0.dll')]
+        elif MAC:
+            self.link, self.libs, self.dlls = list(MAC_LINK), list(MAC_LIBS), []
+            if self.deps:
+                self.link.append(f'-Wl,-rpath,{self.arg(self.deps / "lib")}')
         else:
             inside = ('-lopus', '-lvpx', '-lzstd') if self.deps else ()      # a release's game asks the system for less
             self.link = list(LINUX_LINK)
@@ -121,7 +133,7 @@ class Kit:
                 sys.exit(f'--pgo {pgo}: no such profile')
             # Code that never ran or has changed since has no counts; that is no reason for a warning in each of 400 files
             flags = [f'-fprofile-use={self.arg(self.profile)}', '-Wno-profile-instr-unprofiled', '-Wno-profile-instr-out-of-date', '-Wno-backend-plugin']
-            if not self.windows:            # by default hot and cold functions move apart, and ours in between the lifted ones
+            if not self.windows and not MAC:            # by default hot and cold functions move apart, and ours in between the lifted ones
                 flags += ['-mllvm', '-profile-guided-section-prefix=false']
                 self.link.append('-Wl,--call-graph-profile-sort=none')
         flags += ['-mllvm', '-static-func-full-module-prefix=false']        # names in a profile without the path of the file
@@ -175,6 +187,10 @@ class Kit:
             own.parent.mkdir(parents=True, exist_ok=True)
             own.write_bytes(data)
         return own.parent
+
+    def map(self, path):
+        """What makes the linker write its map there, each word for -Xlinker."""
+        return ['-map', '-Xlinker', path] if MAC and not self.windows else [f'--Map={path}']
 
     # ---- paths. Ninja runs in ROOT. What lies below it is written relative to it, and with portable all on its drive: the folder
     # with the kit, the generated C and the build folder can then move, and nothing is compiled again.

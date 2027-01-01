@@ -14,6 +14,8 @@ import sys
 import tempfile
 import time
 
+import platform_layer
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'runtime'
 WIN = os.name == 'nt'
@@ -82,7 +84,7 @@ def main():
     failed = 0
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, ThreadPoolExecutor(4) as pool:
         tmp = Path(tmp)
-        platform = sorted(p for p in (RUNTIME / 'platform').glob('plat_*.c') if not p.stem.endswith('_linux' if WIN else '_win'))
+        platform = platform_layer.sources()
         objects = [tmp / f'{p.stem}.o' for p in platform]
         for said in pool.map(lambda po: run([args.cc, *flags, '-w', '-c', po[0], '-o', po[1]], tmp), zip(platform, objects)):
             if said:

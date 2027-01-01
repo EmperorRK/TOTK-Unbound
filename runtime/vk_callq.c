@@ -1,8 +1,6 @@
 // The queue of calls between two threads: see vk_callq.h.
 #include "vk_callq.h"
 
-#include <immintrin.h>
-
 #define ACQUIRE(p) __atomic_load_n(p, __ATOMIC_ACQUIRE)
 
 // With six or more logical processors the server watches for the next calls for 60 us before it sleeps, because a sleep
@@ -40,7 +38,7 @@ void cq_more(CallQueue *q, uint64_t n) {
         // Less than a batch is not given yet, and that and two of the longest calls are far less than a lap: playing what
         // was given makes the room.
         q->full++;
-        while (start + n > ACQUIRE(&q->played) + CQ_LAP) _mm_pause();
+        while (start + n > ACQUIRE(&q->played) + CQ_LAP) plat_pause();
     }
     if (start != q->in) {   // the filler, now that its word is free too
         q->word[q->in % CQ_LAP] = (lap_end - q->in) << 48;
@@ -55,7 +53,7 @@ void cq_drain(CallQueue *q) {
     uint64_t t0 = plat_now_ns();
     cq_give(q);
     for (unsigned i = 0; ACQUIRE(&q->played) != q->in; i++)
-        if (i < 20000) _mm_pause();
+        if (i < 20000) plat_pause();
         else plat_yield();
     q->drains++, q->drain_ns += plat_now_ns() - t0;
 }
@@ -67,7 +65,11 @@ void cq_drain(CallQueue *q) {
 // buffer (an upscaler records into it itself), and would hand the GPU the old contents of that memory: "Illegal opcode
 // in command stream" and a lost device at a random frame. The fence empties the buffers first.
 static void say_played(CallQueue *q, uint64_t at) {
-    _mm_sfence();
+#ifdef __x86_64__
+    __builtin_ia32_sfence();
+#else
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+#endif
     __atomic_store_n(&q->played, at, __ATOMIC_RELEASE);
 }
 
@@ -75,7 +77,7 @@ static void say_played(CallQueue *q, uint64_t at) {
 static uint64_t wait_for_calls(CallQueue *q, uint64_t at) {
     uint64_t to = ACQUIRE(&q->given), t0 = q->watch_ns && to == at ? plat_now_ns() : 0;
     for (unsigned i = 1; to == at; i++) {
-        _mm_pause();
+        plat_pause();
         to = ACQUIRE(&q->given);
         if (q->watch_ns ? !(i % 32) && plat_now_ns() - t0 >= q->watch_ns : i >= 4096) break;
     }

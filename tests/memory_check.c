@@ -13,6 +13,11 @@
 #include "platform/platform.h"
 
 #define PG 0x1000ull
+#ifdef __APPLE__   // the alias region is smaller there (runtime/memory.c)
+#define ALIAS_MB 57344
+#else
+#define ALIAS_MB 65536
+#endif
 #define MB (1ull << 20)
 #define BLOCK_2M (2 * MB)
 
@@ -360,7 +365,11 @@ static void rest(void) {
     mem_thaw(0, 0), mem_thaw(RT_ADDRESS_LIMIT + 5, 100), mem_thaw(RT_ADDRESS_LIMIT - PG, ~0ull);
     mem_written_pages(a, 4 * MB, (uint64_t[1024]){0}, 1024);
     *at(a + 0x5008) = 1, *at(a + 0x9000) = 2, *at(a + 0xa000) = 3;
+#ifdef __APPLE__   // the system watches pages of 16 KiB: all four of the game's in one are reported
+    expect(mem_written_peek(a, MB, pages, 8) == 8 && mem_written_pages(a, MB, pages, 2) == 2 && pages[0] == a + 0x4000 && pages[1] == a + 0x5000 && mem_written_pages(a, MB, pages, 8) == 6 && pages[5] == a + 0xb000 && !mem_written_pages(a, MB, pages, 8), "the written pages");
+#else
     expect(mem_written_peek(a, MB, pages, 8) == 3 && mem_written_pages(a, MB, pages, 2) == 2 && pages[0] == a + 0x5000 && pages[1] == a + 0x9000 && mem_written_pages(a, MB, pages, 8) == 1 && pages[0] == a + 0xa000 && !mem_written_pages(a, MB, pages, 8), "the written pages");
+#endif
     expect(mem_written_pages(mods[0].base, PG, pages, 8) == UINT64_MAX && !mem_written_pages(a, 0, pages, 8) && mem_written_pages(g->alias.base - PG, 2 * PG, pages, 8) == UINT64_MAX, "pages that are not watched");
 
     // readable
@@ -426,7 +435,7 @@ int main(int argc, char **argv) {
     g = mem_layout();
     uint64_t v, low = g->aslr.base, more = 1522 * MB;
     expect(g->stack.base == low + 256 * MB && g->stack.size == 256 * MB && g->heap.base == low + 768 * MB && g->heap.size == 4096 * MB + more &&
-           g->alias.size == 65536 * MB && !(g->alias.base % (4096 * MB)) && g->alias.base >= low + 8192 * MB && !(low % (1024 * MB)) &&
+           g->alias.size == ALIAS_MB * MB && !(g->alias.base % (4096 * MB)) && g->alias.base >= low + 8192 * MB && !(low % (1024 * MB)) &&
            g->aslr.size == RT_ADDRESS_LIMIT - low, "the layout");
     if (!getenv("TOTK_APP_POOL")) expect(g->pool == 0xCD500000 + 64 * MB + more + 8 * MB, "the pool at first");
     for (int i = 0; i < 3; i++) if (!plat_mem_commit(mods[i].base, mods[i].size)) return printf("no memory for the modules\n"), 2;

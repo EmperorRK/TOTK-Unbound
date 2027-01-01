@@ -13,6 +13,8 @@
 #ifdef _WIN32
 __attribute__((section(".nvp$a"), used)) static const NvnProc list_start[1];
 __attribute__((section(".nvp$z"), used)) static const NvnProc list_stop[1];
+#elif defined(__APPLE__)
+extern const NvnProc list_start[] __asm__("section$start$__DATA_CONST$totk_nvp"), list_stop[] __asm__("section$end$__DATA_CONST$totk_nvp");
 #else
 extern const NvnProc __start_totk_nvp[], __stop_totk_nvp[];
 #define list_start __start_totk_nvp

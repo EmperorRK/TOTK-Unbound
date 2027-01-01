@@ -60,6 +60,11 @@ PlatIntr *plat_intr_self(void);                                     // each thre
 void plat_intr_free(PlatIntr *t);
 int plat_intr_stop(PlatIntr *t, uint64_t *rip, uint64_t *rsp);      // 1: it stands there; 0: it would not stop in time and runs on
 int plat_intr_resume(PlatIntr *t, uint64_t to);                     // on from to, or for 0 from where it stood; 0: only the latter worked
+#ifdef __aarch64__
+// The end of code that a resume has sent a thread to, and that wants it to go on where it stood: jump here with every register
+// as it was and sp at two numbers, the address to go on at and how much to add to sp.
+extern const char plat_intr_back[];
+#endif
 
 // ---- fibers: a stack and registers that a thread can take up and put down. Any thread may take up one that nobody runs.
 // A switch keeps what a call keeps and the floating-point control register, and nothing else.

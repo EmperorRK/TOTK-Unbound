@@ -9,6 +9,10 @@
 #else
 #include <dirent.h>
 #endif
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#endif
 
 #include "platform.h"
 
@@ -37,12 +41,21 @@ static void watchdog(void *arg) {
     }
 }
 
-// What must not grow: handles (Windows), or mappings and threads (Linux).
+// What must not grow: handles (Windows), or mappings, which every thread has some of.
 static int open_things(void) {
 #ifdef _WIN32
     DWORD n = 0;
     GetProcessHandleCount(GetCurrentProcess(), &n);
     return (int)n;
+#elif defined(__APPLE__)
+    int n = 0;
+    mach_vm_address_t a = 0;
+    for (mach_vm_size_t size; ; a += size, n++) {
+        vm_region_basic_info_data_64_t info;
+        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+        mach_port_t object;
+        if (mach_vm_region(mach_task_self(), &a, &size, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &count, &object)) return n;
+    }
 #else
     int n = 0, c;
     FILE *f = fopen("/proc/self/maps", "r");
@@ -147,7 +160,11 @@ static void test_thread_rules(void) {
     int fast = plat_perf_core_setup(why, sizeof why);
     printf("  fast cores: %d, %s; asked: %d\n", fast, why, plat_thread_perf_core());
     uint64_t was = plat_thread_affinity(NULL, first), now = plat_thread_affinity(NULL, all);
+#ifdef __APPLE__
+    CHECK(!was && !now, "macOS let a thread choose its processors");
+#else
     CHECK(was == all && now == first, "affinity was %llx, then %llx", (unsigned long long)was, (unsigned long long)now);
+#endif
     uint32_t me = plat_thread_id();
     uint64_t c0 = plat_thread_cycles(me), ns0 = plat_thread_cpu_ns(me);
     // a busy machine may give us little time, so work until there was enough
@@ -165,6 +182,25 @@ static void test_thread_rules(void) {
 void detour(void);
 extern volatile uint64_t detour_back, detours;
 volatile uint64_t detour_back __attribute__((used)), detours __attribute__((used));
+#ifdef __aarch64__
+#include "plat_asm.h"
+__asm__(PLAT_ASM_START("detour")
+        "sub sp, sp, #176\n"   // below it up to 128 bytes may be in use
+        "stp x0, x1, [sp, #16]\nstp x2, x3, [sp, #32]\nmrs x2, nzcv\n"
+#ifdef __APPLE__
+#define ADDRESS(reg, name) "adrp " reg ", _" name "@PAGE\nadd " reg ", " reg ", _" name "@PAGEOFF\n"
+#else
+#define ADDRESS(reg, name) "adrp " reg ", " name "\nadd " reg ", " reg ", :lo12:" name "\n"
+#endif
+        ADDRESS("x0", "detour_back") "ldr x0, [x0]\nmov x1, #176\nstp x0, x1, [sp]\n"
+        ADDRESS("x0", "detours") "mov x1, #1\nldaddal x1, x3, [x0]\n"
+        "cmp x1, #2\nmsr nzcv, x2\nldp x2, x3, [sp, #32]\nldp x0, x1, [sp, #16]\nb " PLAT_ASM_NAME("plat_intr_back") "\n" PLAT_ASM_END("detour")
+        // uint64_t counted(uint64_t n): 8 registers step together; returns 0 when they ended equal
+        PLAT_ASM_START("counted")
+        ".irp r, 9, 10, 11, 12, 13, 14, 15, 16\nmov x\\r, #0\n.endr\n" PLAT_ASM_INSIDE("counted_lo")
+        "1:\n.irp r, 9, 10, 11, 12, 13, 14, 15, 16\nadd x\\r, x\\r, #1\n.endr\nsubs x0, x0, #1\nb.ne 1b\n" PLAT_ASM_INSIDE("counted_hi")
+        ".irp r, 10, 11, 12, 13, 14, 15, 16\neor x\\r, x\\r, x9\norr x0, x0, x\\r\n.endr\nret\n" PLAT_ASM_END("counted"));
+#else
 #ifdef _WIN32
 #define SYM(s) ".globl " s "\n.def " s "; .scl 2; .type 32; .endef\n" s ":\n"
 #else
@@ -193,6 +229,7 @@ __asm__(".text\n" SYM("detour")
         "xorq %rbp, %rbx\nxorq %rcx, %r12\nxorq %rcx, %r13\nxorq %rcx, %r14\nxorq %rcx, %r15\nxorq %rcx, %rdi\nxorq %rcx, %rsi\n"
         "movq %rbx, %rax\norq %r12, %rax\norq %r13, %rax\norq %r14, %rax\norq %r15, %rax\norq %rdi, %rax\norq %rsi, %rax\n"
         "popq %rsi\npopq %rdi\npopq %r15\npopq %r14\npopq %r13\npopq %r12\npopq %rbp\npopq %rbx\nret\n");
+#endif
 uint64_t counted(uint64_t n);
 extern const char counted_lo[], counted_hi[];
 static PlatIntr *volatile victim;
@@ -217,7 +254,7 @@ static void test_interrupt(void) {
     victim_done = 0;
     PlatThread *t = plat_thread_new(victim_main, NULL, "victim");
     while (!victim) plat_yield();
-    uint64_t end = plat_now_ns() + (uint64_t)(secs * 1e9), stops = 0, sent = 0, missed = 0, d0 = detours;
+    uint64_t end = plat_now_ns() + (uint64_t)(secs * 1e9), stops = 0, sent = 0, missed = 0, d0 = detours, stood = 0;
     while (plat_now_ns() < end || (stops <= secs * 1000 && plat_now_ns() < end + (uint64_t)(secs * 9e9))) {
         uint64_t rip = 0, rsp = 0;
         if (!plat_intr_stop(victim, &rip, &rsp)) { missed++; continue; }
@@ -231,7 +268,9 @@ static void test_interrupt(void) {
         if (go) detour_back = rip;
         CHECK(plat_intr_resume(victim, go ? (uint64_t)(uintptr_t)detour : 0), "not resumed");
         sent += (uint64_t)go;
-        if (stops % 16 == 0) plat_wait_ns(20000);
+        // where it stood the last time: it has not had a processor since, and without time for that it never gets anywhere
+        if (stops % 16 == 0 || rip == stood) plat_wait_ns(20000);
+        stood = rip;
         for (int i = 0; i < 2000 && detours != d0 + sent; i++) plat_pause();
     }
     plat_xchg32(&stop, 1);
@@ -243,6 +282,60 @@ static void test_interrupt(void) {
     plat_thread_join(t);
 }
 
+#ifdef __APPLE__
+// ---- the same while the thread faults: it writes into watched pages that another one keeps closing, and a stop may find it on
+// its way into the signal handler. Each count is made once, whatever the detours do.
+enum { CLOSED = 128 };
+static uint64_t closed_at;
+uint64_t store_run(uint64_t pages, uint64_t n);
+extern const char store_lo[], store_hi[];
+__asm__(PLAT_ASM_START("store_run") "mov x9, #0\n" PLAT_ASM_INSIDE("store_lo")
+        "1: and x11, x9, #127\nadd x12, x0, x11, lsl #14\nldr x13, [x12]\nadd x13, x13, #1\nstr x13, [x12]\nadd x9, x9, #1\ncmp x9, x1\nb.ne 1b\n"
+        PLAT_ASM_INSIDE("store_hi") "mov x0, x9\nret\n" PLAT_ASM_END("store_run"));
+static volatile int64_t stored;
+static void store_main(void *arg) {
+    (void)arg;
+    PlatIntr *me = plat_intr_self();
+    __atomic_store_n(&victim, me, __ATOMIC_RELEASE);
+    while (!stop) stored += (int64_t)store_run(closed_at, 50 * CLOSED), plat_inc64(&progress);
+    plat_xchg32(&victim_done, 1);
+    while (victim) plat_sleep_ms(1);
+    plat_intr_free(me);
+}
+static void close_main(void *arg) {
+    static uint64_t pages[CLOSED * 4 + 1];
+    (void)arg;
+    while (!stop) plat_mem_written(closed_at, CLOSED << 14, pages, CLOSED * 4 + 1, 1), plat_wait_ns(30000);
+}
+static void test_fault_stop(void) {
+    stop = 0, victim_done = 0, stored = 0;
+    for (closed_at = 0x7100000000ull; !plat_mem_reserve(closed_at, CLOSED << 14, 1);) closed_at += 1ull << 30;
+    CHECK(plat_mem_commit(closed_at, CLOSED << 14), "no memory");
+    PlatThread *t = plat_thread_new(store_main, NULL, "victim"), *closer = plat_thread_new(close_main, NULL, "closer");
+    while (!victim) plat_yield();
+    uint64_t sent = 0, d0 = detours, missed = 0, stops = 0;
+    for (uint64_t end = plat_now_ns() + (uint64_t)(secs * 2e9), rip, rsp; plat_now_ns() < end;) {
+        if (!plat_intr_stop(victim, &rip, &rsp)) { missed++; continue; }
+        stops++;
+        int go = rip >= (uintptr_t)store_lo && rip < (uintptr_t)store_hi && detours == d0 + sent;
+        if (go) detour_back = rip;
+        CHECK(plat_intr_resume(victim, go ? (uint64_t)(uintptr_t)detour : 0), "not resumed");
+        sent += (uint64_t)go;
+        for (int i = 0; i < 300; i++) plat_pause();
+    }
+    plat_xchg32(&stop, 1);
+    while (!victim_done) plat_sleep_ms(1);
+    int64_t sum = 0;
+    for (uint64_t i = 0; i < CLOSED; i++) sum += *(int64_t *)(uintptr_t)(closed_at + (i << 14));
+    CHECK(sent > 100 && detours == d0 + sent, "%llu detours sent, %llu taken", (unsigned long long)sent, (unsigned long long)(detours - d0));
+    CHECK(sum == stored, "%lld counts of %lld", (long long)sum, (long long)stored);
+    CHECK(missed * 10 < stops, "%llu stops missed, %llu not", (unsigned long long)missed, (unsigned long long)stops);
+    victim = NULL;
+    plat_thread_join(t);
+    plat_thread_join(closer);
+}
+#endif
+
 // ---- fibers that wander between threads, each keeping its own registers, stack and rounding mode
 enum { FIBERS = 24, HOPPERS = 6 };
 typedef struct { PlatFiber *f; volatile int32_t busy; PlatFiber *back; int id; uint32_t ran_on; volatile int32_t moved; } Hop;
@@ -251,7 +344,7 @@ static __thread Hop *leaving;
 static __attribute__((noinline)) Hop **leaving_slot(void) { __asm__ volatile(""); return &leaving; }
 static void hop_main(void *arg) {
     Hop *h = arg;
-    uint32_t round = (uint32_t)(h->id % 4) << 13;
+    uint32_t round = (uint32_t)(h->id % 4) * (PLAT_FP_RC_MASK / 3);
     plat_fp_set((plat_fp_get() & ~PLAT_FP_RC_MASK) | round);
     volatile _Alignas(16) uint64_t mark[64];   // aligned as the calling convention promises
     uintptr_t where = (uintptr_t)mark;
@@ -322,11 +415,19 @@ static __attribute__((noinline)) void jump_from(PlatJmp *j, int depth) {
     for (int i = 0; i < 8; i++) junk[i] = depth * 1.5 + i;
     if (depth) { jump_from(j, depth - 1); junk[0] += junk[1]; return; }
     plat_fp_set(plat_fp_get() | PLAT_FP_RC_MASK);
+#ifdef __aarch64__
+    __asm__ volatile("" ::: "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15");
+#else
     __asm__ volatile("" ::: "rbx", "r12", "r13", "r14", "r15", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15");
+#endif
     double w[10];
     for (int i = 0; i < 10; i++) w[i] = junk[i & 7] * i;
+#ifdef __aarch64__
+    __asm__ volatile("ldr q8, %0\nldr q11, %0\nldr q15, %0\nmov x19, #-1\nmov x24, #-1\nmov x28, #-1" :: "m"(w) : "x19", "x24", "x28", "v8", "v11", "v15");
+#else
     __asm__ volatile("movups %0, %%xmm6\nmovups %0, %%xmm9\nmovups %0, %%xmm15\nmovq $-1, %%rbx\nmovq $-1, %%r12\nmovq $-1, %%r15"
                      :: "m"(w) : "rbx", "r12", "r15", "xmm6", "xmm9", "xmm15");
+#endif
     plat_jmp_go(j);
 }
 static __attribute__((noinline)) uint64_t jump_once(uint64_t seed) {
@@ -346,7 +447,12 @@ static __attribute__((noinline)) void jump_many(uint64_t n) {
     for (int i = 0; i < 5; i++) v[i] = n * 7 + (uint64_t)i;
     double d0 = d[0], d1 = d[1], d2 = d[2], d3 = d[3], d4 = d[4], d5 = d[5], d6 = d[6], d7 = d[7];
     uint64_t a = v[0], b = v[1], c = v[2], e = v[3], f = v[4];
-    __asm__ volatile("" : "+x"(d0), "+x"(d1), "+x"(d2), "+x"(d3), "+x"(d4), "+x"(d5), "+x"(d6), "+x"(d7));
+#ifdef __aarch64__
+#define KEEP "+w"
+#else
+#define KEEP "+x"
+#endif
+    __asm__ volatile("" : KEEP(d0), KEEP(d1), KEEP(d2), KEEP(d3), KEEP(d4), KEEP(d5), KEEP(d6), KEEP(d7));
     __asm__ volatile("" : "+r"(a), "+r"(b), "+r"(c), "+r"(e), "+r"(f));
     CHECK(jump_once(n) == n, "result");
     CHECK(d0 == d[0] && d1 == d[1] && d2 == d[2] && d3 == d[3] && d4 == d[4] && d5 == d[5] && d6 == d[6] && d7 == d[7] &&
@@ -402,31 +508,48 @@ static void test_clock(void) {
     int64_t minutes = (l.tm_yday - g.tm_yday) * 1440 + (l.tm_hour - g.tm_hour) * 60 + l.tm_min - g.tm_min;
     CHECK(minutes * 60 + plat_tz_west() == (l.tm_isdst > 0 ? 3600 : 0), "zone: %lld minutes, west %ld", (long long)minutes, plat_tz_west());
 }
+static void cond_sleep(uint64_t ns) {   // a condition nobody signals
+    PlatMutex m = PLAT_MUTEX_INIT;
+    PlatCond c = PLAT_COND_INIT;
+    uint64_t end = plat_deadline_ns(ns), now;
+    plat_mutex_lock(&m);
+    while ((now = plat_now_ns()) < end) plat_cond_wait_ns(&c, &m, end - now);
+    plat_mutex_unlock(&m);
+}
 static void test_sleep(void) {
     static const uint64_t len[] = {1, 50, 20000, 99999, 350000, 1000000, 2777777, 8333333, 16666667};
-    for (int kind = 0; kind < 2; kind++)
+    static const char *const names[] = {"plat_wait_ns", "plat_sleep_ns", "plat_cond_wait_ns"};
+    for (int kind = 0; kind < 3; kind++)
         for (size_t i = 0; i < sizeof len / sizeof *len; i++) {
             enum { N = 41 };
             uint64_t late[N];
             for (int k = 0; k < N; k++) {
                 uint64_t t0 = plat_now_ns();
-                (kind ? plat_sleep_ns : plat_wait_ns)(len[i]);
+                if (kind < 2) (kind ? plat_sleep_ns : plat_wait_ns)(len[i]);
+                else cond_sleep(len[i]);
                 uint64_t d = plat_now_ns() - t0;
-                CHECK(d >= len[i], "%s(%llu) ended after %llu", kind ? "plat_sleep_ns" : "plat_wait_ns", (unsigned long long)len[i], (unsigned long long)d);
+                CHECK(d >= len[i], "%s(%llu) ended after %llu", names[kind], (unsigned long long)len[i], (unsigned long long)d);
                 late[k] = d - len[i];
                 plat_inc64(&progress);
             }
             qsort(late, N, sizeof *late, by_size);
-            printf("  %s %9llu ns: late by %7.1f us (median), %7.1f (90 %%), %7.1f (most)\n", kind ? "sleep" : "wait ",
+            printf("  %s %9llu ns: late by %7.1f us (median), %7.1f (90 %%), %7.1f (most)\n", (const char *[]){"wait ", "sleep", "cond "}[kind],
                    (unsigned long long)len[i], (double)late[N / 2] / 1e3, (double)late[N * 9 / 10] / 1e3, (double)late[N - 1] / 1e3);
+#ifdef __APPLE__   // which by itself ends a wait of 17 ms 8 ms late. No other work on the machine does that to half of them
+            CHECK(late[N / 2] < 1000000, "%s(%llu): half of them %llu ns late", names[kind], (unsigned long long)len[i], (unsigned long long)late[N / 2]);
+#endif
             // Lateness says as much about the machine's other work as about the layer: a limit only when asked for one.
-            if (getenv("PLATFORM_TEST_QUIET")) CHECK(late[N / 2] < (kind ? 200000 : 2 * PLAT_WAIT_LATE_NS), "%llu ns: median %llu late", (unsigned long long)len[i], (unsigned long long)late[N / 2]);
+            if (kind < 2 && getenv("PLATFORM_TEST_QUIET")) CHECK(late[N / 2] < (kind == 1 ? 200000 : 2 * PLAT_WAIT_LATE_NS), "%llu ns: median %llu late", (unsigned long long)len[i], (unsigned long long)late[N / 2]);
         }
 }
 
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } tests[] = {
-        {"threads", test_threads}, {"rules", test_thread_rules}, {"interrupt", test_interrupt}, {"fibers", test_fibers},
+        {"threads", test_threads}, {"rules", test_thread_rules}, {"interrupt", test_interrupt},
+#ifdef __APPLE__
+        {"fault_stop", test_fault_stop},
+#endif
+        {"fibers", test_fibers},
         {"jumps", test_jumps}, {"clock", test_clock}, {"sleep", test_sleep}};
     if (argc > 1) secs = atof(argv[1]);
     plat_timer_1ms();

@@ -39,10 +39,12 @@ static inline void ret_d(Cpu *c, double value) {
 // HOST_OVERRIDE(name, fn); at file scope puts fn in place of a function of the guest: every reference to the name goes to it.
 // HOST_OBSERVER(name, fn); puts it before one: calls through the PLT go to fn, which calls the function by rt_original.
 // The entries of all files meet in one section of the program, which hostfn.c reads. Windows linkers sort the parts of a
-// section by what follows the $, so its two ends are $a and $z there; ELF linkers name the ends themselves.
+// section by what follows the $, so its two ends are $a and $z there; the other linkers name the ends themselves.
 typedef struct { const char *name; GuestFn fn; } RtHostEntry;
 #ifdef _WIN32
 #define RT_HOST_SECTION(kind) section("." #kind "$m")
+#elif defined(__APPLE__)
+#define RT_HOST_SECTION(kind) section("__DATA_CONST,totk_" #kind)
 #else
 #define RT_HOST_SECTION(kind) section("totk_" #kind)
 #endif

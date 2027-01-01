@@ -73,7 +73,7 @@ def run_measured(command, cwd, env):
     if sys.platform != 'win32':
         import resource
         code = subprocess.call(command, cwd=cwd, env=env)
-        return code, time.monotonic() - began, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss << 10, 0
+        return code, time.monotonic() - began, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss << (0 if sys.platform == 'darwin' else 10), 0
     kernel32, ntdll = ctypes.WinDLL('kernel32', use_last_error=True), ctypes.WinDLL('ntdll')
     handle = ctypes.c_void_p
     kernel32.CreateJobObjectW.restype = handle

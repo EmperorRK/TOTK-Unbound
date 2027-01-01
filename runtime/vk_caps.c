@@ -59,8 +59,11 @@ void vk_caps_driver(VkPhysicalDevice p) {
     // RDNA 1 and 2 have a branch of AMD's driver to themselves. It names its compiler in driverInfo: "26.10.1 (AMD
     // proprietary shader compiler)", where the branch for RDNA 3 and 4 says LLPC.
     vk_caps.amd_sc = vk_caps.amd_prop && strstr(facts.driver.driverInfo, "shader compiler");
-    vk_caps.mesa = anv || id == VK_DRIVER_ID_MESA_RADV || id == VK_DRIVER_ID_MESA_NVK;
+    vk_caps.mesa = anv || id == VK_DRIVER_ID_MESA_RADV || id == VK_DRIVER_ID_MESA_NVK || id == VK_DRIVER_ID_MESA_KOSMICKRISP;
     vk_caps.anv_discrete = anv && type == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+    // MoltenVK makes fans into triangles itself, and counts on the pipeline to know: with one made for triangle lists, which
+    // Vulkan allows, it drew half of a fan (1.4.2).
+    vk_caps.fans_apart = id == VK_DRIVER_ID_MOLTENVK;
     vk_caps.intel_igpu_win = id == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS && type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
 }
 
@@ -120,13 +123,19 @@ static uint32_t decide_storage(VkCtx *c) {   // the alignment in use
 }
 
 // The game's shaders count on Maxwell's 32 lanes. A stage that cannot be held to a width runs at the GPU's own.
+// Metal has no groups in a vertex shader: 1 tells the translator to do without (tools/xlate/totk/OneLane.cs).
 static Lanes decide_lanes(void) {
     const uint32_t want = number("TOTK_VK_SUBGROUP", MAXWELL_LANES), own = facts.lanes.subgroupSize;
     const int can = facts.lanes_choice && power_of_two(want) && want >= facts.lanes_min && want <= facts.lanes_max;
     const VkShaderStageFlags held = can && cfg_bool("TOTK_VK_SUBGROUP_PIN") ? facts.lanes_stages : 0;
     vk_caps.sg_size = want;
     vk_caps.sg_pin_stages = held;
-    return (Lanes){held & VK_SHADER_STAGE_VERTEX_BIT ? want : own, held & VK_SHADER_STAGE_FRAGMENT_BIT ? want : own,
+#ifdef __APPLE__
+    const int vertex = (facts.lanes.supportedStages & VK_SHADER_STAGE_VERTEX_BIT) != 0;
+#else
+    const int vertex = 1;
+#endif
+    return (Lanes){!vertex ? 1 : held & VK_SHADER_STAGE_VERTEX_BIT ? want : own, held & VK_SHADER_STAGE_FRAGMENT_BIT ? want : own,
                    held & VK_SHADER_STAGE_COMPUTE_BIT ? want : own};
 }
 

@@ -13,6 +13,11 @@ from pathlib import Path
 
 import platform_layer
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
+from build_kit import GUEST_SEGMENTS  # noqa: E402
+
+MAC = sys.platform == 'darwin'
+
 ROOT = Path(__file__).resolve().parent.parent
 WIN = os.name == 'nt'
 FILES = ('memory.c', 'mem_map.c', 'mem_pages.c', 'mem_kernel.c')
@@ -71,7 +76,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=parent, ignore_cleanup_errors=True) as folder:
         work = Path(folder)
         (work / 'layout.h').write_text(LAYOUT)
-        flags = ['-D_WIN32_WINNT=0x0A00', *platform_layer.flags(work)]
+        flags = ['-D_WIN32_WINNT=0x0A00', *(['-DRT_GUEST_SEGMENTS'] if MAC else []), *platform_layer.flags(work)]
 
         def cc(source, out, headers, *more):
             subprocess.run([a.cc, *more, '-I', str(headers), *flags, '-c', str(source), '-o', str(out)], check=True)
@@ -79,7 +84,8 @@ def main():
 
         def link(name, *objects):
             exe = work / f'{name}.exe'
-            subprocess.run([a.cc, *objects, '-o', str(exe), *platform_layer.LIBS], check=True)
+            segments = GUEST_SEGMENTS if MAC else []     # runtime/memory.c
+            subprocess.run([a.cc, *objects, '-o', str(exe), *platform_layer.LIBS, *segments], check=True)
             return exe
 
         def run(exe, seed, **settings):

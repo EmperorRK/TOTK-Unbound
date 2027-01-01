@@ -121,6 +121,25 @@ static void test_starve(void) {
     CHECK(st.writes > secs * 100, "only %lld writes beside steady readers", (long long)st.writes);
 }
 
+// ---- several writers asleep, and nobody else comes: each that gets in has to wake the next
+static PlatMutex handed = PLAT_MUTEX_INIT;
+static void handover_main(void *arg) {
+    (void)arg;
+    plat_mutex_lock(&handed);
+    plat_inc64(&progress);
+    plat_mutex_unlock(&handed);
+}
+static void test_handover(void) {
+    for (uint64_t end = plat_now_ns() + (uint64_t)(secs * 1e9); plat_now_ns() < end;) {
+        PlatThread *t[4];
+        plat_mutex_lock(&handed);
+        for (int i = 0; i < 4; i++) t[i] = plat_thread_new(handover_main, NULL, "handover");
+        plat_sleep_ms(1);
+        plat_mutex_unlock(&handed);
+        for (int i = 0; i < 4; i++) plat_thread_join(t[i]);
+    }
+}
+
 // ---- a bounded queue on two conditions, one signal per item: a lost signal stops it
 enum { Q = 4 };
 static struct { PlatMutex m; PlatCond not_empty, not_full; int n; int64_t in, out; } q;
@@ -357,7 +376,7 @@ static void test_once(void) {
 
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } tests[] = {
-        {"rw", test_rw}, {"starve", test_starve}, {"queue", test_queue}, {"pingpong", test_pingpong},
+        {"rw", test_rw}, {"starve", test_starve}, {"handover", test_handover}, {"queue", test_queue}, {"pingpong", test_pingpong},
         {"barrier", test_barrier}, {"timed", test_timed}, {"event_forever", test_event_forever}, {"event", test_event},
         {"late_write", test_late_write}, {"rmutex", test_rmutex}, {"once", test_once}};
     if (argc > 1) secs = atof(argv[1]);

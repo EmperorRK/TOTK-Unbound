@@ -136,8 +136,20 @@ static inline void rt_fpcr_threshold(Cpu *c) {
     c->fp_th_d[0] = c->fp_th_d[1] = d;
 }
 
-// Makes the host compute as FPCR says: flushing of denormal numbers is on or off with FZ, rounding always to nearest (the exact
-// paths switch it for one operation). Called where FPCR changes and where a host thread or fiber starts or resumes
+#if defined(__aarch64__)
+// The host's own FPCR. The bits a program can choose: FZ, the rounding mode, DN and AHP (simd.h)
+#define FPCR_CHOICES 0x7c00000u
+static inline uint64_t rt_get_fpcr(void) {
+    uint64_t now;
+    __asm__ volatile("mrs %0, fpcr" : "=r"(now));
+    return now;
+}
+// Counts as writing memory, so that arithmetic on registers in the Cpu stays on its side of it. Values in C locals it does not hold.
+static inline void rt_set_fpcr(uint64_t wanted) { __asm__ volatile("msr fpcr, %0" : : "r"(wanted) : "memory"); }
+#endif
+
+// Makes the host compute as FPCR says. An x86 host flushes denormal numbers or not with FZ and always rounds to nearest (the
+// exact paths switch it for one operation); an Arm host takes all of it over. Called where FPCR changes and where a host thread or fiber starts or resumes
 // guest code (hostfn.c rt_call, kern_thread.c).
 static inline void rt_fpcr_sync(Cpu *c) {
     rt_fpcr_threshold(c);
@@ -145,6 +157,11 @@ static inline void rt_fpcr_sync(Cpu *c) {
     unsigned now = __builtin_ia32_stmxcsr();
     unsigned wanted = (now & ~(HOST_DAZ | HOST_RC | HOST_FTZ)) | (c->fpcr & FPCR_FZ ? HOST_DAZ | HOST_FTZ : 0);
     if (wanted != now) __builtin_ia32_ldmxcsr(wanted);
+#elif defined(__aarch64__)
+    uint64_t now = rt_get_fpcr(), wanted = (now & ~(uint64_t)FPCR_CHOICES) | (c->fpcr & FPCR_CHOICES);
+    if (wanted != now) rt_set_fpcr(wanted);
+#else
+#error "rt_fpcr_sync does not know this processor"
 #endif
 }
 

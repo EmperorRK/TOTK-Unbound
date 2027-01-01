@@ -16,7 +16,7 @@
 
 typedef unsigned long long U;
 enum { EXIT_CODE = 71, MODULES = 16 };
-static const char *const reg_name[16] = PLAT_GPR_NAMES;
+static const char *const reg_name[PLAT_GPRS] = PLAT_GPR_NAMES;
 
 // ---- names of our own functions: totk.sym beside totk.exe, which tools/build_game.py makes from the linker's map. A line
 // "# totk.sym 1 <main> <hostfn_name>", which shows whether it is this program's, and a line "<start> <end> <name>" for each
@@ -144,7 +144,7 @@ static void what_and_where(const PlatCrash *x, uintptr_t exe) {
 }
 
 static void registers(const PlatCrash *x) {
-    for (int i = 0; i < 16; i++) rt_logf("  %-3s %016llx%s", reg_name[i], (U)x->gpr[i], i % 4 == 3 ? "\n" : "");
+    for (int i = 0; i < PLAT_GPRS; i++) rt_logf("  %-3s %016llx%s", reg_name[i], (U)x->gpr[i], i % 4 == 3 ? "\n" : "");
     uint8_t code[64];
     int before = 32;            // bytes ahead of the place; at the start of a mapping there are none
     if (!plat_mem_read(x->rip - 32, code, sizeof code)) {
@@ -213,7 +213,7 @@ static void look_around(const char *reg, uint64_t v) {
 }
 
 static void memory(const PlatCrash *x, const Cpu *c) {
-    for (int i = 0; i < 16 && x->has_regs; i++) look_around(reg_name[i], x->gpr[i]);
+    for (int i = 0; i < PLAT_GPRS && x->has_regs; i++) look_around(reg_name[i], x->gpr[i]);
     for (int i = 0; i < 31 && c; i++) {
         char reg[8];
         snprintf(reg, sizeof reg, "x%d", i), look_around(reg, c->x[i]);

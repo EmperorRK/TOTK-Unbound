@@ -3,7 +3,8 @@ one native program that turns the game's Maxwell shaders into SPIR-V.
 
 The translator is tools/vendor/ryujinx. A copy of it gets our files, tools/xlate/totk, and the places that call them,
 tools/xlate/hooks.patch. tools/xlate/Program.cs is the program around it. Needs the .NET 10
-SDK and, on Windows, the MSVC build tools (docs/building.md). A program for Linux has to be built on Linux.
+SDK and, on Windows, the MSVC build tools (docs/building.md). A program for Linux has to be built on Linux, one
+for macOS (Apple silicon) on a Mac with Apple's command line tools.
 
     python tools/build_xlate.py [--out DIR] [--id-only] [--llvm DIR] [--sysroot DIR]
 
@@ -38,6 +39,12 @@ RECIPE = '3303dae259efd463c31fe2329f302bf82f86c6fde47d07b54aa58d682047fce4'
 # the sources, and the identity they go by. Only for a change proven to give the same bytes for the game's shaders.
 SAME_ANSWERS = {
     '53b4f869e1b7210e5d6737225ddf9cfc049c5b4d4d9fa5a3da7b16795c81bde5':
+        'fce84bf26aa7b62a2778a0dbc87320f3d60b86f05a223e82b7e3063e2b3b5b97',
+    # a group size of 1 (totk/OneLane.cs): every other request gets the same bytes, all 27,576 shaders of 1.2.1
+    '771e1c982e1805ecda014bd09921ec6256b5f5e9ee947eee8a350f275978ca0e':
+        'ef928423008221f14f5aa1beafbf4e49115d4699278abea79a990679ef241929',
+    # the same sources in the order Windows lists them
+    'bf92c004cbb9c0bdf315f1b953eda119eeabebd6c6589ac51d41db77ea053170':
         'fce84bf26aa7b62a2778a0dbc87320f3d60b86f05a223e82b7e3063e2b3b5b97',
 }
 
@@ -165,7 +172,7 @@ def build_program(build, llvm, sysroot):
     if sysroot:
         settings['SysRoot'] = sysroot.resolve()
     command = [dotnet, 'publish', str(project / 'totk_xlate.csproj'), '-c', 'Release',
-               '-r', 'win-x64' if WINDOWS else 'linux-x64', '-o', str(published)]
+               '-r', 'win-x64' if WINDOWS else 'osx-arm64' if sys.platform == 'darwin' else 'linux-x64', '-o', str(published)]
     command += [f'-p:{name}={value}' for name, value in settings.items()]
     if subprocess.run(command, env=env).returncode:
         sys.exit('dotnet publish failed')

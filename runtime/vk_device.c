@@ -1,6 +1,9 @@
 // The way to the GPU: the Vulkan instance, the choice among the GPUs there are, the device with everything of it we can
 // use, the allocator (compiled in vk_vma.cpp) and the timeline all submissions count on. What a GPU must have is in
 // `needed` and lacks(); all else is optional, asked for where the driver offers it, and noted in VkCtx.
+#ifdef __APPLE__
+#define VK_ENABLE_BETA_EXTENSIONS   // for the structure of VK_KHR_portability_subset
+#endif
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +19,21 @@
 #include "vk_fg.h"
 #include "vk_ffx.h"
 #include "vk_fsr3.h"
+
+// Newer headers have dropped VK_KHR_portability_subset; MoltenVK still offers it. As in Vulkan-Headers 1.4.357
+// (Copyright The Khronos Group Inc., Apache-2.0 OR MIT).
+#if defined(__APPLE__) && !defined(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME)
+#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"
+#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR ((VkStructureType)1000163000)
+typedef struct VkPhysicalDevicePortabilitySubsetFeaturesKHR {
+    VkStructureType sType;
+    void *pNext;
+    VkBool32 constantAlphaColorBlendFactors, events, imageViewFormatReinterpretation, imageViewFormatSwizzle,
+        imageView2DOn3DImage, multisampleArrayImage, mutableComparisonSamplers, pointPolygons, samplerMipLodBias,
+        separateStencilMaskRef, shaderSampleRateInterpolationFunctions, tessellationIsolines, tessellationPointMode,
+        triangleFans, vertexAttributeAccessBeyondStride;
+} VkPhysicalDevicePortabilitySubsetFeaturesKHR;
+#endif
 
 static VkCtx gpu;
 static int ready;
@@ -145,6 +163,8 @@ static int make_instance(void) {
     if (vk_hdr_wanted()) add_offered(&w, &offer, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
     gpu.has_surface_caps2 = add_offered(&w, &offer, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
     vk_dlaa_instance_exts(w.name, &w.n, NAMES);
+    // Without this the loader keeps quiet about drivers that lack a part of Vulkan, which MoltenVK on macOS is
+    const int partial = add_offered(&w, &offer, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
     free(offer.all);
 
     place_mesa_cache();
@@ -152,6 +172,7 @@ static int make_instance(void) {
     const VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "TotK Recomp", .pEngineName = "TotK Recomp",
                                    .apiVersion = VK_API_VERSION_1_3};
     const VkInstanceCreateInfo i = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
+                                    .flags = partial ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0,
                                     .enabledLayerCount = gpu.validation != 0, .ppEnabledLayerNames = &layer,
                                     .enabledExtensionCount = w.n, .ppEnabledExtensionNames = w.name};
     const VkResult r = vkCreateInstance(&i, NULL, &gpu.instance);
@@ -192,6 +213,9 @@ typedef struct {
     VkPhysicalDeviceAccelerationStructureFeaturesKHR accel;
     VkPhysicalDeviceRayQueryFeaturesKHR ray_query;
     VkPhysicalDeviceCooperativeMatrixFeaturesKHR matrix;
+#ifdef __APPLE__
+    VkPhysicalDevicePortabilitySubsetFeaturesKHR subset;
+#endif
 #ifdef VK_EXT_SHADER_FLOAT8_EXTENSION_NAME
     VkPhysicalDeviceShaderFloat8FeaturesEXT float8;
 #endif
@@ -234,7 +258,11 @@ static const char *feature_lacks(VkPhysicalDevice p) {
         {f.v12.timelineSemaphore, "timelineSemaphore"}, {f.v13.dynamicRendering, "dynamicRendering"},
         {f.v13.synchronization2, "synchronization2"}, {b->shaderStorageImageWriteWithoutFormat, "shaderStorageImageWriteWithoutFormat"},
         {f.clip.depthClipControl, "depthClipControl"}, {b->shaderInt64, "shaderInt64"}, {b->samplerAnisotropy, "samplerAnisotropy"},
-        {b->independentBlend, "independentBlend"}, {b->geometryShader, "geometryShader"}, {b->textureCompressionBC, "textureCompressionBC"}};
+        {b->independentBlend, "independentBlend"}, {b->textureCompressionBC, "textureCompressionBC"},
+#ifndef __APPLE__   // Metal has no geometry shaders, so no driver there does; nothing here uses them yet
+        {b->geometryShader, "geometryShader"},
+#endif
+    };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (!all[i].there) return all[i].name;
     return NULL;
@@ -277,8 +305,11 @@ static int contains(const char *text, const char *part) {   // whatever the case
     return n == 0;
 }
 
-static int rank(VkPhysicalDeviceType t) {
-    return t == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 : t == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
+static int rank(VkPhysicalDevice p, VkPhysicalDeviceType t) {
+    Offer o = offer_of(p);
+    const int whole = !offers(&o, "VK_KHR_portability_subset");   // on macOS a GPU is there once for each driver
+    free(o.all);
+    return 2 * (t == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 : t == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1) + whole;
 }
 
 // The first of the best kind, a card of its own before one in the processor. TOTK_GPU_INDEX and TOTK_GPU_NAME (a part of
@@ -302,8 +333,8 @@ static int choose_gpu(void) {
         vkGetPhysicalDeviceProperties(all[i], &p);
         rt_log("vk: gpu %u: %s (type %d, api %u.%u.%u)", i, p.deviceName, (int)p.deviceType, VK_API_VERSION_MAJOR(p.apiVersion),
                VK_API_VERSION_MINOR(p.apiVersion), VK_API_VERSION_PATCH(p.apiVersion));
-        if ((only >= 0 && i != (uint32_t)only) || (name && !contains(p.deviceName, name)) || !usable(all[i], i, &p, &f) || rank(p.deviceType) <= best) continue;
-        best = rank(p.deviceType);
+        if ((only >= 0 && i != (uint32_t)only) || (name && !contains(p.deviceName, name)) || !usable(all[i], i, &p, &f) || rank(all[i], p.deviceType) <= best) continue;
+        best = rank(all[i], p.deviceType);
         gpu.phys = all[i];
         gpu.props = p;
         gpu.device_index = (int)i;
@@ -362,6 +393,11 @@ static void want_simple(Request *q) {
 static void want_plain(Request *q) {
     Names *w = &q->names;
     const Offer *o = &q->offer;
+#ifdef __APPLE__
+    // A driver that offers this wants it asked for
+    if (add_offered(w, o, VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME))
+        link_in(&q->f, &q->f.subset, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR);
+#endif
     gpu.has_memory_budget = add_offered(w, o, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     // the GPU's time on the CPU's clock (vk_gputime.c); 2: the newer name, with functions of its own
     gpu.has_calibrated = add_offered(w, o, VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME) ? 2 : add_offered(w, o, VK_EXT_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);

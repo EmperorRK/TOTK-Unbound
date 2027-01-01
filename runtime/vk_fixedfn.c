@@ -66,7 +66,8 @@ static Format describe(int nvn) {
     TexVkFormat t;
     if (tex_vk_format(nvn, &t)) {
         f.target = t.vk, f.depth = t.depth, f.stencil = t.stencil, f.type = target_type(t.vk);
-        if (c) vkGetPhysicalDeviceFormatProperties(c->phys, t.vk, &p), f.blends = !!(p.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT);
+        // Integers do not blend, whatever the driver says of them: KosmicKrisp names the feature for them too
+        if (c) vkGetPhysicalDeviceFormatProperties(c->phys, t.vk, &p), f.blends = f.type == GFX_TYPE_FLOAT && p.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
     }
     Attr a = attribute(nvn);
     if (!a.format) return f;
@@ -163,7 +164,8 @@ VkPrimitiveTopology vk_pipeline_topology(int prim) {
 int vkf_topology_class(int t) {
     enum { LINES = 1 << VK_PRIMITIVE_TOPOLOGY_LINE_LIST | 1 << VK_PRIMITIVE_TOPOLOGY_LINE_STRIP | 1 << VK_PRIMITIVE_TOPOLOGY_LINE_LIST_WITH_ADJACENCY |
                    1 << VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY };
-    return t == VK_PRIMITIVE_TOPOLOGY_POINT_LIST ? VKF_POINTS : t == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST ? VKF_PATCHES : LINES >> t & 1 ? VKF_LINES : VKF_TRIANGLES;
+    return t == VK_PRIMITIVE_TOPOLOGY_POINT_LIST ? VKF_POINTS : t == VK_PRIMITIVE_TOPOLOGY_PATCH_LIST ? VKF_PATCHES : LINES >> t & 1 ? VKF_LINES
+           : t == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN && vk_caps.fans_apart ? VKF_FANS : VKF_TRIANGLES;
 }
 
 int vk_pipeline_tex_type(int target) {

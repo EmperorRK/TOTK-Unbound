@@ -1,5 +1,5 @@
-// This process and others on Linux (platform.h, "process", "child processes", "restart").
-#include "plat_linux.h"
+// This process and others on Linux and macOS (platform.h, "process", "child processes", "restart").
+#include "plat_posix.h"
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
@@ -9,10 +9,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <crt_externs.h>
+#include "plat_darwin.h"
+#include <sys/event.h>
+#include <sys/sysctl.h>
+#else
+#include <sys/syscall.h>
+#endif
 
 #include "plat_process.h"
 
@@ -34,6 +41,22 @@ static uint64_t clock_ns(clockid_t clock) {
 }
 uint64_t plat_process_cpu_ns(void) { return clock_ns(CLOCK_PROCESS_CPUTIME_ID); }
 
+#ifdef __APPLE__
+// When a process started, in microseconds of the wall clock; 0 when it is gone
+static uint64_t born(uint32_t pid) {
+    struct kinfo_proc info;
+    size_t n = sizeof info;
+    int name[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)pid};
+    if (sysctl(name, 4, &info, &n, NULL, 0) || n != sizeof info) return 0;
+    struct timeval at = info.kp_proc.p_starttime;
+    return (uint64_t)at.tv_sec * 1000000u + (uint64_t)at.tv_usec;
+}
+
+uint64_t plat_process_uptime_ns(void) {
+    uint64_t from = born(plat_process_id()) * 1000u, now = clock_ns(CLOCK_REALTIME);
+    return from && now > from ? now - from : 0;
+}
+#else
 // When a process started, in clock ticks since the machine did: the 22nd field of its /proc line. The second, its name
 // in brackets, may hold spaces and brackets itself, so the count starts behind the last one. 0 when it is gone.
 static uint64_t born(uint32_t pid) {
@@ -53,15 +76,18 @@ uint64_t plat_process_uptime_ns(void) {
     uint64_t ticks = born(plat_process_id()), now = clock_ns(CLOCK_BOOTTIME), from = ticks * (1000000000u / (uint64_t)sysconf(_SC_CLK_TCK));
     return ticks && now > from ? now - from : 0;
 }
+#endif
 
 int plat_process_alive(uint32_t pid) {   // an id above INT_MAX would mean a group of processes
     return pid && pid <= INT_MAX && (!kill((pid_t)pid, 0) || errno == EPERM);
 }
 
 // ---- starting programs
+#ifndef __APPLE__
 // glibc 2.34 can close every descriptor from a number on. The release is linked against an older one and asks at run time;
 // without it the new program gets what is not marked close-on-exec.
 extern int posix_spawn_file_actions_addclosefrom_np(posix_spawn_file_actions_t *, int) __attribute__((weak));
+#endif
 
 typedef struct {
     const char *program;        // a path, or a name to look for
@@ -87,9 +113,18 @@ static int start(const Program *p, pid_t *pid) {
     }
     posix_spawnattr_setsigmask(&how, &none);
     posix_spawnattr_setsigdefault(&how, &all);
-    posix_spawnattr_setflags(&how, (short)(POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | (p->apart ? POSIX_SPAWN_SETSID : 0)));
+    int flags = POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | (p->apart ? POSIX_SPAWN_SETSID : 0);
+#ifdef __APPLE__
+    flags |= POSIX_SPAWN_CLOEXEC_DEFAULT;   // it gets what is named below and nothing else
+#endif
+    posix_spawnattr_setflags(&how, (short)flags);
     for (int i = 0; p->std && !e && i < 3; i++) e = posix_spawn_file_actions_adddup2(&files, p->std[i], i);
+#ifdef __APPLE__
+    for (int i = 0; !p->std && !e && i < 3; i++)
+        if (fcntl(i, F_GETFD) >= 0) e = posix_spawn_file_actions_addinherit_np(&files, i);
+#else
     if (!e && posix_spawn_file_actions_addclosefrom_np) e = posix_spawn_file_actions_addclosefrom_np(&files, 3);
+#endif
     if (!e && p->folder) e = posix_spawn_file_actions_addchdir_np(&files, p->folder);
     if (!e) e = (strchr(p->program, '/') ? posix_spawn : posix_spawnp)(pid, p->program, &files, &how, p->argv, p->environment ? p->environment : environ);
     posix_spawnattr_destroy(&how);
@@ -113,13 +148,13 @@ typedef struct {
 } Orphan;
 static void adopt(void *arg) {
     Orphan *o = arg;
-    plat_event_wait(&o->known);   // plat_event_set does not touch the event once this can go on (plat_sync_linux.c)
+    plat_event_wait(&o->known);   // plat_event_set does not touch the event once this can go on (plat_sync.c)
     pid_t pid = o->pid;
     free(o);
     if (pid) wait_for(pid);
 }
 
-int plat_linux_start_apart(const char *program, char *const *argv, const char *folder) {
+int plat_start_apart(const char *program, char *const *argv, const char *folder) {
     Orphan *o = calloc(1, sizeof *o);
     if (!o) return 0;
     plat_event_init(&o->known, 0, 0);
@@ -129,10 +164,15 @@ int plat_linux_start_apart(const char *program, char *const *argv, const char *f
     plat_event_set(&o->known);
     return !e;
 }
-int plat_spawn(const char *const *argv, const char *cwd) { return argv[0] && plat_linux_start_apart(argv[0], (char *const *)argv, cwd); }
+int plat_spawn(const char *const *argv, const char *cwd) { return argv[0] && plat_start_apart(argv[0], (char *const *)argv, cwd); }
 
 int plat_unpack(const char *archive, const char *dest, char *err, size_t cap) {   // GNU tar knows neither zip nor 7z nor rar
-    char *argv[] = {"bsdtar", "-xf", (char *)archive, "-C", (char *)dest, NULL};
+#ifdef __APPLE__   // there it goes by that name
+#define BSDTAR "/usr/bin/tar"
+#else
+#define BSDTAR "bsdtar"
+#endif
+    char *argv[] = {BSDTAR, "-xf", (char *)archive, "-C", (char *)dest, NULL};
     pid_t pid;
     int e = start(&(Program){.program = argv[0], .argv = argv}, &pid);
     if (e) {
@@ -147,6 +187,14 @@ int plat_unpack(const char *archive, const char *dest, char *err, size_t cap) { 
 // ---- this program again
 typedef struct { char *text, **argv; } Arguments;
 
+#ifdef __APPLE__
+static int own_arguments(Arguments *a) {   // the C library keeps them
+    a->text = NULL;
+    a->argv = calloc((size_t)*_NSGetArgc() + 1, sizeof *a->argv);
+    for (int i = 0; a->argv && i < *_NSGetArgc(); i++) a->argv[i] = (*_NSGetArgv())[i];
+    return a->argv != NULL;
+}
+#else
 // Our own arguments, as the system keeps them: one after the other, each with its 0.
 static int own_arguments(Arguments *a) {
     size_t n = 0, room = 0;
@@ -170,6 +218,7 @@ static int own_arguments(Arguments *a) {
     for (size_t i = 0; to && i < n; i += strlen(a->text + i) + 1) *to++ = a->text + i;
     return a->argv != NULL;
 }
+#endif
 static void arguments_free(Arguments *a) {
     free(a->text);
     free(a->argv);
@@ -194,15 +243,24 @@ void plat_reexec(void) {
     Arguments a;
     fflush(stdout);
     fflush(stderr);
-    if (own_arguments(&a)) execv("/proc/self/exe", a.argv);
+#ifdef __APPLE__
+    char exe[PATH_MAX];
+    if (!plat_darwin_program(exe, sizeof exe)) *exe = 0;
+#else
+    const char *exe = "/proc/self/exe";   // also when another file has its name by now
+#endif
+    if (own_arguments(&a)) execv(exe, a.argv);
     fprintf(stderr, "FATAL: re-running the process failed (%s)\n", strerror(errno));
     _exit(EXIT_NOT_RUN_AGAIN);
 }
 
+#ifndef __APPLE__
+#define plat_darwin_program plat_exe_path
+#endif
 static int start_self(const char *name, const char *value, const int *std, pid_t *pid) {
     Arguments a = {0};
     char exe[PATH_MAX], **environment = environment_with(name, value);
-    int ok = own_arguments(&a) && environment && plat_exe_path(exe, sizeof exe) &&
+    int ok = own_arguments(&a) && environment && plat_darwin_program(exe, sizeof exe) &&
              !start(&(Program){.program = exe, .argv = a.argv, .environment = environment, .std = std}, pid);
     free(environment);
     arguments_free(&a);
@@ -216,7 +274,32 @@ int plat_restart(void) {
     return start_self(RESTARTED_BY, us, NULL, &pid);
 }
 
-static int process_open(uint32_t pid) { return (int)syscall(SYS_pidfd_open, pid, 0); }   // ready for reading at its end
+// A descriptor that is ready for reading once the process has ended
+#ifdef __APPLE__
+static int process_open(uint32_t pid) {
+    struct kevent end;
+    int fd = kqueue();
+    EV_SET(&end, pid, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
+    if (fd >= 0 && kevent(fd, &end, 1, NULL, 0, NULL)) {
+        close(fd);
+        return -1;
+    }
+    if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    return fd;
+}
+
+// Of our own name: macOS 27 declares a pipe2, and the systems before it have none
+#define pipe2 cloexec_pipe2
+static int pipe2(int ends[2], int flags) {
+    (void)flags;
+    if (pipe(ends)) return -1;
+    fcntl(ends[0], F_SETFD, FD_CLOEXEC);
+    fcntl(ends[1], F_SETFD, FD_CLOEXEC);
+    return 0;
+}
+#else
+static int process_open(uint32_t pid) { return (int)syscall(SYS_pidfd_open, pid, 0); }
+#endif
 
 int plat_restart_wait(uint32_t timeout_ms) {
     const char *by = getenv(RESTARTED_BY);

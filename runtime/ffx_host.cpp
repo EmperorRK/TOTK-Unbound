@@ -1,7 +1,9 @@
 // See ffx_host.h.
 #include "ffx_host.h"
 
-#include <malloc.h>
+#ifndef __APPLE__
+#include <malloc.h>   // _aligned_malloc; macOS has no such header
+#endif
 #include <stdlib.h>
 #include <string.h>
 

@@ -26,6 +26,9 @@ static const KeyRun kKeys[] = {
     {SDL_SCANCODE_BACKSPACE, 1, ImGuiKey_Backspace}, {SDL_SCANCODE_DELETE, 1, ImGuiKey_Delete},
     {SDL_SCANCODE_LSHIFT, 1, ImGuiKey_LeftShift}, {SDL_SCANCODE_RSHIFT, 1, ImGuiKey_LeftShift},
     {SDL_SCANCODE_LCTRL, 1, ImGuiKey_LeftCtrl}, {SDL_SCANCODE_RCTRL, 1, ImGuiKey_LeftCtrl},
+#ifdef __APPLE__
+    {SDL_SCANCODE_LGUI, 1, ImGuiKey_LeftCtrl}, {SDL_SCANCODE_RGUI, 1, ImGuiKey_LeftCtrl},   // Cmd+V, Cmd+Z
+#endif
     {SDL_SCANCODE_A, 26, ImGuiKey_A},
     {SDL_SCANCODE_1, 9, ImGuiKey_1}, {SDL_SCANCODE_0, 1, ImGuiKey_0},   // SDL has the 0 after the 9, as the keyboard does
     {SDL_SCANCODE_KP_1, 9, ImGuiKey_Keypad1}, {SDL_SCANCODE_KP_0, 1, ImGuiKey_Keypad0},
@@ -44,6 +47,9 @@ static void key(const SDL_KeyboardEvent &e) {
     case SDL_SCANCODE_F10: press.key = KeyPress::F10; break;
     case SDL_SCANCODE_F11: press.key = KeyPress::F11; break;
     case SDL_SCANCODE_ESCAPE: press.key = KeyPress::ESCAPE; break;
+#ifdef __APPLE__
+    case SDL_SCANCODE_COMMA: if (e.mod & SDL_KMOD_GUI) press.key = KeyPress::F1; break;   // the settings of every Mac program; F1 wants Fn there
+#endif
     default: break;
     }
     const bool down = e.type == SDL_EVENT_KEY_DOWN;

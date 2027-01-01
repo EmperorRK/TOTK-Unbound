@@ -18,6 +18,9 @@ static int wrong;
 static const char *since(int before) { return wrong > before ? "FAIL" : "ok"; }
 
 static void processor(void) {
+#ifdef __aarch64__
+    printf("cpu: 64-bit Arm\n");   // what the build needs beyond that, every such processor has that runs the system it is for
+#else
     __builtin_cpu_init();
 #if RT_CPU_LEVEL >= 3
     int has = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2");
@@ -28,6 +31,7 @@ static void processor(void) {
 #endif
     printf("cpu: %s %s\n", level, has ? "present" : "MISSING");
     CHECK(has, "this build needs a processor with %s", level);
+#endif
 }
 
 // ---- where things lie
@@ -47,7 +51,10 @@ static void layout(void) {
     const RtGuestLayout *g = mem_layout();
     printf("guest memory: aslr %#llx+%#llx stack %#llx heap %#llx alias %#llx+%#llx kernel %#llx host functions %#llx\n", (U)g->aslr.base, (U)g->aslr.size,
            (U)g->stack.base, (U)g->heap.base, (U)g->alias.base, (U)g->alias.size, (U)g->kernel.base, (U)g->hostfn.base);
-    CHECK(g->heap.base + g->heap.size <= g->alias.base && g->alias.base + g->alias.size <= rt_layout[0].base, "heap, alias region and modules overlap");
+    const uint64_t alias_end = g->alias.base + g->alias.size;   // the region lies below the modules, or above the host functions
+    CHECK(g->heap.base + g->heap.size <= rt_layout[0].base && g->heap.base + g->heap.size <= g->alias.base &&
+              (alias_end <= rt_layout[0].base || (g->alias.base >= g->hostfn.base + g->hostfn.size && alias_end <= RT_ADDRESS_LIMIT)),
+          "heap, alias region and modules overlap");
 }
 
 // ---- the table of functions: an address where one begins leads to it, every other to nothing

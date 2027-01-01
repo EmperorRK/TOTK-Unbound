@@ -61,7 +61,7 @@ static int fixture_fstatat(int fd, const char *name, struct stat *st, int flags)
 #define opendir fixture_opendir
 #define readdir fixture_readdir
 #define fstatat fixture_fstatat
-#include "platform/plat_file_linux.c"
+#include "platform/plat_file_posix.c"
 #undef opendir
 #undef readdir
 #undef fstatat

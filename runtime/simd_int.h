@@ -233,6 +233,66 @@ CPU_INLINE u128 repeated(uint64_t x, int size) {
     }
 }
 
+#if defined(__aarch64__)
+// An Arm host has the instructions themselves. BY_LANES picks one by the size of the elements.
+#define BY_LANES(size, name, x, y, sign)                                                                        \
+    ((size) == 0 ? (u128)name##_##sign##8((sign##8x16)(x), (s8x16)(y)) : (size) == 1 ? (u128)name##_##sign##16((sign##16x8)(x), (s16x8)(y)) \
+     : (size) == 2 ? (u128)name##_##sign##32((sign##32x4)(x), (s32x4)(y)) : (u128)name##_##sign##64((sign##64x2)(x), (s64x2)(y)))
+typedef int8x16_t s8x16;
+typedef int16x8_t s16x8;
+typedef int32x4_t s32x4;
+typedef int64x2_t s64x2;
+typedef uint8x16_t u8x16;
+typedef uint16x8_t u16x8;
+typedef uint32x4_t u32x4;
+typedef uint64x2_t u64x2;
+
+CPU_INLINE int doubling_high16(int op, int size, u128 a, u128 b, u128 *r) {
+    if (op != LOP_SQDMULH && op != LOP_SQRDMULH) return 0;
+    int round = op == LOP_SQRDMULH;
+    if (size == 1) *r = (u128)(round ? vqrdmulhq_s16((s16x8)a, (s16x8)b) : vqdmulhq_s16((s16x8)a, (s16x8)b));
+    else if (size == 2) *r = (u128)(round ? vqrdmulhq_s32((s32x4)a, (s32x4)b) : vqdmulhq_s32((s32x4)a, (s32x4)b));
+    else return 0;
+    return 1;
+}
+
+// The shifts by the signed lowest byte of each element, all eight of them
+CPU_INLINE int shift_by_register(int op, int size, u128 a, u128 b, u128 *r) {
+    int u = op >= LOP_U;
+    switch (op & (LOP_U - 1)) {
+    case LOP_SHL: *r = u ? BY_LANES(size, vshlq, a, b, u) : BY_LANES(size, vshlq, a, b, s); return 1;
+    case LOP_RSHL: *r = u ? BY_LANES(size, vrshlq, a, b, u) : BY_LANES(size, vrshlq, a, b, s); return 1;
+    case LOP_QSHL: *r = u ? BY_LANES(size, vqshlq, a, b, u) : BY_LANES(size, vqshlq, a, b, s); return 1;
+    case LOP_QRSHL: *r = u ? BY_LANES(size, vqrshlq, a, b, u) : BY_LANES(size, vqrshlq, a, b, s); return 1;
+    default: return 0;
+    }
+}
+#undef BY_LANES
+
+// The narrowing that saturates. A shift right is one to the left by a negative number here.
+#define NARROW(BITS, WIDE, LANES)                                                                               \
+    CPU_INLINE u128 narrowed##BITS(u128 a, int from_unsigned, int to_unsigned, int by, int round) {             \
+        int##WIDE##x##LANES##_t s = (int##WIDE##x##LANES##_t)a, count = (int##WIDE##x##LANES##_t)((vs##WIDE){} - (int##WIDE##_t)by); \
+        uint##WIDE##x##LANES##_t u = (uint##WIDE##x##LANES##_t)a;                                               \
+        if (by && from_unsigned) u = round ? vrshlq_u##WIDE(u, count) : vshlq_u##WIDE(u, count);                \
+        if (by && !from_unsigned) s = round ? vrshlq_s##WIDE(s, count) : vshlq_s##WIDE(s, count);               \
+        return from_unsigned ? (u128)(uint64_t)vqmovn_u##WIDE(u) : to_unsigned ? (u128)(uint64_t)vqmovun_s##WIDE(s) : (u128)(uint64_t)vqmovn_s##WIDE(s); \
+    }
+NARROW(8, 16, 8)
+NARROW(16, 32, 4)
+NARROW(32, 64, 2)
+#undef NARROW
+CPU_INLINE int saturating_narrow(int op, int size, u128 a, int by, u128 *r) {
+    int plain = op & (LOP_U - 1), round = plain == LOP_QRSHRN || plain == LOP_QRSHRUN;
+    int to_unsigned = plain == LOP_SQXTUN || plain == LOP_QSHRUN || plain == LOP_QRSHRUN;
+    int from_unsigned = plain == LOP_UQXTN || (op >= LOP_U && !to_unsigned);
+    if (size > 2 || (!round && !to_unsigned && plain != LOP_SQXTN && plain != LOP_UQXTN && plain != LOP_QSHRN)) return 0;
+    if (plain == LOP_SQXTN || plain == LOP_SQXTUN || plain == LOP_UQXTN) by = 0;
+    *r = size == 0 ? narrowed8(a, from_unsigned, to_unsigned, by, round) : size == 1 ? narrowed16(a, from_unsigned, to_unsigned, by, round)
+                                                                       : narrowed32(a, from_unsigned, to_unsigned, by, round);
+    return 1;
+}
+#else
 // SQDMULH and SQRDMULH of 16 bits have host instructions. Only -1 * -1 is out of range: it comes out as -1, which no other
 // product does.
 CPU_INLINE int doubling_high16(int op, int size, u128 a, u128 b, u128 *r) {
@@ -283,6 +343,7 @@ CPU_INLINE int saturating_narrow(int op, int size, u128 a, int by, u128 *r) {
     *r = (uint64_t)((vu64)v)[0];
     return 1;
 }
+#endif
 
 // count lanes of op. The elements of d, a and b have their own sizes and first lanes (vd, va and vb are the registers); one_b
 // is the lane of b that all take, or -1; has_b is 0 when b is the immediate. The other lanes of the result are those of d
@@ -366,8 +427,12 @@ ACROSS(32, 64)
 // looks up the lowest four bits of an index and gives 0 where its highest bit is set. To leave that bit clear only for the
 // indexes of one register, the number of the first is taken off and 0x70 added with saturation.
 CPU_INLINE vu8 table_part(vu8 table, vu8 index, int part) {
+#if defined(__aarch64__)
+    return (vu8)vqtbl1q_u8((uint8x16_t)table, (uint8x16_t)(index - (uint8_t)(16 * part)));   // 0 for every index above 15
+#else
     __m128i own = _mm_adds_epu8((__m128i)(index - (uint8_t)(16 * part)), _mm_set1_epi8(0x70));
     return (vu8)_mm_shuffle_epi8((__m128i)table, own);
+#endif
 }
 CPU_INLINE vu8 table_rest(vu8 old, vu8 index, int registers) {   // TBX keeps the bytes whose index is past the table
     return old & (vu8)(index > (uint8_t)(16 * registers - 1));

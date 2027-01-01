@@ -157,6 +157,40 @@ index 97b08ae..c358f5f 100644
  
              context.Copy(GetDest(rd), res);
          }
+diff --git a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitMove.cs b/src/Ryujinx.Graphics.Shader/Instructions/InstEmitMove.cs
+--- a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitMove.cs
++++ b/src/Ryujinx.Graphics.Shader/Instructions/InstEmitMove.cs
+@@ -1,5 +1,6 @@
+ using Ryujinx.Graphics.Shader.Decoders;
+ using Ryujinx.Graphics.Shader.IntermediateRepresentation;
++using Ryujinx.Graphics.Shader.Totk;
+ using Ryujinx.Graphics.Shader.Translation;
+ 
+ using static Ryujinx.Graphics.Shader.Instructions.InstEmitHelper;
+@@ -172,6 +173,11 @@
+ 
+         private static Operand EmitLoadSubgroupLaneId(EmitterContext context)
+         {
++            if (OneLane.Applies(context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize()))
++            {
++                return OneLane.LaneId();
++            }
++
+             if (context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize() <= 32)
+             {
+                 return context.Load(StorageKind.Input, IoVariable.SubgroupLaneId);
+@@ -183,6 +189,11 @@
+         private static Operand EmitLoadSubgroupMask(EmitterContext context, IoVariable ioVariable)
+         {
+             int subgroupSize = context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize();
++
++            if (OneLane.Applies(subgroupSize))
++            {
++                return OneLane.Mask(ioVariable);
++            }
+ 
+             if (subgroupSize <= 32)
+             {
 diff --git a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitShift.cs b/src/Ryujinx.Graphics.Shader/Instructions/InstEmitShift.cs
 index 9c78999..5f6e306 100644
 --- a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitShift.cs
@@ -185,6 +219,40 @@ index 9c78999..5f6e306 100644
              if (!mask)
              {
                  // Clamped shift value.
+diff --git a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitWarp.cs b/src/Ryujinx.Graphics.Shader/Instructions/InstEmitWarp.cs
+--- a/src/Ryujinx.Graphics.Shader/Instructions/InstEmitWarp.cs
++++ b/src/Ryujinx.Graphics.Shader/Instructions/InstEmitWarp.cs
+@@ -1,5 +1,6 @@
+ using Ryujinx.Graphics.Shader.Decoders;
+ using Ryujinx.Graphics.Shader.IntermediateRepresentation;
++using Ryujinx.Graphics.Shader.Totk;
+ using Ryujinx.Graphics.Shader.Translation;
+ using static Ryujinx.Graphics.Shader.Instructions.InstEmitHelper;
+ using static Ryujinx.Graphics.Shader.IntermediateRepresentation.OperandHelper;
+@@ -71,6 +72,11 @@
+         {
+             int subgroupSize = context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize();
+ 
++            if (OneLane.Applies(subgroupSize))
++            {
++                return OneLane.Vote(voteMode, pred);
++            }
++
+             if (subgroupSize <= 32)
+             {
+                 return voteMode switch
+@@ -104,6 +110,11 @@
+         private static Operand EmitBallot(EmitterContext context, Operand pred)
+         {
+             int subgroupSize = context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize();
++
++            if (OneLane.Applies(subgroupSize))
++            {
++                return OneLane.Ballot(context, pred);
++            }
+ 
+             if (subgroupSize <= 32)
+             {
 diff --git a/src/Ryujinx.Graphics.Shader/StructuredIr/AstOptimizer.cs b/src/Ryujinx.Graphics.Shader/StructuredIr/AstOptimizer.cs
 index 3f2e499..2736603 100644
 --- a/src/Ryujinx.Graphics.Shader/StructuredIr/AstOptimizer.cs
@@ -347,6 +415,63 @@ index 62dd9e2..3158c7b 100644
              }
  
              if (VertexAsCompute)
+diff --git a/src/Ryujinx.Graphics.Shader/Translation/HelperFunctionManager.cs b/src/Ryujinx.Graphics.Shader/Translation/HelperFunctionManager.cs
+--- a/src/Ryujinx.Graphics.Shader/Translation/HelperFunctionManager.cs
++++ b/src/Ryujinx.Graphics.Shader/Translation/HelperFunctionManager.cs
+@@ -1,4 +1,5 @@
+ using Ryujinx.Graphics.Shader.IntermediateRepresentation;
++using Ryujinx.Graphics.Shader.Totk;
+ using System;
+ using System.Collections.Generic;
+ using static Ryujinx.Graphics.Shader.IntermediateRepresentation.OperandHelper;
+@@ -259,7 +260,7 @@
+ 
+             context.Copy(Argument(3), valid);
+ 
+-            Operand result = context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
++            Operand result = OneLane.Applies(subgroupSize) ? value : context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
+ 
+             context.Return(context.ConditionalSelect(valid, result, value));
+ 
+@@ -284,7 +285,7 @@
+ 
+             context.Copy(Argument(3), valid);
+ 
+-            Operand result = context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
++            Operand result = OneLane.Applies(subgroupSize) ? value : context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
+ 
+             context.Return(context.ConditionalSelect(valid, result, value));
+ 
+@@ -307,7 +308,7 @@
+ 
+             context.Copy(Argument(3), valid);
+ 
+-            Operand result = context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
++            Operand result = OneLane.Applies(subgroupSize) ? value : context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
+ 
+             context.Return(context.ConditionalSelect(valid, result, value));
+ 
+@@ -332,7 +333,7 @@
+ 
+             context.Copy(Argument(3), valid);
+ 
+-            Operand result = context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
++            Operand result = OneLane.Applies(subgroupSize) ? value : context.Shuffle(value, GenerateSubgroupShuffleIndex(context, srcThreadId, subgroupSize));
+ 
+             context.Return(context.ConditionalSelect(valid, result, value));
+ 
+@@ -341,6 +342,11 @@
+ 
+         private static Operand GenerateLoadSubgroupLaneId(EmitterContext context, int subgroupSize)
+         {
++            if (OneLane.Applies(subgroupSize))
++            {
++                return OneLane.LaneId();
++            }
++
+             if (subgroupSize <= 32)
+             {
+                 return context.Load(StorageKind.Input, IoVariable.SubgroupLaneId);
 diff --git a/src/Ryujinx.Graphics.Shader/Translation/HostCapabilities.cs b/src/Ryujinx.Graphics.Shader/Translation/HostCapabilities.cs
 index bfd85c1..3e93566 100644
 --- a/src/Ryujinx.Graphics.Shader/Translation/HostCapabilities.cs

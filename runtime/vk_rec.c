@@ -173,7 +173,7 @@ void rec_queue_wait(void) {
     if (is_recorder || __atomic_load_n(&R.submitted, __ATOMIC_ACQUIRE) >= want) return;
     uint64_t t0 = plat_now_ns();
     for (unsigned i = 0; __atomic_load_n(&R.submitted, __ATOMIC_ACQUIRE) < want; i++)
-        if (i < 20000) __builtin_ia32_pause();
+        if (i < 20000) plat_pause();
         else plat_yield();
     __atomic_add_fetch(&queue_waits.n, 1, __ATOMIC_RELAXED);
     __atomic_add_fetch(&queue_waits.ns, plat_now_ns() - t0, __ATOMIC_RELAXED);

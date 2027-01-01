@@ -14,8 +14,10 @@
 #include "cfg.h"
 #include "coop_core.h"
 #include "feedback.h"
+#include "frame_rate.h"
 #include "garments.h"
 #include "host.h"
+#include "loadtime.h"
 #include "nvn_api.h"
 #include "object_motion.h"
 #include "shader_groups.h"
@@ -397,7 +399,25 @@ static void reopen_pass(VkExec *ex) {
 
 // A draw whose shaders or pipeline are still being made is left out if the pass draws the same targets every frame: it
 // is back in the next one. Something drawn once and only read afterwards would stay empty, so that draw waits.
-static int drawn_once(VkExec *ex) { return !vk_exec_targets_recent(ex, pipe_skip_mode() >= 1); }
+#ifdef __APPLE__
+// Metal is slow to compile what it has not seen. On a player's first start the first frame of the scene waited 40 s, one
+// pipeline after another, for passes that every frame draws anyway, and the game's opening never began (a frame of 20 s
+// is enough for that, one of 10 s is not). While the game loads, a pass in the screen's shape (16:9 and 96 wide or more:
+// the renderer's own, from 1600x900 down to 100x56) counts as one that comes back: its draws are left out while the
+// builders make their pipelines side by side. Smaller targets and other shapes wait as before, as some are drawn once.
+static int passes_can_wait(const VkExec *ex) {
+    if (frame_step_world_us() >= 0 && !loadtime_active()) return 0;  // -1: no world yet
+    int32_t off = (int32_t)(ex->pass_w * 9) - (int32_t)(ex->pass_h * 16);
+    return ex->pass_w >= 96 && off >= -16 && off <= 16;
+}
+#endif
+static int drawn_once(VkExec *ex) {
+    int recent = vk_exec_targets_recent(ex, pipe_skip_mode() >= 1);
+#ifdef __APPLE__
+    if (!recent && passes_can_wait(ex)) return 0;
+#endif
+    return !recent;
+}
 
 typedef struct {
     const GfxShader *vs, *fs;

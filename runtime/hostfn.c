@@ -22,11 +22,19 @@ SECTION_END(obs, a, observers_begin);
 SECTION_END(obs, z, observers_end);
 #else
 // Weak: a program without entries of a kind has no such section, and both ends are NULL
-#define SECTION_END(name, symbol) extern const RtHostEntry name[] __asm__(symbol) __attribute__((weak))
-SECTION_END(overrides_begin, "__start_totk_ovr");
-SECTION_END(overrides_end, "__stop_totk_ovr");
-SECTION_END(observers_begin, "__start_totk_obs");
-SECTION_END(observers_end, "__stop_totk_obs");
+#ifdef __APPLE__   // there the linker makes an empty one
+#define SECTION_END(name, which, kind) extern const RtHostEntry name[] __asm__("section$" which "$__DATA_CONST$totk_" kind)
+#define FIRST "start"
+#define LAST "end"
+#else
+#define SECTION_END(name, which, kind) extern const RtHostEntry name[] __asm__("__" which "_totk_" kind) __attribute__((weak))
+#define FIRST "start"
+#define LAST "stop"
+#endif
+SECTION_END(overrides_begin, FIRST, "ovr");
+SECTION_END(overrides_end, LAST, "ovr");
+SECTION_END(observers_begin, FIRST, "obs");
+SECTION_END(observers_end, LAST, "obs");
 #endif
 
 // The next entry after e, or the first one if e is NULL. The two ends themselves and gaps between files are zeroes.

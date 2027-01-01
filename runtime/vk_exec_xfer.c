@@ -250,7 +250,7 @@ static void clear_texture(VkExec *ex, const p_clear_tex *p) {
     VkImageSubresourceRange all = {at.aspectMask, at.mipLevel, 1, at.baseArrayLayer, at.layerCount};
     if (at.aspectMask == VK_IMAGE_ASPECT_DEPTH_BIT) {
         begin_transfer(ex);
-        vkCmdClearDepthStencilImage(ex->cb, s.image, VK_IMAGE_LAYOUT_GENERAL, &(VkClearDepthStencilValue){.depth = p->c.f[0]}, 1, &all);
+        vkCmdClearDepthStencilImage(ex->cb, s.image, VK_IMAGE_LAYOUT_GENERAL, &(VkClearDepthStencilValue){.depth = vk_exec_clear_depth(s.format, p->c.f[0])}, 1, &all);
     } else {
         VkClearColorValue c;
         _Static_assert(sizeof c == sizeof p->c, "both hold four words");

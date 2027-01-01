@@ -117,7 +117,7 @@ static void run(unsigned cpus) {
         for (int k = 0; k < 20 && !__atomic_load_n(&q.asleep, __ATOMIC_ACQUIRE); k++) plat_sleep_ns(100000);
         uint64_t t0 = plat_now_ns();
         call(2), cq_give(&q);
-        while (seen() != sent) __builtin_ia32_pause();
+        while (seen() != sent) plat_pause();
         late += plat_now_ns() - t0 > 900000;
     }
     CHECK(q.wakes > wakes + 20 && q.sleeps > 20);

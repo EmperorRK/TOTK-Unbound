@@ -1,7 +1,7 @@
 // The layer between the runtime and the operating system. Runtime code includes this file and asks the system for nothing
 // by itself (tools/check_platform.py). Each part is described in its own header; the code is in plat_<part>.c where it is
-// the same everywhere, plat_<part>_win.c and plat_<part>_linux.c. Unless a header says otherwise, any thread may call
-// anything at any time.
+// the same everywhere, and else in plat_<part>_win.c, _linux.c and _darwin.c (macOS), or _posix.c for the last two. Unless a
+// header says otherwise, any thread may call anything at any time.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

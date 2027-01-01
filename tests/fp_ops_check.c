@@ -12,6 +12,15 @@
 
 #include "cpu.h"
 
+// The host's FP mode, without the flags that say what happened
+#if defined(__aarch64__)
+static unsigned host_mode(void) { return (unsigned)rt_get_fpcr(); }
+static void set_host_mode(unsigned mode) { rt_set_fpcr(mode); }
+#else
+static unsigned host_mode(void) { return _mm_getcsr() & ~_MM_EXCEPT_MASK; }
+static void set_host_mode(unsigned mode) { _mm_setcsr(mode); }
+#endif
+
 // ---------------------------------------------------------------- the rules
 
 typedef struct { int bits, fraction, bias; } Format;
@@ -286,7 +295,7 @@ static void round_of(Cpu *c, int op, int width) {
 
 int main(int argc, char **argv) {
     int rounds = argc > 1 ? atoi(argv[1]) : 10000;
-    unsigned host = _mm_getcsr();
+    unsigned host = host_mode();
     static Cpu c;
     for (unsigned mode = 0; mode < 16; mode++) {
 #ifdef NATIVE
@@ -294,12 +303,12 @@ int main(int argc, char **argv) {
 #endif
         c.fpcr = (uint64_t)mode << 22;
         rt_fpcr_sync(&c);
-        unsigned set = _mm_getcsr() & ~_MM_EXCEPT_MASK;
+        unsigned set = host_mode();
         for (int op = 0; op < COUNT; op++)
             for (int i = 0; i < rounds; i++) round_of(&c, op, 32), round_of(&c, op, 64);
-        if ((_mm_getcsr() & ~_MM_EXCEPT_MASK) != set) wrong++, printf("FPCR %08x: the host's FP mode was not put back\n", (unsigned)c.fpcr);
+        if (host_mode() != set) wrong++, printf("FPCR %08x: the host's FP mode was not put back\n", (unsigned)c.fpcr);
     }
-    _mm_setcsr(host);
+    set_host_mode(host);
     printf("%lld results, %lld wrong\n", compared, wrong);
     return wrong != 0;
 }

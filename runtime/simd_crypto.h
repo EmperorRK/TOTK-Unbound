@@ -13,9 +13,15 @@ CPU_INLINE uint32_t crc32_step(uint32_t crc, uint64_t v, int bytes) {
     return r;
 }
 #define CRC32(crc, v, bytes) crc32_step((uint32_t)(crc), v, bytes)
+#if defined(__aarch64__)
+#define CRC32C(crc, v, bytes)                                                                                   \
+    ((bytes) == 1 ? __crc32cb((uint32_t)(crc), (uint8_t)(v)) : (bytes) == 2 ? __crc32ch((uint32_t)(crc), (uint16_t)(v)) \
+     : (bytes) == 4 ? __crc32cw((uint32_t)(crc), (uint32_t)(v)) : __crc32cd((uint32_t)(crc), v))
+#else
 #define CRC32C(crc, v, bytes)                                                                                   \
     ((bytes) == 1 ? _mm_crc32_u8((uint32_t)(crc), (uint8_t)(v)) : (bytes) == 2 ? _mm_crc32_u16((uint32_t)(crc), (uint16_t)(v)) \
      : (bytes) == 4 ? _mm_crc32_u32((uint32_t)(crc), (uint32_t)(v)) : (uint32_t)_mm_crc32_u64((uint32_t)(crc), v))
+#endif
 
 u128 simd_carryless(uint64_t a, uint64_t b);
 u128 simd_aes(int op, u128 d, u128 n);                          // AESE, AESD, AESMC, AESIMC

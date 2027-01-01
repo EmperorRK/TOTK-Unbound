@@ -15,7 +15,12 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <stdint.h>
+typedef uint_least16_t char16_t;   // its SDK has no uchar.h
+#else
 #include <uchar.h>
+#endif
 
 #include "cfg.h"
 #include "coop_at.h"
