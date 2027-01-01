@@ -87,6 +87,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_WLIGHT]         = {"Placed lights: Shade",        PROF_GRP_SCENE},
     [PROF_CONTACT]        = {"Contact shadows: March",      PROF_GRP_SCENE},
     [PROF_EYELIGHT]       = {"Eye light: Shade",            PROF_GRP_SCENE},
+    [PROF_DIST_FADE]      = {"Distance fade-in",            PROF_GRP_SCENE},
 
     [PROF_SSRT_SSR]       = {"SSRT: Hi-Z SSR Trace",         PROF_GRP_SSRT},
     [PROF_SSRT_SSGI]      = {"SSRT: Multi-Bounce SSGI",      PROF_GRP_SSRT},
@@ -100,7 +101,10 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_EXPOSURE]       = {"Colour: Adaptive Exposure",    PROF_GRP_COLOR},
     [PROF_DEPTH_FX]       = {"Colour: Depth Effects",        PROF_GRP_COLOR},
     [PROF_WATERCOLOR]     = {"Colour: Watercolor",           PROF_GRP_COLOR},
+    [PROF_DEBAND]         = {"Colour: Debanding",            PROF_GRP_COLOR},
     [PROF_SHARPEN]        = {"Colour: Sharpening",           PROF_GRP_COLOR},
+    [PROF_MIRROR]         = {"Colour: Mirrored World",       PROF_GRP_COLOR},
+    [PROF_RETRO]          = {"Colour: Retro Screen Filter",  PROF_GRP_COLOR},
 
     [PROF_SMAA_EDGE]      = {"SMAA: Edge Detection",         PROF_GRP_SMAA},
     [PROF_SMAA_WEIGHT]    = {"SMAA: Blending Weights",       PROF_GRP_SMAA},

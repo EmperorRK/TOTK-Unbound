@@ -1,5 +1,6 @@
 // Sharp SSAA Downscale Filter (Catmull-Rom / Lanczos-3 with Anti-Ringing Clamp — Milestone 4B).
 // Used by gfx_present.c whenever cw > to[2] || ch > to[3] (e.g., 125% / 150% / 200% Render Scale or 4K->1440p/1080p).
+#include "vk_own.h"
 #include "vk_scale.h"
 
 #include <string.h>
@@ -95,9 +96,7 @@ static void free_out(VkCtx *c) {
 
 static int ensure_out(VkCtx *c, uint32_t w, uint32_t h) {
     if (S.out_img && S.ow == w && S.oh == h) return 1;
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);
-    vk_queue_unlock();
+    own_wait_idle();
     free_out(c);
     VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
                             .format = VK_FORMAT_R16G16B16A16_SFLOAT, .extent = {w, h, 1}, .mipLevels = 1, .arrayLayers = 1,

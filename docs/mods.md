@@ -123,8 +123,11 @@ merge, the same background merge as for a new archive. The setup combines the ch
 the higher mod wins only where both change the same value. That includes the game's one table of all sounds
 (`SLink2`) and its one table of all effects (`ELink2`), so several mods with sounds or effects of their own work
 together; TKMM itself keeps only the highest mod's table, so keep such mods apart in `mods` instead of merging them in
-TKMM first. Files such as audio, models and textures still use the
-higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
+TKMM first. It also includes the player's animation graph (`AS/Player.root.asb.zs`) and animations
+(`Model/Player_Animation.anim.bfres.zs`), so a mod with moves of its own, such as a vehicle to ride, keeps them beside
+another mod that changes the player, such as ZGW. A change to the graph that the merge can't carry over is named in the
+merge's output, and that one action stays as the other mod has it. Files such as audio, other models and textures still
+use the higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
 it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
 The exported folder counts as one mod.
@@ -450,11 +453,15 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
-Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
-The game can run only one version of each instruction, and Descend needs all of its hooks. The
+same happens when any enabled mod patches one of Descend's 48 patched instructions with a patch file, or hooks one
+with a hook that never goes on to the game's code: Descend needs all of its instructions. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
+
+A code plugin's hook that keeps a way back to the game's code runs together with Descend: the mod's hook comes first,
+and its call of the original goes through Descend. Older versions of Master Cycle Zero for 1.2.1 hook Descend's input
+poll this way. The rebuild decides it per hook (`tools/exefs_plugins.py`, `goes_on`) and prints `above descend` for
+such a plugin.
 
 ## Code plugins (exefs subsdk)
 

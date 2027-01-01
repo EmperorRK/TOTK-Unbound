@@ -161,7 +161,7 @@ def isa(cc, folder):
 # ---- compile_budget
 
 def budget():
-    r, gib, job = random.Random(1), build_game.GiB, build_game.JOB_MEM
+    r, gib, job, table = random.Random(1), build_game.GiB, build_game.JOB_MEM, build_game.TABLE_MEM
     for _ in range(3000):
         total = int(2 ** r.uniform(0, 9) * gib)
         free = r.choice([None, 0, -1, int(r.random() * total), int(r.random() * total), 2 * total])
@@ -170,7 +170,12 @@ def budget():
         need(0 <= min(limits) - got < 1, f'{total / gib:.1f} GiB, free {free}: {got}, the smallest limit is {min(limits)}')
         if len(wrong) > 5:
             break
-    need(600 << 20 < job <= gib, 'the largest file takes 568 MiB to compile')
+    need(job >= 267 << 20, 'a file of lifted code takes up to 267 MiB to compile')
+    need(642 << 20 < job + table <= gib, 'the largest file takes up to 642 MiB to compile')
+    for use, memory, want in ((22, 50 * gib, 22), (22, 5767 << 20, 16), (7, 2 * gib, 4), (22, job + table, 1), (22, 0, 1), (1, 50 * gib, 1)):
+        got = build_game.compile_jobs(use, memory)
+        need(got == want, f'compile_jobs({use}, {memory >> 20} MiB) = {got}, expected {want}')
+        need(got == 1 or got * job + table <= memory, f'{got} jobs do not fit in {memory >> 20} MiB')
     for cpus, want in ((1, 1), (2, 2), (4, 4), (5, 4), (6, 5), (8, 7), (9, 7), (12, 10), (16, 14), (24, 22)):
         got = build_game.hostmem.default_jobs(cpus)
         need(got == want, f'default_jobs({cpus}) = {got}, expected {want}')

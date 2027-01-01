@@ -287,6 +287,20 @@ static const char *not_startable(int plugin) {
     if (!m) return "its file is not the one the build lifted";   // loader.c did not load it
     return m->init ? NULL : "it has no DT_INIT";
 }
+
+// After all inits: uses what this one wrote, or leaves its mod off if something speaks against it. 1: on
+static int switch_on(int plugin, const char *against) {
+    int set = plugin_tab[plugin].set, hooks = 0;
+    if (*against) {
+        rt_log("plugins: %s stays off: %s", plugin_tab[plugin].module, against);
+        mods_plugin_off(set, against);
+        return 0;
+    }
+    for (const PluginWrite *w = write_tab; w < write_tab + NWRITES; w++) hooks += w->plugin == plugin;
+    rt_log("plugins: %s: init ran, %d hooks on (set %s)", plugin_tab[plugin].module, hooks, rt_patch_name(set));
+    hold_zgw_heap_mode(plugin);
+    return 1;
+}
 #endif
 
 int plugins_start(Cpu *c, const RtLoaded *sdk) {
@@ -313,18 +327,7 @@ int plugins_start(Cpu *c, const RtLoaded *sdk) {
     plugin_copies_free(before);
     plugin_env_close();
     for (int i = 0; i < RT_PLUGIN_COUNT; i++) {
-        if (!p[i].runs) continue;
-        const char *name = plugin_tab[i].module;
-        if (p[i].why[0]) {
-            rt_log("plugins: %s stays off: %s", name, p[i].why);
-            mods_plugin_off(plugin_tab[i].set, p[i].why);
-            continue;
-        }
-        int hooks = 0;
-        for (int k = 0; k < NWRITES; k++) hooks += write_tab[k].plugin == i;
-        rt_log("plugins: %s: init ran, %d hooks on (set %s)", name, hooks, rt_patch_name(plugin_tab[i].set));
-        hold_zgw_heap_mode(i);
-        on++;
+        if (p[i].runs) on += switch_on(i, p[i].why);
     }
     rt_log("plugins: %d of %d plugins on in %llu ms (%d process-memory maps, %d kept)", on, runs,
            (unsigned long long)(plat_now_ms() - start), plugin_env.naliases, plugin_env_mapped());

@@ -20,6 +20,7 @@ int cfg_bool(const char *name) { (void)name; return 0; }
 int cfg_int(const char *name) { (void)name; return 3; }
 const char *cfg_get(const char *name) { (void)name; return NULL; }
 void account_uid(uint64_t uid[2]) { uid[0] = 1; uid[1] = 2; }
+int pouch_slots_keep_save(void) { return 0; }
 int main(int argc, char **argv) {
     assert(argc == 3);
 #ifdef _WIN32

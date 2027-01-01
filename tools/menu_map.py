@@ -52,7 +52,7 @@ HAND_MADE_NAMES = {
     'row_window_size': 'Window size', 'row_output_res': 'Output resolution', 'row_gpu': 'Graphics card',
     'row_render_scale': 'Render scale', 'row_hud_width': 'HUD width', 'row_present_mode': 'Presentation',
     'row_resolution': 'Resolution', 'row_shadow_res': 'Shadow resolution', 'row_monitor': 'Monitor',
-    'row_scene_upscaler': '3D scene upscaler',
+    'row_scene_upscaler': '3D scene upscaler', 'row_gfx_preset': 'Graphics preset',
 }
 GFX_COSTS = ROOT / 'runtime/ui/gfx_costs.h'
 
@@ -187,7 +187,7 @@ def hand_made_rows(src):
             out[function] = key, call[3], CONTROL.get(call[1], 'row')
             continue
         name = HAND_MADE_NAMES.get(function) or function.removeprefix('row_').replace('_', ' ').capitalize()
-        out[function] = key, name, 'slider' if 'opt_slider' in code else 'choice' if 'opt_choice' in code else 'row'
+        out[function] = key, name, 'slider' if 'opt_slider' in code else 'choice' if 'opt_choice' in code or 'opt_pick_text' in code else 'row'
     return out
 
 
@@ -351,7 +351,7 @@ See the [settings gallery](settings-gallery.md) for examples of exact values, ca
 
 ```
 +--------------------------------------------------------------------------------------+
-| Q  Start  Graphics  Game  Controls  Camera  Mods  Companion  System  E   [ search ]  |
+| Q Start Graphics Game Online Controls Camera Mods Companion System E   [ search ]    |
 +------------------------------------------+-------------------------------------------+
 | Screen           | Shadows               |                                           |
 | Frame rate       |   Shadow map size   < |                                           |
@@ -467,6 +467,7 @@ def render_tab(tab, pages, labels, defs, anchors, ini, prev_slug, next_slug, ove
 def build_pages(overview=OVERVIEW):
     """{path: page text} for the overview and every tab, and the menu keys settings.md does not describe."""
     src = ''.join(p.read_text(encoding='utf-8') for p in [MENU, MENU.with_name('coop_menu.cpp'), MENU.with_name('outfits_page.cpp'),
+                                                         MENU.with_name('achievements_ui.cpp'),
                                                          *sorted(MENU.parent.glob('*_tab.inc'))])
     labels = english_labels()
     defs = defaults()

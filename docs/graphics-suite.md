@@ -300,6 +300,11 @@ weather. It never makes them weaker than the game has them. Live. **Graphics →
 Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
 All live.
 
+- **Game lamps** changes the light cast by lamps, torches, fires and Zonai lights, with or without ray tracing. Set
+  `lamp_strength` to 0–300% (default 100%). Raise `lamp_tint` from 0% to reveal `lamp_hue` on the same colour
+  wheel as the sky. At 100% tint all of them use that hue. Flames, and the beam a Zonai light draws in the air, keep their
+  original colours. One set
+  serves all lamps: the game's data has no reliable kind that would tell a torch from a street lamp or a glowing plant.
 - **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
   up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
   reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
@@ -748,10 +753,15 @@ is too coarse for.
 - **Lamp and fire shadows** (`hwrt_game_lights`, off by default, live; `hwrt_lamps.comp`, `hwrt_lamps_frag.frag`,
   `lamps_apply` in `runtime/vk_hwrt.c`): the game adds the light of its lamps, torches and fires without asking what
   stands in between. This sends a ray from each half-size pixel to every lamp that matters there, works out which share
-  of the lamps' summed light arrives, and takes the rest out of the lighting. Limits: the twelve lamps nearest the camera,
-  point lights only (no spotlights), the lamps' glints on shiny surfaces stay, and a ray stops 0.45 m before the lamp so
-  that its own housing does not darken everything. Cost at 4K on an RTX 4090, three views of
-  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable.
+  of the lamps' summed light arrives, and takes the rest out of the lighting. The same rays give the lamps' reflected light
+  (layer 1 of the same target) a share of its own, weighted by how much each lamp shines off the surface toward the camera
+  (GGX, from the shading normal and smoothness), so a hidden lamp leaves no glint on a shiny floor. Limits: the twelve lamps
+  nearest the camera, point lights and the spotlight of the Zonai light ([pipeline.md](pipeline.md#the-games-lamps-one-draw-each)
+  lists the other kinds, which keep the game's light), and a ray stops 0.45 m before the lamp so that its own housing does not
+  darken everything. A fire in a wide bowl on legs shines from one point just above the bowl, so the ground close around it loses
+  the fire's light. An enemy that holds a burning torch keeps the light around its hand. Cost at 4K on an RTX 4090, three views of
+  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable. The glints' part of that, measured later in the
+  same views: -0.10, +0.02 and +0.02 ms, within the noise.
 - **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
   above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
   ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface
@@ -784,7 +794,10 @@ is too coarse for.
   sun and, where the mode has occlusion, eight for that. Near the terminator the first hit counts from farther out, up
   to 30 cm, or the model's flat triangles would print themselves on its smooth shading; an occluder nearer than 30 cm
   counts in part, down to 30 %, so that stacked layers of cloth, skin and hair darken without going black. Hair takes
-  no ray-traced occlusion.
+  no ray-traced occlusion. On skin a near hit on the body itself counts less the lower it is over the surface. One on a
+  bracelet, a collar or other clothing counts in full, so its shadow starts at its edge: the material layer tells which
+  draws are worn (`vk_matlayer_drew_gear`). An outfit without material marks keeps the thinner rule (`hwrt_ab = nogear`
+  shows it).
   The result **replaces** the game's shadow map on characters. The map holds the body itself in coarse texels, so it is
   asked at a point moved toward the sun until it has left the body: what shades that point is the world, also where
   the camera does not see it. The composite's character draws then read a full-size copy of the lighting target
@@ -922,6 +935,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_foam` `water_glow` `water_rain` `water_debug` |
 | Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
 | Cloud shadows | `cloud_shadows` |
+| Game lamps | `lamp_strength` `lamp_tint` `lamp_hue` |
 | Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_glow` `world_light_shape` `world_light_cone` `world_light_softness` `world_light_follow` `world_light_heading` `world_light_tilt` `world_light_aim` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |

@@ -353,7 +353,7 @@ void vk_wet_exec(VkExec *ex, const VkExecJob *j) {
         plat_mutex_unlock(&G.lock);
         return;
     }
-    const VkTexImage *env = j->sky_cube.img, *sh = j->shadow.img;
+    const VkTexImage *env = j->sky_cube.img ? j->sky_cube.img : j->sky_held.img, *sh = j->shadow.img;
     VkImageView env_v = VK_NULL_HANDLE, shadow_v = VK_NULL_HANDLE, light_v = color_view(&j->sun), in_v = color_view(&j->interior);
     if (env && env->view_type == VK_IMAGE_VIEW_TYPE_CUBE && env->layers == 6 && env->samples == 1 && env->levels > 3 &&
         (env->usage & VK_IMAGE_USAGE_SAMPLED_BIT))

@@ -44,6 +44,7 @@
 #pragma GCC diagnostic pop
 #endif
 
+#include "ui/menu_backend.h"
 #include "ui/menu_bg.h"
 
 extern "C" {
@@ -52,6 +53,7 @@ extern "C" {
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void vk_queue_lock(void);
 void vk_queue_unlock(void);
+#include "inv_bg.h"
 }
 
 static const char kDir[] = "backgrounds";
@@ -397,7 +399,9 @@ VkDescriptorSet menu_texture(MenuTextureId id, const MenuTarget *t, const unsign
     return tex.set;
 }
 
+static void inv_release(void);
 void menu_bg_release(void) {
+    inv_release();
     for (Shared &tex : shared) tex_free(tex), tex = {};
     tex_free();
     g.device = VK_NULL_HANDLE;
@@ -493,4 +497,72 @@ void menu_bg_frame(const MenuTarget *t) {
     }
     // The picture in hand keeps showing while a new blur or size loads, so a slider drag does not flash the game.
     if (g.set) draw(t), g_shown = 1;
+}
+
+// ---- the inventory's picture: loaded the same way, drawn by the renderer (vk_inv_bg.c), since Link stands in front of it
+
+static struct {
+    Job *job;
+    char file[128];   // the one shown or refused, for a screen of w x h
+    int w, h;
+    char error[160];
+    MenuTexture tex;  // for inv_bg_cover; vk_inv_bg.c keeps one of its own
+    int tex_w, tex_h;
+} inv;
+
+static void inv_release(void) {   // loaded again with the next back end
+    tex_free(inv.tex);
+    inv.tex = {};
+    inv.file[0] = 0;
+}
+
+void inv_bg_cover(ImDrawList *dl, float w, float h, unsigned page, float veil, float fade, float alpha) {
+    const auto color = [&](float a) { return IM_COL32(page >> 16 & 255, page >> 8 & 255, page & 255, (int)(255 * a * alpha + .5f)); };
+    const ImVec2 corner(w, h);
+    if (!inv.tex.set) {
+        if (veil > 0) dl->AddRectFilled(ImVec2(0, 0), corner, color(veil));
+        return;
+    }
+    const float shape = (float)inv.tex_w / inv.tex_h, screen = w / h;
+    const float u = shape > screen ? (1 - screen / shape) / 2 : 0, v = shape > screen ? 0 : (1 - shape / screen) / 2;
+    // Two layers that together cover the world by alpha, with the picture faded into the page's color by fade
+    const float under = alpha * (1 - fade) / fmaxf(1 - alpha * fade, .001f);
+    dl->AddImage((ImTextureID)inv.tex.set, ImVec2(0, 0), corner, ImVec2(u, v), ImVec2(1 - u, 1 - v), IM_COL32(255, 255, 255, (int)(255 * under + .5f)));
+    dl->AddRectFilled(ImVec2(0, 0), corner, color(fade));
+}
+
+const char *inv_bg_error(void) { return inv.error; }
+
+void inv_bg_frame(const MenuTarget *t) {
+    const char *file = cfg_bool("TOTK_ARMOR_BROWSER") ? cfg_value("TOTK_INV_BG") : "off";
+    const bool off = !*file || !strcmp(file, "off");
+    if (inv.job && inv.job->done.load(std::memory_order_acquire) && menu_backend_ready()) {   // a picture from totk.ini is read before the back end is up
+        Job *j = inv.job;
+        inv.job = NULL;
+        if (!off && !strcmp(j->file, file)) {
+            snprintf(inv.file, sizeof inv.file, "%s", j->file);
+            inv.w = j->screen_w, inv.h = j->screen_h, inv.error[0] = 0;
+            if (j->px) rt_log("inventory: background %s, %dx%d", j->file, j->w, j->h);
+            else snprintf(inv.error, sizeof inv.error, "%s: %s", j->file, j->error), rt_log("inventory: background %s", inv.error);
+            tex_free(inv.tex);
+            inv.tex.device = t->device, inv.tex.queue = t->queue, inv.tex_w = j->w, inv.tex_h = j->h;
+            if (j->px && !tex_upload(t, j->px, j->w, j->h, inv.tex)) tex_free(inv.tex);
+            inv_bg_picture(j->px, j->w, j->h);
+            j->px = NULL;
+        }
+        free(j->px);
+        delete j;
+    }
+    if (off) {
+        if (inv.file[0]) inv_bg_picture(NULL, 0, 0), tex_free(inv.tex);
+        inv.file[0] = inv.error[0] = 0;
+        return;
+    }
+    if (inv.job || (!strcmp(inv.file, file) && inv.w == (int)t->width && inv.h == (int)t->height)) return;
+    Job *j = new Job();
+    snprintf(j->file, sizeof j->file, "%s", file);
+    snprintf(j->path, sizeof j->path, "%s/%s", kDir, file);
+    j->screen_w = (int)t->width, j->screen_h = (int)t->height;
+    if (plat_thread_spawn(decode, j, "inv-bg", 0)) inv.job = j;
+    else delete j;
 }
