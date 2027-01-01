@@ -270,8 +270,8 @@
 # legion_go or claw. On a detected handheld, keys this file does not set default to that device's tested resolution,
 # aspect ratio, upscaler and frame-rate preset. Read at start.
 # device_profile = auto
-# One-click graphics quality preset: potato, low, original, high, savage, handheld, or custom (default: leaves settings
-# untouched until picked in the menu). Applying a preset updates resolution, upscaler, shadows, draw distance, and AO.
+# The graphics preset that was applied last in the menu (F1, Graphics, Screen): potato, low, original, high, savage,
+# handheld, or custom for none. A note only: writing a name here applies nothing, the settings themselves count.
 # gfx_preset = custom
 # Use less RAM mode: 1 saves about 0.8 GB of video memory (the PC's own memory on integrated GPUs) by packing decoded ASTC
 # textures as BC3, avoiding shadow storage copies, and capping optional extra texture heap growth. Read at start.

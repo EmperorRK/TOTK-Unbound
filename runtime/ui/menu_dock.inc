@@ -26,7 +26,7 @@ struct DockPage {
 static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
-        {kNoText, "GFX_PRESET LOW_RAM", false},
+        {kNoText, "GFX_PRESET ##gfx_preset_apply LOW_RAM", false},
         {UI_MENU_GRP_WINDOW, "FULLSCREEN BORDERLESS_MONITORS BORDERLESS_AREA WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
         {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
@@ -518,7 +518,8 @@ static std::vector<std::string> dock_page_changed(int page) {
     std::vector<std::string> keys;
     for (int g = 0; g < (int)kDock[page].groups.size(); g++)
         for (const DockRow &r : dock_group_rows(page, g))
-            if (dock_changed(r.key) && !cfg_from_env(r.key.c_str()) && r.key != "TOTK_DREAM_HOME")   // left alone as in reset_all
+            if (dock_changed(r.key) && !cfg_from_env(r.key.c_str()) && r.key != "TOTK_DREAM_HOME" &&   // left alone as in reset_all
+                r.key != "TOTK_GFX_PRESET")   // a note of what was applied, not a setting
                 keys.push_back(r.key);
     return keys;
 }
@@ -965,6 +966,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
     restart_confirm();
     reset_confirm();
     dock_page_reset_confirm();
+    gfx_preset_confirm();
     quit_confirm(scale);
 
     // hold R3 or H: the menu steps aside, the row under the cursor still changes with left and right

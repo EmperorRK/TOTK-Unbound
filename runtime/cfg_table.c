@@ -72,6 +72,7 @@ const CfgMeta cfg_rows[] = {
     {"HDR_HUE", "70", "0..100", LIVE, "display"},
     {"DEVICE_PROFILE", "auto", "auto|desktop|deck|ally|legion_go|claw", RESTART, "display"},
     {"GFX_PRESET", "custom", "potato|low|original|high|savage|handheld|custom", LIVE, "display"},   // gfx_presets.c
+    {"GFX_PRESET_OWN", "", NULL, LIVE, "display"},   // gfx_presets.c: what the settings were before the first preset
     {"LOW_RAM", "0", "0|1", RESTART, "performance"},   // gfx_presets.c, vk_astc.c, vk_shadow.c, heap_guard.c
     {"SHADOW_RES", "game", "game|256|512|768|1024|1536|2048", RESTART, "display"},
     {"SHADOW_SCALE", "1", "1..4", RESTART, "display"},

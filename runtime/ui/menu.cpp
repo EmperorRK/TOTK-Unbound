@@ -776,26 +776,41 @@ static const char *window_mode_note(void) {
     return note;
 }
 
+// Graphics preset (gfx_presets.c). It replaces many settings, so left, right and the list only choose: what the choice
+// would change stands in the description and in the question, and nothing is written before the player says yes there
+// (gfx_preset_confirm). A pick from the list asks at once, a choice made with left and right through the row below it.
+static char g_preset_choice[16];   // "": the one in use
+static std::string preset_changes(const char *name) {
+    char text[2048];
+    gfx_preset_preview(name, text, sizeof text);
+    return text;
+}
+
 static void row_gfx_preset(void) {
-    static const char *const vals[] = {"potato", "low", "original", "high", "savage", "handheld", "custom"};
-    const char *names[] = {
-        menu_text(UI_MENU_GFX_PRESET_POTATO), menu_text(UI_MENU_GFX_PRESET_LOW),
-        menu_text(UI_MENU_GFX_PRESET_ORIGINAL), menu_text(UI_MENU_GFX_PRESET_HIGH),
-        menu_text(UI_MENU_GFX_PRESET_SAVAGE), menu_text(UI_MENU_GFX_PRESET_HANDHELD),
-        menu_text(UI_MENU_GFX_PRESET_CUSTOM),
-    };
-    const char *cur_name = gfx_preset_current();
-    int cur = 6;
-    for (int i = 0; i < 6; i++)
-        if (!strcmp(cur_name, vals[i])) cur = i;
-    if (opt_choice_list("TOTK_GFX_PRESET", UI_MENU_GFX_PRESET, vals, names, cur == 6 ? 7 : 6,
-                        UI_MENU_GFX_PRESET_DESC, cur)) {
-        const char *picked = cfg_stored("TOTK_GFX_PRESET");
-        if (picked && strcmp(picked, "custom")) {
-            bool ok = gfx_preset_apply(picked) != 0;
-            menu_toast(ok ? UI_MENU_DEVICE_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
-        }
+    static const struct { const char *value; UiTextId name; } all[] = {
+        {"potato", UI_MENU_GFX_PRESET_POTATO}, {"low", UI_MENU_GFX_PRESET_LOW}, {"original", UI_MENU_GFX_PRESET_ORIGINAL},
+        {"high", UI_MENU_GFX_PRESET_HIGH}, {"savage", UI_MENU_GFX_PRESET_SAVAGE}, {"handheld", UI_MENU_GFX_PRESET_HANDHELD},
+        {"own", UI_MENU_GFX_PRESET_OWN}, {"custom", UI_MENU_GFX_PRESET_CUSTOM}};
+    const char *in_use = gfx_preset_current(), *values[IM_ARRAYSIZE(all)], *names[IM_ARRAYSIZE(all)];
+    int n = 0, current = 0, chosen = -1;
+    for (const auto &p : all) {
+        if (!strcmp(p.value, "own") && !gfx_preset_has_own()) continue;
+        if (!strcmp(p.value, "custom") && strcmp(in_use, "custom")) continue;   // no choice, only what the settings are
+        if (!strcmp(p.value, in_use)) current = n;
+        if (!strcmp(p.value, g_preset_choice)) chosen = n;
+        values[n] = p.value, names[n++] = menu_text(p.name);
     }
+    if (chosen < 0) chosen = current;
+    std::string desc = menu_text(UI_MENU_GFX_PRESET_DESC);
+    if (chosen != current) desc += std::string("\n\n") + menu_text(UI_MENU_DEVICE_PRESET_PREVIEW) + "\n" + preset_changes(values[chosen]);
+    const bool listed = opt_pick_text("TOTK_GFX_PRESET", menu_text(UI_MENU_GFX_PRESET), names, n, &chosen, desc.c_str(),
+                                      chosen != current ? menu_text(UI_MENU_GFX_PRESET_PENDING) : nullptr);
+    snprintf(g_preset_choice, sizeof g_preset_choice, "%s", chosen != current ? values[chosen] : "");
+    if (chosen == current) return;
+    desc = std::string(menu_text(UI_MENU_GFX_PRESET_APPLY_DESC)) + "\n\n" + preset_changes(values[chosen]);
+    const bool pressed = opt_text_row("##gfx_preset_apply", menu_text(UI_MENU_GFX_PRESET_APPLY), names[chosen], nullptr, desc.c_str(),
+                                      false) == 2;
+    if (listed || pressed) ask_popup("##gfx_preset_confirm");
 }
 
 // Display: the window, the output picture and how the game image is fitted to it. What renders the 3D scene is on
@@ -3245,12 +3260,14 @@ static void row_hud_toggle_key(void) {
 static bool restart_rebuild;
 
 // A question in the middle of the window, opened with ask_popup. No has the cursor, and Esc or B is a No. trouble, when
-// there is one, stands under the question in red; ready false greys out Yes.
+// there is one, stands under the question in red; ready false greys out Yes. details: more text under the question.
 enum Answer { NOT_YET, NO, YES };
-static Answer ask(const char *id, UiTextId question, const char *trouble, UiTextId yes, UiTextId no, bool ready) {
+static Answer ask(const char *id, UiTextId question, const char *trouble, UiTextId yes, UiTextId no, bool ready,
+                  const char *details = nullptr) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration)) return NOT_YET;
     ImGui::TextUnformatted(menu_text(question));
+    if (details) ImGui::TextUnformatted(details);
     if (trouble) ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", trouble);
     ImGui::Spacing();
     const float widest = std::max(ImGui::CalcTextSize(menu_text(yes)).x, ImGui::CalcTextSize(menu_text(no)).x);
@@ -3287,6 +3304,25 @@ static void restart_confirm(void) {
         if (restart_rebuild) cheats_rebuild_allow();
         gfx_window_request_restart();
     }
+}
+
+// The question before a graphics preset (row_gfx_preset): every setting it changes, and that there is a way back.
+static void gfx_preset_confirm(void) {
+    const bool own = !strcmp(g_preset_choice, "own");
+    std::string details;
+    if (*g_preset_choice && ImGui::IsPopupOpen("##gfx_preset_confirm")) {
+        details = "\n" + preset_changes(g_preset_choice) + "\n";
+        if (!own) details += std::string("\n") + menu_text(UI_MENU_GFX_PRESET_KEPT) + "\n";
+    }
+    const Answer answer = ask("##gfx_preset_confirm", own ? UI_MENU_DEVICE_PRESET_PREVIEW : UI_MENU_GFX_PRESET_CONFIRM, nullptr,
+                              UI_MENU_GFX_PRESET_YES, UI_MENU_RESET_NO, *g_preset_choice != 0, details.c_str());
+    if (answer == NOT_YET) return;
+    if (answer == YES) {
+        menu_toast(gfx_preset_apply(g_preset_choice) ? UI_MENU_GFX_PRESET_APPLIED : UI_MENU_SAVE_FAILED, 3500);
+        ImGui::ClosePopupToLevel(0, true);
+    }
+    g_preset_choice[0] = 0;
+    opt_focus_key("TOTK_GFX_PRESET");   // the row below it is gone
 }
 
 // Quick save (quicksave.c, 1.4.3 only) and the keys it listens to, which are set on Keybinds: the row says where.
