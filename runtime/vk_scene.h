@@ -40,6 +40,8 @@ int  vk_scene_after_tonemap(uint32_t *w, uint32_t *h);
 // tonemap has its scene's size. The HUD hide counts only that one, so the game's menus, which draw no world and tonemap
 // pictures of their own, keep everything they draw. Set by the scan of a chunked replay, which is ahead of the chunks.
 int  vk_scene_world_tonemap(uint32_t w, uint32_t h);
+void vk_scene_figure_why(uint32_t w, uint32_t h, char *out, size_t n);
+int  vk_scene_figure_depth(uint32_t w, uint32_t h, VkExecTarget *depth);   // 1: that tonemap is a menu's character view, and this its depth
 int  vk_scene_world_picture(uint32_t w, uint32_t h);   // the same, or the world's picture at the output's size
 // The frame's linear depth (R32F, 0 at the near plane and 1 at the far one, both in metres) while the camera of the
 // scene is known; 0 without one. The camera is kept only while an effect asks for it (vk_scene_plan).

@@ -10,6 +10,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "ui/new_settings.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -226,6 +227,20 @@ int main(void) {
     frame();
     CHECK(!opt_entry_active());
     CHECK(!strcmp(cfg_value("TOTK_FPS_LIMIT"), "90"));
+
+    // a new setting (ui/new_settings.h) is seen by its row in view, not by the index run or while another page shows
+    static const CfgMeta table[] = {{"SHARP", "1", nullptr, 1}, {"VOLUME", "100", nullptr, 1}};
+    g_new_settings.load("SHARP 00000000\n", [](int i) { return i < 2 ? &table[i] : nullptr; });
+    g_new_settings.frame(0.6f);
+    frame();
+    frame();
+    CHECK(g_new_settings.due("TOTK_VOLUME") && g_new_settings.due("TOTK_SHARP"));
+    g_page = 0;
+    frame();
+    CHECK(g_new_settings.due("TOTK_VOLUME"));
+    frame();
+    CHECK(!g_new_settings.due("TOTK_VOLUME") && g_new_settings.mark("TOTK_VOLUME") == NewMark::Added);
+    CHECK(!g_new_settings.due("TOTK_SHARP") && g_new_settings.mark("TOTK_SHARP") == NewMark::Changed);
 
     ImGui::DestroyContext();
     printf("menu_entry_test: %d checks, %d failures\n", g_checks, g_failed);
