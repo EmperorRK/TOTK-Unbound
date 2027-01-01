@@ -4779,7 +4779,7 @@ static const struct { UiTextId label, desc; } code_patch_texts[] = {
     {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
     {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
 };
-static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
+static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_MASKS);
 
 // The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
 // patches, leaves it out.
@@ -4828,6 +4828,32 @@ static void zgw_arm_row(int i) {
     }
 }
 
+// ZGW's headgear without its masks (zgw_masks.c): many switches, so they are listed under a row that opens
+static void zgw_mask_rows(int i) {
+    static bool open;
+    const ModInfo *m = mods_at(i);
+    int masks = 0, on = 0;
+    for (int k = 0; k < m->patch_count; k++)
+        if (m->patches[k].code >= MOD_PATCH_MASKS) masks++, on += m->patches[k].state == MOD_PATCH_ON;
+    if (!masks) return;
+    char count[32];
+    snprintf(count, sizeof count, "%d / %d", on, masks);
+    int s = opt_text_row("##modmasks", menu_text(UI_MENU_MODS_MASKS), count, nullptr, menu_text(UI_MENU_MODS_MASKS_DESC), false);
+    if (s == 2 || (s == 1 && !open) || (s == -1 && open)) open = !open;
+    for (int k = 0; open && k < m->patch_count; k++) {
+        const ModPatch *p = &m->patches[k];
+        if (p->code < MOD_PATCH_MASKS) continue;
+        char pid[32], name[200], row[220];
+        snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+        snprintf(name, sizeof name, menu_text(UI_MENU_MODS_NO_MASK), zgw_masks[p->code - MOD_PATCH_MASKS].name);
+        snprintf(row, sizeof row, "    %s", name);
+        if (opt_toggle_text(pid, row, menu_text(UI_MENU_MODS_NO_MASK_DESC), p->state == MOD_PATCH_ON)) {
+            mods_set_patch(i, k, p->state != MOD_PATCH_ON);
+            opt_save_soon();
+        }
+    }
+}
+
 static void tab_zgw(float scale) {
     opt_begin("##zgw", scale);
     const int i = mods_code_patch_row();
@@ -4849,6 +4875,7 @@ static void tab_zgw(float scale) {
         for (int code : g.codes)
             for (int k = 0; code && k < m->patch_count; k++)
                 if (m->patches[k].code == code) patch_row(i, k, false);
+        if (g.title == UI_MENU_ZGW_GRP_GEAR) zgw_mask_rows(i);
     }
     // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
     // winning one first, and the mimic chests
@@ -4943,62 +4970,6 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made patches for (mods_patches.c): each patch's switch, the winning one first
-        // The texts of the port's own ones, by ModPatch.code
-        static const struct { UiTextId label, desc; } code_patch_texts[] = {
-            {},
-            {UI_MENU_MODS_POSE_WHEEL, UI_MENU_MODS_POSE_WHEEL_DESC},
-            {UI_MENU_MODS_POSE_PLAY, UI_MENU_MODS_POSE_PLAY_DESC},
-            {UI_MENU_MODS_FACE_PLAY, UI_MENU_MODS_FACE_PLAY_DESC},
-            {UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC},
-            {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
-            {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
-            {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
-            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
-        };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_MASKS);
-        const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
-        for (int k = m->patch_count - 1; k >= 0; k--) {
-            const ModPatch *p = &m->patches[k];
-            if ((p->code && !zgw) || p->code >= MOD_PATCH_MASKS) continue;
-            char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(code_patch_texts[p->code].label) : p->label);
-            bool stale = p->state == MOD_PATCH_STALE;
-            if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = p->desc[0] ? p->desc : menu_text(p->code ? code_patch_texts[p->code].desc : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
-                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
-                opt_save_soon();
-            }
-        }
-        // ZGW's masks (zgw_masks.c): many switches, so they are listed under a row that opens
-        int masks = 0, masks_on = 0;
-        for (int k = 0; zgw && k < m->patch_count; k++)
-            if (m->patches[k].code >= MOD_PATCH_MASKS) masks++, masks_on += m->patches[k].state == MOD_PATCH_ON;
-        if (masks) {
-            static bool masks_open;
-            char label[160], count[32];
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), menu_text(UI_MENU_MODS_MASKS));
-            snprintf(count, sizeof count, "%d / %d", masks_on, masks);
-            int s = opt_text_row("##modmasks", label, count, nullptr, menu_text(UI_MENU_MODS_MASKS_DESC), false);
-            if (s == 2 || (s == 1 && !masks_open) || (s == -1 && masks_open)) masks_open = !masks_open;
-            for (int k = 0; masks_open && k < m->patch_count; k++) {
-                const ModPatch *p = &m->patches[k];
-                if (p->code < MOD_PATCH_MASKS) continue;
-                char pid[32], name[200], row[220];
-                snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-                snprintf(name, sizeof name, menu_text(UI_MENU_MODS_NO_MASK), zgw_masks[p->code - MOD_PATCH_MASKS].name);
-                snprintf(row, sizeof row, "        %s", name);
-                if (opt_toggle_text(pid, row, menu_text(UI_MENU_MODS_NO_MASK_DESC), p->state == MOD_PATCH_ON)) {
-                    mods_set_patch(i, k, p->state != MOD_PATCH_ON);
-                    opt_save_soon();
-                }
-            }
-        }
-        if (zgw) {
-            static const UiTextId names[] = {UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE, UI_MENU_OFF};
-            opt_choice("TOTK_ZGW_MIMICS", UI_MENU_ZGW_MIMICS, names, 4, UI_MENU_ZGW_MIMICS_DESC);
         // under a mod the setup made patches for (mods_patches.c): each patch's switch, the winning one first. ZGW's
         // own (its file patches, the port's code for it, its choices) are on their page instead (tab_zgw), opened here.
         if (i == mods_code_patch_row()) {
