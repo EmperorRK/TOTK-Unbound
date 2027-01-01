@@ -17,7 +17,6 @@ int actor_tools_hidden(ActorRef r);
 // changed but which the game keeps at 1 until its eye is destroyed; ACTOR_LIFE_NONE for all others
 enum { ACTOR_LIFE_NONE, ACTOR_LIFE_CAN, ACTOR_LIFE_NO_KILL, ACTOR_LIFE_STAGED };
 int actor_tools_life(const ActorInfo *e);
-int actor_tools_held(void);               // how many actors are frozen or hidden here
 void actor_tools_release_all(void);       // wake and show them all again (the watcher switched off)
 int actor_tools_is_link(ActorRef r);      // Link and what he carries are never touched
 

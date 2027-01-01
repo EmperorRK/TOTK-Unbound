@@ -89,6 +89,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
 - Models added by mods now get enough memory for their materials. A small model with several materials could crash the
@@ -194,7 +195,7 @@ Highlights:
 - Every action can now have two controller buttons, as it could have two keys: *Controls › Keybinds* has a second
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
-  **A** takes off the piece Link wears; a double press while putting it on does not. Both suggested by xthik806.
+  **A** takes off the piece Link wears. Both suggested by xthik806.
 - **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
   load the list as a file (*F1 › Camera*, Poses).
 - **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
