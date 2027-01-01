@@ -1,5 +1,5 @@
-"""The unit tests of the program's frame: the start, the command line, the log, the crash report, the self-test and what the translated
-code calls. Each compiles its files against a pretended rest of the program; the self-test runs with the real memory, dispatcher and host calls.
+"""The unit tests of the program's frame: the start, the command line, the log, the crash report, the self-test, what the translated
+code calls, and how far behind other players are shown. Each compiles its files against a pretended rest of the program; the self-test runs with the real memory, dispatcher and host calls.
 
 No game and no totk.exe. --only <name> runs one.
 
@@ -28,6 +28,7 @@ UNITS = {
     'logfile':     (['logfile.c'], [[], ['timed'], ['none'], ['full'], ['stderr'], ['refuse']], []),
     'crash':       (['crash.c'], [[]], []),
     'guest_calls': (['guest_calls.c', 'sha256.c'], [[]], []),
+    'coop_clocks': (['coop_clocks.c'], [[]], []),
     'selftest':    (['memory.c', 'mem_map.c', 'mem_pages.c', 'mem_kernel.c', 'dispatch.c', 'hostfn.c', *PLATFORM], [[]], LIBS),
 }
 if not WINDOWS:

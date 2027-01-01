@@ -14,7 +14,7 @@
 # Everything is plain PowerShell 5.1 so ZGW-GUI.cmd can run it with Windows PowerShell.
 
 $script:ZgwTitleId = '0100F2C0115B6000'
-# TotK Recomp 0.5.2 and newer are NOT supported: 0.5.2 changed the build files this patch replaces, so ZGW support covers the 0.5.1 line only (stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it).
+# The patch is made for the build files of the 0.5.1 line: stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it, up to 1.3. Releases from 1.4 on run ZGW with build files of their own, which are left alone (Test-ZgwReleaseBuiltIn). Upstream's 0.5.2 and newer are not supported.
 #
 # SLOPPY ADDITIONS 1.4.6 (a24951b0) ships ZGW support. Recognise the complete
 # build kit by content so a custom version string cannot bypass the patch checks.
@@ -26,7 +26,7 @@ $script:ZgwBuiltIn = @{
 }
 $script:ZgwSupportedRelease = '0.5.1+889da4e7'
 $script:ZgwSupportedPattern = '^\d+(\.\d+)+-custom(\+[0-9A-Fa-f]{7,})?$'
-$script:ZgwSupportedText = '0.5.1+889da4e7, or any SLOPPY ADDITIONS 1.x-custom build'
+$script:ZgwSupportedText = '0.5.1+889da4e7, or any SLOPPY ADDITIONS or TOTK: Unbound release'
 $script:ZgwDefaultName = 'ZGW'
 # ZGW ships one material shader file per game version: ...Product.110... for 1.2.1, ...Product.140... for 1.4.3. The probe
 # matches the shape, so it finds whichever product number the export carries.
@@ -45,10 +45,17 @@ $script:ZgwProductVersions = @{
     '140' = '1.4.3'; '143' = '1.4.3'
 }
 
-# True for a TotK Recomp release whose build files this tool can patch.
+# True for a release that runs ZGW with its own build files: 1.4 and newer. Their files change with each release, so they
+# are known by the version alone, as in the converter for Linux.
+function Test-ZgwReleaseBuiltIn([string]$Version) {
+    if ($Version -notmatch '^(\d+)\.(\d+)') { return $false }
+    return [int]$Matches[1] -gt 1 -or ([int]$Matches[1] -eq 1 -and [int]$Matches[2] -ge 4)
+}
+
+# True for a release this tool can put ZGW in: it patches the build files, or they need no patch.
 function Test-ZgwRelease([string]$Version) {
     if (-not $Version) { return $false }
-    return ($Version -eq $script:ZgwSupportedRelease) -or ($Version -match $script:ZgwSupportedPattern)
+    return (Test-ZgwReleaseBuiltIn $Version) -or ($Version -eq $script:ZgwSupportedRelease) -or ($Version -match $script:ZgwSupportedPattern)
 }
 $script:ZgwPatchFiles = @(
     [pscustomobject]@{
@@ -773,7 +780,7 @@ function Test-ZgwGameFolder {
     }
 
     if ($result.Version -and -not $result.VersionSupported) {
-        $result.Warnings.Add('This tool knows TotK Recomp ' + $script:ZgwSupportedText + '; this install is ' + $result.Version + '. The mod folder can still be built, but the build-file patch is made for the 0.5.1 line only - TotK Recomp 0.5.2 and newer are not supported.')
+        $result.Warnings.Add('This tool knows TotK Recomp ' + $script:ZgwSupportedText + '; this install is ' + $result.Version + '. The mod folder can still be built, but the build-file patch is made for the 0.5.1 line only.')
     }
 
     $result.Ok = ($result.Blocking.Count -eq 0)
@@ -805,7 +812,7 @@ function Get-ZgwPatchSpec {
     return $spec
 }
 
-# BuiltIn is a complete release set. Otherwise classify each file separately:
+# BuiltIn is a complete release set, or any set of a release from 1.4 on. Otherwise classify each file separately:
 #   Original  the untouched release file                                    -> keep it as .orig, then patch
 #   Outdated  the file an older ZGW tool wrote, which the 1.3 line ships     -> keep it if no .orig yet, upgrade it
 #   Patched   the file this tool writes                                     -> nothing to do
@@ -817,6 +824,7 @@ function Test-ZgwPatchState {
     param([string]$Game, $Spec)
 
     $builtIn = $Spec.Count -eq $script:ZgwBuiltIn.Count
+    $ownSupport = Test-ZgwReleaseBuiltIn (Get-ZgwInstallInfo $Game).Version
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($file in $Spec) {
         $target = Join-Path (Join-Path $Game 'build-kit') $file.Rel
@@ -859,7 +867,7 @@ function Test-ZgwPatchState {
     $original = @($states | Where-Object { $_ -eq 'Original' }).Count
     $outdated = @($states | Where-Object { $_ -eq 'Outdated' }).Count
     $overall = 'Mixed'
-    if ($builtIn) {
+    if ($builtIn -or ($ownSupport -and $states -notcontains 'Missing')) {
         $overall = 'BuiltIn'
         foreach ($row in $rows) { $row.State = 'BuiltIn' }
     } elseif ($states -contains 'Missing') { $overall = 'Missing' }
@@ -1607,7 +1615,7 @@ function Get-ZgwInstallState {
         if (-not $state.Release) {
             $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'fail'; Text = 'No build-kit\VERSION: that does not look like a TotK Recomp install.' })
         } elseif ($state.ReleaseSupported) {
-            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'ok'; Text = ($state.Release + ', which this tool patches') })
+            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'ok'; Text = ($state.Release + $(if (Test-ZgwReleaseBuiltIn $state.Release) { ', which runs ZGW without a patch' } else { ', which this tool patches' })) })
         } else {
             $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'fail'; Text = ($state.Release + ' is not a release this tool patches (' + $script:ZgwSupportedText + ')') })
         }
@@ -1739,7 +1747,7 @@ function Get-ZgwInstallState {
         $next = 'No totk.exe in that folder, so it is not a TotK Recomp install. Point the tool at the folder that has totk.exe and build-kit in it.'
     } elseif (-not $state.ReleaseSupported) {
         $nextKind = 'fail'
-        $next = 'This tool patches TotK Recomp ' + $script:ZgwSupportedText + ' only; this install is ' + $state.Release + '. Put a supported release here, or apply zgw-port.diff to it by hand.'
+        $next = 'This tool patches TotK Recomp ' + $script:ZgwSupportedText + ' only; this install is ' + $state.Release + '. Install a supported release here.'
     } elseif ($state.Running.Count -gt 0) {
         $nextKind = 'todo'
         $next = 'Close TotK Recomp (and its rebuild window), then check again.'
