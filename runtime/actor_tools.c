@@ -82,13 +82,6 @@ int actor_tools_hidden(ActorRef r) {
     return on;
 }
 
-int actor_tools_held(void) {
-    plat_mutex_lock(&lock);
-    int n = frozen_n + hidden_n;
-    plat_mutex_unlock(&lock);
-    return n;
-}
-
 void actor_tools_release_all(void) {
     plat_mutex_lock(&lock);
     release = frozen_n + hidden_n > 0;

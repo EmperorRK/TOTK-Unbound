@@ -1,7 +1,7 @@
 """Play profiles: a save folder, a mod list and start settings each, and the start of the game with one of them.
 
 totk.ini alone says which profile is played. Its profile_dir key names the save folder (runtime/cmdline.c cmdline_folders;
-absent or empty: <install>/profile) and its mods_* keys the mod list, so the Play button, the game's own shortcut, a
+absent or empty: the selected save profile) and its mods_* keys the mod list, so the Play button, the game's own shortcut, a
 restart from the F1 menu and a rebuild all start the same profile. The start settings (startset.py KEYS) are kept per
 profile in the same way; every other setting stays shared by all profiles.
 
@@ -77,7 +77,10 @@ def _store(install, entries):
 
 
 def folder_of(install, entry):
-    p = Path(entry['dir'] or 'profile')
+    if not entry['dir']:
+        from .save_profiles import active_profile_path
+        return active_profile_path(install)
+    p = Path(entry['dir'])
     return p if p.is_absolute() else Path(install) / p
 
 

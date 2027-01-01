@@ -18,6 +18,8 @@
 #include <string.h>
 
 #include "host.h"
+#include "cfg.h"
+#include "rtl_text.h"
 #include "platform/platform.h"
 #include "ui_text_user.h"
 
@@ -39,7 +41,7 @@ enum { MAX_LANGS = 32, MAX_VALUE = UI_DESC_BYTES - 257 };
 
 typedef struct {
     UiUserLang info;
-    const char *text[UI_TEXT_COUNT];
+    const char *text[UI_TEXT_COUNT], *visual[UI_TEXT_COUNT];
 } Lang;
 
 typedef struct {
@@ -211,6 +213,16 @@ static int has(const Table *t, const char *code) {
 
 static void add(Table *t, Lang *L) {
     L->info.builtin = ui_text_builtin(L->info.code, UI_MENU_TITLE);   // a catalog language: the file corrects it
+    // Retain logical text for export. Never reorder the arguments of a printf format.
+    if (cfg_bool("TOTK_RTL_TEXT")) {
+        for (int id = 0; id < UI_TEXT_COUNT; id++) {
+            const char *raw = L->text[id];
+            if (!raw || !rtl_has_rtl_utf8(raw)) continue;
+            char visual[MAX_VALUE * 2 + 1];
+            size_t n = rtl_shape_reorder_utf8(raw, visual, sizeof visual);
+            if (n && n <= MAX_VALUE && same_convs(raw, visual)) L->visual[id] = strdup(visual);
+        }
+    }
     t->langs[t->n++] = L;
     rt_log("lang: %s%s: %s (%s), %d strings%s, by %s", L->info.shipped ? "shipped " : "", L->info.file, L->info.name,
            L->info.code, L->info.strings, L->info.builtin ? " over the built-in text" : "",
@@ -314,7 +326,7 @@ const UiUserLang *ui_text_user_find(const char *code) {
 const char *ui_text_user_get(const char *lang, UiTextId id) {
     if ((unsigned)id >= UI_TEXT_COUNT) return NULL;
     Lang *L = find(lang);
-    return L ? L->text[id] : NULL;
+    return !L ? NULL : L->visual[id] ? L->visual[id] : L->text[id];
 }
 
 void ui_text_user_visit(const char *lang, void (*visit)(void *ctx, const char *text), void *ctx) {
@@ -325,7 +337,7 @@ void ui_text_user_visit(const char *lang, void (*visit)(void *ctx, const char *t
     visit(ctx, L->info.translators);
     visit(ctx, L->info.discord);
     for (int id = 0; id < (int)UI_TEXT_COUNT; id++)
-        if (L->text[id]) visit(ctx, L->text[id]);
+        if (L->text[id]) visit(ctx, L->visual[id] ? L->visual[id] : L->text[id]);
 }
 
 // A growing text buffer for the export (open_memstream is missing from the Windows C runtime).
@@ -384,8 +396,9 @@ int ui_text_user_export(const char *lang, char *out, size_t cap) {
         puts_(&b, "\n");
         puts_(&b, name);
         puts_(&b, " = ");
-        if (!en && (ui_text_user_get(lang, (UiTextId)id) || ui_text_builtin(lang, (UiTextId)id)))
-            put_value(&b, ui_text_in(lang, (UiTextId)id));
+        Lang *source = en ? NULL : find(lang);
+        if (source && source->text[id]) put_value(&b, source->text[id]);
+        else if (!en && ui_text_builtin(lang, (UiTextId)id)) put_value(&b, ui_text_in(lang, (UiTextId)id));
         puts_(&b, "\n");
     }
     int ok = !b.bad && b.p && plat_file_write(out, b.p, b.n);

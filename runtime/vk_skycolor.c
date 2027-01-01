@@ -1,6 +1,7 @@
 // Sky and environment colour (TOTK_SKY_BRIGHTNESS, _SATURATION, _TINT, _HUE and the same four of TOTK_ENV_): the colour
 // of the sky, and that of the light on everything under it, changed while the game runs. Also the cloud shadows
-// (TOTK_CLOUD_SHADOWS), whose number lies in the same block as part of that light.
+// (TOTK_CLOUD_SHADOWS) and the colour the game's ambient occlusion gives that light (vk_game_ao.c), whose numbers lie in
+// the same block as part of it.
 //
 // The sky. TotK draws a 256x256 RGBA16F picture of its scattered sky once a frame, before anything that needs it: the
 // sky dome, the haze over far land, the fog on transparent things and the probe of the surroundings all look it up. So
@@ -32,6 +33,8 @@
 #include "recolor_spv.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
+#include "vk_game_ao.h"
+#include "vk_fxutil.h"
 #include "vk_prof.h"
 
 enum { SKY, ENV, KINDS, CLOUDS = KINDS };   // CLOUDS: settings() gives VK_C13_CLOUDS' limit in sat
@@ -129,7 +132,7 @@ static struct {
     VmaAllocation buf_alloc;
 } G = {.lock = PLAT_MUTEX_INIT};
 typedef struct { float k[4]; int32_t size[2]; } RecolorPC;
-typedef struct { float k[4]; float clouds; } EnvPC;
+typedef struct { float k[4]; float clouds, ao; } EnvPC;
 
 #define CS VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
 #define XF VK_PIPELINE_STAGE_2_TRANSFER_BIT
@@ -147,14 +150,6 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkPipelineStageFlags2 ss, V
                                                     VK_REMAINING_ARRAY_LAYERS}};
     VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1,
                            .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static void mem_barrier(VkCommandBuffer cb, VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds,
-                        VkAccessFlags2 da) {
-    VkMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = ss, .srcAccessMask = sa,
-                          .dstStageMask = ds, .dstAccessMask = da};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &b};
     vkCmdPipelineBarrier2(cb, &di);
 }
 
@@ -320,10 +315,10 @@ static int restore_job(VkExecJob *j) {
 
 int vk_envcolor_plan(const VkExec *ex, int pass, VkExecJob *j) {
     Recolor r, cl;
-    int env = settings(ENV, &r), clouds = settings(CLOUDS, &cl), open = N.at_cube.img || N.at_c13;
+    int env = settings(ENV, &r), clouds = settings(CLOUDS, &cl), ao = vk_game_ao_wanted(), open = N.at_cube.img || N.at_c13;
     if (!pass) return 0;
     if (!open && vk_pass_is_sky_cube(ex)) N.cube = ex->color[0], N.cube_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
-    if (!env && !clouds && !open) return 0;
+    if (!env && !clouds && !ao && !open) return 0;
     const p_bind_buf *e = &ex->ubo[1][10];
     // The size of this game version only: a block of the other version's size in this slot is something else
     int c13 = e->addr && e->size == (RT_V143 ? VK_C13_BYTES_143 : VK_C13_BYTES);
@@ -384,9 +379,10 @@ static void copy_cube(VkCommandBuffer cb, VkImage from, VkImage to) {
 
 // The rows that change, between our buffer (its offset at) and the block
 static void rows_back(VkCommandBuffer cb, const VkMemSpan *sp, VkDeviceSize at) {
-    VkBufferCopy bc[2] = {{at + VK_C13_CLOUDS * 16, sp->offset + VK_C13_CLOUDS * 16, 16},
+    VkBufferCopy bc[3] = {{at + VK_C13_CLOUDS * 16, sp->offset + VK_C13_CLOUDS * 16, 16},
+                          {at + VK_C13_AO_COLOR * 16, sp->offset + VK_C13_AO_COLOR * 16, 16},
                           {at + VK_C13_FAR_AMBIENT * 16, sp->offset + VK_C13_FAR_AMBIENT * 16, 32}};
-    vkCmdCopyBuffer(cb, G.buf, sp->buffer, 2, bc);
+    vkCmdCopyBuffer(cb, G.buf, sp->buffer, 3, bc);
 }
 
 void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
@@ -432,8 +428,8 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
             VkBufferCopy bc = {sp.offset, C13_SAVE, C13_PART};
             vkCmdCopyBuffer(cb, sp.buffer, G.buf, 1, &bc);
         }
-        mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS,
-                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS,
+                       VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         for (uint32_t i = 0; t && i < G.cube_levels; i++)
             recolor(cb, &half, G.save.view[i], G.work.view[i], G.cube_w >> i, 6);
         if (blk) {
@@ -443,22 +439,23 @@ void vk_envcolor_exec(VkExec *ex, const VkExecJob *j) {
                 wr[i] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = i,
                                                .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                                                .pBufferInfo = &bi[i]};
-            EnvPC pc = {{r.k[0], r.k[1], r.k[2], r.sat}, cl.sat};
+            EnvPC pc = {{r.k[0], r.k[1], r.k[2], r.sat}, cl.sat, vk_game_ao_color_scale()};
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.pipe_env);
             rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout_env, 0, 2, wr);
             vkCmdPushConstants(cb, G.layout_env, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
             vkCmdDispatch(cb, 1, 1, 1);
         }
-        mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+        vk_mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
         if (t) copy_cube(cb, G.work.img, t->image);
         if (blk) rows_back(cb, &sp, C13_WORK);
     } else {
         if (t) copy_cube(cb, G.save.img, t->image);
         if (blk) rows_back(cb, &sp, C13_SAVE);
     }
-    mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_mem_barrier(cb, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_prof_end(cb, &span, 1);
     ex->recorded += 24;
+    vk_exec_draw_new_cb(ex);   // the game's compute pipeline and sets are bound again
 }
 
 static void kill_img(VkCtx *c, OwnImg *o) {

@@ -14,6 +14,7 @@
 #include "smaa_edge_spv.h"
 #include "smaa_weight_spv.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_prof.h"
 
 static struct {
@@ -65,33 +66,6 @@ static struct {
     uint32_t w, h;
 } M = {.lock = PLAT_MUTEX_INIT};
 
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
-                        VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa,
-                               .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = new_l,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static int make_pipe(VkCtx *c, VkPipelineLayout layout, const uint32_t *code, size_t bytes, VkPipeline *out) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return 0;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS;
-}
-
 static int init_smaa(VkCtx *c) {
     M.tried = 1;
     M.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
@@ -132,9 +106,9 @@ static int init_smaa(VkCtx *c) {
         vkCreatePipelineLayout(c->device, &l_b, NULL, &M.blend_layout) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ls, NULL, &M.lin_samp) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ns, NULL, &M.near_samp) != VK_SUCCESS ||
-        !make_pipe(c, M.edge_layout, smaa_edge_spv, sizeof smaa_edge_spv, &M.edge_pipe) ||
-        !make_pipe(c, M.weight_layout, smaa_weight_spv, sizeof smaa_weight_spv, &M.weight_pipe) ||
-        !make_pipe(c, M.blend_layout, smaa_blend_spv, sizeof smaa_blend_spv, &M.blend_pipe)) {
+        !vk_make_pipe(c, M.edge_layout, smaa_edge_spv, sizeof smaa_edge_spv, &M.edge_pipe) ||
+        !vk_make_pipe(c, M.weight_layout, smaa_weight_spv, sizeof smaa_weight_spv, &M.weight_pipe) ||
+        !vk_make_pipe(c, M.blend_layout, smaa_blend_spv, sizeof smaa_blend_spv, &M.blend_pipe)) {
         rt_log("vk_smaa: init failed");
         return 0;
     }
@@ -203,10 +177,10 @@ static int ensure_imgs(VkCtx *c, uint32_t w, uint32_t h) {
     vi.format = VK_FORMAT_R8G8B8A8_UNORM;
     if (vkCreateImageView(c->device, &vi, NULL, &ns.weight_view) != VK_SUCCESS) { destroy_smaa_slot(c, &ns); return 0; }
     VkCommandBuffer cb = vk_upload_begin();
-    img_barrier(cb, ns.edge_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
-    img_barrier(cb, ns.weight_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_img_barrier(cb, ns.edge_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_img_barrier(cb, ns.weight_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     vk_upload_end();
     if (M.slots[pick].edge_img) defer_smaa_slot(&M.slots[pick]);
     ns.w = w;
@@ -241,18 +215,18 @@ void vk_smaa_exec(VkExec *ex, VkImage scene_img, VkImageView scene_view,
     uint32_t gx = (w + 7) / 8, gy = (h + 7) / 8;
 
     // 0. Copy A -> C (scratch) so Pass 1 & Pass 3 read C cleanly while Pass 3 writes back to A
-    img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
-    img_barrier(cb, scratch_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vk_img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+    vk_img_barrier(cb, scratch_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     VkImageCopy cp = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .extent = {w, h, 1}};
     vkCmdCopyImage(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, scratch_img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
-    img_barrier(cb, scratch_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, M.edge_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, scratch_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, M.edge_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
 
     // Quality preset parameters (Low / Medium / High / Ultra)
     static const float q_thresh[5] = {0, 0.14f, 0.09f, 0.065f, 0.045f};
@@ -275,10 +249,10 @@ void vk_smaa_exec(VkExec *ex, VkImage scene_img, VkImageView scene_view,
     vk_prof_end(cb, &p_e, 1);
 
     // 2. Pass 2: Blending weights (edge_img -> weight_img)
-    img_barrier(cb, M.edge_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, M.weight_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, M.edge_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, M.weight_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     VkProfSpan p_w = vk_prof_begin(cb, PROF_SMAA_WEIGHT);
     float pc_w[8] = {(float)w, (float)h, 1.0f / (float)w, 1.0f / (float)h, q_steps[q], q_diag[q], 0.25f, 0.0f};
     VkDescriptorImageInfo w0 = {M.near_samp, M.edge_view, VK_IMAGE_LAYOUT_GENERAL};
@@ -294,10 +268,10 @@ void vk_smaa_exec(VkExec *ex, VkImage scene_img, VkImageView scene_view,
     vk_prof_end(cb, &p_w, 1);
 
     // 3. Pass 3: Neighborhood blend (C + weight_img -> A)
-    img_barrier(cb, M.weight_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, M.weight_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     VkProfSpan p_b = vk_prof_begin(cb, PROF_SMAA_BLEND);
     float pc_b[4] = {(float)w, (float)h, 1.0f / (float)w, 1.0f / (float)h};
     VkDescriptorImageInfo b0 = {M.lin_samp, scratch_view, VK_IMAGE_LAYOUT_GENERAL};
@@ -314,9 +288,9 @@ void vk_smaa_exec(VkExec *ex, VkImage scene_img, VkImageView scene_view,
     vkCmdDispatch(cb, gx, gy, 1);
     vk_prof_end(cb, &p_b, 1);
 
-    img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL,
-                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_img_barrier(cb, scene_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL,
+                   VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     ex->recorded += 16;
     if (!M.logged) {
         M.logged = 1;

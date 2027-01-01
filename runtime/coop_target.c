@@ -1,4 +1,4 @@
-// Who this game's enemies go for: the nearest player, not only this game's own Link. 1.4.3.
+// Who this game's enemies go for: the nearest player, not only this game's own Link.
 //
 // The game's enemies know one player, its Link, and many of their steps need the real player actor. So an enemy that goes for
 // a friend keeps Link as its target and is told that he stands where the friend is. It learns of Link's place in five ways,
@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_player.h"
 #include "host.h"
 #include "platform/platform.h"
@@ -291,13 +292,13 @@ void coop_target_sensed(Cpu *c) {
     static __thread struct { uint64_t senses; float place[3][4], speed[4]; uint32_t kind; uint8_t kind2, rest[3]; } r;
     r.senses = senses, r.kind = 0, r.kind2 = 0;
 #define AT(x) ((uint64_t)(uintptr_t)(x))
-    if (!(rt_call(c, 0x7000488258ull, 5, AT(&r.senses), AT(r.place), AT(r.speed), AT(&r.kind), AT(thing)) & 1)) return;
+    if (!(rt_call(c, MAIN_AT(0x488258, 0x66298c), 5, AT(&r.senses), AT(r.place), AT(r.speed), AT(&r.kind), AT(thing)) & 1)) return;
     float dist2 = apart2(from, (float[3]){r.place[0][3], r.place[1][3], r.place[2][3]});
     if (dist2 > range2) return;
     uint32_t bits;
     memcpy(&bits, &dist2, 4);
     c->v[0] = bits;
-    if (rt_call(c, 0x7000484b14ull, 6, list, senses, AT(thing), AT(r.place), AT(r.speed), AT(&r.kind)) & 1) count(OFFERED);
+    if (rt_call(c, MAIN_AT(0x484b14, 0x6610e0), 6, list, senses, AT(thing), AT(r.place), AT(r.speed), AT(&r.kind)) & 1) count(OFFERED);
 }
 
 void coop_target_stats(uint64_t enemy, char *out, int cap) {
