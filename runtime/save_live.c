@@ -35,6 +35,13 @@ void save_live_open(const char *profile, const char *user) {
     plat_mutex_unlock(&store_turn);
 }
 
+int save_live_keep(const char *reason) {
+    plat_mutex_lock(&store_turn);
+    int kept = save_store_keep(&store, reason);
+    plat_mutex_unlock(&store_turn);
+    return kept;
+}
+
 const char *save_live_committed(void) { return save_store_committed(&store); }
 
 // ---- changes

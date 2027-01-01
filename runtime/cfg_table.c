@@ -767,6 +767,7 @@ const CfgMeta cfg_rows[] = {
     {"DOF_BOKEH_GAIN", "35", "0..100", LOOK, "display"},
     {"CHEAT_ARROWS", "0", "0|1", LIVE, "cheats"},
     {"DREAM_HOME", "0", "0|1", RESTART, "cheats"},
+    {"POUCH_SLOTS", "0", "0|1", RESTART, "cheats"},   // pouch_slots.c: 100 places each for weapons, bows and shields
     {"RANDOM_ENEMIES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_BOSSES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_ITEMS", "0", "0|1", RESTART, "cheats"},

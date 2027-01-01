@@ -157,6 +157,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | Setting | What it does | Effect of changing it | Safety |
 | --- | --- | --- | --- |
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
+| `pouch_slots` (default `0`) | `1`: 80 more places for weapons and shields and 86 more for bows, up to 100 each (Gear page). Restart required. [More](#pouch_slots) | Off: the game's places. Items in the extra places stay in the save. A save with such items loses them in an emulator, on a Switch or in an older version. | Caution |
 | `durability_mult` (default `1`) | Weapon durability: weapons, bows and shields wear out `1` to `10` times slower and still break; `1` is the game's wear (Gameplay tab slider, steps of 0.5). [More](#durability_mult) | `1`: the game's wear. | Safe |
 | `auto_attach` (default `0`) | `1`: after a shot, the material last attached to an arrow goes on the next one too; each still uses one from the pouch (Gameplay tab). [More](#auto_attach) | Off: a material is picked for every arrow. | Safe |
 | `fuse_hide_weapon`, `fuse_hide_shield` (default `0`) | `1`: what is fused to the weapon or the shield Link carries is not drawn, so it keeps its own look; the fuse still works (Gear page). [More](#fuse_hide_weapon-fuse_hide_shield) | Off: fuses show as in the game. | Safe |
@@ -211,6 +212,14 @@ files keeps them.
 `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). It switches the `durability_numbers` patch set: the durability read hook (main+0x835F58 on 1.2.1, main+0x2829F4 on 1.4.3) keeps the equipped item's live count and pouch handle, and hovered offsets are read from GameData on the game thread (`runtime/m1_wear.c`). Game versions 1.2.1 and 1.4.3; on 1.1.0 it does nothing. Nothing is drawn while `cheat_durability` is on (the cheat owns the same sites).
 
 **Effect of changing it.** Off: the stock strip and the game's own loads.
+
+#### `pouch_slots`
+
+`1` gives the save 80 more open places for weapons and shields and 86 more for bows, up to 100 each, on game 1.2.1 and 1.4.3. The places Hestu opens still count: a save with 8 weapon places has 88, one with all 20 has 100. Two parts go on together at start: a longer pouch table in the list that sizes the save (`GameData/GameDataList`, `runtime/pouch_schema.c`), and the `pouch_slots` patch set, which gives the game's own sort room for every item (`runtime/pouch_slots.c`) and makes the lists of waiting game data writes longer; without it the sort drops item 33 and later, and loading a save with full pouches stops the game. When a mod patches the same code or changes these tables, both stay off for that start and the menu row says so.
+
+The files on the disk keep the game's own length as long as no item stands in an extra place, so such a save loads anywhere (`runtime/pouch_save.c`). Once an item does, `progress.sav` and `direct_file_save_related.sav` are written with 100 places each. **Another emulator, a Switch or an older version of this port loses those items at its next save.** Before that, at every start with the setting on, the save backups keep one copy of the save as it is (`pre-slots`); it is never replaced once a save has items in the extra places. The Companion's export refuses such a save.
+
+**Effect of changing it.** Off: the game's number of places is open again. Items in the extra places stay in the save and come back when the setting is on; move them to normal places by dropping others first, then sorting with the setting on. If a mod makes the extra places impossible while a save uses them, the game stops at the start with the reason instead of loading that save.
 
 #### `durability_mult`
 

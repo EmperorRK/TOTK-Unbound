@@ -33,6 +33,22 @@ Restart the game after changing it.
 
 How it works is described at the top of `runtime/dream_home.c`, `runtime/house_schema.c` and `runtime/house_flow.c`.
 
+## Room for 100 weapons, bows and shields
+
+*F1 › Game › Gear › Weapons › Room for 100 weapons, bows and shields* (`pouch_slots = 1`, off by default) opens 80 more places for
+weapons and shields and 86 more for bows, up to 100 each, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is
+needed. Restart the game after changing it.
+
+- Sorting keeps every item. With only a longer list, the game's sort drops item 33 and later.
+- **While items stand in the extra places, load the save only here.** A Switch, an emulator or an older version of this game
+  loses them. The Companion does not export such a save. Without items there, the save is the game's own and loads anywhere.
+- The save backups keep a copy from before you used the extra places (*Before the extra weapon places* in the Companion).
+- Turned off, the items in the extra places stay in the save and come back when you turn it on.
+- A mod that changes the same game code or save tables wins: the row is then grey and says so. If a save already has items
+  in the extra places, the game says so and does not start until that mod is off.
+
+How it works is described at the top of `runtime/pouch_slots.c`, `runtime/pouch_schema.c` and `runtime/pouch_save.c`.
+
 ## Install a mod
 
 1. Open the settings menu (F1, Esc, or Minus and Plus together on a controller), go to the Mods tab and choose
