@@ -5,21 +5,21 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_math.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define SET_VELOCITY (MAIN + 0x567750)     // (body, &v, 0): asks the body for it, for the next step; wakes one that rests
-#define SET_TURNING (MAIN + 0x25a1f0)      // (body, &w, 0)
-#define MOVE_BODY (MAIN + 0x25a450)         // (body, &3x4): there from the next step on, its speed kept
-#define PUT_BODIES (MAIN + 0x9d98dc)       // (physics object, &3x4, 0)
-#define MAKE_ACTOR (MAIN + 0x599670)       // (manager, &name, &request, watcher, 1, 0, 0, 0; 0, &result, &record)
-#define TAKE_MADE (MAIN + 0x50d6bc)        // (ticket, 1, 0): its actor, set going; the ticket is used up
-#define DROP_TICKET (MAIN + 0x2ae4d2c)     // (&ticket)
-#define CALL_OFF (MAIN + 0x97df04)         // (&ticket, 0)
-#define KILL (MAIN + 0x1b4b738)            // (life, reason, 0, 0)
-#define UNMAKE_ACTOR (MAIN + 0x63baa8)     // (actor, 0): off the live list, gone some seconds later; nothing is dropped
-#define ACTOR_MANAGER (MAIN + 0x3ad7450)
+#define SET_VELOCITY MAIN_AT(0x567750, 0xacc874)   // (body, &v, 0): asks the body for it, for the next step; wakes one that rests
+#define SET_TURNING MAIN_AT(0x25a1f0, 0xacc65c)    // (body, &w, 0)
+#define MOVE_BODY MAIN_AT(0x25a450, 0x748c30)      // (body, &3x4): there from the next step on, its speed kept
+#define PUT_BODIES MAIN_AT(0x9d98dc, 0xeb7854)     // (physics object, &3x4, 0)
+#define MAKE_ACTOR MAIN_AT(0x599670, 0xab92cc)     // (manager, &name, &request, watcher, 1, 0, 0, 0; 0, &result, &record)
+#define TAKE_MADE MAIN_AT(0x50d6bc, 0xd5b5fc)      // (ticket, 1, 0): its actor, set going; the ticket is used up
+#define DROP_TICKET MAIN_AT(0x2ae4d2c, 0x67da4c)   // (&ticket)
+#define CALL_OFF MAIN_AT(0x97df04, 0xab91a8)       // (&ticket, 0)
+#define KILL MAIN_AT(0x1b4b738, 0x64cc14)          // (life, reason, 0, 0)
+#define UNMAKE_ACTOR MAIN_AT(0x63baa8, 0x83aa68)   // (actor, 0): off the live list, gone some seconds later; nothing is dropped
+#define ACTOR_MANAGER MAIN_AT(0x3ad7450, 0x4722920)
 enum { STATE_AT = 0x24 };
 
 static uint64_t object_at(uint64_t a) { uint64_t p = a ? coop_get64(a) : 0; return coop_object(p) ? p : 0; }
@@ -60,7 +60,7 @@ void coop_body_move(Cpu *c, uint64_t body, const CoopSpot *s) {
 
 // The engine's record of how a body moves: [world+0x150] + 0x80 each, a turn, the centre of its mass in doubles, its speeds. A body
 // knows its number in the world and which of the two worlds it is in; the world knows the body back.
-#define PHYSICS (MAIN + 0x3ad27c8)
+#define PHYSICS MAIN_AT(0x3ad27c8, 0x471dcb0)
 enum { MOTION = 0x80, MOTIONS = 0x4000, ENTRY = 0xc0 };
 static uint64_t motion_of(uint64_t body) {
     uint64_t number = coop_get64(object_at(body + 0x70) + 8), worlds = object_at(object_at(PHYSICS) + 0xc8);

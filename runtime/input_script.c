@@ -22,6 +22,8 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "player_cheats.h"
+#include "problem_report.h"
+#include "screenshot.h"
 #include "spawner.h"
 #include "teleport.h"
 #include "true_pause.h"
@@ -61,6 +63,9 @@ static void do_pause(const Line *l) { (void)l; true_pause_toggle(); }
 static void do_flight(const Line *l) { (void)l; bench_flight_toggle(); }
 static void do_save(const Line *l) { (void)l; quicksave_request(0); }
 static void do_load(const Line *l) { (void)l; quicksave_request(1); }
+// The hotkey itself reads the controller before the script has its turn (input.c)
+static void do_screenshot(const Line *l) { (void)l; screenshot_request(); }
+static void do_clip(const Line *l) { (void)l; gameplay_clip_request(); }
 static void do_path(const Line *l) { freecam_path_command(rest_of(l)); }
 static void do_anim(const Line *l) { anim_command(rest_of(l)); }
 static void tell_refused(const Line *l, int ok) { if (!ok) rt_log("input: script: refused %s", l->text); }
@@ -99,6 +104,7 @@ static const struct { const char *word; void (*once)(const Line *); int needs; c
     {"TELEPORT", do_teleport, 3, "x y z"}, {"CAMERA", do_camera, 6, "x y z and the target's x y z"},
     {"GOTO", do_goto, 3, "east north height"}, {"PAUSE", do_pause, 0, ""}, {"FLIGHT", do_flight, 0, ""},
     {"QUICKSAVE", do_save, 0, ""}, {"QUICKLOAD", do_load, 0, ""},
+    {"SCREENSHOT", do_screenshot, 0, ""}, {"CLIP", do_clip, 0, ""},
     {"SPAWN", do_spawn, TEXT, "an actor"}, {"ACTOR", do_actor, TEXT, "an actor"}, {"SET", do_set, SETTING, "key=value or <setting> <value>"},
     {"PATH", do_path, 0, ""}, {"ANIM", do_anim, 0, ""}, {"GLOSS", do_gloss, GLOSS, "<type> <percent>"},
     {"GLOSSPICK", do_gloss_pick, 0, ""}, {"CHEAT", do_cheat, 0, ""},
