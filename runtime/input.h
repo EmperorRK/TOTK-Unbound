@@ -151,7 +151,6 @@ void vk_itempick_hotkey(void);          // vk_itempick.c: the surface in the mid
 void vk_wlight_hotkey(void);            // vk_wlight.c: set down or take away a placed light (TOTK_WORLD_LIGHT_KEY / _PAD)
 void vk_emitters_hotkey(void);          // vk_emitters.c: set down or take away a particle emitter (TOTK_EMITTER_KEY / _PAD)
 void freecam_hud_toggle(void);          // flip the manual HUD hide (TOTK_HUD_TOGGLE_KEY / TOTK_HUD_TOGGLE_PAD)
-int  freecam_hud_hidden(void);          // the manual HUD hide's state (the menu's status row)
 void freecam_get_telemetry(FreecamTelemetry *out);
 // Keyframe spline paths (freecam-paths/*.path, up to 64 keys)
 int  freecam_path_add_key(void);

@@ -1690,6 +1690,14 @@ set heapwatch TOTK_HEAP_WATCH 1
 site heapwatch main 440c8 aa1f03f3 @call:main+3adfec0 aa1f03f3   # mov x19, xzr
 site heapwatch main 163608 b40001aa @call:main+3adfee0 b40001aa   # cbz x10, 0x16363c
 site heapwatch main 1636c4 b4fffbca @call:main+3adfee0 b4fffbca   # cbz x10, 0x16363c
+# operator new's own copies of both allocations: heap x19, size x21, alignment w20; page +0xed0
+site heapwatch main 6b0c8 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6b228 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6550c aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 65870 aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+site heapwatch main 6f89c aa1f03f8 @call:main+3adfed0 aa1f03f8   # mov x24, xzr
+# the fourth: heap x21, size x23, alignment w22; page +0xe00
+site heapwatch main 70114 aa1f03fa @call:main+3adfe00 aa1f03fa   # mov x26, xzr
 
 # Hide lens flare on 1.4.3: the same request block and bit (the setter is main+0x21cff9c here); the copy is at
 # main+0x68cb34 and x21 holds the new current block after it. Appended last so every set above keeps its number.

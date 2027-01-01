@@ -30,6 +30,7 @@
 #include "platform/platform.h"
 #include "vk_cfx.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_matlayer.h"
 #include "vk_pass.h"
 #include "vk_views.h"
@@ -197,14 +198,6 @@ static int make_pipe(VkCtx *c, VkFormat fmt) {
     return 1;
 }
 
-static void mem_barrier(VkCommandBuffer cb, VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds,
-                        VkAccessFlags2 da) {
-    VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = ss, .srcAccessMask = sa,
-                           .dstStageMask = ds, .dstAccessMask = da};
-    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
-    vkCmdPipelineBarrier2(cb, &d);
-}
-
 void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
     const VkExecTarget *t = &j->sun;
     VkCtx *c = vk_ctx();
@@ -257,11 +250,11 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         VkImageCopy r = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, t->level, t->base_layer, 1},
                          .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .extent = {t->width, t->height, 1}};
         // Wait for the lighting writes and for any earlier composite to finish reading the copy.
-        mem_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, CP,
-                    VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        vk_mem_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, CP,
+                       VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
         vkCmdCopyImage(cb, t->image, VK_IMAGE_LAYOUT_GENERAL, G.copy.img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
-        mem_barrier(cb, CP, VK_ACCESS_2_TRANSFER_WRITE_BIT, CA,
-                    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        vk_mem_barrier(cb, CP, VK_ACCESS_2_TRANSFER_WRITE_BIT, CA,
+                       VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
         VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = G.copy.view,
                                         .imageLayout = VK_IMAGE_LAYOUT_GENERAL, .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
                                         .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
@@ -276,9 +269,9 @@ void vk_game_ao_exec(VkExec *ex, const VkExecJob *j) {
         vkCmdPushConstants(cb, G.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof keep, &keep);
         vkCmdDraw(cb, 3, 1, 0, 0);
         vkCmdEndRendering(cb);
-        mem_barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
-                        VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        vk_mem_barrier(cb, CA, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                       VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                           VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
         ex->recorded += 10;
         vk_exec_draw_new_cb(ex);   // our pipeline's fixed state replaced what the game's draws had set
         vk_texture_lock();
