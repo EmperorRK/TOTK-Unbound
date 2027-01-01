@@ -193,8 +193,6 @@ void freecam_hud_toggle(void) {
     rt_log("hud: %s", now ? "hidden" : "shown");
 }
 
-int freecam_hud_hidden(void) { return __atomic_load_n(&hud_hidden, __ATOMIC_ACQUIRE); }
-
 void freecam_pad(const FreecamPad *p) {
     plat_mutex_lock(&input.lock);
     input.pad = *p;
