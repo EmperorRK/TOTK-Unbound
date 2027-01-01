@@ -282,6 +282,7 @@ which draws it is asked at, by the shape of the pass; a row that says nothing is
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
 | Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, sharpening (SDR and HDR; the last two wait for the upscaler's picture when it comes after the tonemap) |
 | Over the picture | when the tonemap's pass ends, after the grade and `vk_post.c`; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
+| Purah Pad map | the end of the pass that draws the map's tiles, up to 17 draws into an RGB10A2 target of 2250 x 1080 layout units (1500x720 at 720p) that the next pass lays under the icons. A tile's vertex uniforms at slot 0 hold its size and middle in floats 16 to 23, rows (s 0 0 x) and (0 s 0 y), 1000 m at 300 units: the map screen's own fields run up to 360 m ahead of them while the map glides | the tiles without icons | fog of war (`vk_map_fog.c`) |
 | Purah Pad photo | the shutter's copy of the picture into a 1280x720 RGB10A2 target | the finished picture without the HUD | the filter of `vk_pad_photo.c` in place of the game's one-sample copy |
 | HUD | each HUD draw | | HUD hide |
 

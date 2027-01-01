@@ -804,6 +804,7 @@ const CfgMeta cfg_rows[] = {
     {"FULL_SET_BONUS", "0", "0|star1|any", RESTART, "cheats"},
     {"MAP_TRAVEL", "0", "0|1", LIVE, "cheats"},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE, NULL},   // map_travel.c: logs each A on the map with the hovered icon's type
+    {"MAP_FOG", "0", "0..100", LIVE, "cheats"},   // map_fog.c: percent; shades the parts of the map never visited
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)

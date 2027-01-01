@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
+  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
+  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
 
