@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Volumetric fog and wet ground stay in a pause:** the fog used to vanish and wet ground lost the sky's shine while the
+  world was paused, for example in the free camera.
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
