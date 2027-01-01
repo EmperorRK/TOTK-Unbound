@@ -261,7 +261,10 @@ static void derive_locked(void) {
         ss->used = ss->worn = 0;
         int match = 1;
         for (int p = 0; p < ARMOR_PARTS; p++) {
-            if (!ss->set.actor[p][0]) continue;
+            if (!ss->set.actor[p][0]) {   // empty in the set: worn as saved only with nothing there
+                if (state.worn[p][0]) match = 0;
+                continue;
+            }
             ss->used = 1;
             if (!same_piece(ss->set.actor[p], state.worn[p])) match = 0;
         }
@@ -615,7 +618,8 @@ static int reread(Cpu *c, const Ctx *x, int part) {
 // takes a worn costume off.
 //
 // Puts the named pieces on; the outfit before becomes the one "back" returns to. A part named "" stays as it is, or is
-// taken off when the names are a whole outfit to return to (whole). 1 when anything changed.
+// taken off when the names are a whole outfit (whole: a saved set, or the outfit to return to). ARMOR_LOOK_BARE takes a
+// part off either way. A whole outfit of which the inventory has no piece changes nothing. 1 when anything changed.
 static int wear_missing;   // pieces the last wear() did not find in the inventory
 static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR], const int entry[ARMOR_PARTS], int whole,
                        const char *what, unsigned remove_mask) {
@@ -624,7 +628,7 @@ static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR
     plat_mutex_lock(&lock);
     memcpy(before, state.worn, sizeof before);
     plat_mutex_unlock(&lock);
-    int needs = 0, costume = -1;
+    int needs = 0, costume = -1, found = 0;
     wear_missing = 0;
     int32_t at[ARMOR_PARTS] = {-1, -1, -1};
     for (int p = 0; p < ARMOR_PARTS; p++) {
@@ -637,7 +641,7 @@ static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR
             if (cur < 0 || !names[p][0] || strcmp(before[p], names[p])) continue;
         } else if (!names[p][0]) {
             if (!whole) continue;
-        } else {
+        } else if (strcmp(names[p], ARMOR_LOOK_BARE)) {
             want = entry && entry[p] >= 0 && entry[p] < list_len && !strcmp(list[entry[p]], names[p]) ? entry[p] : list_find(names[p]);
             if (want < 0) {
                 rt_log("armor sets: %s is not in the inventory; that part stays", names[p]);
@@ -646,9 +650,11 @@ static int wear_masked(Cpu *c, const Ctx *x, char names[ARMOR_PARTS][ARMOR_ACTOR
             }
             // The dye request must name the actual copy, even if it is already worn.
             memcpy(names[p], list[want], ARMOR_ACTOR);
+            found++;
         }
         if (want != cur) job.need[p] = 1, job.want[p] = want, needs++;
     }
+    if (whole && wear_missing && !found) memset(job.need, 0, sizeof job.need), needs = 0;
     int change = needs > 0;
     job.settle = 0;
     // A costume comes off: every part is dressed anew. Asked before the writes, since a costume whose own slot was
@@ -765,7 +771,7 @@ static int wear_set(Cpu *c, const Ctx *x, int d) {
     state.last = d;
     plat_mutex_unlock(&lock);
     snprintf(what, sizeof what, "set %d", d + 1);
-    return wear(c, x, names, NULL, 0, what);
+    return wear(c, x, names, NULL, 1, what);
 }
 
 // The pieces pinned in the inventory, the very copies: a dye belongs to one copy.

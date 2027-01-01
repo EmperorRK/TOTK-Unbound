@@ -180,32 +180,20 @@ static Known *waiting[WAITING];
 static _Atomic unsigned asked, answered;
 static _Atomic int working;
 
-typedef struct { uint8_t *file; size_t n; Byml b; uint32_t rows; int read; } PouchInfo;
+typedef struct { uint8_t *file; size_t n; Byml b; int open, read; } PouchInfo;
 
-// The effect the game's lists read for a piece, 0 none. The rows are sorted by their id.
+// The effect the game's lists read for a piece, 0 none.
 static int pouch_effect(PouchInfo *info, const char *actor) {
-    uint8_t t;
     if (!info->read) {
         info->read = 1;
         const char *rel = romfs_find("RSDB/PouchActorInfo.Product.", ".rstbl.byml.zs");
         info->file = rel ? romfs_read_plain(rel, &info->n) : NULL;
-        if (info->file && byml_open(&info->b, info->file, info->n) && info->file[info->b.root] == BY_ARRAY)
-            info->rows = byml_u24(&info->b, info->file + info->b.root + 1);
-        else rt_log("armor effects: the pouch table could not be read");
+        info->open = info->file && byml_open(&info->b, info->file, info->n) && info->file[info->b.root] == BY_ARRAY;
+        if (!info->open) rt_log("armor effects: the pouch table could not be read");
     }
-    for (uint32_t lo = 0, hi = info->rows; lo < hi;) {
-        uint32_t mid = (lo + hi) / 2, row;
-        const char *id = byml_at(&info->b, info->b.root, mid, &t, &row) && t == BY_DICT ? byml_str(&info->b, row, "__RowId") : NULL;
-        if (!id) return 0;
-        int c = strcmp(id, actor);
-        if (!c) {
-            const char *w = byml_str(&info->b, row, "ArmorEffectType");
-            return w ? effect_id(w) : 0;
-        }
-        if (c < 0) lo = mid + 1;
-        else hi = mid;
-    }
-    return 0;
+    const uint32_t row = info->open ? byml_row(&info->b, actor) : 0;
+    const char *w = row ? byml_str(&info->b, row, "ArmorEffectType") : NULL;
+    return w ? effect_id(w) : 0;
 }
 
 static void piece_effects(PouchInfo *info, const char *actor, ArmorEffectList *l) {

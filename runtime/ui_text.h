@@ -545,6 +545,8 @@ typedef enum {
     UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC,
     UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC,   // zgw_clothes.c
     UI_MENU_ZGW_MIMICS, UI_MENU_ZGW_MIMICS_DESC, UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE,
+    // ZGW's page on Mods (ui/menu.cpp tab_zgw), Zelda's right arm choice (zgw_arm_row)
+    UI_MENU_ZGW_PAGE, UI_MENU_ZGW_PAGE_DESC, UI_MENU_ZGW_NONE, UI_MENU_ZGW_GRP_ARM, UI_MENU_ZGW_ARM, UI_MENU_ZGW_ARM_DESC, UI_MENU_ZGW_ARM_PLAIN, UI_MENU_ZGW_ARM_RINGS, UI_MENU_ZGW_ARM_TATTOOS, UI_MENU_ZGW_ARM_BOTH, UI_MENU_ZGW_ARM_MISSING, UI_MENU_ZGW_GRP_POSES, UI_MENU_ZGW_GRP_GEAR, UI_MENU_ZGW_GRP_WORLD,
     UI_MENU_CEL_SHADING_PATCH_RESTART,   // note under Cel shading: switched since start, so ZGW's Zelda patch follows at the next start
     UI_MENU_MODS_EXEFS_SKIPPED,      // printf: its ExeFS patch files left out (used without its code), the first's reason
     // The conflict table (mods.h ModConflict), printf: the count, the other mod's name
