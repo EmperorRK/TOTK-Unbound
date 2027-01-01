@@ -2576,6 +2576,58 @@ log: mods: the built-in Descend stays off: its data writes could not all be stor
 image E1E87C07 3ED0F807 3ED0F807 3ED0F807, sealed 1112, descend 2 0 ""
 outside the table: 0
 ended with 0
+==== patch groups
+build ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34000000000000000000000000, ZGW before the scan 7
+peek ZGW: /game/mods/ZGW/romfs
+textures of the patches: 0 KiB
+log: mods: patch arm for ZGW: on (1 source files)
+log: mods: patch arm-both for ZGW: off (its default) (1 source files)
+log: mods: patch arm-rings for ZGW: on (1 source files)
+log: mods: patch other for ZGW: on (1 source files)
+log: mods: patch arm: arm-rings of its group is on above it; not used this run
+log: mods: ZGW: on, romfs, ok
+log: mods: 1 folders in /game/mods
+folder /game/mods
+1 mods, ZGW 1, changed 0, cel 0, merged "" for -1, poses none
+0 "ZGW" id 0 kind 1 on 1 problem 0 no code 0 0
+  roots "/game/mods/ZGW/romfs" "" ""
+  code "" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
+  plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
+  patch other "other" state 0 want 1 /game/mod-patches/other/romfs
+  patch arm "arm" state 0 want 1 /game/mod-patches/arm/romfs (a higher one of its group serves)
+  patch arm-rings "arm-rings" state 0 want 1 /game/mod-patches/arm-rings/romfs
+  patch arm-both "arm-both" state 1 want 0 /game/mod-patches/arm-both/romfs
+waiting: 0 00000001, merge 0 00000002
+patch set descend 0
+log: mods: the built-in Descend stays off: its data writes could not all be stored
+image E1E87C07 3ED0F807 3ED0F807 3ED0F807, sealed 1112, descend 2 0 ""
+outside the table: 0
+alone: ZGW 0
+image E1E87C07 3ED0F807 3ED0F807 3ED0F807, sealed 1112, descend 2 0 ""
+outside the table: 0
+---- the next start
+log: mods: patch arm for ZGW: on (1 source files)
+log: mods: patch arm-both for ZGW: off (its default) (1 source files)
+log: mods: patch arm-rings for ZGW: on (1 source files)
+log: mods: patch other for ZGW: on (1 source files)
+log: mods: patch arm: arm-rings of its group is on above it; not used this run
+log: mods: ZGW: on, romfs, ok
+log: mods: 1 folders in /game/mods
+1 mods, ZGW 1, changed 0, cel 0, merged "" for -1, poses none
+0 "ZGW" id 0 kind 1 on 1 problem 0 no code 0 0
+  roots "/game/mods/ZGW/romfs" "" ""
+  code "" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
+  plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
+  patch other "other" state 0 want 1 /game/mod-patches/other/romfs
+  patch arm "arm" state 0 want 1 /game/mod-patches/arm/romfs (a higher one of its group serves)
+  patch arm-rings "arm-rings" state 0 want 1 /game/mod-patches/arm-rings/romfs
+  patch arm-both "arm-both" state 1 want 0 /game/mod-patches/arm-both/romfs
+waiting: 0 00000001, merge 0 00000002
+patch set descend 0
+log: mods: the built-in Descend stays off: its data writes could not all be stored
+image E1E87C07 3ED0F807 3ED0F807 3ED0F807, sealed 1112, descend 2 0 ""
+outside the table: 0
+ended with 0
 ==== archives
 build ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34000000000000000000000000, ZGW before the scan 7
 peek Loose: /game/mods/Loose/romfs

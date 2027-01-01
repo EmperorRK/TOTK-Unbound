@@ -36,8 +36,6 @@ static int mv_enabled(void) {
 }
 
 VkImageView vk_rt_mv_view(void) { return M.ok ? M.view : VK_NULL_HANDLE; }
-uint32_t vk_rt_mv_width(void) { return M.w; }
-uint32_t vk_rt_mv_height(void) { return M.h; }
 
 static void img_barrier(VkCommandBuffer cb, VkImageLayout old_l, VkImageLayout new_l,
                         VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {

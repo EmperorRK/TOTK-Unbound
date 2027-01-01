@@ -1,13 +1,13 @@
-"""Generate the README Community performance table from reviewed totk-bench-*.txt reports.
+"""Generate the Community performance table of docs/benchmarks.md from reviewed totk-bench-*.txt reports.
 
 Usage:
-    python tools/bench_table.py <report_or_dir>... [--readme README.md] [--write] [--check]
+    python tools/bench_table.py <report_or_dir>... [--readme docs/benchmarks.md] [--write] [--check]
 
 Each input may be a raw `totk-bench-*.txt` file or a GitHub issue export containing the
 `report_format: 1` key-value block. The script validates required fields, flags malformed
 or duplicate runs, escapes Markdown table cells, groups standard runs by GPU and output
 resolution, keeps nonstandard or shader-warmup runs in a separate table, and replaces only
-the `<!-- BENCH_TABLE_START -->` .. `<!-- BENCH_TABLE_END -->` block in README.md.
+the `<!-- BENCH_TABLE_START -->` .. `<!-- BENCH_TABLE_END -->` block in docs/benchmarks.md.
 """
 from __future__ import annotations
 
@@ -100,12 +100,12 @@ def _render_rows(reports: list[BenchReport], include_notes: bool) -> list[str]:
 
 
 def render_markdown(reports: list[BenchReport]) -> str:
-    """Render the Markdown block that replaces START_MARKER..END_MARKER in README.md."""
+    """Render the Markdown block that replaces START_MARKER..END_MARKER in docs/benchmarks.md."""
     if not reports:
         return (
             "_No reviewed community benchmark runs published yet. "
             "Record a 60-second run at Lookout Landing with **Ctrl+F11** "
-            "(or **F1 → Performance → Overlay and profiler → Community benchmark**) and submit it via the "
+            "(or **F1 → Graphics → Frame rate → Community benchmark**) and submit it via the "
             "**Performance report** issue form._"
         )
 
@@ -168,18 +168,18 @@ def update_readme_text(readme_text: str, table_md: str) -> str:
     s_idx = readme_text.find(START_MARKER)
     e_idx = readme_text.find(END_MARKER)
     if s_idx < 0 or e_idx < 0 or e_idx < s_idx:
-        raise ValueError(f"README is missing {START_MARKER} ... {END_MARKER} markers")
+        raise ValueError(f"The page is missing {START_MARKER} ... {END_MARKER} markers")
     before = readme_text[: s_idx + len(START_MARKER)]
     after = readme_text[e_idx:]
     return f"{before}\n{table_md}\n{after}"
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Generate the README Community performance table.")
+    ap = argparse.ArgumentParser(description="Generate the Community performance table of docs/benchmarks.md.")
     ap.add_argument("inputs", nargs="*", type=Path, help="Benchmark .txt/.md files or folders")
-    ap.add_argument("--readme", type=Path, default=Path("README.md"), help="Target README.md")
-    ap.add_argument("--write", action="store_true", help="Write the updated table into README.md")
-    ap.add_argument("--check", action="store_true", help="Exit non-zero if README.md differs")
+    ap.add_argument("--readme", type=Path, default=Path("docs/benchmarks.md"), help="The page that holds the table")
+    ap.add_argument("--write", action="store_true", help="Write the updated table into the page")
+    ap.add_argument("--check", action="store_true", help="Exit non-zero if the page differs")
     args = ap.parse_args(argv)
 
     reports, errors, duplicates = collect_reports(args.inputs)

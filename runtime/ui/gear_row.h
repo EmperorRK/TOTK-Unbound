@@ -13,9 +13,8 @@ struct Strength {
 };
 
 inline Strength strength(int tab, const ItemData &item, const ItemData *part, const char *bonus, int value) {
-    // The inventory counts a melee weapon's own contribution using its power as a fused part.
     const bool weapon = tab == ITEM_WEAPON;
-    const int base = weapon && item.power >= 0 && item.fuse_power > 0 ? item.fuse_power : item.power;
+    const int base = item.power;
     const int attached = weapon && part ? (int)(part->fuse_power * item.fuse_times) : 0;
     const int extra = !std::strncmp(bonus, "AttackUp", 8) || !std::strncmp(bonus, "GuardUp", 7) ? value : 0;
     return {base, attached, base < 0 ? -1 : base + attached + extra, weapon && part && item.name[0] && base >= 0};

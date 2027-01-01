@@ -94,7 +94,7 @@ static int walk(const Walk *w) {
 }
 
 static int serves_files(const ModInfo *m) { return m->enabled && m->kind & MOD_ROMFS && m->problem == MOD_OK; }
-static int patch_serves(const ModPatch *p) { return p->state == MOD_PATCH_ON && !p->idle && !p->code; }
+static int patch_serves(const ModPatch *p) { return p->state == MOD_PATCH_ON && !p->idle && !p->shadowed && !p->code; }
 
 // ---- HD texture packs under the other mods
 // A texture pack (a mod whose own HeapDef grows TextureHeap, texpacks.h) upscales the game's own textures. A mod that

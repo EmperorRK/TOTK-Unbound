@@ -14,6 +14,7 @@
 #include <unordered_set>
 
 #include "ui/armor_screen.h"
+#include "ui/food_amount.h"
 #include "ui/gear_row.h"
 #include "ui/held_items.h"
 #include "ui/item_search.h"
@@ -514,8 +515,22 @@ static Sign sign_for(const char *word) {
     return armor_screen::sign_of(word);
 }
 
-// A sign with its words; the words alone where the game has no sign, the sign alone without words.
-struct Fact { Sign sign; std::string text; unsigned rgb; };
+// Stamina as the game draws it: a ring for each wheel, filled anticlockwise from the top. x is the left edge; returns the width.
+static float stamina_wheels(float wheels, float x, float y, float size, bool draw) {
+    const int rings = (int)ceilf(wheels - .001f);
+    const float r = size * .42f, step = size * 1.15f, top = -1.5707963f;
+    for (int i = 0; draw && i < rings; i++) {
+        const ImVec2 middle = at(x + step * i + step / 2, y);
+        const float part = std::clamp(wheels - i, 0.f, 1.f);
+        dl->AddCircle(middle, r * S, color(INK, .28f), 32, size * .2f * S);
+        dl->PathArcTo(middle, r * S, top - part * 6.2831853f, top, 32);
+        dl->PathStroke(color(INK), 0, size * .2f * S);
+    }
+    return step * rings;
+}
+
+// A sign with its words; the words alone where the game has no sign, the sign alone without words. Stamina adds its wheels.
+struct Fact { Sign sign; std::string text; unsigned rgb; float wheels = 0; };
 static float facts(const std::vector<Fact> &all, float x, float y, float size, bool draw) {
     const float from = x;
     for (const Fact &f : all) {
@@ -523,6 +538,7 @@ static float facts(const std::vector<Fact> &all, float x, float y, float size, b
         if (has && draw) sign(f.sign, x + size * .55f, y - size * .36f, size * 1.75f, f.rgb == GOLD ? GOLD : INK);
         if (has) x += size * 1.35f;
         if (!f.text.empty()) x += draw ? say(x, y, size, f.rgb, f.text.c_str()) : wide(f.text.c_str(), size);
+        if (f.wheels > 0) x += size * .4f, x += stamina_wheels(f.wheels, x, y - size * .36f, size, draw);
         x += size;
     }
     return x - from - (all.empty() ? 0 : size);
@@ -566,9 +582,13 @@ static std::vector<Fact> food_facts(const Item &it) {
     if (*effect && strcmp(effect, "LifeRecover")) {
         const int level = dish ? it.bonus_value : d.effect_level;
         std::string text = effect_text(effect);
-        if (level > 1 && level < 4) text += " " + std::to_string(level);
-        if (dish && it.seconds > 0) text += "  " + clock_text(it.seconds);
-        all.push_back({sign_for(effect), text, DIM});
+        const FoodAmount amount = food_amount(effect, level);
+        if (amount.quarters > 0) text += " +" + hearts_text(amount.quarters);
+        if (!food_effect_is_amount(effect)) {   // a dish keeps a time for the others too, which means nothing there
+            if (level > 1 && level < 4) text += " " + std::to_string(level);
+            if (dish && it.seconds > 0) text += "  " + clock_text(it.seconds);
+        }
+        all.push_back({sign_for(effect), text, DIM, dish ? amount.wheels : 0});   // cooking changes the stamina of a material, not its hearts
     }
     if (!dish && d.fuse_power > 1) all.push_back({game_art::SIGN_ATTACK, std::string(item_text("14000")) + " " + std::to_string(d.fuse_power), DIM});
     if (price > 0) all.push_back({game_art::SIGN_RUPEE, std::to_string(price), DIM});
@@ -588,7 +608,7 @@ static void picture_of(int cell, float x, float y, float size, float a) {
 
 static const float TOP = 98, BOTTOM = 648;
 
-// Dark behind the list, running out toward Link.
+// The page's color behind the list, running out toward Link.
 static void side_shade(float w, float a) {
     const float x = X0 + w * S, h = Y0 * 2 + 720 * S, mid = x * .6f;
     const ImU32 c0 = color(NIGHT, .86f * a), c1 = color(NIGHT, .6f * a), c2 = color(NIGHT, 0);
@@ -613,9 +633,9 @@ static float edge_alpha(float y0, float y1) {   // items fade where the list lea
 struct Type { Sign sign; unsigned rgb; };
 static Type type_of(const Item &it) {
     if (v.tab != ITEM_WEAPON) return {(Sign)(game_art::SIGN_BOW + v.tab), INK};
-    if (!strncmp(it.actor, "Weapon_Lsword", 13)) return {game_art::SIGN_TWO_HANDS, 0xE0A03C};
-    if (!strncmp(it.actor, "Weapon_Spear", 12)) return {game_art::SIGN_SPEAR, 0xA99CF5};
-    return {game_art::SIGN_ONE_HAND, 0x3CBFA6};
+    if (!strncmp(it.actor, "Weapon_Lsword", 13)) return {game_art::SIGN_TWO_HANDS, pouch_theme::readable(theme, 0xE0A03C)};
+    if (!strncmp(it.actor, "Weapon_Spear", 12)) return {game_art::SIGN_SPEAR, pouch_theme::readable(theme, 0xA99CF5)};
+    return {game_art::SIGN_ONE_HAND, pouch_theme::readable(theme, 0x3CBFA6)};
 }
 
 static void picture_rot(int cell, float x, float y, float size, float angle, unsigned rgb, float a) {
@@ -727,7 +747,7 @@ static void draw_gear(float step) {
         if (durability) {
             const float left = std::min((float)it.life / most, 1.f);
             dl->AddRectFilled(at(x, bar), at(x + w, bar + thick), color(LOW, .45f), 3 * S);
-            dl->AddRectFilled(at(x, bar), at(x + w * left, bar + thick), color(left > .2f ? INK : 0xFF8A66), 3 * S);
+            dl->AddRectFilled(at(x, bar), at(x + w * left, bar + thick), color(left > .2f ? INK : pouch_theme::readable(theme, 0xFF8A66)), 3 * S);
             if (f > .5f) {
                 A = was * a * (f * 2 - 1);
                 say(x + w + gear_row::gap, bar + 8, col.uses_size, DIM, count.c_str());
@@ -1101,6 +1121,7 @@ void draw(const MenuTarget *t, bool looking) {
     dl = inv_draw_list();
     A = inv_alpha(now);
     refresh_prompts();
+    start_page(system);
     game_art::wanted(t, S, all_letters());
     const size_t line = (size_t)CELL * ACROSS;
     pictures = menu_texture(MENU_TEX_ITEMS, t, icons.empty() ? nullptr : icons.data(), (int)line, (int)(icons.size() / 4 / line), new_icons);

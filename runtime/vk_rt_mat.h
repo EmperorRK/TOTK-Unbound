@@ -23,6 +23,7 @@ typedef struct {
 } RtDrawMeta;
 
 #define RT_MAT_META_ALPHA 1u
+#define RT_MAT_META_GEAR  2u   // clothing, armour or jewellery (vk_matlayer_drew_gear)
 
 int  vk_rt_mat_init(VkCtx *c);
 void vk_rt_mat_release(VkCtx *c);

@@ -1,4 +1,4 @@
-// Standalone unit test for runtime/bc_decode.h (BC1, BC2, and all 8 BC7 modes).
+// Standalone unit test for runtime/bc_decode.h (BC1 to BC4, and all 8 BC7 modes).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +53,34 @@ static void test_bc2(void) {
     check_px("bc2 1", out[1], 0, 0, 255, 255);
     check_px("bc2 2", out[2], 170, 0, 85, 136);
     check_px("bc2 3", out[3], 85, 0, 170, 85);
+}
+
+static void test_bc4_and_bc3(void) {
+    // Texel i has number i % 8: both ends, then the steps between them.
+    uint8_t blk[16] = {240, 30, 0, 0, 0, 0, 0, 0, 0x00, 0xf8, 0x1f, 0x00, 0xe4, 0, 0, 0};
+    int pos = 16;
+    for (int i = 0; i < 16; i++) put_bits(blk, &pos, (uint32_t)i & 7, 3);
+    static const uint8_t six_steps[8] = {240, 30, 210, 180, 150, 120, 90, 60}, four_steps[8] = {30, 240, 72, 114, 156, 198, 0, 255};
+    uint8_t value[16], out[16][4], end[2][3];
+    int place[16];
+    for (int order = 0; order < 2; order++) {
+        if (order) blk[0] = 30, blk[1] = 240;
+        const uint8_t *want = order ? four_steps : six_steps;
+        bc4_decode(blk, value);
+        bc3_decode(blk, out);
+        static const uint8_t color[4][3] = {{255, 0, 0}, {0, 0, 255}, {170, 0, 85}, {85, 0, 170}};
+        for (int i = 0; i < 16; i++) {
+            const uint8_t *c = color[i < 4 ? i : 0];
+            check_px("bc4", (uint8_t[4]){value[i]}, want[i & 7], 0, 0, 0);
+            check_px("bc3", out[i], c[0], c[1], c[2], want[i & 7]);
+        }
+    }
+    blk[8] = blk[9] = 0, blk[10] = 0xff, blk[11] = 0xff;   // BC3 knows no hole, whatever the order of the ends
+    bc3_decode(blk, out);
+    check_px("bc3 ends the other way round", out[3], 170, 170, 170, 114);
+    bc_color_line(blk + 8, end, place);
+    check_px("bc line", (uint8_t[4]){end[0][0], end[1][0], end[1][1], end[1][2]}, 0, 255, 255, 255);
+    check_px("bc places", (uint8_t[4]){(uint8_t)place[0], (uint8_t)place[1], (uint8_t)place[2], (uint8_t)place[3]}, 0, 3, 1, 2);
 }
 
 static void test_bc7_modes(void) {
@@ -185,6 +213,7 @@ static void test_bc7_modes(void) {
 int main(void) {
     test_bc1();
     test_bc2();
+    test_bc4_and_bc3();
     test_bc7_modes();
     if (failures) return 1;
     puts("bc_decode_test: all checks passed");

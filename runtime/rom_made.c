@@ -13,6 +13,7 @@
 #include "hud_elements.h"
 #include "mods.h"
 #include "player_fade.h"
+#include "pouch_slots.h"
 #include "quick_travel.h"
 #include "randomizer.h"
 #include "rom_files.h"
@@ -428,6 +429,11 @@ void rom_made_grown(void) {
                            "the Dream Home keeps the game's 15 rooms");
     grown(list);
     dream_home_schema_served(list != NULL);
+    // the same list with longer pouches (pouch_slots.c)
+    list = change(NAMES("GameData/GameDataList.Product.140.byml.zs", "GameData/GameDataList.Product.110.byml.zs"),
+                  pouch_slots_schema_build, "pouch", "weapon, bow and shield save layout", "the pouches keep the game's places");
+    grown(list);
+    pouch_slots_served(list != NULL);
     randomizer();
     mimics();
 }

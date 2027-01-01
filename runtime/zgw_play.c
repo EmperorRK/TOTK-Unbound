@@ -199,15 +199,6 @@ int zgw_pose_ordered(int inventory, int favorites_only, uint8_t out[POSES_MAX]) 
 }
 
 int zgw_poses_available(void) { return anim_available() && zgw_pose_catalog_count(); }
-const char *zgw_pose_shown(void) {
-    int i = atomic_load(&current);
-    return i >= 0 ? poses[i].id : "";
-}
-int zgw_pose_favorites(void) {
-    uint8_t pick[POSES_MAX];
-    return zgw_pose_ordered(0, 1, pick);
-}
-int zgw_pose_is_favorite(const char *id) { return zgw_pose_is_selected(0, id); }
 
 static void write_ids(const char *key, const uint8_t *indices, int count) {
     char out[POSES_MAX * sizeof poses[0].id] = "";

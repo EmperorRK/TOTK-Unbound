@@ -21,13 +21,17 @@ def _conv1d(a: np.ndarray, k: np.ndarray, axis: int) -> np.ndarray:
     return out[tuple(sl)]
 
 
+def reach(sigma: float) -> int:
+    """How many pixels away gaussian reads."""
+    return max(1, int(np.ceil(4 * sigma)))
+
+
 def gaussian(a: np.ndarray, sigma: float) -> np.ndarray:
     """Gaussian blur over the first two axes (float32)."""
     a = np.asarray(a, np.float32)
     if sigma <= 0:
         return a
-    r = max(1, int(np.ceil(4 * sigma)))
-    r = min(r, min(a.shape[:2]) - 1)
+    r = min(reach(sigma), min(a.shape[:2]) - 1)
     x = np.arange(-r, r + 1, dtype=np.float64)
     k = np.exp(-x * x / (2 * sigma * sigma))
     k /= k.sum()

@@ -9,7 +9,6 @@ struct Cpu;
 void coop_rewards_start(int on);                  // reads this profile's ledger
 void coop_rewards_connected(void);                // a session was joined: what is known here goes to the others
 void coop_rewards_world(uint32_t id);             // that session is on a server, whose world has this number
-uint32_t coop_rewards_world_id(void);             // the world the ledger belongs to, 0 a player's own
 int coop_rewards_wants_all(void);                 // the next lines need the list of finished quests
 // Lines to send, whole ones. ready: this game follows the session's progress; done: the quests that are finished in this world.
 size_t coop_rewards_lines(char *out, size_t cap, int ready, const uint32_t *done, int ndone);

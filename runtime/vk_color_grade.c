@@ -88,6 +88,9 @@ typedef struct {
     // Output & dither
     int output_depth;    // 0=auto, 1=8bit, 2=10bit
     int dither;          // 0=off, 1=ordered, 2=triangular
+    // Colour-vision (colour-blindness) Daltonization filter (present pass, SDR & HDR)
+    int cb_mode;         // 0=off, 1=protanopia, 2=deuteranopia, 3=tritanopia
+    float cb_strength;   // 0.10..1.00
     // Fast check: whether Stage 2 compute has any non-identity work to do
     int stage2_active;
 } ColorSnap;
@@ -238,6 +241,9 @@ static ColorSnap read_snap(void) {
 
             s->output_depth = parse_depth(cfg_value("TOTK_COLOR_OUTPUT_DEPTH"));
             s->dither = parse_dither(cfg_value("TOTK_COLOR_DITHER"));
+            const char *cbm = cfg_value("TOTK_COLORBLIND_MODE");
+            s->cb_mode = !strcmp(cbm, "protanopia") ? 1 : !strcmp(cbm, "deuteranopia") ? 2 : !strcmp(cbm, "tritanopia") ? 3 : 0;
+            s->cb_strength = clampf((float)cfg_double("TOTK_COLORBLIND_STRENGTH"), 10.0f, 100.0f) / 100.0f;
 
             s->stage2_active = !s->bypass && (
                 s->sdr_black != 0.0f || s->sdr_white != 1.0f || s->sdr_contrast != 1.0f ||
@@ -1310,7 +1316,7 @@ static int init_s10(VkCtx *c) {
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
                                            .bindingCount = 2, .pBindings = b};
-    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 32};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 40};
     VkPipelineLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
                                      .setLayoutCount = 1, .pSetLayouts = &G.s10_dsl,
                                      .pushConstantRangeCount = 1, .pPushConstantRanges = &pr};
@@ -1369,12 +1375,17 @@ static int is_float_fmt(VkFormat f) {
     return f == VK_FORMAT_B10G11R11_UFLOAT_PACK32 || f == VK_FORMAT_R16G16B16A16_SFLOAT || f == VK_FORMAT_R32G32B32A32_SFLOAT;
 }
 
+void vk_color_vision_params(int *mode, float *strength) {
+    ColorSnap s = read_snap();
+    if (mode) *mode = s.cb_mode;
+    if (strength) *strength = s.cb_strength;
+}
+
 VkImage vk_color_sdr10_encode(VkCommandBuffer cb, unsigned slot, VkImage src, VkFormat fmt, const int crop[4]) {
     int is_lin = is_float_fmt(fmt);
     ColorSnap s = read_snap();
-    // If 8-bit swapchain with 8-bit source and no dithering, skip compute pass completely
-    if (!vk_color_sdr10_active() && !is_lin && s.dither == 0) return VK_NULL_HANDLE;
-    if (!is_lin && !vk_color_sdr10_active()) return VK_NULL_HANDLE;
+    // Skip compute pass when 8-bit swapchain + 8-bit source + no colour-vision filter active
+    if (!is_lin && !vk_color_sdr10_active() && s.cb_mode == 0) return VK_NULL_HANDLE;
 
     VkCtx *c = vk_ctx();
     if (!G.s10_tried) init_s10(c);
@@ -1402,9 +1413,9 @@ VkImage vk_color_sdr10_encode(VkCommandBuffer cb, unsigned slot, VkImage src, Vk
     };
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.s10_pipe);
     rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.s10_layout, 0, 2, w);
-    struct { int32_t ox, oy, cw, ch, is_lin, dither; float qstep; uint32_t frame; } pc = {
+    struct { int32_t ox, oy, cw, ch, is_lin, dither; float qstep; uint32_t frame; int32_t cb_mode; float cb_strength; } pc = {
         crop[0], crop[1], crop[2], crop[3], is_lin, s.dither,
-        vk_color_sdr10_active() ? (1.0f / 1023.0f) : (1.0f / 255.0f), G.s10_frame++};
+        vk_color_sdr10_active() ? (1.0f / 1023.0f) : (1.0f / 255.0f), G.s10_frame++, s.cb_mode, s.cb_strength};
     vkCmdPushConstants(cb, G.s10_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
     vkCmdDispatch(cb, ((uint32_t)crop[2] + 7) / 8, ((uint32_t)crop[3] + 7) / 8, 1);
     vk_img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, CS, 0, ALL, 0);
@@ -1701,7 +1712,7 @@ void vk_color_look_next(void) {
     for (int i = 0; i < n; i++)
         if (!strcasecmp(cur, names[i])) next = i + 1;
     char show[128];
-    snprintf(show, sizeof show, "%s", next < n ? names[next] : ui_text(UI_MENU_CG_LUT_NONE));
+    snprintf(show, sizeof show, "%s", next < n ? names[next] : menu_text(UI_MENU_CG_LUT_NONE));
     char *ext = next < n ? strrchr(show, '.') : NULL;
     if (ext) *ext = 0;
     cfg_set("TOTK_COLOR_LUT", next < n ? names[next] : "none");

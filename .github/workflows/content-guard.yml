@@ -35,6 +35,12 @@ jobs:
       - name: Key bindings survive saving and loading
         if: ${{ !cancelled() }}
         run: python tests/input_map_check.py --cc clang
+      - name: Co-op players lag further behind on an uneven connection
+        if: ${{ !cancelled() }}
+        run: python tests/program_units_check.py --cc clang --only coop_clocks
+      - name: The ZGW converter's build files are the ones it accepts
+        if: ${{ !cancelled() }}
+        run: python tests/zgw_patch_files_check.py
 
   setup:
     name: Setup and its steps
@@ -75,6 +81,12 @@ jobs:
       - name: Companion, playing
         if: ${{ !cancelled() }}
         run: python tests/companion_play_test.py
+      - name: Launch options and Steam
+        if: ${{ !cancelled() }}
+        run: python tests/launch_options_test.py
+      - name: The game folder from a terminal
+        if: ${{ !cancelled() }}
+        run: python tests/cli_test.py
       - name: Companion, shortcuts
         if: ${{ !cancelled() }}
         run: python tests/companion_quickstart_test.py
@@ -90,6 +102,9 @@ jobs:
       - name: Ground texture bands
         if: ${{ !cancelled() }}
         run: python tests/ground_bands_test.py
+      - name: Fault detector
+        if: ${{ !cancelled() }}
+        run: python tests/fault_detector_test.py
       - name: ZGW right arm
         if: ${{ !cancelled() }}
         run: python tests/zgw_arm_setup_test.py

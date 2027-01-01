@@ -24,6 +24,7 @@
 #include "coop_player.h"
 #include "cpu.h"
 #include "host.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 
 // ---- the game's interface parts
@@ -275,6 +276,7 @@ static void frame_dots(Cpu *c, const View *v) {
             snprintf(l->name, sizeof l->name, "%s %.20s", kind[i] == 1 ? "Ping" : "Waypoint", whose);
         }
     }
+    for (int i = 0; i < nlabels && mirror_world_on(); i++) label[i].dx_ui = -label[i].dx_ui;   // mirror_hud.c turned the map
     plat_mutex_lock(&label_lock);
     memcpy(labels.label, label, (size_t)nlabels * sizeof *label);
     labels.n = nlabels, labels.at = plat_now_ms();

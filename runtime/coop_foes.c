@@ -30,7 +30,7 @@
 #include "coop_target.h"
 #include "coop_travelers.h"
 
-enum { FOES = 256, SHARED = 96, COPIES = 96, MOMENTS = 12, OWNERS = 256, HITS = 64 };
+enum { FOES = 256, SHARED = 96, COPIES = 96, MOMENTS = 16, OWNERS = 256, HITS = 64 };
 #define LOOK_S 0.25
 #define KEEP_M 60.0f       // an owner this near keeps it when nobody fights it
 #define PASS_S 5.0         // farther off, it goes to whoever has been nearer for so long

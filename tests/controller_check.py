@@ -83,6 +83,8 @@ void fps_scene_guest(void) { strcat(order, "fps_scene "); }
 void world_state_poll(void) { strcat(order, "world_state "); }
 void animals_calm_guest(void) { strcat(order, "animals "); }
 void glue_hide_guest(void) { strcat(order, "glue "); }
+void mirror_world_pad(int32_t l[2], int32_t r[2]) { (void)l, (void)r; }   // off: mirror_world_test.c has its own checks
+void mirror_world_motion(MotionState *s, int count) { (void)s, (void)count; }
 void vk_reflex_marker(int m, uint64_t id) { if (m == 6 && id == 9) strcat(order, "reflex"); }
 uint64_t vk_reflex_frame(void) { return 9; }
 

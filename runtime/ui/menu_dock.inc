@@ -26,24 +26,25 @@ struct DockPage {
 static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
+        {kNoText, "GFX_PRESET ##gfx_preset_apply LOW_RAM", false},
         {UI_MENU_GRP_WINDOW, "FULLSCREEN BORDERLESS_MONITORS BORDERLESS_AREA WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
         {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_FRAMERATE, {
         {kNoText, "FPS_LIMIT ##fps_limit_exact FRAME_GEN FRAME_QUEUE REFLEX MENU_FPS CUTSCENE_FPS BG_FPS", false},
         {UI_MENU_DOCK_GRP_ON_SCREEN_COUNTER, "PERF_OVERLAY PROFILER_VIEW ##prof_pin ##prof_csv", false},
-        {UI_MENU_DOCK_GRP_BENCHMARK, "##bench_flight BENCH_FLIGHT BENCH_LOOP ##bench_run", false}}},
+        {UI_MENU_DOCK_GRP_BENCHMARK, "##bench_flight BENCH_FLIGHT BENCH_LOOP ##bench_run BENCH_HIDE BENCH_MUTE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_IMAGE, {
         {UI_MENU_DOCK_GRP_UPSCALING, "SCENE_UPSCALER DLSS DLSS_PRESET DLSS_CHAR_MASK FSR_SHARPNESS RENDER_SCALE ##render_scale_exact DYNAMIC_RES LOD_STEADY", false},
         {UI_MENU_DOCK_GRP_SMOOTH_EDGES, "SMAA MSAA MSAA_SHADING FXAA SCENE_SHARPEN DOWNSCALER ##aa_cost", false},
-        {UI_MENU_GRP_TEXTURES, "ANISO DRAW_DISTANCE GRASS_RANGE LOD_BIAS OPERATION_MODE", false},
+        {UI_MENU_GRP_TEXTURES, "ANISO DRAW_DISTANCE DISTANCE_FADE GRASS_RANGE LOD_BIAS OPERATION_MODE", false},
         {UI_MENU_DOCK_GRP_DLSS_FIXES, "DLSS_FIXED_EXPOSURE DLAA_EFFECTS_AFTER", true}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_CEL_SHADING, {
         {kNoText, "CEL_SHADING EYE_LIGHT", false},
         {kNoText, "", false, TAB_MATERIALS}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_LIGHTING, {
         {UI_MENU_GRP_SHADOWS, "SHADOW_RES SHADOW_SCALE SHADOW_RANGE PCSS CONTACT_SHADOWS", false},
-        {UI_MENU_DOCK_GRP_DEPTH_AND_BOUNCE, "GTAO_QUALITY GTAO_STRENGTH GTAO_RADIUS GAME_AO SSGI_QUALITY SSGI_BOUNCE", false},
+        {UI_MENU_DOCK_GRP_DEPTH_AND_BOUNCE, "GTAO_QUALITY GTAO_HALF_RES GTAO_STRENGTH GTAO_RADIUS GAME_AO SSGI_QUALITY SSGI_BOUNCE", false},
         {UI_MENU_DOCK_GRP_REFLECTIONS, "SSR_QUALITY SSR_STRENGTH", false},
         {UI_MENU_DOCK_GRP_RADIANT_ARMOR, "SCENERY_GLOW SCENERY_GLOW_REACH", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_WLIGHT, {
@@ -53,7 +54,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_WLIGHT_GRP_PLACE, "##wlight_side ##wlight_height ##wlight_ahead ##wlight_here ##wlight_copy ##wlight_remove", false},
         {kNoText, "##wlight_clear", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_RAY_TRACING, {
-        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SHADOW_DIST HWRT_SKY RTGI RT_AMBIENT HWRT_CHARS HWRT_LIGHTS RT_STATIC_CACHE", false}}},
+        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SHADOW_DIST HWRT_SKY RTGI RT_AMBIENT HWRT_CHARS HWRT_LIGHTS HWRT_GAME_LIGHTS RT_STATIC_CACHE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_SKY_AND_WEATHER, {
         {UI_MENU_COLOR_BRIGHTNESS, "SCENERY_DAY_LIGHT SCENERY_NIGHT_LIGHT SCENERY_CAVE_LIGHT", false},
         {UI_MENU_DOCK_GRP_SUN, "SUN_SHAFTS LIGHT_BEAMS", false},
@@ -61,6 +62,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_WATER, "WATER_WAVES WATER_CLARITY WATER_TINT WATER_TINT_COLOR WATER_CAUSTICS WATER_FOAM WATER_GLOW WATER_RAIN", false},
         {UI_MENU_SCENERY_FOG, "FOG SCENERY_SKY_FOG SCENERY_CAVE_FOG SCENERY_INDOOR_FOG", false},
         {UI_MENU_GRP_VFOG, "VFOG VFOG_HEIGHT VFOG_START VFOG_SUN VFOG_LAMPS VFOG_TINT VFOG_HUE", false},
+        {UI_MENU_GRP_LAMPS, "LAMP_STRENGTH LAMP_TINT LAMP_HUE", false},
         {UI_MENU_GRP_SKYCOLOR, "SKY_BRIGHTNESS SKY_SATURATION SKY_TINT SKY_HUE", false},
         {UI_MENU_GRP_ENVCOLOR, "ENV_BRIGHTNESS ENV_SATURATION ENV_TINT ENV_HUE", false},
         {UI_MENU_GRP_CLOUDS, "CLOUD_SHADOWS SCENERY_CLOUD_DENSITY SCENERY_CLOUD_OPACITY SCENERY_CLOUD_SIZE SCENERY_CLOUD_SPEED SCENERY_CLOUD_HIGH SCENERY_SKY_BIOMES", false}}},
@@ -71,7 +73,8 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_EFFECTS, {
         {kNoText, "##fx_bypass", false},
         {UI_MENU_DOCK_GRP_GLOW, "SCENERY_BLOOM COLOR_BLOOM COLOR_BLOOM_THRESHOLD COLOR_BLOOM_WIDTH", false},
-        {UI_MENU_DOCK_GRP_LENS_AND_FILM, "HIDE_LENS_FLARE LENS_FLARE MOTION_BLUR MOTION_BLUR_OBJECTS COLOR_VIGNETTE COLOR_GRAIN COLOR_CHROMATIC", false},
+        {UI_MENU_DOCK_GRP_LENS_AND_FILM, "HIDE_LENS_FLARE LENS_FLARE MOTION_BLUR MOTION_BLUR_OBJECTS DEBAND COLOR_VIGNETTE COLOR_GRAIN COLOR_CHROMATIC", false},
+        {UI_MENU_GRP_RETRO, "RETRO_FILTER RETRO_STRENGTH", false},
         {UI_MENU_DOCK_GRP_PAINT, "WATERCOLOR WATERCOLOR_EDGES", false},
         {UI_MENU_DOCK_GRP_DEPTH, "DEPTH_COLOR DEPTH_COLOR_RANGE DEPTH_COLOR_BLEND DEPTH_COLOR_DARKEN DEPTH_FOG DEPTH_FOG_START DEPTH_FOG_END DEPTH_FOG_CUTOFF DEPTH_FOG_FOCUS ##depth_fog_color ##depth_fog_green DEPTH_VIEW", false},
         {UI_MENU_DOCK_ROW_EXPOSURE, "AUTO_EXPOSURE AUTO_EXPOSURE_TIME AUTO_EXPOSURE_DARKEN AUTO_EXPOSURE_BRIGHTEN", false}}},
@@ -85,19 +88,20 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_CG_SPLIT, "COLOR_SPLIT_SHADOWS COLOR_SPLIT_SHADOW_HUE COLOR_SPLIT_HIGHLIGHTS COLOR_SPLIT_HIGHLIGHT_HUE COLOR_SPLIT_BALANCE COLOR_FADE", true},
         {UI_MENU_GRP_CG_CLARITY, "COLOR_CLARITY COLOR_CLARITY_RADIUS COLOR_CLARITY_THRESH COLOR_CLARITY_LIMIT", true},
         {UI_MENU_DOCK_GRP_AUTOMATIC_CORRECTION, "COLOR_AUTO_BLACK COLOR_AUTO_WHITE COLOR_AUTO_MID COLOR_AUTO_TIME", true},
+        {UI_MENU_GRP_COLORBLIND, "COLORBLIND_MODE COLORBLIND_STRENGTH", false},
         {UI_MENU_DOCK_GRP_OUTPUT, "COLOR_OUTPUT_DEPTH COLOR_DITHER COLOR_LUT_INTERP ##cg_lut_info ##cg_lut_reload ##cg_st_grade ##cg_st_out", true}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_LOOKS, {{kNoText, "", false, TAB_LOOKS}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
-        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE", false},
+        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_FOG MAP_ZGW_CHESTS ##zgw_chests_off DESCEND ##descend_off WALK_SCALE MIRROR_WORLD", false},
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS MORE_DROPPED_ITEMS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK GLUE_HIDE GLUE_IN_ULTRAHAND DREAM_HOME ##dream_home_off", false},
-        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
+        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS TEXT_SPEED", false},
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
-        {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
+        {UI_MENU_SPAWN_CAT_WEAPONS, "POUCH_SLOTS ##pouch_slots_off DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
         {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},
@@ -107,8 +111,10 @@ static std::vector<DockPage> kDock = {
         {kNoText, "INVENTORY_PLUS ARMOR_PREVIEW UI_LAYOUT ##ui_layout_edit", false},
         {UI_MENU_DOCK_GRP_ITEM_CAMERA, "INV_CAM INV_CAM_HOVER_DELAY INV_CAM_AUTO INV_CAM_TRANSITION_MS", false},
         {UI_MENU_DOCK_GRP_CAMERA_POSITION_PER_ARMOR_PART, "INV_CAM_HEAD_ZOOM INV_CAM_HEAD_HEIGHT INV_CAM_BODY_ZOOM INV_CAM_BODY_HEIGHT INV_CAM_LEGS_ZOOM INV_CAM_LEGS_HEIGHT", true},
+        {UI_MENU_GRP_INV_LOOK, "INV_THEME ##inv_col_page ##inv_col_text ##inv_col_accent INV_BG INV_BG_FADE ##inv_bg_reload", false},
         {UI_MENU_ARMOR_FIND, "", false, TAB_INVENTORY, "TOTK_ARMOR_BROWSER", "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_OUTFITS, {{kNoText, "", false, TAB_OUTFITS}}},
+    {UI_MENU_TAB_GAME, UI_MENU_TAB_ACHIEVEMENTS, {{kNoText, "", false, TAB_ACHIEVEMENTS}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_HUD, {
         {UI_MENU_DOCK_GRP_ON_SCREEN, "HUD_HIDE_HEARTS HUD_HIDE_MINIMAP HUD_HIDE_CLOCK HUD_HIDE_WEATHER HUD_HIDE_TEMPERATURE HUD_HIDE_NOISE HUD_HIDE_SENSOR HUD_HIDE_GEAR HUD_HIDE_ABILITY", false},
         {UI_MENU_DOCK_GRP_READOUTS, "ENEMY_HEALTH ENEMY_HEALTH_RANGE DAMAGE_METER STAMINA_BAR DURABILITY_HUD ACTOR_WATCHER", false},
@@ -187,6 +193,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_ZGW_POSES, "##zgw_pose_manage", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
+    {UI_MENU_TAB_MODS, UI_MENU_ZGW_PAGE, {{kNoText, "", false, TAB_ZGW}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},
     {UI_MENU_TAB_COMPANION, UI_MENU_GRP_COMPANION_APP, {
         {kNoText, "##companion_open ##companion_status", false},
@@ -260,7 +267,7 @@ static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"HDR_PEAK_NITS", "HDR"}, {"HDR_GAME_NITS", "HDR"}, {"HDR_UI_NITS", "HDR"}, {"HDR_HUE", "HDR"},
     {"PROFILER_VIEW", "PERF_OVERLAY"}, {"ENEMY_HEALTH_RANGE", "ENEMY_HEALTH"}, {"DLSS", "SCENE_UPSCALER"}, {"DLSS_PRESET", "SCENE_UPSCALER"},
     {"DLSS_CHAR_MASK", "SCENE_UPSCALER"}, {"FSR_SHARPNESS", "SCENE_UPSCALER"}, {"MSAA_SHADING", "MSAA"},
-    {"GTAO_STRENGTH", "GTAO_QUALITY"}, {"GTAO_RADIUS", "GTAO_QUALITY"}, {"SSGI_BOUNCE", "SSGI_QUALITY"},
+    {"GTAO_HALF_RES", "GTAO_QUALITY"}, {"GTAO_STRENGTH", "GTAO_QUALITY"}, {"GTAO_RADIUS", "GTAO_QUALITY"}, {"SSGI_BOUNCE", "SSGI_QUALITY"},
     {"SSR_STRENGTH", "SSR_QUALITY"},
     {"EMITTER_KIND", "EMITTERS"}, {"EMITTER_AMOUNT", "EMITTERS"}, {"EMITTER_RADIUS", "EMITTERS"},
     {"COLOR_BLOOM_THRESHOLD", "COLOR_BLOOM"}, {"COLOR_BLOOM_WIDTH", "COLOR_BLOOM"}, {"COLOR_LUT_STRENGTH", "COLOR_LUT"},
@@ -271,11 +278,11 @@ static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"FIRST_PERSON_HEIGHT", "FIRST_PERSON"}, {"FIRST_PERSON_FORWARD", "FIRST_PERSON"},
     {"FIRST_PERSON_HIDE_PLAYER", "FIRST_PERSON"}, {"FIRST_PERSON_VIEW", "FIRST_PERSON"},
     {"FIRST_PERSON_FOLLOW_MS", "FIRST_PERSON"}, {"MENU_BG_FIT", "MENU_BG"}, {"MENU_BG_DIM", "MENU_BG"},
-    {"MENU_BG_BLUR", "MENU_BG"}, {"FREECAM_ORBIT_SPEED", "FREECAM_ORBIT"}, {"DOF_FOCUS_MODE", "DOF_ENABLE"},
+    {"MENU_BG_BLUR", "MENU_BG"}, {"INV_BG_FADE", "INV_BG"}, {"FREECAM_ORBIT_SPEED", "FREECAM_ORBIT"}, {"DOF_FOCUS_MODE", "DOF_ENABLE"},
     {"DOF_FOCUS_DIST", "DOF_ENABLE"}, {"##dof_measure", "DOF_ENABLE"}, {"##dof_reset_dist", "DOF_ENABLE"},
     {"DOF_APERTURE", "DOF_ENABLE"}, {"DOF_STYLE", "DOF_ENABLE"}, {"DOF_MAX_BLUR", "DOF_ENABLE"},
     {"DOF_NEAR_BLUR", "DOF_ENABLE"}, {"DOF_BOKEH_GAIN", "DOF_ENABLE"},
-    {"WATERCOLOR_EDGES", "WATERCOLOR"},
+    {"WATERCOLOR_EDGES", "WATERCOLOR"}, {"RETRO_STRENGTH", "RETRO_FILTER"}, {"COLORBLIND_STRENGTH", "COLORBLIND_MODE"},
     {"DEPTH_COLOR_RANGE", "DEPTH_COLOR"}, {"DEPTH_COLOR_BLEND", "DEPTH_COLOR"}, {"DEPTH_COLOR_DARKEN", "DEPTH_COLOR"},
     {"DEPTH_FOG_START", "DEPTH_FOG"}, {"DEPTH_FOG_END", "DEPTH_FOG"}, {"DEPTH_FOG_CUTOFF", "DEPTH_FOG"},
     {"DEPTH_FOG_FOCUS", "DEPTH_FOG"}, {"##depth_fog_color", "DEPTH_FOG"},
@@ -418,6 +425,21 @@ static int dock_page_of(const char *key, int tab, int *group) {
     return -1;
 }
 
+static std::vector<int> g_dock_new;   // for each page, how many of its rows are new and not seen yet (ui/new_settings.h)
+
+static void dock_count_new(void) {
+    static unsigned counted;
+    static double when = -1;
+    if (g_dock_new.size() == kDock.size() && counted == g_new_settings.version() && when == g_dock_time) return;
+    counted = g_new_settings.version();
+    when = g_dock_time;
+    g_dock_new.assign(kDock.size(), 0);
+    if (g_new_settings.none()) return;
+    for (int p = 0; p < (int)kDock.size(); p++)
+        for (int g = 0; g < (int)kDock[p].groups.size(); g++)
+            for (const DockRow &r : dock_group_rows(p, g)) g_dock_new[p] += g_new_settings.due(r.key.c_str());
+}
+
 static void dock_index(float scale) {
     if (g_dock_time >= 0 && g_dock_ver == cfg_set_version() && ImGui::GetTime() - g_dock_time < 0.5 && !g_index.empty()) return;
     search_index(scale);
@@ -498,7 +520,8 @@ static std::vector<std::string> dock_page_changed(int page) {
     std::vector<std::string> keys;
     for (int g = 0; g < (int)kDock[page].groups.size(); g++)
         for (const DockRow &r : dock_group_rows(page, g))
-            if (dock_changed(r.key) && !cfg_from_env(r.key.c_str()) && r.key != "TOTK_DREAM_HOME")   // left alone as in reset_all
+            if (dock_changed(r.key) && !cfg_from_env(r.key.c_str()) && r.key != "TOTK_DREAM_HOME" &&   // left alone as in reset_all
+                r.key != "TOTK_GFX_PRESET")   // a note of what was applied, not a setting
                 keys.push_back(r.key);
     return keys;
 }
@@ -511,14 +534,15 @@ static void dock_draw_page(int page, float scale) {
         if (rows.empty() && (grp.tab < 0 || grp.from || grp.to)) continue;   // a whole function may have only a text to show
         if (grp.fold) {
             int changed = 0;
-            for (const DockRow &r : rows) changed += dock_changed(r.key);
+            bool fresh = false;
+            for (const DockRow &r : rows) changed += dock_changed(r.key), fresh |= g_new_settings.due(r.key.c_str());
             const std::string id = dock_fold_id(page, g);
             bool &open = g_dock_open[id];
             char note[160];
             int k = snprintf(note, sizeof note, menu_text(open ? UI_MENU_DOCK_HIDE : rows.size() == 1 ? UI_MENU_DOCK_1_SETTING : UI_MENU_DOCK_D_SETTINGS),
                              (int)rows.size());
             if (changed && k > 0 && k < (int)sizeof note) snprintf(note + k, sizeof note - k, menu_text(UI_MENU_DOCK_CHANGED), changed);
-            if (opt_host_fold(id.c_str(), menu_text(grp.title), note, open)) open = !open;
+            if (opt_host_fold(id.c_str(), menu_text(grp.title), note, open, fresh)) open = !open;
             if (!open) continue;
         } else if (grp.title != kNoText) {
             opt_host_heading(menu_text(grp.title));
@@ -716,6 +740,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
                    menu_text(UI_MENU_DOCK_LESS), menu_text(UI_MENU_DOCK_SET_BACK),
                    menu_text(UI_MENU_DOCK_DEFAULT_S), menu_text(UI_MENU_DOCK_NEEDS_A_RESTART));
     dock_index(scale);
+    dock_count_new();
     const float u = 1.5f * scale;
     const ImGuiStyle &st = ImGui::GetStyle();
     const ImVec4 bg4 = st.Colors[ImGuiCol_WindowBg];
@@ -804,6 +829,9 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         ImGui::PopID();
         const bool on = t == tab_now && !searching;
         dl->AddText(ImGui::GetFont(), ts, ImVec2(x + gap * 0.5f, (top_h - sz.y) * 0.5f), on || ImGui::IsItemHovered() ? fg : quiet, name);
+        bool fresh = false;
+        for (int p = tabs[t]; p < (int)kDock.size() && kDock[p].cat == kDock[tabs[t]].cat; p++) fresh |= g_dock_new[p] != 0;
+        if (fresh) opt_new_dot(dl, x + gap * 0.5f + sz.x - 2 * u, (top_h - sz.y) * 0.5f, sz.y);
         if (on) dl->AddRectFilled(ImVec2(x + gap * 0.5f, top_h - 3 * u), ImVec2(x + bw - gap * 0.5f, top_h), fg);
         x += bw;
     }
@@ -839,9 +867,11 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
                 for (const DockRow &r : dock_group_rows(p, g)) changed += dock_changed(r.key);
             // a long page name (French, Russian) is drawn smaller, so it ends before the count and the list's edge
             const char *name = menu_text(kDock[p].name);
-            const float room = b.x - a.x - (changed ? 40 : 18) * u, nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
+            const float room = b.x - a.x - (changed ? 40 : 18) * u - (g_dock_new[p] ? opt_new_room() : 0);
+            const float nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
             const float ts = nw0 > room ? fmaxf(fs * room / nw0, fs * 0.7f) : fs;
             dl->AddText(ImGui::GetFont(), ts, ImVec2(a.x + 10 * u, (a.y + b.y - ts) * 0.5f), on || over ? fg : quiet, name);
+            if (g_dock_new[p]) opt_new_dot(dl, a.x + 10 * u + nw0 * ts / fs, (a.y + b.y - ts) * 0.5f, ts);
             if (changed) {
                 char n[12];
                 snprintf(n, sizeof n, "%d", changed);
@@ -856,6 +886,12 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         opt_focus_first();
         g_focus_page = -1;
     }
+    // New settings are seen as their rows stand in view; the dots of those seen go once another page is turned to.
+    static int shown_page = -1;
+    const int shows = searching ? -2 : g_dock_page;
+    if (shows != shown_page) g_new_settings.leave_page();
+    shown_page = shows;
+    g_new_settings.frame(g_dock_away || g_modal || opt_list_open() ? 0 : ImGui::GetIO().DeltaTime);
     const float rows_x = list_w + (list_w > 0 ? 4 : 16) * u, desc_h = opt_host_desc_height();
     ImGui::SetCursorScreenPos(ImVec2(rows_x, top_h + 8 * u));
     if (page.own >= 0 && !searching) {   // its panes fill the room the root window says it has
@@ -932,6 +968,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
     restart_confirm();
     reset_confirm();
     dock_page_reset_confirm();
+    gfx_preset_confirm();
     quit_confirm(scale);
 
     // hold R3 or H: the menu steps aside, the row under the cursor still changes with left and right

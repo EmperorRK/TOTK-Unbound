@@ -7,7 +7,7 @@ tools/exefs_patches.py, tools/exefs_plugins.py and tools/cheats.py add lines for
 A table is text with one record a line; `#` starts a comment. Numbers are hexadecimal, addresses are offsets in a module.
 
 Switches and sites
-  set <name> <env> <0|1> [ordered]    a set, its variable in the environment and its state without one
+  set <name> <env> <0|1> [ordered|under]    a set, its variable in the environment and its state without one
   site <set> <module> <address> <original> <word>...
       The words take the place of the original instruction, which gen.py checks. All are lifted at the site's address.
       Several sets may patch one site: the first in the file that is on wins. All words of a site have to agree on the
@@ -23,6 +23,11 @@ Switches and sites
       `ordered` is for sets whose order the player chooses, the mods. Where two or more of them patch one site, the site
       gets a byte, rt_patch_pick[<n>], which the runtime sets to the one that wins (runtime/patches.c rt_patch_picks): 1 for
       the first in the file, 0 for none.
+      `under` is for a set of ours that can run beneath the hook of a mod's plugin: its words do what the original does and
+      more. It comes last at a site, whatever its place in the file. Where a hook in front of it goes on to the original,
+      behind an @call or through an `orig`, the words of this set run there, as on a console where the hook is put over
+      the patched instruction. A hook that never goes on, and a patch file, leave no place for it: the tools name the set
+      as replaced then, and the runtime holds it off (tools/exefs_plugins.py goes_on, runtime/patches.c rt_patch_hold_off).
 
 How functions are lifted
   spin <module> <head> <branch>...    branches back to the head of a loop that waits for another thread
@@ -56,8 +61,8 @@ Plugins of mods (runtime/plugin_init.c runs their init at every start; tools/exe
       Function starts of the plugin: callbacks and what the hooks branch to.
   orig <set> <module> <trampoline> <function module> <function>
       Through this trampoline a replacing hook calls the original function. A second copy of that function, without the
-      patch on its first word, stands at the trampoline's address. Patches further inside stay, as they do on a console,
-      where the trampoline goes back into the patched function.
+      patch on its first word (but for that of an `under` set), stands at the trampoline's address.
+      Patches further inside stay, as they do on a console, where the trampoline goes back into the patched function.
   trampoline <module> <address> <slot> <callback>
       Four words of ZGW that load LR from a slot and branch to a callback (trampoline_target). Its ret has to go where the
       slot says, not to the hook's caller, so the lift writes a body of its own for it (recomp/emit.py Emitter.trampoline).
@@ -85,15 +90,19 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +128..151       the grass map's extent, step and textures (res_grass_range, set grass)
 #   +152..167       the full map's view bounds (res_init, set mapview)
 #   +168..187       the distance factors of grass blades and the far grass ring, not on 1.1.0 (res_grass_range, set grass)
+#   +0x100..0x10f   the factors of the live speed and strength settings (runtime/world_tune.h)
 #   +0x200..0x20f   built-in Descend 1.4.3 private state (recomp/descend/143.pchtxt); do not allocate other uses here.
 #   +0x280..0x2df   host calls of the cheats for Link and enemies (runtime/player_cheats.c, sets player_life, player_stamina,
 #                   player_drop and damage_dealt), and their two floats at +0x2f0..0x2f7
+#   +0x300..0x32f   host calls of the limits for loose items (runtime/loot_limit.c, set dropped_items)
 #   +0x400..0x66f   host calls of the larger Dream Home (runtime/dream_home.c, set dream_home)
+#   +0x670..0x6af   host calls of the longer pouches (runtime/pouch_slots.c, set pouch_slots)
 #   +0x700..0x76f   host calls of the movement settings (runtime/movement.c, sets move_speed and stamina_cost), also
 #                   +0x7b0..0x7bf
 #   +0x770..0x7af   the pose menu's host calls on the ability wheel (runtime/zgw_wheel.c, set zgw_wheel)
 #   +0x7c0..0x7cf   ZGW's read of its hidden gear (runtime/zgw_play.c)
 #   +0x7d0..0x7ef   host calls of ZGW's Princess' New Clothes (runtime/zgw_clothes.c, set new_clothes)
+#   +0x7f0..0x7ff   the line of Hero's Path in the mirrored world (runtime/ui_layout.c, set ui_layout)
 #   +0xc00..0xcff   host calls of Descend (runtime/descend.c, set descend_own), also +0xd20..0xd3f
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)
@@ -243,6 +252,7 @@ class Table:
     in inputs_for, and so a new kind of line it reads has to go there."""
     sets: list = field(default_factory=list)           # [(name, variable in the environment, default)]
     ordered: set = field(default_factory=set)          # the sets the player orders
+    under: set = field(default_factory=set)            # the sets that can run beneath a hook
     sites: dict = field(default_factory=dict)          # {module: {offset: [(set, [word], original)]}} in file order; a
                                                        # word is a number, ('page', register) or ('call', module, offset)
     codes: dict = field(default_factory=dict)          # {module: {offset: [(set, new word, old word)]}}
@@ -284,9 +294,16 @@ class Table:
     def inputs_for(self, name, base):
         """What an Emitter (recomp/emit.py) gets from the table, by its arguments, and with it the key of the lift cache."""
         return {'patched': self.for_module(name, base), 'picks': self.picks_for(name, base), 'codes': self.codes_for(name, base),
+                'under': self.under_for(name, base),
                 'spins': self.spins_for(name, base), 'hooks': self.hooks_for(name, base), 'hooks_off': self.hooks_off,
                 'origs': self.origs_for(name, base), 'tramps': self.trampolines_for(name, base),
                 'replaced': self.replaced_for(name, base)}
+
+    def under_for(self, name, base):
+        """{address: [set]}: the `under` sets that patch the site there"""
+        found = {base + offset: [choice[0] for choice in choices if choice[0] in self.under]
+                 for offset, choices in self.sites.get(name, {}).items()}
+        return {a: sets for a, sets in found.items() if sets}
 
     def codes_for(self, name, base):
         """{address: [(set, new word)]}"""
@@ -476,12 +493,12 @@ class _Reader:
     def set(self, name, env, default, order=None):
         if name in self.index:
             raise self.error(f'set {name} defined twice')
-        if order not in (None, 'ordered'):
-            raise self.error(f'{order!r} after a set: only `ordered` may stand there')
+        if order not in (None, 'ordered', 'under'):
+            raise self.error(f'{order!r} after a set: only `ordered` or `under` may stand there')
         self.index[name] = k = len(self.table.sets)
         self.table.sets.append((name, env, self.number(default, 10)))
         if order:
-            self.table.ordered.add(k)
+            getattr(self.table, order).add(k)
 
     def site(self, set_name, module, offset, original, *words):
         self.choose(self.table.sites, self.module(module), self.number(offset),

@@ -33,6 +33,22 @@ Restart the game after changing it.
 
 How it works is described at the top of `runtime/dream_home.c`, `runtime/house_schema.c` and `runtime/house_flow.c`.
 
+## Room for 100 weapons, bows and shields
+
+*F1 › Game › Gear › Weapons › Room for 100 weapons, bows and shields* (`pouch_slots = 1`, off by default) opens 80 more places for
+weapons and shields and 86 more for bows, up to 100 each, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is
+needed. Restart the game after changing it.
+
+- Sorting keeps every item. With only a longer list, the game's sort drops item 33 and later.
+- **While items stand in the extra places, load the save only here.** A Switch, an emulator or an older version of this game
+  loses them. The Companion does not export such a save. Without items there, the save is the game's own and loads anywhere.
+- The save backups keep a copy from before you used the extra places (*Before the extra weapon places* in the Companion).
+- Turned off, the items in the extra places stay in the save and come back when you turn it on.
+- A mod that changes the same game code or save tables wins: the row is then grey and says so. If a save already has items
+  in the extra places, the game says so and does not start until that mod is off.
+
+How it works is described at the top of `runtime/pouch_slots.c`, `runtime/pouch_schema.c` and `runtime/pouch_save.c`.
+
 ## Install a mod
 
 1. Open the settings menu (F1, Esc, or Minus and Plus together on a controller), go to the Mods tab and choose
@@ -107,8 +123,11 @@ merge, the same background merge as for a new archive. The setup combines the ch
 the higher mod wins only where both change the same value. That includes the game's one table of all sounds
 (`SLink2`) and its one table of all effects (`ELink2`), so several mods with sounds or effects of their own work
 together; TKMM itself keeps only the highest mod's table, so keep such mods apart in `mods` instead of merging them in
-TKMM first. Files such as audio, models and textures still use the
-higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
+TKMM first. It also includes the player's animation graph (`AS/Player.root.asb.zs`) and animations
+(`Model/Player_Animation.anim.bfres.zs`), so a mod with moves of its own, such as a vehicle to ride, keeps them beside
+another mod that changes the player, such as ZGW. A change to the graph that the merge can't carry over is named in the
+merge's output, and that one action stays as the other mod has it. Files such as audio, other models and textures still
+use the higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
 it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
 The exported folder counts as one mod.
@@ -247,15 +266,26 @@ Put that folder above ZGW in your mod manager.
 
 ### Zelda's own right arm for ZGW
 
-ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` the setup gives her a right arm like her
-left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
-ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
-ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
-Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
-ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
-and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
-ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
-the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
+ZGW's Zelda wears the Zonai arm of the game. With ZGW installed, the setup also makes her a right arm like her left one,
+on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from ZGW is downloaded or
+shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam, ZGW's nails on the
+right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does. It comes in four mod
+patches: the plain arm (`mod-patches/zgw-arm`), with the Zonai rings (`zgw-arm-rings`), with ZGW's markings
+(`zgw-arm-tattoos`) and with both (`zgw-arm-rings-tattoos`). In the menu they are one choice, *Right arm* on the ZGW
+patches page (*F1 › Mods › ZGW patches*, also opened from the row under ZGW in the mods list): Off, the default, keeps
+the arm as the game and ZGW give it; Plain, With rings, With markings or Rings and markings switch that patch on and the
+others off. A change takes effect at the next start. They load with cel shading on and off, and form one group: should
+two be switched on (by hand in `totk.ini`), the later one in that list is used whole, so their files never mix. Together they take about 3.2 MB and about 12 s of the setup run, made again
+when ZGW's files change. The arm's nail normal map wins over the one in `zgw-clean-skin`.
+
+The same page holds ZGW's other patches and choices, in groups: poses and expressions (the pose wheel, poses and
+expressions in photos, idle poses), gear and hood (automatic gear and hood, people noticing the New Clothes), and world
+and look (the Zora waterfall, the Zelda patch for cel shading off, the chest mimics). Patches the setup makes for other
+mods, such as the 4K pack's ground fix, stay under those mods in the list.
+
+A `zgw_arm` line in `totk.ini` from before (`on`, `rings`, `tattoos`, `rings+tattoos`) keeps that arm on after the
+update: its patch is made switched on and lowest in the group, so a choice switched on in the Mods tab wins over it, and
+choosing Off there sticks. New installs need no setting.
 
 If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
 before with its Zonai arm, and the setup tries again when ZGW or the setting changes.
@@ -432,11 +462,15 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
-Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
-The game can run only one version of each instruction, and Descend needs all of its hooks. The
+same happens when any enabled mod patches one of Descend's 48 patched instructions with a patch file, or hooks one
+with a hook that never goes on to the game's code: Descend needs all of its instructions. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
+
+A code plugin's hook that keeps a way back to the game's code runs together with Descend: the mod's hook comes first,
+and its call of the original goes through Descend. Older versions of Master Cycle Zero for 1.2.1 hook Descend's input
+poll this way. The rebuild decides it per hook (`tools/exefs_plugins.py`, `goes_on`) and prints `above descend` for
+such a plugin.
 
 ## Code plugins (exefs subsdk)
 

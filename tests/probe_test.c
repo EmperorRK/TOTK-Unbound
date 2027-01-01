@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "bc3_decode.h"
+#include "bc_decode.h"
 #include "host.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
@@ -277,9 +277,9 @@ static void pack_bc3(const uint8_t t[16][4], uint8_t *b) {
         end[k] = (c[0] * 31 + 127) / 255 << 11 | (c[1] * 63 + 127) / 255 << 5 | (c[2] * 31 + 127) / 255;
     }
     memcpy(b + 8, end, 4);
-    uint8_t got[16][4], ends[2][3];
+    uint8_t ends[2][3];
     int place[16];
-    bc3_decode(b, got, ends, place);
+    bc_color_line(b + 8, ends, place);
     uint64_t alphas = 0;
     uint32_t colours = 0;
     for (int i = 0; i < 16; i++) {
