@@ -86,6 +86,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |
 | `runtime/zgw_clothes.c` (reactions to the Princess' New Clothes) | `clang -std=gnu11 -Iruntime tests/zgw_clothes_test.c -o <out>`, then run it |
+| `runtime/loot_limit.c` (more dropped items) | `clang -std=gnu11 -Iruntime tests/loot_limit_test.c -o <out>`, then run it |
 | `runtime/armor_look.c` (armor look) | `clang -std=gnu11 -Iruntime tests/armor_look_test.c -o <out>`, then run it with a scratch folder |
 | `runtime/outfit_code.c` (outfit codes and cards) | `clang -std=gnu11 -Iruntime tests/outfit_code_test.c -o <out>`, then run it; a card made in the game, read back after a JPEG copy |
 | `runtime/platform/plat_load_win.c` (load and temperature in the overlay) | `clang -std=gnu11 -Iruntime tests/cpu_heat_test.c -o <out>`, then run it (Windows); `python tests\platform_test.py --cc <clang> --only system` |
@@ -94,7 +95,8 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
-| `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
+| `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/list_grow.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
+| `runtime/pouch_slots.c`, `runtime/pouch_schema.c`, `runtime/pouch_save.c`, `runtime/list_grow.c` (more weapon, bow and shield places) | `python tests\pouch_sort_check.py <clang> <main of 1.2.1> <main of 1.4.3>` (Unicorn); `python tests\files_test.py --cc <clang> fs_host`; `python tests\pouch_schema_check.py <clang> <romfs of 1.2.1> <romfs of 1.4.3>` (Python 3.14); `python tests\pouch_save_check.py <clang> <folder with copies of saves>` |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
 | `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` (`--cc` names Clang when it is not on PATH; opens the AVI with ffprobe when it is on PATH) |
 | `runtime/redact.c`, `installer/companion/report.py` (private details in reports) | `python tests\redact_check.py` (`--cc` names Clang when it is not on PATH) and `python tests\companion_report_test.py` |

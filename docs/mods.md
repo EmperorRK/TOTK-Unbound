@@ -33,6 +33,22 @@ Restart the game after changing it.
 
 How it works is described at the top of `runtime/dream_home.c`, `runtime/house_schema.c` and `runtime/house_flow.c`.
 
+## Room for 100 weapons, bows and shields
+
+*F1 › Game › Gear › Weapons › Room for 100 weapons, bows and shields* (`pouch_slots = 1`, off by default) opens 80 more places for
+weapons and shields and 86 more for bows, up to 100 each, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is
+needed. Restart the game after changing it.
+
+- Sorting keeps every item. With only a longer list, the game's sort drops item 33 and later.
+- **While items stand in the extra places, load the save only here.** A Switch, an emulator or an older version of this game
+  loses them. The Companion does not export such a save. Without items there, the save is the game's own and loads anywhere.
+- The save backups keep a copy from before you used the extra places (*Before the extra weapon places* in the Companion).
+- Turned off, the items in the extra places stay in the save and come back when you turn it on.
+- A mod that changes the same game code or save tables wins: the row is then grey and says so. If a save already has items
+  in the extra places, the game says so and does not start until that mod is off.
+
+How it works is described at the top of `runtime/pouch_slots.c`, `runtime/pouch_schema.c` and `runtime/pouch_save.c`.
+
 ## Install a mod
 
 1. Open the settings menu (F1, Esc, or Minus and Plus together on a controller), go to the Mods tab and choose
@@ -434,11 +450,15 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
-Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
-The game can run only one version of each instruction, and Descend needs all of its hooks. The
+same happens when any enabled mod patches one of Descend's 48 patched instructions with a patch file, or hooks one
+with a hook that never goes on to the game's code: Descend needs all of its instructions. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
+
+A code plugin's hook that keeps a way back to the game's code runs together with Descend: the mod's hook comes first,
+and its call of the original goes through Descend. Older versions of Master Cycle Zero for 1.2.1 hook Descend's input
+poll this way. The rebuild decides it per hook (`tools/exefs_plugins.py`, `goes_on`) and prints `above descend` for
+such a plugin.
 
 ## Code plugins (exefs subsdk)
 

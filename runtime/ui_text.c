@@ -139,6 +139,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOCK_CHANGED] = ", %d changed",
     [UI_MENU_DOCK_COMMON_SETTINGS] = "Common settings",
     [UI_MENU_DOCK_CHANGED_BY_YOU] = "Changed by you",
+    [UI_MENU_DOCK_NEW_SETTING] = "New setting",
+    [UI_MENU_DOCK_NEW_CHOICES] = "New choices or default",
     [UI_MENU_DOCK_QUIT_DESC] = "Closes the game. Anything since your last save is lost.",
     [UI_MENU_DOCK_QUIT_THE_GAME] = "Quit the game",
     [UI_MENU_DOCK_RESTART_DESC] = "Closes the game and starts it again. Anything since your last save is lost.",
@@ -647,6 +649,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
+    [UI_MENU_RT_GAME_LIGHTS] = "Lamp and fire shadows",
+    [UI_MENU_RT_GAME_LIGHTS_DESC] = "The game's own lamps, torches and fires cast ray-traced shadows, up to twelve of "
+                                    "them near you, and their light no longer shines through floors and walls. Off by "
+                                    "default. Applies at once.",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
@@ -1329,6 +1335,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_LEGS] = "Legs",
     [UI_MENU_ARMOR_BROWSER] = "New inventory screens",
     [UI_MENU_ARMOR_BROWSER_DESC] = "Replaces the pause inventory with full-screen layouts: a fitting room on the Armor tab (up and down pick head, body or legs, X shows whole outfits, Y finds an effect) and matching screens for weapons, bows, shields, materials, food, Zonai devices, key items and System with 3D item previews and in-place holding. R3 goes to the game's own grid and back.",
+    [UI_MENU_GRP_INV_LOOK] = "Look of the inventory screens",
+    [UI_MENU_INV_THEME] = "Inventory theme",
+    [UI_MENU_INV_THEME_DESC] = "The colors of the new inventory screens. Light is dark text on near white. Same as this menu follows the Menu theme, your own menu colors included. Custom uses the three colors below.",
+    [UI_MENU_INV_THEME_MENU] = "Same as this menu",
+    [UI_MENU_INV_COL_PAGE_DESC] = "What lies behind the lists and the world around Link. A change switches the theme to Custom.",
+    [UI_MENU_INV_COL_TEXT_DESC] = "Names, numbers, signs and buttons. Keep it far lighter or far darker than the background.",
+    [UI_MENU_INV_COL_ACCENT_DESC] = "Stars, effect levels and the arrows beside Link.",
+    [UI_MENU_INV_BG_DESC] = "A picture of your own behind Link and the items on the new inventory screens. Put PNG, JPG, BMP or TGA files in the backgrounds folder next to totk.exe, press Reload list, then pick one here.",
+    [UI_MENU_INV_BG_FADE] = "Fade the picture",
+    [UI_MENU_INV_BG_FADE_DESC] = "How far the picture fades into the theme's background color. Raise it when the text is hard to read.",
     [UI_MENU_ARMOR_CLEAR_SEARCH] = "Clear search",
     [UI_MENU_ARMOR_FIND] = "Find armor",
     [UI_MENU_ARMOR_FIND_DESC] = "Type a name, series, actor or effect.",
@@ -1745,6 +1761,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_POUCH_FULL_CUE_DESC] = "Silences the refusal sound when an item cannot be picked up because that "
                                          "pouch is full, also the weapon, bow and shield pouches. The message still "
                                          "shows. Applies after a restart.",
+    [UI_MENU_TEXT_SPEED] = "Dialogue text speed",
+    [UI_MENU_TEXT_SPEED_DESC] = "How fast the words appear when someone speaks. Instant shows each page at once; you still turn the "
+                                "pages yourself. Applies at once.",
+    [UI_MENU_TEXT_SPEED_GAME] = "Game's own", [UI_MENU_TEXT_SPEED_2X] = "2x", [UI_MENU_TEXT_SPEED_4X] = "4x",
+    [UI_MENU_TEXT_SPEED_INSTANT] = "Instant",
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
@@ -2895,10 +2916,20 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "game drops the rest. Leave Unlimited Ultrahand parts on for large builds.",
     [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
+    [UI_MENU_POUCH_SLOTS] = "Room for 100 weapons, bows and shields",
+    [UI_MENU_POUCH_SLOTS_DESC] = "80 more places for weapons and shields and 86 more for bows than you have now, up to 100 "
+                                 "each. Restart required. While a save has items in the extra places it must not be loaded "
+                                 "on a Switch, in an emulator or in an older version of this game: they would lose those "
+                                 "items. A copy of your save from before is kept in the save backups. Off: items in the "
+                                 "extra places stay, but no new ones fit there.",
+    [UI_MENU_POUCH_SLOTS_REFUSED] = "Off for this start: a mod changes the same game code or save data, so you keep the "
+                                    "game's own number of places.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
-    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63 pieces of loot "
+                                      "and 31 weapons from enemies. When very many items and enemies are around you, the oldest still vanish. Off is the "
+                                      "game's limits of 21, 21, 20 and 15.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",

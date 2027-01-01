@@ -177,6 +177,8 @@ static const char kGfxCostRtChars[] =
     "GPU cost: ~1.4 ms with a character filling the picture, ~0.2 to 0.6 ms at the usual distance (4K, RTX 4090), plus 95 MB of VRAM.";
 static const char kGfxCostRtLights[] =
     "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
+static const char kGfxCostRtGameLights[] =
+    "GPU cost: none where no lamp is near, then up to ~0.2 ms (Lookout Landing at night, 4K, RTX 4090).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =
@@ -407,6 +409,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_RT_AMBIENT", kGfxCostRtAmbient},
     {"TOTK_HWRT_CHARS", kGfxCostRtChars},
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
+    {"TOTK_HWRT_GAME_LIGHTS", kGfxCostRtGameLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
     {"TOTK_EYE_LIGHT", kGfxCostEyeLight},

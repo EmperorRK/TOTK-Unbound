@@ -5,7 +5,8 @@
   const fmtTime = s => s ? new Date(s * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const fmtSize = n => n == null ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
   const reasonText = { commit: 'Saved in game', boot: 'Game start', manual: 'Your snapshot', 'pre-edit': 'Before an edit',
-                       'pre-import': 'Before an import', 'pre-restore': 'Before a restore', 'pre-update': 'Before an update' };
+                       'pre-import': 'Before an import', 'pre-restore': 'Before a restore', 'pre-update': 'Before an update',
+                       'pre-slots': 'Before the extra weapon places' };
 
   function chooser({ h, post }, cands, note) {
     const box = h('div', { class: 'card' }, h('h2', null, 'Which saves?'), h('p', { class: 'dim' }, note));

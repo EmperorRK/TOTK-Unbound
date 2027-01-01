@@ -250,7 +250,7 @@ try {
         Assert-Contains (($info.Blocking) -join ' ') 'totk.exe'
     }
     Test-ZgwCase 'an install is recovered from an unsupported version with a warning' {
-        $game = New-TestGame -Root (Join-Path $tempRoot 'game-custom') -Version '9.9.9+deadbeef'
+        $game = New-TestGame -Root (Join-Path $tempRoot 'game-custom') -Version '0.5.4+deadbeef'
         $info = Test-ZgwGameFolder -Path $game
         Assert-True $info.Ok 'Ok'
         Assert-Equal $false $info.VersionSupported 'supported'
@@ -258,7 +258,7 @@ try {
     }
 
     Test-ZgwCase 'every SLOPPY ADDITIONS build is a supported release' {
-        foreach ($v in @('0.5.1-custom+3f00e4c', '1.2-custom+c27f65a', '1.3-custom+55dd81e')) {
+        foreach ($v in @('0.5.1-custom+3f00e4c', '1.2-custom+c27f65a', '1.3-custom+55dd81e', '1.9.3-custom+d3575e9', '2.0.3', '2.0.3+8b96302')) {
             $game = New-TestGame -Root (Join-Path $tempRoot ('game-fork-' + ($v -replace '[^0-9a-z]', ''))) -Version $v
             $info = Test-ZgwGameFolder -Path $game
             Assert-Equal $true $info.VersionSupported ("supported: " + $v)
@@ -343,9 +343,22 @@ try {
         Assert-True (Test-Path -LiteralPath (Join-Path $game 'mods\ZGW')) 'mod still installed'
     }
 
+    Test-ZgwCase 'a release from 1.4 on needs no patch, and its build files are never touched' {
+        foreach ($v in @('1.3.6.4-custom+abcdef0', '0.5.2+abcdef0')) { Assert-Equal $false (Test-ZgwReleaseBuiltIn $v) $v }
+        foreach ($v in @('1.4', '1.10.0-custom+abcdef0', '2.0.3+8b96302', '10.0')) { Assert-Equal $true (Test-ZgwReleaseBuiltIn $v) $v }
+        $game = New-TestGame -Root (Join-Path $tempRoot 'game-newer') -Version '2.0.3+8b96302'
+        $result = Invoke-ZgwInstall -Source $exportParent -Game $game -Log $script:testLogSink -ScriptRoot $scriptRoot
+        Assert-Equal 'BuiltIn' $result.PatchState
+        Assert-True (-not ($result.Warnings -match 'patch|supported'))
+        $state = Get-ZgwInstallState -Game $game -ScriptRoot $scriptRoot
+        Assert-Equal 0 @($state.Checks | Where-Object State -eq 'fail').Count 'failed checks'
+        Assert-Equal 'ORIGINAL-GEN' (Get-TestFile (Join-Path $game 'build-kit\recomp\gen.py'))
+        Assert-Equal 0 @(Get-ChildItem -LiteralPath (Join-Path $game 'build-kit') -Recurse -Filter '*.orig').Count
+    }
+
     # The standalone converter zip omits the repository's release sources.
     if (Test-Path -LiteralPath "$scriptRoot\..\..\tools\make_release.py") {
-        Test-ZgwCase '1.4.6 includes ZGW support and a changed or missing file still fails' {
+        Test-ZgwCase '1.4.6 includes ZGW support and a missing file still fails' {
             $game = New-TestGame -Root (Join-Path $tempRoot 'game-builtin') -Version '1.4.6-custom+a24951b0'
             $spec = Get-ZgwPatchSpec -ScriptRoot $scriptRoot
             $kit = Join-Path $game 'build-kit'
@@ -363,7 +376,7 @@ try {
             Assert-Contains $state.NextStep 'restart after changing'
             $target = Join-Path $kit 'recomp\gen.py'
             Set-TestFile $target 'edited'
-            Assert-Throws { Invoke-ZgwBuildPatch -Game $game -Spec $spec } 'ZGW-KIT-UNKNOWN'
+            Assert-Equal 'BuiltIn' (Invoke-ZgwBuildPatch -Game $game -Spec $spec)
             Assert-Equal 'edited' (Get-TestFile $target)
             Remove-Item -LiteralPath $target
             Assert-Contains (Test-ZgwPatchState -Game $game -Spec $spec).Reason 'recomp\gen.py'

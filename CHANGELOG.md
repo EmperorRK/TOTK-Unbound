@@ -90,6 +90,11 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
+- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
+  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
+- **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
+  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
+  through floors and walls.
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
@@ -98,6 +103,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
   60 fps.
 
+- **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
+  and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
+  in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
@@ -121,6 +129,23 @@ The latest setup includes the features below. Each dated entry records what chan
   black.
 - **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
   in half the time at 60 fps.
+- **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
+  their updates arrive unevenly, so they stutter far less.
+- **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
+  (it stopped with "missing or damaged").
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
+- **New settings are marked:** after an update, a small red dot shows which settings are new or got other choices or another
+  default, and which page and tab they are on. A dot goes away once you have seen the row. It starts with the update after
+  this one, because the game first has to know which settings you already have
+  ([#630](https://github.com/EmperorRK/TOTK-Unbound/issues/630)).
+- **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
+  31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, or the
+  game runs low on memory for them, all limits fall back to the game's own (`more_dropped_items`, off by default, #554).
+- **Inventory themes:** the new inventory screens can be light, dark text on near white, follow the settings menu's theme or
+  use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
+  (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
+  apharisc.
 
 ## 2.0.3 — 2027-01-01
 

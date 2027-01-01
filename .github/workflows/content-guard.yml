@@ -35,6 +35,12 @@ jobs:
       - name: Key bindings survive saving and loading
         if: ${{ !cancelled() }}
         run: python tests/input_map_check.py --cc clang
+      - name: Co-op players lag further behind on an uneven connection
+        if: ${{ !cancelled() }}
+        run: python tests/program_units_check.py --cc clang --only coop_clocks
+      - name: The ZGW converter's build files are the ones it accepts
+        if: ${{ !cancelled() }}
+        run: python tests/zgw_patch_files_check.py
 
   setup:
     name: Setup and its steps

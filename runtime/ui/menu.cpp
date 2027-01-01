@@ -47,7 +47,9 @@
 #include "ui/item_screen.h"
 #include "ui/color_picker.h"
 #include "ui/menu_bg.h"
+#include "ui/pouch_draw.h"
 #include "ui/menu_search.h"
+#include "ui/new_settings.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -84,6 +86,7 @@ extern "C" {
 #include "look_presets.h"
 #include "shader_groups.h"
 #include "vk_wlight.h"
+#include "inv_bg.h"
 #include "map_chests.h"
 #include "menu_cam.h"
 #include "mods.h"
@@ -1254,6 +1257,7 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_RT_AMBIENT", UI_MENU_RT_AMBIENT, 0, 100, UI_MENU_RT_AMBIENT_DESC, 5, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
+            opt_toggle("TOTK_HWRT_GAME_LIGHTS", UI_MENU_RT_GAME_LIGHTS, UI_MENU_RT_GAME_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
         const char *lvl = vk_hwrt_preset_current();
@@ -3800,6 +3804,7 @@ extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
 extern "C" int dream_home_refused(void);   // dream_home.c
+extern "C" int pouch_slots_refused(void);  // pouch_slots.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4006,6 +4011,54 @@ static void rows_armor_look(void) {
         if (opt_pick_text(dye_ids[p], menu_text(dye_parts[p]), dyes, ARMOR_DYES, &dye, menu_text(UI_MENU_ARMOR_LOOK_DYE_DESC)) || dye != dye_was)
             if (dye != dye_was) armor_look_set(p, look.actor[p], dye - 1);
     }
+}
+
+// The theme our inventory screens draw with (inv_theme), and the same for the picture and the color behind Link.
+static pouch_theme::Theme inventory_theme(void) {
+    uint32_t menu[MENU_PALETTE_SLOTS];
+    menu_palette_effective(menu);
+    return pouch_theme::pick(cfg_value("TOTK_INV_THEME"), cfg_value("TOTK_INV_COLORS"), menu);
+}
+void pouch_draw::start_page(bool alone) {
+    theme = inventory_theme();
+    const float fade = cfg_int("TOTK_INV_BG_FADE") / 100.f;
+    inv_bg_look(theme.page, theme.veil, fade);
+    const int state = alone ? INV_BG_COVER : inv_bg_state();
+    if (state == INV_BG_PLAIN) theme = pouch_theme::DARK;
+    else if (state == INV_BG_COVER) inv_bg_cover(dl, X0 * 2 + 1280 * S, Y0 * 2 + 720 * S, theme.page, theme.veil, fade, A);
+}
+
+static void rows_inventory_look(void) {
+    if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
+    opt_group(UI_MENU_GRP_INV_LOOK);
+    static const UiTextId themes[] = {UI_MENU_THEME_DEFAULT, UI_MENU_THEME_LIGHT, UI_MENU_INV_THEME_MENU, UI_MENU_THEME_CUSTOM};
+    opt_choice("TOTK_INV_THEME", UI_MENU_INV_THEME, themes, 4, UI_MENU_INV_THEME_DESC);
+    static const struct { const char *id; UiTextId name, desc; } slots[] = {
+        {"##inv_col_page", UI_MENU_COL_BACKGROUND, UI_MENU_INV_COL_PAGE_DESC},
+        {"##inv_col_text", UI_MENU_COL_TEXT, UI_MENU_INV_COL_TEXT_DESC},
+        {"##inv_col_accent", UI_MENU_COL_ACCENT, UI_MENU_INV_COL_ACCENT_DESC}};
+    const pouch_theme::Theme now = inventory_theme();
+    uint32_t own[3] = {now.page, now.ink, now.accent};
+    for (int i = 0; i < 3; i++) {
+        char hex[16];
+        if (!opt_color_row(slots[i].id, slots[i].name, slots[i].desc, own[i], hex, sizeof hex) || !menu_palette_parse_one(hex, &own[i])) continue;
+        char all[32];
+        snprintf(all, sizeof all, "%06x,%06x,%06x", (unsigned)own[0], (unsigned)own[1], (unsigned)own[2]);
+        cfg_set("TOTK_INV_COLORS", all);
+        cfg_set("TOTK_INV_THEME", "custom");
+        opt_save_soon();
+    }
+    static char files[MENU_BG_MAX_FILES][128];
+    static int count = -1;
+    if (count < 0) count = menu_bg_list(files, MENU_BG_MAX_FILES);
+    const char *vals[MENU_BG_MAX_FILES + 1], *names[MENU_BG_MAX_FILES + 1];
+    vals[0] = "off", names[0] = menu_text(UI_MENU_MENU_BG_OFF);
+    for (int i = 0; i < count; i++) vals[i + 1] = names[i + 1] = files[i];
+    const char *err = inv_bg_error();
+    opt_choice_list("TOTK_INV_BG", UI_MENU_MENU_BG, vals, names, count + 1, UI_MENU_INV_BG_DESC, -1,
+                    *err ? err : count ? nullptr : menu_text(UI_MENU_MENU_BG_EMPTY));
+    opt_slider("TOTK_INV_BG_FADE", UI_MENU_INV_BG_FADE, 0, 90, UI_MENU_INV_BG_FADE_DESC, 5, "%.0f %%");
+    if (opt_button("##inv_bg_reload", UI_MENU_MENU_BG_RELOAD, UI_MENU_MENU_BG_RELOAD_DESC)) count = menu_bg_list(files, MENU_BG_MAX_FILES);
 }
 
 static void rows_armor_browser(void) {
@@ -4234,6 +4287,13 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
+    if (pouch_slots_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##pouch_slots_off", menu_text(UI_MENU_POUCH_SLOTS), menu_text(UI_MENU_POUCH_SLOTS_REFUSED), false);
+    } else if (rt_patch_set("pouch_slots") >= 0) {
+        opt_toggle("TOTK_POUCH_SLOTS", UI_MENU_POUCH_SLOTS, UI_MENU_POUCH_SLOTS_DESC);
+    }
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
     if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site
@@ -4401,6 +4461,8 @@ static void tab_qol(float scale) {
     opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
+    static const UiTextId text_speed[] = {UI_MENU_TEXT_SPEED_GAME, UI_MENU_TEXT_SPEED_2X, UI_MENU_TEXT_SPEED_4X, UI_MENU_TEXT_SPEED_INSTANT};
+    opt_choice("TOTK_TEXT_SPEED", UI_MENU_TEXT_SPEED, text_speed, 4, UI_MENU_TEXT_SPEED_DESC);
 
     opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
@@ -4484,7 +4546,8 @@ static void tab_inventory(float scale) {
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_dye();
-        rows_armor_look();
+        rows_inventory_look();
+        rows_armor_look();   // and the next: the Gear page takes the rows from the one to the other (menu_dock.inc)
         rows_armor_browser();
         rows_armor_sets();
     }
@@ -5076,6 +5139,43 @@ static void menu_texpacks_frame(void) {
     }
     opt_save_soon();
     g_save_pending = 1;   // closed menu: written on the next frame; open: by opt_save_tick
+}
+
+// The list of settings this player knows (ui/new_settings.h), seen-settings.txt next to the program: read at the first
+// picture, whether the menu opens or not, so that the next update has something to compare with. Written once the rows in
+// view have been seen, half a second after the last of them, or when the menu closes.
+static void new_settings_tick(bool open) {
+    static std::string path;
+    static bool read, keep;
+    static unsigned version;
+    static uint64_t since;
+    if (!read) {
+        read = true;
+        char exe[PLAT_PATH_MAX];
+        char *cut = plat_exe_path(exe, sizeof exe) ? plat_last_sep(exe) : nullptr;
+        if (!cut) return;
+        path = std::string(exe, cut + 1) + "seen-settings.txt";
+        uint64_t size = 0;
+        uint8_t *data = plat_file_read(path.c_str(), &size);
+        if (!data && plat_file_size(path.c_str()) > 0) {   // there, but not to be read now: no marks, and it stays as it is
+            rt_log("menu: cannot read %s; new settings are not marked", path.c_str());
+            return;
+        }
+        g_new_settings.load({(const char *)data, data ? (size_t)size : 0});
+        free(data);
+        keep = true;
+    }
+    if (!open) g_new_settings.leave_page();
+    if (!keep || !g_new_settings.unsaved()) return;
+    const uint64_t now = plat_now_ns();
+    if (version != g_new_settings.version()) version = g_new_settings.version(), since = now;
+    if (open && now - since < 500000000ull) return;
+    const std::string text = g_new_settings.text();
+    if (!plat_file_write_atomic(path.c_str(), text.data(), text.size())) {
+        keep = false;
+        rt_log("menu: cannot write %s; the settings seen now are marked again at the next start", path.c_str());
+    }
+    g_new_settings.saved();
 }
 
 #include "ui/menu_perf.inc"
@@ -6027,6 +6127,7 @@ struct CostOf {
 // Reads the armor and item pouches, icons and font as soon as a save is loaded, then pre-initializes Dear ImGui /
 // Vulkan and uploads the inventory GPU atlases (at most one step per gameplay frame) so the first '+' press is instant.
 static void armor_screen_warm(const MenuTarget *t) {
+    inv_bg_frame(t);
     if (!cfg_bool("TOTK_ARMOR_BROWSER")) return;
     bool armor_ok = armor_screen::ready(t->width, t->height);
     item_screen::warm(t->width, t->height);
@@ -6061,6 +6162,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     outfits_tick();   // an outfit card under way
     qol_apply();
     bool open = menu_is_open();
+    new_settings_tick(open);
     int coop_shown = coop_menu_overlay_begin();   // ui/coop_overlay.cpp: names, messages or a panel to draw
     if (!open) {
         if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
@@ -6123,6 +6225,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         if (!layout_edit_frame(scale)) set_open(0);
     } else if (open) {
         menu_bg_frame(t);   // the background draw list: under every window
+        inv_bg_frame(t);   // its row says here when a picture cannot be read
         layout_dock(t->width, t->height, scale);
     }
     path_overlay_draw(t, scale);

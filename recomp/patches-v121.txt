@@ -1595,22 +1595,20 @@ site ultrahand main af0dac 7100591f 7102051f   # safety valve
 site ultrahand main 1655a4c 7100591f 7102051f   # bind-point reject
 site ultrahand main 176fe80 7100591f 7102051f   # overflow walk
 
-# More dropped items (TOTK_MORE_DROPPED_ITEMS): what Link drops stays until 63 of a kind lie around. The scene component
+# More dropped items (TOTK_MORE_DROPPED_ITEMS): more loose items stay on the ground. The scene component
 # LimiterActorCountMgr keeps 12 groups of 0x78 bytes from +0x18, each with its number, its count (+0x18) and its limit
 # (+0x68); main+0x2805d7c writes the limits when a scene starts. Its update (main+0x1014454) takes the oldest actors of a
 # group away while the count is over the limit. Group 1 is materials and group 2 weapons, bows and shields that Link let go
-# of, 21 each (main+0x1a5e348 sorts them); enemies' drops and the rest have groups of their own, which stay as they are.
-# Both comparisons of the update get limit | 63 for these two groups, so a mod that stores a higher limit keeps at least
-# its own. The lists are linked through the actors and have no size, but each item also takes one of the 384 places for
-# sensed objects, and from 364 in use (main+0x280a51c) the game reloads the scene with an emergency Blood Moon. 127 of each
-# reached that, 63 of each leaves room. Off by default; the update looks at the limits only after an item came or went, so
-# off takes the surplus away at the next one.
+# of, 21 each (main+0x1a5e348 sorts them), group 3 the loot of what dies or breaks, 20, and group 4 the weapons enemies let
+# go of, 15. Before both comparisons of the update the runtime puts its own limit into w9 for these four (x23 is the group's
+# number, w8 the count), and at the start of the update it chooses them (runtime/loot_limit.c): up to 63, and the game's own
+# when the pool of sensed objects fills, because at 364 of its 384 places (main+0x280a51c) the game reloads the scene with an
+# emergency Blood Moon. Off by default; the update looks at the limits only after an item came or went, so off takes the
+# surplus away at the next one.
 set dropped_items TOTK_MORE_DROPPED_ITEMS 0
-# x23 is the group's number, w8 the count and w9 the limit. w12 becomes -1 for the groups 1 and 2 and 0 for the others,
-# without the flags, which only one word of a site may use: sub w12, w23, #1; lsr w12, w12, #1; sub w12, w12, #1;
-# asr w12, w12, #31; orr w9, w9, w12, lsr #26; cmp w8, w9
-site dropped_items main 1014700 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # before the first one goes
-site dropped_items main 1014864 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # after each one
+site dropped_items main 1014484 39421288 @call:main+472b300 39421288   # ldrb w8, [x20, #0x84]: the lock is held, x20 is the component
+site dropped_items main 1014700 6b09011f @call:main+472b310 6b09011f   # cmp w8, w9: before the first one goes
+site dropped_items main 1014864 6b09011f @call:main+472b310 6b09011f   # cmp w8, w9: after each one
 
 # Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD): supplies missing blueprint parts with zero Zonaite cost, even with
 # 0 Zonaite in the pouch. ActorInfo+0x48 is AutoBuilderReplaceConsumption (cost per replaced part). Zeroing it at the
@@ -2141,6 +2139,18 @@ site zgw_wheel main 1b1ef1c 3100051f @call:main+472b7a0 3100051f   # cmn w8, #1:
 set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
 site map_cursor_speed main ec3da0 1e200821 @page:x9 bd410530 1e300800 1e200821   # ldr s16, [page, #0x104]; fmul s0, s0, s16; fmul s1, s1, s0
 
+# Dialogue text speed (TOTK_TEXT_SPEED; runtime/world_tune.c world_tune_live switches both sets live). The text writer
+# (main+0x22a7958) lets a line's letters appear along its width: each step it adds its speed times the step's length to
+# how far it is (+0x54). The first set multiplies that speed by the float at +0x10c of the patch page.
+set text_speed TOTK_TEXT_SPEED_SET 0
+site text_speed main 22a79f0 1e200820 @page:x9 bd410d30 1e300821 1e200820   # fmul s0, s1, s0 -> adrp x9, page; ldr s16, [x9, #0x10c]; fmul s1, s1, s16; fmul s0, s1, s0
+# Instant text: while a page is being written (state 1 of MessageDialogScreen's update, main+0x1afd6d4), B makes the
+# writers show the rest at once and leave out its pauses. With the set on, the page goes that way without the button.
+# The game's own checks stay after it: a page that types at a speed the script needs is still left alone, and nothing
+# turns the page or picks an answer.
+set text_instant TOTK_TEXT_INSTANT_SET 0
+site text_instant main 1afdcd8 34ffe115 d503201f   # cbz w21, #0x1afd8f8 -> nop
+
 # Lens flare strength (TOTK_LENS_FLARE, Graphics; runtime/world_tune.c world_tune_live): the lens flare effect fills one
 # block per flare element each frame (main+0x12fa3b0) and starts its brightness at 1 before the element's own fades
 # multiply it. The set starts it at the float at +0x108 of the patch page instead. Shape, colour and fades stay.
@@ -2154,6 +2164,24 @@ site lens_flare main 12fa694 52a7f008 @load:w8+108   # mov w8, #0x3f800000 -> ld
 # dead on both paths after tst w8, w9.
 set bodyparts TOTK_BODY_PARTS_GUARD 1
 site bodyparts main 191d5fc 6a09011f 0a090108 f9401e69 dac01129 d346fd29 d1000529 6a09011f   # tst w8, w9 -> and w8, w8, w9; ldr x9, [x19, #0x38]; clz x9, x9; lsr x9, x9, #6; sub x9, x9, #1; tst w8, w9
+
+# 100 places for weapons, bows and shields (runtime/pouch_slots.c; menu row "More weapon, bow and shield places"). The sort's list
+# of items has 32 nodes and its order list 64, and what gets no node is destroyed by the write-back. Each site stops after a
+# list is set up (weapons, bows, shields), where the host function gives it longer memory, and then runs the game's own
+# instruction. On only while the longer save layout is served (pouch_slots_served).
+set pouch_slots TOTK_POUCH_SLOTS_SORT 1
+site pouch_slots main 1a719d4 7100071f @call:main+472b670 7100071f   # items
+site pouch_slots main 1a71ef0 b9b6bbe8 @call:main+472b680 b9b6bbe8   # order
+site pouch_slots main 1a7211c 710006ff @call:main+472b690 710006ff   # items
+site pouch_slots main 1a7256c b9b6abe8 @call:main+472b6a0 b9b6abe8   # order
+site pouch_slots main 1a7272c 710006ff @call:main+472b690 710006ff   # items
+site pouch_slots main 1a72b58 b9b6abe8 @call:main+472b6a0 b9b6abe8   # order
+# The game data takes a fixed number of writes to arrays in a frame, a list for each type, and aborts past it. Loading a save
+# (and a story event) takes every item away, which writes each value of each place up to twice: about 5100 integers waited in one
+# frame with these places and ZGW's longer pouches.
+site pouch_slots main 12b8eb4 f2c2000b f2c8000b   # integers, 4096 -> 16384
+site pouch_slots main 12b8ee4 f2c08009 f2c20009   # enums, 1024 -> 4096
+site pouch_slots main 12b8f18 f2c20008 f2c40008   # texts, 4096 -> 8192
 
 # People react to ZGW's Princess' New Clothes (runtime/zgw_clothes.c, a ZGW patch in the Mods tab). The player's update
 # marks him as NakedPlayer when what he wears is named Armor_Default_Upper and Armor_Default_Lower: before each of the two

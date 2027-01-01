@@ -38,6 +38,7 @@ BackupName save_backup_name(const char *name) {
     static const struct { const char *reason; int kind; } reasons[] = {
         {"commit", BACKUP_COMMIT},   {"boot", BACKUP_START},        {"manual", BACKUP_KEPT},    {"pre-edit", BACKUP_KEPT},
         {"pre-import", BACKUP_KEPT}, {"pre-restore", BACKUP_KEPT}, {"pre-update", BACKUP_KEPT},
+        {"pre-slots", BACKUP_KEPT},
     };
     BackupName n = {0};
     if (!is_time(name)) return n;
@@ -212,6 +213,42 @@ int save_backup_take(const BackupStore *store, const char *save) {
     return moved;
 }
 
+// A copy of the save as a new backup. 0 when it could not be made; nothing of it is left then.
+static int copy_in(const BackupStore *store, const TreeList *l, const char *save, const char *staging, const char *reason, const TreeHash *now) {
+    char created[32], *path = new_backup(store, l, reason, created);
+    TreeCopy copy = {.like = save, .durable = 1};   // hard links: a committed save's files are never written in place
+    int made = !tree_copy(save, staging, &copy) && write_manifest(staging, store, reason, created, now) && !tree_move(staging, path, WAIT_MS);
+    if (made) {
+        rt_log("fs: %s snapshot %s (%d files, %.1f MiB)", reason, path + strlen(store->folder) + 1, now->files, now->bytes / 1048576.0);
+    } else {
+        rt_log("fs: %s snapshot failed; skipped", reason);
+        tree_delete(staging, WAIT_MS, NULL);
+    }
+    free(path);
+    return made;
+}
+
+int save_backup_keep(const BackupStore *store, const char *save, const char *staging, const char *reason) {
+    TreeHash now;
+    TreeList l;
+    if (!tree_exists(save) || tree_hash(save, &now) || !now.files || !backups(store, &l)) return 0;
+    char hex[65];
+    int have = 0;
+    size_t tail = strlen(reason);
+    for (int i = 0; i < l.count; i++) {   // from here on an entry's size says that it is one of these
+        const char *name = l.entry[i].name;
+        size_t len = strlen(name);
+        l.entry[i].size = len > TIME_LEN + tail && name[len - tail - 1] == '-' && !strcmp(name + len - tail, reason) && backup_hash(store, name, hex) > 0;
+        have |= l.entry[i].size && !strcmp(hex, now.hex);
+    }
+    if (!have && copy_in(store, &l, save, staging, reason, &now)) {
+        have = 1;
+        for (int i = 0; i < l.count; i++) if (l.entry[i].size) delete_backup(store, l.entry[i].name);
+    }
+    tree_list_free(&l);
+    return have;
+}
+
 void save_backup_start(const BackupStore *store, const char *save, const char *staging) {
     tree_delete(staging, WAIT_MS, NULL);   // of a start that ended early
     delete_backup(store, NULL);
@@ -230,15 +267,7 @@ void save_backup_start(const BackupStore *store, const char *save, const char *s
         tree_list_free(&l);
         return;
     }
-    char created[32], *path = new_backup(store, &l, "boot", created);
+    int made = copy_in(store, &l, save, staging, "boot", &now);
     tree_list_free(&l);
-    TreeCopy copy = {.like = save, .durable = 1};   // hard links: a committed save's files are never written in place
-    if (tree_copy(save, staging, &copy) || !write_manifest(staging, store, "boot", created, &now) || tree_move(staging, path, WAIT_MS)) {
-        rt_log("fs: boot snapshot failed; skipped");
-        tree_delete(staging, WAIT_MS, NULL);
-    } else {
-        rt_log("fs: boot snapshot %s (%d files, %.1f MiB)", path + strlen(store->folder) + 1, now.files, now.bytes / 1048576.0);
-        delete_oldest(store, BACKUP_START);
-    }
-    free(path);
+    if (made) delete_oldest(store, BACKUP_START);
 }
