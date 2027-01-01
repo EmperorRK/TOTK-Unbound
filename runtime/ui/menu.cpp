@@ -494,7 +494,7 @@ static void reset_all(void);
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_CHEATS,
+       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 static MenuScript g_test;
 
@@ -4505,7 +4505,7 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_GAMEPLAY, UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_PLAYERS, UI_MENU_COOP_PAGE_TRADING, UI_MENU_COOP_PAGE_CONNECTION,
     UI_MENU_TAB_QOL,      UI_MENU_TAB_INVENTORY,   UI_MENU_TAB_CONTROLS,  UI_MENU_TAB_KEYBINDS,
     UI_MENU_TAB_CAMERA_PHOTO,
-    UI_MENU_TAB_MODS,     UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
+    UI_MENU_TAB_MODS,     UI_MENU_ZGW_PAGE, UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_OUTFITS,
     UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
@@ -4574,6 +4574,100 @@ static void mods_builtin_rows(void) {
     opt_toggle("TOTK_CLIMB_FIX", UI_MENU_CLIMB_FIX, UI_MENU_CLIMB_FIX_DESC);
     opt_button("##mods_quickmenu", UI_MENU_MODS_QUICKMENU, UI_MENU_MODS_QUICKMENU_DESC,
                menu_text(romfs_patches_loaded() ? UI_MENU_ON : UI_MENU_OFF));
+}
+
+// ---- ZGW's page (opened from ZGW's row on Mods): its patches and choices in groups. The texts of the port's own
+// code patches, by ModPatch.code
+static const struct { UiTextId label, desc; } code_patch_texts[] = {
+    {},
+    {UI_MENU_MODS_POSE_WHEEL, UI_MENU_MODS_POSE_WHEEL_DESC},
+    {UI_MENU_MODS_POSE_PLAY, UI_MENU_MODS_POSE_PLAY_DESC},
+    {UI_MENU_MODS_FACE_PLAY, UI_MENU_MODS_FACE_PLAY_DESC},
+    {UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC},
+    {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
+    {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
+    {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
+    {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
+};
+static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
+
+// The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
+// patches, leaves it out.
+static void patch_row(int i, int k, bool prefix) {
+    const ModPatch *p = &mods_at(i)->patches[k];
+    char pid[32], label[320];
+    snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+    const char *name = p->code ? menu_text(code_patch_texts[p->code].label) : p->label;
+    if (prefix) snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), name);
+    else snprintf(label, sizeof label, "%s", name);
+    bool stale = p->state == MOD_PATCH_STALE;
+    if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
+    const char *desc = p->desc[0] ? p->desc : menu_text(p->code ? code_patch_texts[p->code].desc : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
+    if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
+        mods_set_patch(i, k, p->state != MOD_PATCH_ON);
+        opt_save_soon();
+    }
+}
+
+// Zelda's own right arm (installer/core/modparts.py ZgwArm): four patches of the group zgw-arm, of which one at most is
+// on, so one choice: Off or one of them. A choice switches that one on and the others off, for the next start.
+static void zgw_arm_row(int i) {
+    static const char *const ids[] = {"zgw-arm", "zgw-arm-rings", "zgw-arm-tattoos", "zgw-arm-rings-tattoos"};
+    static const UiTextId kinds[] = {UI_MENU_ZGW_ARM_PLAIN, UI_MENU_ZGW_ARM_RINGS, UI_MENU_ZGW_ARM_TATTOOS, UI_MENU_ZGW_ARM_BOTH};
+    const ModInfo *m = mods_at(i);
+    int at[4], shown[5], n = 1, cur = 0;
+    const char *names[5] = {menu_text(UI_MENU_OFF)};
+    for (int v = 0; v < 4; v++) {
+        at[v] = -1;
+        for (int k = 0; k < m->patch_count; k++)
+            if (!strcmp(m->patches[k].group, "zgw-arm") && !strcmp(m->patches[k].id, ids[v]) &&
+                m->patches[k].state != MOD_PATCH_STALE)
+                at[v] = k;
+        if (at[v] < 0) continue;
+        if (m->patches[at[v]].state == MOD_PATCH_ON) cur = n;   // the highest one on serves (mods_patches.c)
+        shown[n] = v;
+        names[n++] = menu_text(kinds[v]);
+    }
+    if (n == 1) {
+        opt_text(UI_MENU_ZGW_ARM_MISSING);
+        return;
+    }
+    if (opt_pick_text("##zgw_arm", menu_text(UI_MENU_ZGW_ARM), names, n, &cur, menu_text(UI_MENU_ZGW_ARM_DESC))) {
+        for (int c = 1; c < n; c++) mods_set_patch(i, at[shown[c]], c == cur);
+        opt_save_soon();
+    }
+}
+
+static void tab_zgw(float scale) {
+    opt_begin("##zgw", scale);
+    const int i = mods_code_patch_row();
+    if (i < 0) {
+        opt_text(UI_MENU_ZGW_NONE);
+        opt_end();
+        return;
+    }
+    const ModInfo *m = mods_at(i);
+    opt_group(UI_MENU_ZGW_GRP_ARM);
+    zgw_arm_row(i);
+    static const struct { UiTextId title; int codes[4]; } groups[] = {
+        {UI_MENU_ZGW_GRP_POSES, {MOD_PATCH_POSE_WHEEL, MOD_PATCH_POSE_PLAY, MOD_PATCH_FACE_PLAY, MOD_PATCH_IDLE_POSES}},
+        {UI_MENU_ZGW_GRP_GEAR, {MOD_PATCH_AUTO_GEAR, MOD_PATCH_AUTO_HOOD, MOD_PATCH_NEW_CLOTHES}},
+        {UI_MENU_ZGW_GRP_WORLD, {MOD_PATCH_ZORA_WATERFALL}},
+    };
+    for (const auto &g : groups) {
+        opt_group(g.title);
+        for (int code : g.codes)
+            for (int k = 0; code && k < m->patch_count; k++)
+                if (m->patches[k].code == code) patch_row(i, k, false);
+    }
+    // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
+    // winning one first, and the mimic chests
+    for (int k = m->patch_count - 1; k >= 0; k--)
+        if (!m->patches[k].code && strcmp(m->patches[k].group, "zgw-arm")) patch_row(i, k, false);
+    static const UiTextId names[] = {UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE, UI_MENU_OFF};
+    opt_choice("TOTK_ZGW_MIMICS", UI_MENU_ZGW_MIMICS, names, 4, UI_MENU_ZGW_MIMICS_DESC);
+    if (mods_changed()) opt_text(UI_MENU_AFTER_RESTART);
+    opt_end();
 }
 
 static void tab_mods(float scale) {
@@ -4659,39 +4753,17 @@ static void tab_mods(float scale) {
                 opt_save_soon();
             }
         }
-        // under a mod the setup made patches for (mods_patches.c): each patch's switch, the winning one first
-        // The texts of the port's own ones, by ModPatch.code
-        static const struct { UiTextId label, desc; } code_patch_texts[] = {
-            {},
-            {UI_MENU_MODS_POSE_WHEEL, UI_MENU_MODS_POSE_WHEEL_DESC},
-            {UI_MENU_MODS_POSE_PLAY, UI_MENU_MODS_POSE_PLAY_DESC},
-            {UI_MENU_MODS_FACE_PLAY, UI_MENU_MODS_FACE_PLAY_DESC},
-            {UI_MENU_MODS_AUTO_GEAR, UI_MENU_MODS_AUTO_GEAR_DESC},
-            {UI_MENU_MODS_AUTO_HOOD, UI_MENU_MODS_AUTO_HOOD_DESC},
-            {UI_MENU_MODS_IDLE_POSES, UI_MENU_MODS_IDLE_POSES_DESC},
-            {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
-            {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
-        };
-        static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
-        const bool zgw = i == mods_code_patch_row();   // the port's own ones once, also when two mods hold ZGW
-        for (int k = m->patch_count - 1; k >= 0; k--) {
-            const ModPatch *p = &m->patches[k];
-            if (p->code && !zgw) continue;
-            char pid[32], label[320];
-            snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
-            snprintf(label, sizeof label, menu_text(UI_MENU_MODS_PATCH), p->code ? menu_text(code_patch_texts[p->code].label) : p->label);
-            bool stale = p->state == MOD_PATCH_STALE;
-            if (stale) opt_disable_next(UI_MENU_MODS_PATCH_STALE);
-            const char *desc = p->desc[0] ? p->desc : menu_text(p->code ? code_patch_texts[p->code].desc : p->cel_off ? UI_MENU_MODS_PATCH_CEL_OFF : UI_MENU_MODS_PATCH_DESC);
-            if (opt_toggle_text(pid, label, desc, p->state == MOD_PATCH_ON) && !stale) {
-                mods_set_patch(i, k, p->state != MOD_PATCH_ON);
-                opt_save_soon();
-            }
+        // under a mod the setup made patches for (mods_patches.c): each patch's switch, the winning one first. ZGW's
+        // own (its file patches, the port's code for it, its choices) are on their page instead (tab_zgw), opened here.
+        if (i == mods_code_patch_row()) {
+            char zid[32];
+            snprintf(zid, sizeof zid, "##zgwpage%d", m->id);
+            if (opt_text_row(zid, menu_text(UI_MENU_ZGW_PAGE), "\xE2\x80\xBA", nullptr, menu_text(UI_MENU_ZGW_PAGE_DESC), false) == 2)
+                go_to(TAB_ZGW, "##zgw_arm");
+            continue;
         }
-        if (zgw) {
-            static const UiTextId names[] = {UI_MENU_ZGW_MIMICS_NORMAL, UI_MENU_ZGW_MIMICS_FEWER, UI_MENU_ZGW_MIMICS_MORE, UI_MENU_OFF};
-            opt_choice("TOTK_ZGW_MIMICS", UI_MENU_ZGW_MIMICS, names, 4, UI_MENU_ZGW_MIMICS_DESC);
-        }
+        for (int k = m->patch_count - 1; k >= 0; k--)
+            if (!m->patches[k].code) patch_row(i, k, true);
     }
     bool rebuild =
         cheats_rebuild_pending() && opt_button("##restart", UI_MENU_CHEATS_REBUILD, UI_MENU_CHEATS_REBUILD_DESC);
@@ -4883,6 +4955,7 @@ static void draw_page(int tab, float scale) {
     case TAB_KEYBINDS: tab_keybinds(scale); break;
     case TAB_CAMERA: tab_camera(scale); break;
     case TAB_MODS: tab_mods(scale); break;
+    case TAB_ZGW: tab_zgw(scale); break;
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_OUTFITS: tab_outfits(scale); break;
