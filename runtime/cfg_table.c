@@ -1116,6 +1116,7 @@ const CfgName cfg_names[] = {
     {"TEST_PAD_RUMBLE_MS", NULL},
     {"TEST_PAD_STALL", NULL},
     {"TEST_PREPARE_SHADERS", NULL},
+    {"TEST_STALL", NULL},
     {"TEX_HEAP_GUARD", "mods"},
     {"TXD_TRANSPOSE", NULL},
     {"UBO_SNAPSHOT", NULL},
