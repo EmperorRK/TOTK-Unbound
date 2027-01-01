@@ -476,6 +476,7 @@ static void start_imgui(void) {
     dock_fit();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
+    io.ConfigMacOSXBehaviors = false;   // it would swap Cmd and Ctrl; menu_sdl.cpp takes both for Ctrl
     io.ConfigFlags = ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
     io.BackendPlatformName = "totk_menu";
     io.IniFilename = io.LogFilename = nullptr;   // it writes no files of its own beside the game

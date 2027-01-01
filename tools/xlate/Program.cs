@@ -19,7 +19,7 @@
 //     reduced             only positions have to be exact
 //     softfloat64         no 64-bit floats, use 32 bits
 //     sbuf_align          storage buffers are bound at multiples of this
-//     subgroup            invocations in a group, if not 32
+//     subgroup            invocations in a group, if not 32; 1 for a stage without groups (Totk/OneLane.cs)
 //     gather_bias         bits below a texel that a gather still sees
 //     zero_locals         variables start at 0
 //

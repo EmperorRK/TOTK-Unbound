@@ -31,10 +31,35 @@ int plat_module_of(uintptr_t addr, char *name, size_t cap, uintptr_t *base) {
     return (size_t)snprintf(name, cap, "%s", slash ? slash + 1 : i.dli_fname) < cap;
 }
 
-int plat_exe_path(char *out, size_t cap) {
+int plat_darwin_program(char *out, size_t cap) {
     char said[PATH_MAX], real[PATH_MAX];   // as it was started, maybe through links
     uint32_t n = sizeof said;
     return !_NSGetExecutablePath(said, &n) && realpath(said, real) && (size_t)snprintf(out, cap, "%s", real) < cap;
+}
+
+// Everything of ours lies beside the program: the game's files, totk.ini, saves, logs, caches. An application is signed and
+// may lie where nobody can write, so there it all lies in the player's Application Support, beside a link to the program.
+static char app_link[PATH_MAX];            // empty: this is no application
+static void find_link(void *unused) {
+    (void)unused;
+    char real[PATH_MAX], there[PATH_MAX];
+    const char *home = getenv("HOME");
+    if (!home || *home != '/' || !plat_darwin_program(real, sizeof real) || !strstr(real, ".app/Contents/MacOS/")) return;
+    if (snprintf(there, sizeof there, "%s/Library/Application Support/TOTK Unbound", home) >= (int)sizeof there - 8) return;
+    plat_file_mkdir_p(there);
+    strcat(there, "/totk");
+    ssize_t n = readlink(there, app_link, sizeof app_link - 1);
+    if (n < 0 || (size_t)n != strlen(real) || memcmp(app_link, real, (size_t)n)) {   // the first start, or the application was moved
+        *app_link = 0;
+        if (n >= 0) unlink(there);
+        if (symlink(real, there)) return;
+    }
+    strcpy(app_link, there);
+}
+int plat_exe_path(char *out, size_t cap) {
+    static PlatOnce once = PLAT_ONCE_INIT;
+    plat_once(&once, find_link, NULL);
+    return *app_link ? (size_t)snprintf(out, cap, "%s", app_link) < cap : plat_darwin_program(out, cap);
 }
 
 int plat_stderr_path(char *out, size_t cap) {

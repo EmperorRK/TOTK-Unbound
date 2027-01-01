@@ -14,6 +14,7 @@
 #include <unistd.h>
 #ifdef __APPLE__
 #include <crt_externs.h>
+#include "plat_darwin.h"
 #include <sys/event.h>
 #include <sys/sysctl.h>
 #else
@@ -244,7 +245,7 @@ void plat_reexec(void) {
     fflush(stderr);
 #ifdef __APPLE__
     char exe[PATH_MAX];
-    if (!plat_exe_path(exe, sizeof exe)) *exe = 0;
+    if (!plat_darwin_program(exe, sizeof exe)) *exe = 0;
 #else
     const char *exe = "/proc/self/exe";   // also when another file has its name by now
 #endif
@@ -253,10 +254,13 @@ void plat_reexec(void) {
     _exit(EXIT_NOT_RUN_AGAIN);
 }
 
+#ifndef __APPLE__
+#define plat_darwin_program plat_exe_path
+#endif
 static int start_self(const char *name, const char *value, const int *std, pid_t *pid) {
     Arguments a = {0};
     char exe[PATH_MAX], **environment = environment_with(name, value);
-    int ok = own_arguments(&a) && environment && plat_exe_path(exe, sizeof exe) &&
+    int ok = own_arguments(&a) && environment && plat_darwin_program(exe, sizeof exe) &&
              !start(&(Program){.program = exe, .argv = a.argv, .environment = environment, .std = std}, pid);
     free(environment);
     arguments_free(&a);

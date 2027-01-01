@@ -318,6 +318,15 @@ static void obtain(Item *i, uint32_t wait_ms, uint64_t until) {
     }
     if (i->done || i->info.pipeline) return;
     hurry(i);
+#ifdef __APPLE__
+    // A draw that cannot be left out makes a pipeline no builder has begun itself: dozens may be queued in front of it
+    // (passes_can_wait in vk_exec_draw.c), and it would wait for all of them. Not where pipelines have parts to link,
+    // and not while a builder sleeps, which takes it at once.
+    if (!R.parts && !asleep && wait_ms >= 1000 && i->queue && !i->busy && i->key.part == VKPB_WHOLE) {
+        complete(i, 1);
+        return;
+    }
+#endif
     while (!i->done && !i->info.pipeline && plat_now_ns() < until) wait_news(until);
     if (i->done) perf_count(PERF_CNT_PIPE_WAIT);
 }
