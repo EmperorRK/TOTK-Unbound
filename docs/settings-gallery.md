@@ -312,6 +312,12 @@ to stretch it and save the result. **Layout** switches between your layouts and 
 
 Make an outfit card, a portrait of Link that carries the outfit in the strip along its bottom edge, or copy the outfit as an `OUTFIT1:` code. The name, creator and note go along, and so do the dyes and ZGW's body colors if you choose. Paste a card or code, or pick one from the outfits folder, then try it on in the inventory, put it on or save it as an armor set. *Share on Discord* copies the card for the server's outfit forums. [Rows and defaults](settings-menu/game.md#outfits) · [Guide](outfits.md)
 
+### Achievements
+
+[![Achievements page](images/tabs/achievements.png)](images/tabs/achievements.png)
+
+53 goals that unlock while you play, with a pop-up and a chime. Each save profile has its own, and nothing unlocks while a cheat is on. Off by default. [What counts](achievements.md) · [Rows and defaults](settings-menu/game.md#achievements)
+
 ### HUD
 
 [![HUD page](images/tabs/hud.png)](images/tabs/hud.png)

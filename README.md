@@ -226,6 +226,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Try on armor](docs/settings-gallery.md#try-on-armor) before you equip it | Game › Inventory | both | off |
 | [Move and stretch the inventory's panels](docs/settings-gallery.md#inventory-layout) with the mouse | Game › Inventory › Layout | both | the game's own |
 | [Armor sets](docs/settings-gallery.md#armor-sets): save up to 50 outfits, nine on a key | Game › Gear; `F4` / `F2` | both | off |
+| [Achievements](docs/achievements.md): 53 goals with a pop-up when you reach one | Game › Achievements | both | off |
 | [Western button layout](docs/settings-gallery.md#button-layout) (A on the bottom, attack on the left), also on Keybinds | Controls › Controller | both | auto |
 | Xbox and PlayStation button prompts, now with ZGW too | Controls › Controller | both | Nintendo |
 | [Gamepad only](docs/settings-gallery.md#gamepad-only): keyboard and mouse ignored while a controller is connected | Controls › Controller | both | off |
