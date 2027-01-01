@@ -105,6 +105,16 @@ The latest setup includes the features below. Each dated entry records what chan
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **Graphics presets:** one choice from *Potato* (for weak PCs) through *Original* and *High* to *Savage*, and one for PC
+  handhelds (*F1 › Graphics*). **Use less RAM** beside it saves about 0.8 GB of video memory, which is the PC's own memory
+  on integrated graphics.
+- **New picture options,** all off by default (*F1 › Graphics*): distant objects that fade in over about a second instead
+  of popping in, ambient occlusion at half resolution for a little over half of its cost, debanding for skies and fog,
+  color-vision filters for protanopia, deuteranopia and tritanopia over the scene and the game's HUD, and screen filters:
+  CRT, handheld LCD, pixelate and red/cyan 3D.
+- **Frame rate limits of 240, 360 and uncapped.** The game itself runs at 240 frames a second at most, because its physics
+  crash above that; frame generation can show up to twice as many. A key or button of your choice holds the game at 30 fps
+  and gives the old limit back at the second press (`fps_panic_key` and `fps_panic_pad`, none by default).
 
 ## 2.0.2 — 2026-12-31
 
