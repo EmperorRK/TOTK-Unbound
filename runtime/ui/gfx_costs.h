@@ -178,7 +178,7 @@ static const char kGfxCostRtChars[] =
 static const char kGfxCostRtLights[] =
     "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
 static const char kGfxCostRtGameLights[] =
-    "GPU cost: none where no lamp is near, then light (one ray per pixel for each lamp that lights it).";
+    "GPU cost: none where no lamp is near, then up to ~0.2 ms (Lookout Landing at night, 4K, RTX 4090).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =

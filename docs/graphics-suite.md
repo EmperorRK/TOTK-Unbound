@@ -750,7 +750,8 @@ is too coarse for.
   stands in between. This sends a ray from each half-size pixel to every lamp that matters there, works out which share
   of the lamps' summed light arrives, and takes the rest out of the lighting. Limits: the twelve lamps nearest the camera,
   point lights only (no spotlights), the lamps' glints on shiny surfaces stay, and a ray stops 0.45 m before the lamp so
-  that its own housing does not darken everything.
+  that its own housing does not darken everything. Cost at 4K on an RTX 4090, three views of
+  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable.
 - **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
   above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
   ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface
