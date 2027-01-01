@@ -608,7 +608,7 @@ static void picture_of(int cell, float x, float y, float size, float a) {
 
 static const float TOP = 98, BOTTOM = 648;
 
-// Dark behind the list, running out toward Link.
+// The page's color behind the list, running out toward Link.
 static void side_shade(float w, float a) {
     const float x = X0 + w * S, h = Y0 * 2 + 720 * S, mid = x * .6f;
     const ImU32 c0 = color(NIGHT, .86f * a), c1 = color(NIGHT, .6f * a), c2 = color(NIGHT, 0);
@@ -633,9 +633,9 @@ static float edge_alpha(float y0, float y1) {   // items fade where the list lea
 struct Type { Sign sign; unsigned rgb; };
 static Type type_of(const Item &it) {
     if (v.tab != ITEM_WEAPON) return {(Sign)(game_art::SIGN_BOW + v.tab), INK};
-    if (!strncmp(it.actor, "Weapon_Lsword", 13)) return {game_art::SIGN_TWO_HANDS, 0xE0A03C};
-    if (!strncmp(it.actor, "Weapon_Spear", 12)) return {game_art::SIGN_SPEAR, 0xA99CF5};
-    return {game_art::SIGN_ONE_HAND, 0x3CBFA6};
+    if (!strncmp(it.actor, "Weapon_Lsword", 13)) return {game_art::SIGN_TWO_HANDS, pouch_theme::readable(theme, 0xE0A03C)};
+    if (!strncmp(it.actor, "Weapon_Spear", 12)) return {game_art::SIGN_SPEAR, pouch_theme::readable(theme, 0xA99CF5)};
+    return {game_art::SIGN_ONE_HAND, pouch_theme::readable(theme, 0x3CBFA6)};
 }
 
 static void picture_rot(int cell, float x, float y, float size, float angle, unsigned rgb, float a) {
@@ -747,7 +747,7 @@ static void draw_gear(float step) {
         if (durability) {
             const float left = std::min((float)it.life / most, 1.f);
             dl->AddRectFilled(at(x, bar), at(x + w, bar + thick), color(LOW, .45f), 3 * S);
-            dl->AddRectFilled(at(x, bar), at(x + w * left, bar + thick), color(left > .2f ? INK : 0xFF8A66), 3 * S);
+            dl->AddRectFilled(at(x, bar), at(x + w * left, bar + thick), color(left > .2f ? INK : pouch_theme::readable(theme, 0xFF8A66)), 3 * S);
             if (f > .5f) {
                 A = was * a * (f * 2 - 1);
                 say(x + w + gear_row::gap, bar + 8, col.uses_size, DIM, count.c_str());
@@ -1121,6 +1121,7 @@ void draw(const MenuTarget *t, bool looking) {
     dl = inv_draw_list();
     A = inv_alpha(now);
     refresh_prompts();
+    start_page(system);
     game_art::wanted(t, S, all_letters());
     const size_t line = (size_t)CELL * ACROSS;
     pictures = menu_texture(MENU_TEX_ITEMS, t, icons.empty() ? nullptr : icons.data(), (int)line, (int)(icons.size() / 4 / line), new_icons);

@@ -14,6 +14,7 @@
 #include "vk_msaa.h"
 #include "vk_particles.h"
 #include "vk_map_fog.h"
+#include "vk_inv_bg.h"
 #include "vk_rain_lens.h"
 #include "vk_scene.h"
 #include "vk_water.h"
@@ -255,6 +256,8 @@ const VkFxHook vk_fx_hooks[VK_FX_HOOKS] = {
     [VK_FX_HOOK_GAMELIGHTS] = {.name = "the game's lamps", .draw = vk_gamelights_draw, .at = VK_FX_AT_COLOR, .scan_draw = vk_gamelights_scan_draw},
     // Drops on the lens over the graded picture, before the HUD.
     [VK_FX_HOOK_RAIN_LENS] = {.name = "rain on the lens", .draw = vk_rain_lens_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_rain_lens_pass_end},
+    // Behind Link on our inventory screens, over the graded picture
+    [VK_FX_HOOK_INV_BG] = {.name = "inventory background", .draw = vk_inv_bg_draw, .at = VK_FX_AT_TONEMAP, .pass_end = vk_inv_bg_pass_end},
     [VK_FX_HOOK_PAD_PHOTO] = {.name = "Purah Pad photo", .draw = vk_pad_photo_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_pad_photo_pass_end},
     // The Purah Pad's map: over its tiles once their pass ends, before the game's pass that adds the icons.
     [VK_FX_HOOK_MAP_FOG] = {.name = "map fog", .draw = vk_map_fog_draw, .at = VK_FX_AT_SINGLE, .pass_end = vk_map_fog_pass_end},
