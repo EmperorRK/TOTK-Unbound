@@ -1562,6 +1562,20 @@
 # refused. Default: 0. Live.
 # autobuild_any_parts = 0
 
+[achievements]
+# Achievements (1 = on): 53 goals of the story, the shrines, exploration, combat and collecting, read from the running game on
+# versions 1.2.1 and 1.4.3. Each one shows a pop-up when it unlocks. They are kept in achievements.txt in the
+# folder of the save profile, for all its saves together. The list with your progress: F1 > Game > Achievements. All four change while the game runs.
+# achievements = 0
+# A short chime with each pop-up (0 = off).
+# ach_sound = 1
+# Nothing unlocks while a cheat is on (0 = cheats do not matter). What is reached meanwhile stays locked until it is reached
+# again without cheats.
+# ach_pause_cheats = 1
+# Tell RecompLauncher which achievements are unlocked (1 = on), when it started the game. Only over a pipe on this PC, and only
+# after a notice on screen; the launcher may send them to its website.
+# ach_report = 0
+
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]
 # gameplay_tweaks_enabled = 0
