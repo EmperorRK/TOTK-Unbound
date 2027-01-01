@@ -113,6 +113,11 @@ set camerafollow TOTK_HIGHFPS_FIX    1
 site camerafollow main 19069c bd412e82 bd412e82 b001be68 f9453908 f9400108 bd401106 1e260842   # ldr s2, [x20, #0x12c]
 #   the same load; adrp x8, main+0x395d000; ldr x8, [x8, #0xa70]; ldr x8, [x8]; ldr s6, [x8, #0x10] (r); fmul s2, s2, s6
 
+# The spin attack: turning the stick counts only when it moves by more than 9.6 degrees in one update, so at 60 fps it had to be turned
+# twice as fast. Multiply the limit by the frame ratio.
+set stickspin TOTK_HIGHFPS_FIX    1
+site stickspin main f2513c bd44f903 bd44f903 900151c8 f9453908 f9400108 bd401104 1e240863   # ldr s3 (0.16755)
+
 # A shower in sunshine can end in the second half of each game hour, by a chance of 1/900 that is drawn in every update. Above
 # 30 fps it was drawn more often, so showers ended too soon. Multiply the chance by the frame ratio, at most 1.
 set sunshower TOTK_HIGHFPS_FIX    1
