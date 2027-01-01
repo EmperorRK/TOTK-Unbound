@@ -682,6 +682,7 @@ const CfgMeta cfg_rows[] = {
     {"HWRT_TEMPORAL", "1", "0|1", LIVE, "display"},
     {"HWRT_SUNLIGHT", "1", "0|1", LIVE, "display"},
     {"HWRT_LIGHTS", "1", "0|1", LIVE, "display"},
+    {"HWRT_GAME_LIGHTS", "0", "0|1", LIVE, "display"},
     {"HWRT_CHARS", "0", "0|1", LIVE, "display"},
     {"HWRT_SKY", "60", "0..100", LOOK, "display"},
     {"HWRT_GI", "0", "0|1", LIVE, "display"},
