@@ -105,6 +105,7 @@ void vk_dof_measure_hotkey(void) { act("focus;"); }
 void vk_itempick_hotkey(void) { act("shine;"); }
 void vk_wlight_hotkey(void) { act("light;"); }
 void vk_emitters_hotkey(void) { act("emitter;"); }
+int mirror_world_on(void) { return 0; }
 void first_person_toggle(void) { act("first person;"); }
 void ragdoll_request(void) { act("limp;"); }
 void armor_hood_request(void) { act("hood;"); }
