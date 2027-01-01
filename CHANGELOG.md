@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
+  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
+  through floors and walls.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).

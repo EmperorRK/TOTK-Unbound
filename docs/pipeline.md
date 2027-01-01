@@ -216,7 +216,8 @@ R8 cube of 3x3 a side: for a direction in the world, divided by its longest axis
 Slot 0 of the draw has the camera (rows 0 to 3 view-projection, 7 to 9 view to world with the camera's position in w).
 
 `vk_gamelights.c` reads these blocks at the draws and hands out the nearest lights with a fade; the volumetric fog uses
-them. The file also holds spot, line, circle and search lights with blocks of their own, which it leaves alone.
+them, and so do the ray-traced lamp shadows (`hwrt_game_lights`). The file also holds spot, line, circle and search lights
+with blocks of their own, which it leaves alone.
 
 ## Changing what the game itself computes
 
