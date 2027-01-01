@@ -1,4 +1,4 @@
-<img src="docs/images/logo.svg" width="112" alt="TOTK: Unbound logo: a gold letter U on navy blue">
+<img src="docs/images/logo.svg" width="112" alt="TOTK: Unbound logo: a gold letter U on emerald green">
 
 # TOTK: Unbound
 
@@ -105,6 +105,6 @@ Tips are optional. All features remain free.
 TOTK: Unbound began as a fork of [TotK Recomp](https://github.com/valentderah/totk-pc-recomp) by valentderah.
 The code is under the [MIT License](LICENSE). Code from other projects keeps its own licence, listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Nintendo, *The Legend of Zelda* and *Tears of the Kingdom* are trademarks
-of Nintendo.
+of Nintendo. The U in the logo is from [Hylia Serif](https://artsyomni.com/hyliaserif), a free font by Omni Jacala.
 
 [latest-release]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest
