@@ -81,6 +81,12 @@ jobs:
       - name: Companion, playing
         if: ${{ !cancelled() }}
         run: python tests/companion_play_test.py
+      - name: Launch options and Steam
+        if: ${{ !cancelled() }}
+        run: python tests/launch_options_test.py
+      - name: The game folder from a terminal
+        if: ${{ !cancelled() }}
+        run: python tests/cli_test.py
       - name: Companion, shortcuts
         if: ${{ !cancelled() }}
         run: python tests/companion_quickstart_test.py

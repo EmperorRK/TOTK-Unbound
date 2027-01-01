@@ -19,6 +19,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [TotK Companion](#totk-companion) | Companion page or applications menu | both | open on demand |
 | [Online co-op (beta)](online.md): two to four players, up to eight | Online › Room | both, the same in a room | off |
 | [Inventory+](inventory-plus.md): new inventory screens with search | Game › Inventory | both | off |
+| [Achievements](achievements.md): 53 goals with a pop-up when you reach one, and amiibo items as rewards if you like | Game › Achievements | both | off |
 | [Back up, restore, import and export saves](companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Edit hearts, stamina, battery, item counts, durability and horse names](companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
 | [Install and reorder mods](companion.md#mods) | Companion → Mods | both | changes at next start |
@@ -69,7 +70,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Mod archives (`.tkcl`) merged by the setup](mods.md#tkmm-archives-tkcl) | `mods\` folder | both | on |
 | [Keybinds tab](#controls-and-hotkeys): remapping, screenshot key, colour bypass key, Capture button | Controls › Keybinds | both | — |
 | [Hide / show the HUD](#controls-and-hotkeys) at any resolution, hides with the free camera | Controls › Keybinds, Camera › Free camera | both | on (F12) |
-| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–240 fps) | Graphics › Frame rate | both | 60 |
+| Frame rate limit: the usual rates (72 and 80 included), the monitor's rate or an exact typed rate (30–360 fps; 240 at most without frame generation), or uncapped | Graphics › Frame rate | both | 60 |
 | [Coordinates feed](#zgw-mod-support) for the companion map | Companion › Live map | both | off |
 | [Cursor key](#controls-and-hotkeys) (F9) and *Restart now* | Controls › Keybinds, bottom row | both | on |
 | [Unlimited amiibo, rare-drop selector](#amiibo) | Game › Amiibo | both | off |
@@ -79,10 +80,13 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Sound mutes](#quality-of-life-and-the-ports-fixes): pickup chime, talk cue, A-button cues, pouch full, dialogue clicks, hearts refilling, hearts lost | System › Sound | both | off |
 | [Hide item sparkle](#quality-of-life-and-the-ports-fixes) | Game › Quality of life | both | off |
 | [Hide pickup popups and single HUD elements](settings-gallery.md#hide-pickup-popups) | Game › HUD | both | off |
+| [Graphics presets](#graphics-suite) from *Potato* to *Savage* and for PC handhelds, with a way back to your own settings; *Use less RAM* | Graphics › Screen | both | off |
 | [DLSS models M and L](#graphics-suite) | Graphics › Image quality | both | — |
 | [Colour grading](#graphics-suite): curves, 10-bit SDR, `.cube` LUTs | Graphics › Color | both | off |
 | [Colour ranges](settings-gallery.md#change-one-colour-at-a-time) and [split toning](settings-gallery.md#split-toning) | Graphics › Color | both | neutral, SDR only |
 | [Ambient occlusion, reflections and GI](#graphics-suite) | Graphics › Lighting | both | off |
+| [Color-vision filters, debanding, screen filters](#graphics-suite) (CRT, handheld LCD, pixelate, red/cyan 3D) | Graphics › Color, Effects | both | off |
+| [Distance fade](#graphics-suite): distant objects blend in instead of popping up | Graphics › Image quality | both | off |
 | [SMAA, SSAA, MSAA 2x/4x/8x](#graphics-suite) | Graphics › Image quality | both | off |
 | [Cel shading toggle](#graphics-suite) | Graphics › Cel shading | both | on (the game's look) |
 | [Resolution, shadow and grass range options](#graphics-suite), memory-guarded | Graphics › Screen, Lighting, Image quality | both | the game's own |
@@ -104,6 +108,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Look presets](menu.md#look-presets): save, share, switch by day, night and place | Graphics › Look presets | both | off |
 | [Shader manager](menu.md#shader-manager): leave groups of the game's shaders out of the picture | Graphics › Shader manager | both | all drawn |
 | [Volumetric fog, sky and environment color](settings-menu/graphics.md#sky-and-weather) | Graphics › Sky and weather | both | off |
+| [Strength and color of the game's own lamps, torches and fires](settings-menu/graphics.md#sky-and-weather) | Graphics › Sky and weather | both | 100 %, game colors |
 | [Wet surfaces](graphics-suite.md#wet-surfaces) and [realistic water](graphics-suite.md#realistic-water) | Graphics › Sky and weather | both | off |
 | [Particles](settings-menu/graphics.md#particles): fireflies, leaves, embers, snow, drops on the lens | Graphics › Particles | both | off |
 | [Actor randomizer](randomizer.md): other enemies, items and sizes from a seed | Game › Cheats | both | off |
@@ -194,7 +199,7 @@ These passes sit at the scene stage, before the HUD is drawn, so the interface k
 game's picture changes. [Performance](benchmarks.md) lists the costs.
 
 - **Colour grading:** Game / Filmic / AgX curves, 10-bit SDR output with dither, `.cube` 3D LUTs and clarity.
-- **Ambient occlusion:** full-resolution XeGTAO with a depth-aware denoise.
+- **Ambient occlusion:** full-resolution XeGTAO with a depth-aware denoise, or half resolution for a little over half the cost.
 - **Screen-space reflections and GI:** Hi-Z reflections and multi-bounce GI at half resolution with an A-Trous denoiser.
 - **Anti-aliasing and upscaling:** SMAA 1x before the HUD, a Catmull-Rom / Lanczos-3 SSAA downscaler, true Vulkan MSAA 2x/4x/8x, and DLSS models M and L in the DLSS preset selector.
   The upstream DLSS / FSR / DLAA upscalers still run the display path.
@@ -333,7 +338,7 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
   unaffected.
 - **Restart now:** a button at the bottom of every page once a changed setting needs a restart.
 - **Frame rate limit:** a list on *Graphics › Frame rate* with the usual rates (72 and 80 fps included) and the monitor's
-  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 240 fps.
+  rate, and an *Exact frame rate* box under it that takes any rate from 30 to 360 fps (240 at most without frame generation).
 
 Every binding: [docs/controls.md](controls.md).
 

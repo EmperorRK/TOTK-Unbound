@@ -84,6 +84,10 @@ place washed out self-shadows on faces and clothes at Hateno (#499). The draw ho
 view and keeps the original sampler. The same blue also strengthens the ambient light's colour in the lighting pass
 (lighting target 2 above): with the darkness gone, a yellow shade stayed in shrine corners until `vk_skycolor.c`
 changed that row of the environment block as well. At 100% the hook schedules no work. XeGTAO runs separately.
+At high quality and 2133x1199 it takes 0.31 ms (trace 0.22, denoise 0.10); with `TOTK_GTAO_HALF_RES=1` 0.18 ms (trace 0.06,
+denoise with the upsample 0.12), measured on 1.2.1 with nothing else running. In the same scene, with the output at
+2560x1440: the distance fade (`vk_distfade.c`) 0.07 ms, debanding at high 1.2 ms (12 scattered samples a pixel; it runs
+first after the tonemap, so its timer may also hold the wait for the draws before it) and the CRT filter 0.06 ms. RTX 4090.
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
 the water classes.
@@ -248,6 +252,14 @@ Its light is `rgb / cos * max(dot(N, L), 0) * (1 - (d / reach)⁴)² * ((row10.y
 clamp(cos * y - z)^row8.x * (1 - clamp((dist(row 9) - row12.x) / row12.y))²`. The lamp shadows (`hwrt_game_lights`) cover
 this kind as well. The other kinds keep the game's light as it is.
 
+With `lamp_tint` above zero or `lamp_strength` away from 100%, the serial draw or the chunk scan checks the position
+against slot 0's view-to-world rows. It mixes row 3 RGB towards the chosen hue at the original luminance (using
+`vk_frame_tint`'s gain limit), then scales the result. `vk_usnap_lamp` writes those three floats once per address in
+the submission copy and flushes them. A head light gets the same in its row 5, once its block has proved itself (`is_spot`). Without a usable copy the lamp keeps its own colour. Fog and shadow weights
+use the same RGB as the sphere, and light picked up from the lit scene already includes the edit. The block has
+no reliable source type to distinguish a fire from a coloured lamp. The change is made on the CPU: on 1.2.1 at
+4K with 11 to 36 lamps in view the GPU time moved by -0.23 to +0.03 ms, inside the 0.35 ms spread of the readings.
+
 ## Changing what the game itself computes
 
 An effect adds a pass; a control changes the numbers the game's own shaders read. The replay binds uniform blocks from
@@ -306,11 +318,11 @@ which draws it is asked at, by the shape of the pass; a row that says nothing is
 | Water (`VK_JOB_WATER`) | between the water's G-buffer pass and the second lighting pass; without water in view, right before the composite | the bed seen through the water | `vk_water.c` |
 | Game's occlusion (`VK_JOB_GAME_AO`) | right before the composite, with `game_ao` below 100 | the bed seen through the water | `vk_game_ao.c`: environment draws read a view with blue fixed at 1 at 0%, or a half-size copy with blue blended toward 1 at 1–99% |
 | Normals kept (`VK_JOB_WET_KEEP`) | right before the composite, while surfaces are wet | the bed seen through the water | the copy of the normals `vk_wet.c` reads at the scene stage |
-| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion, placed lights, screen-space reflections and GI, wet surfaces, depth of field |
+| Scene stage (`VK_JOB_SCENE_FX`) | right after the composite | opaque geometry, lit | the rows of `stages[]` in `vk_scene.c`: MSAA edge resolve, hardware ray tracing, ambient occlusion (full- or half-res XeGTAO), placed lights, screen-space reflections and GI, wet surfaces, smooth distance fade-in (`vk_distfade.c`), depth of field |
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, adaptive exposure, light beams, sun rays, motion blur (with moving objects it asks `vk_dlaa.c` for the frame's motion vectors, which are then made here) |
 | Scaling | where the game scales the scene | | DLSS, FSR and TAA (`upscaler.c`, at the point `vk_dlaa.c` finds) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
-| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, sharpening (SDR and HDR; the last two wait for the upscaler's picture when it comes after the tonemap) |
+| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, debanding, sharpening, retro screen filters (SDR and HDR; the full-res passes wait for the upscaler's picture when it comes after the tonemap) |
 | Over the picture | when the tonemap's pass ends, after the grade and `vk_post.c`; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
 | Purah Pad map | the end of the pass that draws the map's tiles, up to 17 draws into an RGB10A2 target of 2250 x 1080 layout units (1500x720 at 720p) that the next pass lays under the icons. A tile's vertex uniforms at slot 0 hold its size and middle in floats 16 to 23, rows (s 0 0 x) and (0 s 0 y), 1000 m at 300 units: the map screen's own fields run up to 360 m ahead of them while the map glides | the tiles without icons | fog of war (`vk_map_fog.c`) |
 | Behind Link in the inventory | when the tonemap's pass ends in a frame of the inventory, wherever the depth of its character scene is still the cleared one | the graded picture and that depth (`vk_scene_figure_depth`) | the theme's color or the player's picture (`vk_inv_bg.c`) |
