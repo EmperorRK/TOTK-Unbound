@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_glue.h"
 #include "coop_made.h"
@@ -19,7 +20,7 @@
 #include "coop_solo.h"
 #include "host.h"
 
-#define SEND_MESSAGE 0x7002b76c34ull     // (sender's transceiver, &{u32 to, u32 type, u8 0}, 0)
+#define SEND_MESSAGE MAIN_AT(0x2b76c34, 0xba7464)   // (sender's transceiver, &{u32 to, u32 type, u8 0}, 0)
 enum { TURN_ON = 0x6b510000, TURN_OFF = 0x6b510001, TURN_OVER = 0x6b510003 };
 enum { DEVICES = 64, DRIVEN = 8, TOLD = 64, HITS = 32, IN = 32 };
 enum { TOOK_FRAMES = 90 };               // a switch that has not taken by then never will (no battery, a refusal)

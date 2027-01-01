@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_fireworks.h"
 #include "fireworks.h"
 #include "host.h"
 #include "particles_fs_spv.h"
@@ -129,7 +130,7 @@ static void read_cfg(void) {
 
 int vk_particles_wanted(void) {
     read_cfg();
-    return __atomic_load_n(&P.any, __ATOMIC_RELAXED) || vk_emitters_wanted();
+    return __atomic_load_n(&P.any, __ATOMIC_RELAXED) || vk_emitters_wanted() || coop_fireworks_any();
 }
 
 int vk_particles_lens(float *wet, float *clock, int *in_houses) {
