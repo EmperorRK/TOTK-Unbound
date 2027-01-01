@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Saved outfits go on exactly as saved:** an outfit with an empty slot now takes off what Link wears there, with the keys,
+  the menu, automatic wearing and the new armor screen. A slot whose piece you no longer own stays as it is.
 - **ZGW patches page:** ZGW's patches and choices now have their own page (*F1 › Mods › ZGW patches*, also opened from
   ZGW's row in the mods list), grouped into Zelda's right arm, poses and expressions, gear and hood, and world and look.
   Patches for other mods stay in the list.

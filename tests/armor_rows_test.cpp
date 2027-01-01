@@ -78,6 +78,18 @@ int main() {
     all[0].wear = names("Helmet", "Plate", "Greaves"), all[1].wear = names("Hat", "Coat", "");
     CHECK(find(all, worn) == -1 && find(all, names("Helmet", "Plate", "Greaves")) == 0 && find(all, names("Hat", "Coat", "Boots")) == 1);
     CHECK(same(picks_of(all[1], worn), names("", "Coat", "")));
+    // A saved outfit takes off what sits in a part it leaves empty; a part whose piece is gone stays as worn.
+    Outfit saved;
+    saved.set = 0, saved.wear = names("", "Coat", "");
+    CHECK(same(picks_of(saved, worn), names("", "Coat", "")));
+    saved.bare[ARMOR_HEAD] = true;
+    CHECK(same(picks_of(saved, worn), names(ARMOR_LOOK_BARE, "Coat", "")));
+    CHECK(same(shown(worn, picks_of(saved, worn)), names("", "Coat", "Boots")));
+    CHECK(same(picks_of(saved, names("", "Coat", "Boots")), none));   // worn as saved: nothing left to do
+    CHECK(!same(picks_of(saved, names("Hat", "Coat", "Boots")), none));
+    pick = picks_of(saved, worn);
+    choose(pick, worn, ARMOR_HEAD, "Helmet", costume);   // a piece tried on after it fills the part again
+    CHECK(same(pick, names("Helmet", "Coat", "")));
 
     // A mix of worn and previewed pieces goes beside the visible series, even with a higher rank in the pouch.
     std::vector<Outfit> outfits(4);
