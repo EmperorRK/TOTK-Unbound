@@ -89,9 +89,15 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+- **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
+  longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
+  *Default*.
+
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
 
