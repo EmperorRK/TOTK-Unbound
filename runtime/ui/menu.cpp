@@ -37,6 +37,7 @@
 #include "ui/rate_meter.h"
 #include "ui/autobuild_page.h"
 #include "ui/outfits_page.h"
+#include "ui/achievements_ui.h"
 #include "ui/actor_page.h"
 #include "ui/armor_effects_ui.h"
 #include "ui/game_hud.h"
@@ -55,6 +56,7 @@
 #include "ui/option_rows.h"
 
 extern "C" {
+#include "achievements.h"
 #include "amiibo.h"
 #include "armor_dye.h"
 #include "armor_look.h"
@@ -78,6 +80,7 @@ extern "C" {
 #include "inv_look.h"
 #include "fs.h"
 #include "input.h"
+#include "launcher_report.h"
 #include "save_history.h"
 #include "ov.h"
 #include "ptbr_import.h"
@@ -499,7 +502,7 @@ static void reset_all(void);
 // (ui/menu_dock.inc kDock), not the function's.
 enum { TAB_DISPLAY, TAB_PERFORMANCE, TAB_IMAGE, TAB_LIGHTING, TAB_MATERIALS, TAB_COLOR, TAB_LOOKS, TAB_SHADERS,
        TAB_GAMEPLAY, TAB_ONLINE, TAB_PLAYERS, TAB_TRADE, TAB_CONNECTION, TAB_QOL, TAB_INVENTORY, TAB_CONTROLS, TAB_KEYBINDS, TAB_CAMERA,
-       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_CHEATS,
+       TAB_MODS, TAB_ZGW, TAB_TEXPACKS, TAB_AUTOBUILD, TAB_AMIIBO, TAB_ACTORS, TAB_OUTFITS, TAB_ACHIEVEMENTS, TAB_CHEATS,
        TAB_GENERAL, TAB_COMPANION, TAB_SOUND, TAB_ADVANCED, TAB_COUNT };
 static MenuScript g_test;
 
@@ -4573,6 +4576,7 @@ static const UiTextId kTabNames[TAB_COUNT] = {
     UI_MENU_TAB_CAMERA_PHOTO,
     UI_MENU_TAB_MODS,     UI_MENU_ZGW_PAGE, UI_MENU_TAB_TEXPACKS,    UI_MENU_TAB_AUTOBUILD, UI_MENU_TAB_AMIIBO,    UI_MENU_TAB_ACTORS,
     UI_MENU_TAB_OUTFITS,
+    UI_MENU_TAB_ACHIEVEMENTS,
     UI_MENU_TAB_CHEATS,
     UI_MENU_TAB_GENERAL,  UI_MENU_TAB_COMPANION,   UI_MENU_TAB_SOUND,     UI_MENU_TAB_ADVANCED};
 static int g_tab_request = -1;  // show this page (kDock) at the next layout; -1 none
@@ -5025,6 +5029,7 @@ static void draw_page(int tab, float scale) {
     case TAB_TEXPACKS: tab_texpacks(scale); break;
     case TAB_AUTOBUILD: tab_autobuild(scale); break;
     case TAB_OUTFITS: tab_outfits(scale); break;
+    case TAB_ACHIEVEMENTS: tab_achievements(scale); break;
     case TAB_AMIIBO: tab_amiibo(scale); break;
     case TAB_ACTORS: tab_actors(scale); break;
     case TAB_CHEATS:
@@ -6189,6 +6194,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     autobuild_tick();   // the Autobuild test hooks (TOTK_TEST_AUTOBUILD)
     actor_page_tick();
     outfits_tick();   // an outfit card under way
+    ach_frame();
+    launcher_report_frame();
     qol_apply();
     bool open = menu_is_open();
     new_settings_tick(open);
@@ -6201,7 +6208,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             if (const char *row = cfg_get("TOTK_MENU_TEST_FOCUS")) opt_focus_key(row);
             set_open(1);
             open = true;
-        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !dev_console_typing() && !bench_cover_live() && !toast_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
+        } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !dev_console_typing() && !bench_cover_live() && !toast_live() && !ach_popup_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
                    !inv_armor_tab() && inv_items_tab() < 0 && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
                    !game_hud_live() && !matl_legend_live() && !screenshot_card()) {
             layout_edit_stop();
@@ -6268,6 +6275,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     bench_cover_draw(t, scale);
     dev_console_draw((float)t->width, (float)t->height, scale);
     toast_draw(t, scale);
+    ach_popup_draw(t, scale);
     m1_durability_draw(t, scale);
     const bool looking = inv_look_open();   // no hints of the hidden panels over Look mode's picture
     if (!open && !looking && !inv_armor_drawn() && !inv_items_drawn()) armor_effects_draw(t);

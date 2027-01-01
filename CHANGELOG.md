@@ -155,6 +155,10 @@ The latest setup includes the features below. Each dated entry records what chan
   start options, environment variables and a program to start through.
 - **Developer console and quieter benchmarks:** `dev_console = 1` and the key left of 1 open a console with commands such as `tp`,
   `time` and `set`. A benchmark can hide the picture and the sound while it runs, and its report shows the spread of frame times.
+- **Achievements:** 53 goals of the story, shrines, exploration, combat and collecting unlock while you play, with a pop-up
+  and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
+  has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
+  default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
 
 ## 2.0.3 — 2027-01-01
 

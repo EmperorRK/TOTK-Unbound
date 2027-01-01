@@ -179,6 +179,10 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
     {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
+    {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next three
+    {"ACH_SOUND", "1", "0|1", LIVE, "achievements"},
+    {"ACH_PAUSE_CHEATS", "1", "0|1", LIVE, "achievements"},
+    {"ACH_REPORT", "0", "0|1", LIVE, "achievements"},   // launcher_report.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
     {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
@@ -946,6 +950,7 @@ const int cfg_row_count = sizeof cfg_rows / sizeof *cfg_rows;
 const CfgName cfg_names[] = {
     {"AB", NULL},
     {"AB_ORDER", NULL},
+    {"ACH_TEST", NULL},
     {"ANV_VS_BARRIER", NULL},
     {"APP_POOL", NULL},
     {"AP_FIRST_US", NULL},
