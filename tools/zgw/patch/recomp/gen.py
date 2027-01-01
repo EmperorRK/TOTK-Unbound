@@ -756,7 +756,7 @@ class Emitter:
         callback's `ret` must go to the slot's continuation and not to where the hook site's branch came from. An
         ordinary lift tail-calls the callback (jump above), and the callback's C `return` then unwinds to main's
         caller instead of resuming at the continuation, so the frame completes wrongly (the 1.4.3 mimic ambush
-        crash, EmperorRK/TOTK-Unbound issue #26). Instead: read the continuation into a local,
+        crash, EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS issue #26). Instead: read the continuation into a local,
         put it in x30 as the guest does, call the callback (not tail — its C `return` comes back here) and resume
         the dispatch at the continuation. The idea and the signature come from akashroshan135's ZGW adapter
         (issue #26); the words below are our own."""
