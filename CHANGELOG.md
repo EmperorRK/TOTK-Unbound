@@ -141,6 +141,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
   31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, or the
   game runs low on memory for them, all limits fall back to the game's own (`more_dropped_items`, off by default, #554).
+- **Inventory themes:** the new inventory screens can be light, dark text on near white, follow the settings menu's theme or
+  use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
+  (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
+  apharisc.
 
 ## 2.0.3 — 2027-01-01
 

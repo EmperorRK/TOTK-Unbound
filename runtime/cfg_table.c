@@ -785,6 +785,10 @@ const CfgMeta cfg_rows[] = {
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_BROWSER", "0", "0|1", LIVE, "cheats"},
+    {"INV_THEME", "default", "default|light|menu|custom", LIVE, "cheats"},   // ui/pouch_theme.h: the colors of our inventory screens
+    {"INV_COLORS", "", NULL, LIVE, "cheats"},   // the custom theme's page, text and accent as #RRGGBB, comma separated
+    {"INV_BG", "off", NULL, LIVE, "cheats"},   // a file in backgrounds/, behind Link on those screens (vk_inv_bg.c)
+    {"INV_BG_FADE", "60", "0..90", LIVE, "cheats"},
     {"DURABILITY_MULT", "1", "1..10", LIVE, "cheats"},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
     {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE, "cheats"},   // fuse_hide.c: what is fused to it is not drawn
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
