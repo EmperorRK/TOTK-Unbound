@@ -116,6 +116,20 @@ set gears    TOTK_HIGHFPS_FIX    1
 site gears main 21350e0 f9402001 bd40082c f9402001   # ldr x1, [x0, #0x40] -> ldr s12, [x1, #8]; ldr x1, [x0, #0x40]
 site gears main 21352d0 1e24180c 1e241804 1e2c088c   # fdiv s12, s0, s4 -> fdiv s4, s0, s4; fmul s12, s4, s12
 
+# Names too long for their box scroll sideways (main+0x1abaf54 in the Hyrule Compendium, main+0x1abbf08 in other menus). They
+# wait 45 updates and then move 1.2 units per update, so at 60 fps they started after half the time and scrolled twice as
+# fast. Other parts of the same menus time themselves by the global frame ratio (GOT slot main+0x462df08, then +8).
+# The wait and the step now use it too.
+set namescroll TOTK_HIGHFPS_FIX    1
+site namescroll main 1abb054 bd4b8121 bd4b8121 d0015b89 f9478529 f9400129 bd400922 1e220821   # ldr s1, [x9, #0xb80]
+#   ldr s1, [x9, #0xb80]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s1, s1, s2
+site namescroll main 1abb094 1e212800 d0015b89 f9478529 f9400129 bd400921 1e212800   # fadd s0, s0, s1
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s1, [x9, #8]; fadd s0, s0, s1
+site namescroll main 1abc008 bd4b8121 bd4b8121 b0015b89 f9478529 f9400129 bd400922 1e220821   # ldr s1, [x9, #0xb80]
+#   ldr s1, [x9, #0xb80]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmul s1, s1, s2
+site namescroll main 1abc048 1e212800 b0015b89 f9478529 f9400129 bd400921 1e212800   # fadd s0, s0, s1
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s1, [x9, #8]; fadd s0, s0, s1
+
 # Insects that flee flutter around their course by an angle added in every update, so above 30 fps they swerved faster:
 # twice as fast at 60 fps. Multiply the angle by the update's length in 1/30 s.
 set insectweave TOTK_HIGHFPS_FIX    1
