@@ -187,6 +187,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_ZGW_POSES, "##zgw_pose_manage", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
+    {UI_MENU_TAB_MODS, UI_MENU_ZGW_PAGE, {{kNoText, "", false, TAB_ZGW}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},
     {UI_MENU_TAB_COMPANION, UI_MENU_GRP_COMPANION_APP, {
         {kNoText, "##companion_open ##companion_status", false},
