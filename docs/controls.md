@@ -117,8 +117,26 @@ At a game resolution of another shape than 16:9 the game loads `romfs-patches-<s
 | `screenshot_key` (`none` by default) | Home / Guide (`screenshot_pad`) | save the next presented frame as a PNG in `screenshots/` ([Screenshots](#screenshots)) |
 | `color_bypass_key` (`none` by default) | `color_bypass_pad` (`none` by default) | toggle **Bypass grade (A/B)** live without opening the menu (configured on the **Keybinds** tab) |
 | `effects_bypass_key` (`none` by default) | `effects_bypass_pad` (`none` by default) | switch every picture effect of the port off for a before/after look, and back on with all settings as they were ([Compare without effects](graphics-suite.md#compare-without-effects)) |
+| the key left of 1 | | with `dev_console = 1` in `totk.ini`, or after a start with `-dev`: the [developer console](#developer-console) |
 
 The Minus+Plus combo never reaches the game. In the menu the arrow keys, the D-pad or the left stick move, Enter or A selects, Q and E or L and R switch tabs, Esc or B goes back (Switch button names, as in the table above).
+
+### Developer console
+
+A line to type commands in, over the running game, for testing. It is off by default. The game gets no keys while it is open;
+the same key or Esc closes it. Tab completes a command, Up brings back the last ones. It is in English only.
+
+| Command | What it does |
+|---|---|
+| `help [command]`, `clear` | the list, or how one goes; empties the window |
+| `pos` | where Link is: east, north and height as the minimap shows them |
+| `tp <east> <north> <height>`, `tp <saved place>`, `tp places`, `tp back` | takes Link there, as the menu's *Teleport* page does |
+| `give rupees <n>` | adds rupees |
+| `give <item> [n]` | drops up to 20 of something from the spawn list in front of Link, by the name the game shows or the actor's |
+| `spawn <actor> [count=<n>] [distance=<m>] ...`, `spawn remove` | the input script's `SPAWN` line |
+| `time [<hour>[:<minute>]]`, `time game` | shows or sets the time of day; `game` gives it back to the game |
+| `get <setting>`, `set <setting> <value>` | any setting of `totk.ini`. As in the menu, `set` counts at once where that is possible and is kept |
+| `bench [start\|stop]` | the 60 s benchmark |
 
 ## Remapping
 

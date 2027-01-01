@@ -10,6 +10,7 @@
 #include "ui/window_keys.h"
 
 extern "C" {
+#include "dev_console.h"
 #include "input_sdl.h"
 #include "ui/menu.h"
 }
@@ -44,6 +45,7 @@ static void key(const SDL_KeyboardEvent &e) {
     case SDL_SCANCODE_F10: press.key = KeyPress::F10; break;
     case SDL_SCANCODE_F11: press.key = KeyPress::F11; break;
     case SDL_SCANCODE_ESCAPE: press.key = KeyPress::ESCAPE; break;
+    case SDL_SCANCODE_GRAVE: if (!menu_is_open() && dev_console_allowed()) press.key = KeyPress::CONSOLE; break;
     default: break;
     }
     const bool down = e.type == SDL_EVENT_KEY_DOWN;

@@ -96,8 +96,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
   Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
-  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
-  through floors and walls.
+  lamps, torches, fires and Zonai lights cast ray-traced shadows, up to twelve of them near you, and their light and its
+  glints no longer shine through floors and walls.
+- **Game lamps** (*F1 › Graphics › Sky and weather*; `lamp_strength`, `lamp_tint`, `lamp_hue`): make the light of the
+  game's own lamps, torches, fires and Zonai lights weaker or stronger, or give it a colour of your own, with or without ray
+  tracing.
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
@@ -149,6 +152,18 @@ The latest setup includes the features below. Each dated entry records what chan
   use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
   (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
   apharisc.
+- **Setup and the game from a terminal:** `python -m installer.cli` installs, checks and starts the game, changes settings and
+  backs up saves; the AppImage takes `--cli`. Setup can keep the game data on another drive (`--data-dir`).
+- **Add to Steam and launch options:** the Companion's *Start settings* page puts the game into Steam's library and keeps your own
+  start options, environment variables and a program to start through.
+- **Developer console and quieter benchmarks:** `dev_console = 1` and the key left of 1 open a console with commands such as `tp`,
+  `time` and `set`. A benchmark can hide the picture and the sound while it runs, and its report shows the spread of frame times.
+- **Achievements:** 53 goals of the story, shrines, exploration, combat and collecting unlock while you play, with a pop-up
+  and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
+  has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
+  default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
+- **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
+  without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
