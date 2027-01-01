@@ -67,8 +67,6 @@ static DofSnap read_snap(void) {
     return P.snap[__atomic_load_n(&P.cur, __ATOMIC_ACQUIRE)];
 }
 
-int vk_dof_any_enabled(void) { return read_snap().mode != 0 || menu_cam_blur_set(); }
-
 int vk_dof_wanted(void) {
     float focus;
     if (menu_cam_blur(&focus) > 0.0f) return 1;
