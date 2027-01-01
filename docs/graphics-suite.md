@@ -617,7 +617,7 @@ is too coarse for.
   The log says which size a run has. `TOTK_VRAM_LIMIT_MIB` tries it on a large card.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
   `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_chars` (default **0**, live), `hwrt_lights` (default **1**,
-  live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  live), `hwrt_game_lights` (default **0**, live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
   `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
   **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
@@ -745,6 +745,13 @@ is too coarse for.
 - **Placed lights** (`hwrt_lights`, on by default, live): the trace also answers, for the four nearest
   [placed lights](#placed-lights) that cast shadows, whether each light reaches a surface point: one ray a light for
   the pixels within its reach and turned toward it. The lights' own pass reads the answer.
+- **Lamp and fire shadows** (`hwrt_game_lights`, off by default, live; `hwrt_lamps.comp`, `hwrt_lamps_frag.frag`,
+  `lamps_apply` in `runtime/vk_hwrt.c`): the game adds the light of its lamps, torches and fires without asking what
+  stands in between. This sends a ray from each half-size pixel to every lamp that matters there, works out which share
+  of the lamps' summed light arrives, and takes the rest out of the lighting. Limits: the twelve lamps nearest the camera,
+  point lights only (no spotlights), the lamps' glints on shiny surfaces stay, and a ray stops 0.45 m before the lamp so
+  that its own housing does not darken everything. Cost at 4K on an RTX 4090, three views of
+  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable.
 - **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
   above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
   ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface

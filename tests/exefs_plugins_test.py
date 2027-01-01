@@ -7,7 +7,8 @@ trampolines exlaunch and ZGW write. Then two ways:
   the port        the record of those writes goes through tools/exefs_plugins.py; its patch lines and recomp/gen.py turn game
                   and plugin into C, which is compiled and runs with the plugin on, and off
 Registers and data must come out the same for every function. An address that the C has to have as a function and does not
-have ends it, as the runtime would.
+have ends it, as the runtime would. So must a patch of the port's own beneath the plugin's hooks (`under`, recomp/patches.py): on a
+console it is in the game before the plugin moves the instruction away.
 
 The rest: what a record must not contain, one broken rule at a time; the hook forms that do not run here; the program with
 its service runs, played by a stand-in; and the places of plugins in memory.
@@ -658,7 +659,7 @@ int main(int argc, char **argv) {
     uint64_t head[4], call[9];
     if (argc != 2 || !f || !map(STACK, 0x10000)) return 2;
     if (fread(&head[2], 8, 2, f) != 2 || fread((void *)(STACK + 0x100), 1, head[3], f) != head[3]) return 2;
-    rt_patch_on[0] = (uint8_t)head[2];
+    rt_patch_on[0] = head[2] >> 1 & 1, rt_patch_on[1] = head[2] & 1;   /* ours, the plugin's */
     struct { uint64_t at, n; } images[2];
     for (int i = 0; i < 2; i++) {
         if (fread(head, 8, 2, f) != 2 || head[1] > sizeof bytes || fread(bytes, 1, head[1], f) != head[1] || !map(head[0], head[1])) return 2;
@@ -747,7 +748,16 @@ def check_behaviour(folder, seed):
     lines = xp.set_lines('mod_x', rec, hooks, folder / 'record', rec.by_name['plugin0'])
     spin = [line.split()[:3] for line in lines if line.startswith('spin ')]
     need(spin == [['spin', 'plugin0', f"{plugin.code.names['spin'] + 4 - PLUGIN:x}"]], f'the loops that wait: {spin}')
-    (folder / 'table.txt').write_text('set mod_x TOTK_MODPATCH_X 0 ordered\n' + '\n'.join(lines) + '\n', encoding='utf-8')
+    # A set of ours over the first word of some functions the plugin replaces, and inside of some it hooks
+    ours = {f.site: (f, 0x7100001F | f.number << 10 | f.number % 6 << 5 if f.kind == 'compare' else op(random.Random(f'ours {seed} {f.number}')))
+            for f in game.functions if (f.hook, f.kind) in ((INLINE, 'op'), (INLINE, 'compare'), (REPLACE, 'op'))}
+    ports = {at - MAIN: ['ours'] for at in ours}
+    need(xp.replaced_sets(hooks, ports, {'ours'}) == ([], ['ours']) and xp.replaced_sets(hooks, ports, set()) == (['ours'], []), 'the set beneath the hooks')
+    for f in game.functions:
+        if (f.hook, f.kind) in ((REPLACE, 'without'), (FAR, 'op'), ('one word', 'op'), (CALL, 'op')):
+            need(xp.replaced_sets(hooks, {**ports, f.site - MAIN: ['ours']}, {'ours'}) == (['ours'], []), f'a set beneath {f.hook} over {f.kind}')
+    under = 'set ours T_OURS 0 under\n' + ''.join(f'site ours main {at - MAIN:x} {f.word:08x} {w:08x}\n' for at, (f, w) in ours.items())
+    (folder / 'table.txt').write_text(under + 'set mod_x TOTK_MODPATCH_X 0 ordered\n' + '\n'.join(lines) + '\n', encoding='utf-8')
     exe = lifted(folder, folder / 'exefs', folder / 'subsdk9', folder / 'table.txt')
     getter = plugin.code.names['getter']
     calls = [(f.entry, [rnd.choice((0, 1, rnd.getrandbits(32), rnd.getrandbits(3))) for _ in range(8)]) for f in game.functions for _ in range(ARGUMENTS)]
@@ -764,15 +774,20 @@ def check_behaviour(folder, seed):
     memory_of_objects = struct.pack('<8Q', vtable, 1, 2, 0x77, 0, 0, 0, 0) + struct.pack('<8Q', vtable + 8, OBJECT + 0x100, 0, 0x66, 0, 0, 0, 0) + \
         struct.pack('<8Q', vtable - 8, 0, 0, 0x66, 0, 0, 0, 0) + bytes(0x40) + struct.pack('<2Q', 0, OBJECT + 0x200) + bytes(0xF0 + 0x1F8) + struct.pack('<Q', 0x55)
     kinds = {f.entry: f'{f.hook} over {f.kind}{", " + f.form if hasattr(f, "form") else ""}' for f in game.functions}
-    for on, main_console, main_port in (1, patched, data), (0, plain, plain):
-        results, (end, plugin_end) = on_console([(MAIN, bytes(main_console)), (PLUGIN, after)], calls)
-        got, (got_end, got_plugin), gates = in_port(folder, exe, on, [(MAIN, bytes(main_port)), (PLUGIN, after)],
+    beneath, moved = bytearray(plain), bytearray(after)
+    for at, (f, w) in ours.items():
+        struct.pack_into('<I', beneath, at - MAIN, w)
+        struct.pack_into('<I', moved, plugin.code.names[f'trampoline{f.number}'] - PLUGIN, w)
+    for mode, main_console, main_port, there in (1, patched, data, after), (0, plain, plain, after), (3, patched, data, bytes(moved)), (2, beneath, plain, after):
+        on = mode & 1
+        results, (end, plugin_end) = on_console([(MAIN, bytes(main_console)), (PLUGIN, there)], calls)
+        got, (got_end, got_plugin), gates = in_port(folder, exe, mode, [(MAIN, bytes(main_port)), (PLUGIN, there)],
                                                          calls + [(getter, [x0, *[0] * 7]) for x0, _ in objects[1 - on:]], memory_of_objects)
         for (_, want), have in zip(objects[1 - on:], got[len(calls):], strict=True):
             need(have[0] == want, f"ZGW's getter gives {have[0]:#x} and not {want:#x}")
         got = got[:len(calls)]
         for (function, args), a, c in zip(calls, results, got, strict=True):
-            need(a == c, f'{"with" if on else "without"} the plugin, {kinds[function]}: main+{function - MAIN:x}({", ".join(map(hex, args))}) gives '
+            need(a == c, f'{"with" if on else "without"} the plugin{", ours on" if mode & 2 else ""}, {kinds[function]}: main+{function - MAIN:x}({", ".join(map(hex, args))}) gives '
                          f'{[hex(v) for v in c]}, on a console {[hex(v) for v in a]}')
         need(end[RO:] == got_end[RO:] and plugin_end == got_plugin, 'the data differs')
         need(bool(gates) == bool(on), f'{gates} waits went through the gate')

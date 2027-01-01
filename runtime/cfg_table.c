@@ -682,6 +682,7 @@ const CfgMeta cfg_rows[] = {
     {"HWRT_TEMPORAL", "1", "0|1", LIVE, "display"},
     {"HWRT_SUNLIGHT", "1", "0|1", LIVE, "display"},
     {"HWRT_LIGHTS", "1", "0|1", LIVE, "display"},
+    {"HWRT_GAME_LIGHTS", "0", "0|1", LIVE, "display"},
     {"HWRT_CHARS", "0", "0|1", LIVE, "display"},
     {"HWRT_SKY", "60", "0..100", LOOK, "display"},
     {"HWRT_GI", "0", "0|1", LIVE, "display"},
@@ -767,6 +768,7 @@ const CfgMeta cfg_rows[] = {
     {"DOF_BOKEH_GAIN", "35", "0..100", LOOK, "display"},
     {"CHEAT_ARROWS", "0", "0|1", LIVE, "cheats"},
     {"DREAM_HOME", "0", "0|1", RESTART, "cheats"},
+    {"POUCH_SLOTS", "0", "0|1", RESTART, "cheats"},   // pouch_slots.c: 100 places each for weapons, bows and shields
     {"RANDOM_ENEMIES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_BOSSES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_ITEMS", "0", "0|1", RESTART, "cheats"},
@@ -774,7 +776,7 @@ const CfgMeta cfg_rows[] = {
     {"RANDOM_SIZES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_SEED", "1", NULL, RESTART, "cheats"},
     {"ULTRAHAND_PARTS", "1", "0|1", LIVE, "cheats"},
-    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // what Link drops stays up to 63 of a kind, not 21
+    {"MORE_DROPPED_ITEMS", "0", "0|1", LIVE, "cheats"},   // loose items stay up to 63 of a kind, not 21 or 20 (loot_limit.c)
     {"FREE_AUTOBUILD", "0", "0|1", LIVE, "cheats"},
     {"AUTOBUILD_NORMAL_LOOK", "0", "0|1", LIVE, "cheats"},   // parts made from Zonaite without the green look
     {"GLUE_HIDE", "0", "0|1", LIVE, "cheats"},   // glue_hide.c: the green glue between the parts of a build
@@ -783,6 +785,10 @@ const CfgMeta cfg_rows[] = {
     {"INVENTORY_PLUS", "1", "0|1", LIVE, "cheats"},
     {"DURABILITY_NUMBERS", "0", "0|1", LIVE, "cheats"},
     {"ARMOR_BROWSER", "0", "0|1", LIVE, "cheats"},
+    {"INV_THEME", "default", "default|light|menu|custom", LIVE, "cheats"},   // ui/pouch_theme.h: the colors of our inventory screens
+    {"INV_COLORS", "", NULL, LIVE, "cheats"},   // the custom theme's page, text and accent as #RRGGBB, comma separated
+    {"INV_BG", "off", NULL, LIVE, "cheats"},   // a file in backgrounds/, behind Link on those screens (vk_inv_bg.c)
+    {"INV_BG_FADE", "60", "0..90", LIVE, "cheats"},
     {"DURABILITY_MULT", "1", "1..10", LIVE, "cheats"},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
     {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE, "cheats"},   // fuse_hide.c: what is fused to it is not drawn
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
@@ -804,10 +810,12 @@ const CfgMeta cfg_rows[] = {
     {"FULL_SET_BONUS", "0", "0|star1|any", RESTART, "cheats"},
     {"MAP_TRAVEL", "0", "0|1", LIVE, "cheats"},   // map_travel.c: left stick click + A on a map stamp or pin travels there
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE, NULL},   // map_travel.c: logs each A on the map with the hovered icon's type
+    {"MAP_FOG", "0", "0..100", LIVE, "cheats"},   // map_fog.c: percent; shades the parts of the map never visited
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
     {"MIRROR_WORLD", "0", "0|1", LIVE, "cheats"},   // mirror_world.c: the 3D picture left for right, and the controls with it
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
+    {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},
     // rom_made.c hidden_elements (hud_elements.h): single HUD elements hidden in the served UI layout archive
     {"HUD_HIDE_CLOCK", "0", "0|1", RESTART, "display"},
@@ -1116,6 +1124,7 @@ const CfgName cfg_names[] = {
     {"TEST_PAD_RUMBLE_MS", NULL},
     {"TEST_PAD_STALL", NULL},
     {"TEST_PREPARE_SHADERS", NULL},
+    {"TEST_STALL", NULL},
     {"TEX_HEAP_GUARD", "mods"},
     {"TXD_TRANSPOSE", NULL},
     {"UBO_SNAPSHOT", NULL},

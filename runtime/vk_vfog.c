@@ -251,18 +251,6 @@ static void pass(VkCommandBuffer cb, VkPipeline p, VkImageView in0, VkSampler s1
     vkCmdDispatch(cb, (w + 7) / 8, (h + 7) / 8, 1);
 }
 
-// A view of a lamp's wall cube (vk_gamelights.c), or null when the slot holds no cube
-static VkImageView wall_view(int tex) {
-    view_t v;
-    int has = 0;
-    const VkTexImage *t = tex >= 0 ? vk_texture_by_id(tex, &v, &has) : NULL;
-    if (!t || !t->image || t->samples != 1 || !(t->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) return VK_NULL_HANDLE;
-    if (t->view_type != VK_IMAGE_VIEW_TYPE_CUBE && t->view_type != VK_IMAGE_VIEW_TYPE_CUBE_ARRAY) return VK_NULL_HANDLE;
-    uint32_t base = has && v.set_layers ? v.min_layer : 0, level = has && v.set_levels ? v.base_level : 0;
-    if (base + 6 > t->layers || level >= t->levels) return VK_NULL_HANDLE;
-    return vk_exec_target_view(t, t->format, VK_IMAGE_VIEW_TYPE_CUBE, VK_IMAGE_ASPECT_COLOR_BIT, level, base, 6, 0);
-}
-
 // The game's lamps after the nl lights the block has; how many it has now
 static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *walls) {
     for (int i = 0; g && i < g->n; i++, nl++) {
@@ -273,7 +261,7 @@ static int add_lamps(VfogUBO *u, int nl, const VkGameLights *g, VkImageView *wal
         memcpy(u->lpos[nl], l->pos, sizeof l->pos), u->lpos[nl][3] = l->reach;
         for (int c = 0; c < 3; c++) u->lcol[nl][c] = l->col[c] * k;
         u->lcol[nl][3] = core * core;
-        walls[nl - (int)(u->tint[3])] = wall_view(l->tex);
+        walls[nl - (int)(u->tint[3])] = vk_gamelights_wall_view(l->tex);
         u->lwall[nl][0] = walls[nl - (int)(u->tint[3])] ? l->wall[0] : 0;
         u->lwall[nl][1] = l->wall[1], u->lwall[nl][2] = fminf(l->wall[2], VFOG_WALL_BIAS), u->lwall[nl][3] = 1.0f / fmaxf(l->wall[3], 1e-3f);
     }

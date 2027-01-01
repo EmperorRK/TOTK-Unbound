@@ -83,6 +83,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_WATER]          = {"Realistic water", PROF_GRP_SCENE},
     [PROF_PARTICLES]      = {"Particles: Drips, Draw",      PROF_GRP_SCENE},
     [PROF_RAIN_LENS]      = {"Rain on the lens",            PROF_GRP_SCENE},
+    [PROF_MAP_FOG]        = {"Map fog of war",              PROF_GRP_SCENE},
     [PROF_WLIGHT]         = {"Placed lights: Shade",        PROF_GRP_SCENE},
     [PROF_CONTACT]        = {"Contact shadows: March",      PROF_GRP_SCENE},
     [PROF_EYELIGHT]       = {"Eye light: Shade",            PROF_GRP_SCENE},
