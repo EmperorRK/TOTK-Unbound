@@ -133,7 +133,8 @@ class Hooks(unittest.TestCase):
         base = 0x7000000000
         code = [0xAA0103F6, 0x910006D6, 0x910006D6, 0x910006C0, 0xD65F03C0]   # mov x22, x1; add x22, x22, #1 twice; add x0, x22, #1; ret
         call = 0x94000000 | 0x4000 >> 2
-        mod = types.SimpleNamespace(base=base, plugin=False, lo=base, hi=base + 4 * len(code), lift=lambda a: lifter.lift(code[(a - base) // 4], a))
+        mod = types.SimpleNamespace(base=base, plugin=False, lo=base, hi=base + 4 * len(code), word=lambda a: code[(a - base) // 4],
+                                    lift=lambda a: lifter.lift(code[(a - base) // 4], a))
         for site, loaded in (0, True), (3, False):   # the last one sets X0, which every call may change
             out = emit.Emitter(mod, {base}, {base + 4 * site: [(5, [call])]}, reg_locals=1).function(base, mod.hi)
             line = next(line for line in out.splitlines() if 'rt_patch_on[5]' in line)
