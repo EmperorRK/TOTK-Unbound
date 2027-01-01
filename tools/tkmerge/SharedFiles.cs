@@ -58,7 +58,9 @@ public static class SharedFiles
                     highest.Entry.ZsDictionaryId));
                 outcomes.Add(new(highest.Entry.Canonical, group.Count(), result, null, ""));
             }
-            catch (InvalidDataException ex) {
+            // A damaged file can also show as a number or place out of range; the other files still have to be merged
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException
+                                           or KeyNotFoundException) {
                 outcomes.Add(new(highest.Entry.Canonical, group.Count(), "", ex.Message, highest.Source.ToString() ?? ""));
             }
         }
