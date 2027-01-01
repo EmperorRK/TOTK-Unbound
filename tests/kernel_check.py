@@ -5,6 +5,7 @@ Versions with a planted fault have to fail. --time measures instead.
 """
 import argparse
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -14,14 +15,27 @@ from pathlib import Path
 import platform_layer
 
 ROOT = Path(__file__).resolve().parent.parent
+ARM = platform.machine().lower() in ('arm64', 'aarch64')
 FILES = ('kernel.c', 'kern_wait.c', 'kern_object.c', 'kern_core.c', 'kern_interrupt.c', 'kern_thread.c', 'kern_fiber.c', 'kern_trace.c')
+STUB_FAULTS = {   # in the assembly of each processor
+    'the flags are lost': ('kern_interrupt.c', '"msr nzcv, x0\\nmsr fpcr, x1', '"msr fpcr, x1', 'way'),
+    'the upper halves of the vectors are lost': ('kern_interrupt.c', '#288 + 16 * ', '#288 + 8 * ', 'way'),
+    'the rounding is lost': ('kern_interrupt.c', 'msr fpcr, x1\\n', '', 'way'),
+    'a register is lost': ('kern_interrupt.c', 'SAVED(what, 16, 17) ', '', 'way'),
+    'the words below the stack are lost': ('kern_interrupt.c', '"sub sp, sp, #928\\n"', '"sub sp, sp, #832\\n"', 'way'),
+} if ARM else {
+    'the flags are lost': ('kern_interrupt.c', '"popfq\\n"', '"leaq 8(%rsp), %rsp\\ncmpq %rsp, %rsp\\n"', 'way'),
+    'half of the vectors': ('kern_interrupt.c', '#define VECTOR "%ymm"', '#define VECTOR "%xmm"', 'way'),
+    'the rounding is lost': ('kern_interrupt.c', '"ldmxcsr 32(%rsp)\\n"', '', 'way'),
+    'a register is lost': ('kern_interrupt.c', 'r11, r10, r9, r8, rdi, rsi, rdx, rcx, rax\\n"\n        "popq', 'r10, r11, r9, r8, rdi, rsi, rdx, rcx, rax\\n"\n        "popq', 'way'),
+}
 FAULTS = {   # name: file, its line, the wrong one, the parts that notice
     'first come, not best': ('kern_wait.c', '(uint64_t)t->priority << 56 | kern_number()', 'kern_number()', 'order'),
     'last come first': ('kern_wait.c', '->wait.rank < w->rank', '->wait.rank >> 56 < w->rank >> 56', 'order'),
     'a new priority does not move it': ('kernel.c', 'wait_requeue(it); ', '', 'order'),
     'no bit for more waiters': ('kern_wait.c', '(new->wait.next ? WAITERS : 0)', '0', 'order'),
     'always the bit': ('kern_wait.c', '(new->wait.next ? WAITERS : 0)', 'WAITERS', 'order'),
-    'the key after the mutex': ('kern_wait.c', '    store(key, 1);\n    pass_on(mutex);\n', '    pass_on(mutex);\n    kern_unlock();\n    for (int i = 0; i < 300; i++) plat_pause();\n    kern_lock();\n    store(key, 1);\n', 'signals'),
+    'the key after the mutex': ('kern_wait.c', '    store(key, 1);\n    pass_on(mutex);\n', '    pass_on(mutex);\n    kern_unlock();\n    for (int i = 0; i < 10000; i++) plat_pause();\n    kern_lock();\n    store(key, 1);\n', 'signals'),
     'the key stays': ('kern_wait.c', 'if (!t) store(key, 0);', '', 'order'),
     'the key goes too soon': ('kern_wait.c', 'if (!t) store(key, 0);', 'store(key, 0);', 'order'),
     'a signal without the mutex': ('kern_wait.c', '    if (!now) {\n', '    if (1) {\n', 'order'),
@@ -49,10 +63,7 @@ FAULTS = {   # name: file, its line, the wrong one, the parts that notice
     'lent to the next one only': ('kern_wait.c', 'lent(t, 8)', 'lent(t, 1)', 'way'),
     'spin locks are interrupted': ('kern_interrupt.c', '!__atomic_load_n(&state[0], __ATOMIC_RELAXED)', '1', 'way'),
     'nobody tells the spin lock': ('kern_interrupt.c', '__atomic_store_n(&state[1], 1, __ATOMIC_RELAXED);', '', 'way'),
-    'the flags are lost': ('kern_interrupt.c', '"popfq\\n"', '"leaq 8(%rsp), %rsp\\ncmpq %rsp, %rsp\\n"', 'way'),
-    'half of the vectors': ('kern_interrupt.c', '#define VECTOR "%ymm"', '#define VECTOR "%xmm"', 'way'),
-    'the rounding is lost': ('kern_interrupt.c', '"ldmxcsr 32(%rsp)\\n"', '', 'way'),
-    'a register is lost': ('kern_interrupt.c', 'r11, r10, r9, r8, rdi, rsi, rdx, rcx, rax\\n"\n        "popq', 'r10, r11, r9, r8, rdi, rsi, rdx, rcx, rax\\n"\n        "popq', 'way'),
+    **STUB_FAULTS,
     'fibers without the thread': ('kern_fiber.c', '    c->tpidrro = from->tpidrro;\n', '', 'fibers'),
     'the depth goes to the wrong thread': ('kern_fiber.c', 'arrive()->host_depth = depth;', 'arrive(), t->host_depth = depth;', 'fibers'),
     'a fiber stays in use': ('kern_fiber.c', 'if (t->left) __atomic_store_n(&t->left->in_use, 0, __ATOMIC_RELEASE);', '', 'fibers'),

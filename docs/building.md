@@ -224,6 +224,24 @@ well: the shadow copies are chosen for the measured cost above, not for a missin
 The Deck's GPU (Van Gogh) has no native ASTC, so its textures go through the compute decoder (`runtime/vk_astc.c`,
 `TOTK_ASTC`) as on desktop AMD GPUs without it; frame times measured there include it.
 
+## macOS (in progress, not playable yet)
+
+The game builds and runs as a native arm64 program on Apple Silicon (tried on an M4 Pro with macOS 27). Status: 1.2.1
+starts and runs for minutes at about 27 fps without a crash, but a new game stays at the black loading screen. Setup and the
+Companion do not support macOS, and no save, controller or sound has been tried. Intel Macs are left out.
+
+- Needs Apple's Command Line Tools, Python, Ninja, SDL 3, opus, libvpx, zstd, the Vulkan headers and loader, and a Vulkan
+  driver on top of Metal: KosmicKrisp (Mesa), which is preferred, or MoltenVK. `--deps <dir>` names the folder that holds the
+  libraries. The shader translator needs the .NET 10 SDK, as elsewhere.
+- Files: `runtime/platform/plat_*_darwin.c`, and `plat_*_posix.c`, which Linux uses too. The window is the one of SDL 3, whose loop has to run on
+  the program's first thread, so the game runs on a second one (`gfx_window_sdl.c`).
+- Address space: macOS keeps 64 to 448 GiB for itself and puts libraries where the game's stack and heap belong. Two empty
+  segments of the program claim those ranges before anything else is loaded (`tools/build_kit.py`, `runtime/memory.c`);
+  `tests/guest_space_test.py` tells whether a new macOS still allows it.
+- Memory: host pages are 16 KiB, and there is no system call that tells which pages were written. `plat_mem_darwin.c` closes watched
+  pages for writing and opens them in the fault handler. A range with a closed page must not be imported into the GPU.
+- `tools/make_app_macos.py` packs a finished build as an app. Do not use it to play: saves still go into the app itself.
+
 ## Checks
 
 Before a commit:
@@ -291,6 +309,7 @@ change passes these, all run with `.venv`:
 | `tests\diff\atomic.py` | exclusive load/store sequences and ARMv8.1 atomics | no |
 | `tests\diff\func.py` | whole functions as the generator emits them, loops, jump tables and calls included (calls go to a stub that checks the registers at the call) | yes |
 | `tests\diff\symexec.py` | the symbolic execution behind the jump tables (`recomp/symexec.py`), every rule in random sequences | no |
+| `tests\arm_native_check.py` | on an Arm Mac: lifted FP, SIMD, crypto, integer, atomic and memory instructions against the processor itself, from random registers under random FPCR modes, exact and as the game is built | no |
 | `tests\flags_check.py` | the flag, carry, division and bit helpers of `runtime\cpu_int.h` against the definitions of the Arm manual, and with planted faults | no |
 | `tests\fp_ops_check.py` | the scalar and vector FP operations of `runtime\simd_fp.h` against exact results rounded once, in whole numbers, under every FPCR.FZ/DN/RMode; also as the game is built (`RT_FPNATIVE`), and for `--cpu v2` | no |
 | `tests\fcmp_cond_check.py` | lifted FCMP and FCMPE with every condition behind them (`recomp/flags.py` `fcmp_cond`) against the order of the two numbers | no |

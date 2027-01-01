@@ -8,7 +8,7 @@ from their bits. After other instructions there may be no direct compare.
 """
 import sys
 
-from c_programs import ROOT, arguments, build_and_run
+from c_programs import ROOT, arguments, build_and_run, levels
 
 sys.path.insert(0, str(ROOT / 'recomp'))
 import ctext  # noqa: E402
@@ -139,7 +139,7 @@ def main():
     a = arguments(__doc__).parse_args()
     text, faults = program()
     print(*faults, sep='\n', end='\n' * bool(faults))
-    ways = {f'{level} {opt}': [f'-march=x86-64-{level}', opt] for level, opt in (('v3', '-O0'), ('v3', '-O1'), ('v3', '-O2'), ('v2', '-O1'))}
+    ways = {f'{level} {opt}': [*march, opt] for level, march in levels(a.cc).items() for opt in (('-O1',) if level == 'v2' else ('-O0', '-O1', '-O2'))}
     return build_and_run(a.cc, ways, [text]) + len(faults)
 
 

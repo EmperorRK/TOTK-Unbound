@@ -13,7 +13,7 @@ ARM = platform.machine().lower() in ('arm64', 'aarch64')
 LIBS = (['-lbcrypt', '-lpsapi', '-luser32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-ladvapi32'] if WIN
         else ['-framework', 'ApplicationServices', '-framework', 'IOKit'] if MAC else ['-lpthread', '-ldl', '-lm'])
 # What the files for Linux and macOS call outside the layer: SDL's clipboard and the settings.
-STUB = 'int SDL_SetClipboardText(const char *t) { return t != 0; }\nint cfg_bool(const char *n) { return n != 0; }\n'
+STUB = "int SDL_SetClipboardText(const char *t) { return t != 0; }\n__attribute__((weak)) int cfg_bool(const char *n) { return n != 0; }\n"   # weak: a test may have its own
 STUB_H = 'int SDL_SetClipboardText(const char *text);\n'
 
 
@@ -31,7 +31,7 @@ def flags(folder, layer=LAYER):
     (folder / 'SDL3/SDL_clipboard.h').write_text(STUB_H, encoding='utf-8')
     (folder / 'stub.c').write_text('' if WIN else STUB, encoding='utf-8')
     return ['-O2', '-march=armv8.4-a' if ARM else '-march=x86-64-v3', '-I', str(layer.parent), '-I', str(layer), '-I', str(ROOT / 'runtime'), '-I', str(folder),
-            *(['-D_WIN32_WINNT=0x0A00'] if WIN else [])]
+            *(['-D_WIN32_WINNT=0x0A00'] if WIN else []), *(['-fms-volatile'] if MAC else [])]   # as tools/build_kit.py
 
 
 # For a test that includes a part of the runtime whose other parts are missing: what nothing calls is dropped, and with it

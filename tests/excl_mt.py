@@ -1,4 +1,4 @@
-"""The exclusive loads and stores of runtime/cpu_atomic.h (tests/excl_mt.c): their rules, then many threads at once.
+"""The exclusive loads and stores of runtime/cpu_atomic.h (tests/excl_mt.c): their rules, then many threads at once and the order of a pair after a store.
 
 Usage: excl_mt.py [--cc CLANG] [--threads N] [--rounds N]
 Needs no game files. Store-exclusive is a compare-and-swap here, so it misses a value that another processor changed and

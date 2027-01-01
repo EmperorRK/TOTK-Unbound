@@ -64,6 +64,9 @@ CPU_ATOMIC(64)
 
 // The pair of two X registers, one access of 16 bytes (CMPXCHG16B). A pair of W registers goes through ldx64 and stx64.
 static inline __uint128_t ldxp128(Cpu *c, uint64_t a) {
+#if defined(__aarch64__)
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);  // clang loads with a plain LDP, which may overtake an STLR before it; LDAXP may not
+#endif
     __uint128_t seen = __atomic_load_n((__uint128_t *)(uintptr_t)a, LDAR_ORDER);
     c->excl_addr = a;
     c->excl_val = (uint64_t)seen;

@@ -205,7 +205,7 @@ static int is_flood(const char *s, size_t n) {
 }
 // Times of a start hold only as long as the disk gives the program: starts have been seen to take 5 s on a network drive.
 // So a late end counts when it is late three times.
-enum { LONG = 20000, TRIES = 3 };
+enum { LIMIT_MS = 20000, TRIES = 3 };
 static void self_main(void *arg) {
     int first = (int)(intptr_t)arg;
     for (int k = first; !stop || k < first + 7; k++) {   // each kind at least once
@@ -215,7 +215,7 @@ static void self_main(void *arg) {
         int code;
         switch (k % 7) {
         case 0:
-            code = plat_run_self("PLATFORM_CHILD", "hello", out, sizeof out, LONG);
+            code = plat_run_self("PLATFORM_CHILD", "hello", out, sizeof out, LIMIT_MS);
             CHECK(code == 7 && !strcmp(out, "hello"), "hello: %d %.20s", code, out);
             break;
         case 1:
@@ -223,10 +223,10 @@ static void self_main(void *arg) {
             CHECK(code == 0 && !strcmp(out, "on stderr"), "stderr: %d %.20s", code, out);
             break;
         case 2:
-            code = plat_run_self("PLATFORM_CHILD", "flood", out, sizeof out, LONG);
+            code = plat_run_self("PLATFORM_CHILD", "flood", out, sizeof out, LIMIT_MS);
             CHECK(code == 7 && is_flood(out, sizeof out - 1), "flood: %d", code);
             char *all = malloc(300 << 10);   // to its last byte, which is still in the pipe when the child has ended
-            code = plat_run_self("PLATFORM_CHILD", "flood", all, 300 << 10, LONG);
+            code = plat_run_self("PLATFORM_CHILD", "flood", all, 300 << 10, LIMIT_MS);
             CHECK(code == 7 && strlen(all) == 200 << 10 && is_flood(all, 200 << 10), "whole flood: %d, %zu bytes", code, strlen(all));
             free(all);
             break;
@@ -253,7 +253,7 @@ static void self_main(void *arg) {
         case 5:
             for (int i = 0; i < TRIES; i++) {
                 t0 = plat_now_ns();
-                code = plat_run_self("PLATFORM_CHILD", "parent", out, sizeof out, k % 2 ? 0 : LONG);
+                code = plat_run_self("PLATFORM_CHILD", "parent", out, sizeof out, k % 2 ? 0 : LIMIT_MS);
                 if (plat_now_ns() - t0 < 1300000000) break;
             }
             CHECK(code == 7 && !strncmp(out, "hello", 5) && strspn(out + 5, "x") == strlen(out + 5), "parent: %d %.20s", code, out);

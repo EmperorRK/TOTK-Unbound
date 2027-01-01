@@ -144,7 +144,8 @@ static inline uint64_t rt_get_fpcr(void) {
     __asm__ volatile("mrs %0, fpcr" : "=r"(now));
     return now;
 }
-static inline void rt_set_fpcr(uint64_t wanted) { __asm__ volatile("msr fpcr, %0" : : "r"(wanted)); }
+// Counts as writing memory, so that arithmetic on registers in the Cpu stays on its side of it. Values in C locals it does not hold.
+static inline void rt_set_fpcr(uint64_t wanted) { __asm__ volatile("msr fpcr, %0" : : "r"(wanted) : "memory"); }
 #endif
 
 // Makes the host compute as FPCR says. An x86 host flushes denormal numbers or not with FZ and always rounds to nearest (the

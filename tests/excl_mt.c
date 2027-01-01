@@ -190,6 +190,46 @@ static void crowd(const Size *s) {
     expect(!backwards, 32, "a highest or lowest number went back");
 }
 
+// Two threads each give a word away with STLR and read the other's as a pair. Arm orders a load-acquire behind the
+// store-release before it, so at least one of them has to see the other's word. Without that order most runs show it, not all.
+static struct { _Alignas(128) uint64_t word[2]; } given[2];
+static struct { _Alignas(128) unsigned n; } turn[2];
+static uint64_t got[2];
+static long missed;
+
+static void meet(int side, unsigned n) {
+    __atomic_store_n(&turn[side].n, n, __ATOMIC_SEQ_CST);
+    while ((int)(__atomic_load_n(&turn[!side].n, __ATOMIC_SEQ_CST) - n) < 0);
+}
+
+static void *give_and_look(void *arg) {
+    Cpu *c = calloc(1, sizeof *c);
+    int side = (int)(intptr_t)arg;
+    unsigned n = 0;
+    for (int64_t i = 0; i < 30ll * rounds; i++) {
+        if (!side) given[0].word[0] = given[1].word[0] = 0;   // by one thread: the other's store then takes longer than its load
+        meet(side, ++n);
+        stl64((uintptr_t)given[side].word, 1);
+        got[side] = (uint64_t)ldxp128(c, (uintptr_t)given[!side].word);
+        meet(side, ++n);
+        if (!side) missed += !got[0] && !got[1];
+        meet(side, ++n);
+    }
+    free(c);
+    return NULL;
+}
+
+static void order(void) {
+    pthread_t other;
+    pthread_create(&other, NULL, give_and_look, (void *)1);
+    give_and_look((void *)0);
+    pthread_join(other, NULL);
+    printf("128 bits: neither of two threads saw the other's word in %ld of %lld rounds\n", missed, 30ll * rounds);
+#if defined(__aarch64__)   // an x86 host goes without this order (LDAR_ORDER in cpu_atomic.h)
+    expect(!missed, 128, "a load of a pair overtook the store-release before it");
+#endif
+}
+
 int main(int argc, char **argv) {
     threads = argc > 1 ? atoi(argv[1]) : 8;
     rounds = argc > 2 ? atoi(argv[2]) : 100000;
@@ -197,6 +237,7 @@ int main(int argc, char **argv) {
     int unnoticed = 0;
     for (int i = 0; i < SIZE_COUNT; i++) unnoticed += rules(&SIZES[i]);
     for (int i = 0; !faults && i < SIZE_COUNT; i++) crowd(&SIZES[i]);   // with a broken rule the threads may never get done
+    order();
     printf("known limit: a value that was changed and changed back goes unnoticed in %d of %d sizes\n", unnoticed, SIZE_COUNT);
     printf("%d faults\n", faults);
     return faults != 0;

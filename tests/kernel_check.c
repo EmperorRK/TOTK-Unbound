@@ -66,6 +66,38 @@ void rt_dispatch(CpuB *c) {}
 // "Lifted" code: loops until *stop with a known value in every register, and counts changed ones in *wrong. It never looks
 // whether its core is wanted.
 void lifted_first(void), lifted_last(void), lifted_loop(volatile int *stop, uint64_t *wrong);
+#ifdef __aarch64__
+#include "platform/plat_asm.h"
+// X3 holds a number, and Xn that number + n, but for X0 to X2 and X18, which belongs to the system. Vn has X3 + 64 + n in its lower
+// half and X3 + 128 + n in the upper one, and the 16 words below the stack pointer, which a function may use without moving
+// it, have X3 + 1 to X3 + 16. The flags, the rounding, FZ and DN, and FPSR's saturation bit are set as well.
+#define EVERY_X ".irp n, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30\n"
+#define EVERY_V ".irp n, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31\n"
+#define EVERY_WORD ".irp n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16\n"
+#define HAS(where, more) "sub x2, " where ", x3\ncmp x2, #" more "\nb.ne 8f\n"
+__asm__(PLAT_ASM_START("lifted_first") "ret\n" PLAT_ASM_END("lifted_first") PLAT_ASM_START("lifted_loop")
+        "stp x29, x30, [sp, #-176]!\nstp x19, x20, [sp, #16]\nstp x21, x22, [sp, #32]\nstp x23, x24, [sp, #48]\nstp x25, x26, [sp, #64]\n"
+        "stp x27, x28, [sp, #80]\nstp d8, d9, [sp, #96]\nstp d10, d11, [sp, #112]\nstp d12, d13, [sp, #128]\nstp d14, d15, [sp, #144]\n"
+        "mrs x2, fpcr\nstr x2, [sp, #160]\n"
+        "mov x2, #0x3c00000\nmsr fpcr, x2\nmov x2, #0x8000000\nmsr fpsr, x2\n"
+        "movz x3, #0x89ab\nmovk x3, #0x4567, lsl #16\nmovk x3, #0x123, lsl #32\n"
+        EVERY_X "add x\\n, x3, #\\n\n.endr\n"
+        EVERY_V "add x2, x3, #(128 + \\n)\ndup v\\n\\().2d, x2\nadd x2, x3, #(64 + \\n)\nmov v\\n\\().d[0], x2\n.endr\n"
+        EVERY_WORD "add x2, x3, #\\n\nstur x2, [sp, #(-8 * \\n)]\n.endr\n"
+        "2:\nmov x2, #0x90000000\nmsr nzcv, x2\n.rept 20\nadd x2, x2, #1\n.endr\nb.ne 3f\nb 8f\n3:\nb.cs 8f\nb.pl 8f\nb.vc 8f\n"
+        "sub x2, x2, #20\neor x2, x2, #0x80000000\neor x2, x2, #0x10000000\ncbnz x2, 8f\n"
+        "cmp x3, x3\n.rept 20\nnop\n.endr\nb.ne 8f\nb.cc 8f\n"
+        EVERY_X HAS("x\\n", "\\n") ".endr\n"
+        EVERY_V "mov x2, v\\n\\().d[0]\n" HAS("x2", "(64 + \\n)") "mov x2, v\\n\\().d[1]\n" HAS("x2", "(128 + \\n)") ".endr\n"
+        EVERY_WORD "ldur x2, [sp, #(-8 * \\n)]\n" HAS("x2", "\\n") ".endr\n"
+        "mrs x2, fpcr\neor x2, x2, #0x3c00000\ncmp x2, #0\nb.ne 8f\nmrs x2, fpsr\ntbz x2, #27, 8f\n"
+        "ldr w2, [x0]\ncbz w2, 2b\nb 9f\n"
+        "8:\nldr x2, [x1]\nadd x2, x2, #1\nstr x2, [x1]\n9:\n"
+        "ldr x2, [sp, #160]\nmsr fpcr, x2\nmsr fpsr, xzr\n"
+        "ldp d14, d15, [sp, #144]\nldp d12, d13, [sp, #128]\nldp d10, d11, [sp, #112]\nldp d8, d9, [sp, #96]\nldp x27, x28, [sp, #80]\n"
+        "ldp x25, x26, [sp, #64]\nldp x23, x24, [sp, #48]\nldp x21, x22, [sp, #32]\nldp x19, x20, [sp, #16]\nldp x29, x30, [sp], #176\nret\n"
+        PLAT_ASM_END("lifted_loop") PLAT_ASM_START("lifted_last") "ret\n" PLAT_ASM_END("lifted_last"));
+#else
 __asm__(".text\n.p2align 4\n.globl lifted_first, lifted_last, lifted_loop\nlifted_first: ret\nlifted_loop:\n"
         ".irp r, rbx, rsi, rdi, rbp, r12, r13, r14, r15\npushq %\\r\n.endr\n"
 #ifdef _WIN32
@@ -94,6 +126,7 @@ __asm__(".text\n.p2align 4\n.globl lifted_first, lifted_last, lifted_loop\nlifte
         "cmpl $0, (%rcx)\nje 2b\njmp 9f\n8:\nincq (%r8)\n9:\n"
         "ldmxcsr 200(%rsp)\nvzeroupper\n.irp n, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\nmovdqu 16 * (\\n - 6)(%rsp), %xmm\\n\n.endr\naddq $264, %rsp\n"
         ".irp r, r15, r14, r13, r12, rbp, rdi, rsi, rbx\npopq %\\r\n.endr\nret\nlifted_last: ret\n");
+#endif
 int rt_linked_modules(RtModule *m, int most) {
     static LiftedFn functions[2];
     functions[0] = (LiftedFn)(void *)lifted_first, functions[1] = (LiftedFn)(void *)lifted_last;
