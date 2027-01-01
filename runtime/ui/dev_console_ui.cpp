@@ -29,12 +29,10 @@ static int while_typing(ImGuiInputTextCallbackData *data) {
 
 void dev_console_draw(float width, float height, float scale) {
     static char text[CONSOLE_LINE];
-    static bool open;
     if (menu_is_open()) dev_console_close();   // F1 works over it: the keyboard is the menu's then
-    if (!dev_console_typing()) {
-        open = false;
-        return;
-    }
+    const int state = dev_console_typing();
+    if (!state) return;
+    const bool open = state > 1;   // not in the first frame, before dev_console_ready
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(width, height * .42f));
     ImGui::SetNextWindowBgAlpha(.92f);
@@ -44,8 +42,8 @@ void dev_console_draw(float width, float height, float scale) {
     if (ImGui::Begin("##dev_console", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
                                                    ImGuiWindowFlags_NoNav)) {
         ImGui::SetWindowFontScale(.7f);
-        // Dear ImGui may draw no frame while the console is closed and then still holds the line as it was: a name of its own
-        // for each opening starts an empty one.
+        // There may be no frame at all while the console is closed, and then Dear ImGui still holds the line as it was: a name
+        // of its own for each opening starts an empty one.
         static int opening, seen;
         if (!open) text[0] = 0, back = 0, opening++;
         if (ImGui::BeginChild("##said", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()))) {
@@ -70,7 +68,6 @@ void dev_console_draw(float width, float height, float scale) {
             text[0] = 0, back = 0, seen = 1;
         }
         ImGui::PopID();
-        open = true;
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) dev_console_close();
         else dev_console_ready();
     }

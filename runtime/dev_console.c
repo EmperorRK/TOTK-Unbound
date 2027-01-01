@@ -132,7 +132,7 @@ static int do_give(const char *rest) {
         uint32_t purse = game_flag_hash("PlayerStatus.CurrentRupee");
         int32_t now;
         if (count < 1 || count > 999999) return usage("give");
-        if (!game_int_get(purse, &now)) return say(CONSOLE_WRONG, "Rupees need game version 1.4.3 and a loaded save.");
+        if (!game_int_get(purse, &now)) return no_save();
         int32_t then = now + count > 999999 ? 999999 : now + count;
         return game_int_set(purse, then) ? say(CONSOLE_DONE, "Rupees: %d, now %d", now, then) : say(CONSOLE_WRONG, "The game refused.");
     }

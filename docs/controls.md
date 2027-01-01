@@ -131,7 +131,7 @@ the same key or Esc closes it. Tab completes a command, Up brings back the last 
 | `help [command]`, `clear` | the list, or how one goes; empties the window |
 | `pos` | where Link is: east, north and height as the minimap shows them |
 | `tp <east> <north> <height>`, `tp <saved place>`, `tp places`, `tp back` | takes Link there, as the menu's *Teleport* page does |
-| `give rupees <n>` | game 1.4.3 only |
+| `give rupees <n>` | adds rupees |
 | `give <item> [n]` | drops up to 20 of something from the spawn list in front of Link, by the name the game shows or the actor's |
 | `spawn <actor> [count=<n>] [distance=<m>] ...`, `spawn remove` | the input script's `SPAWN` line |
 | `time [<hour>[:<minute>]]`, `time game` | shows or sets the time of day; `game` gives it back to the game |
