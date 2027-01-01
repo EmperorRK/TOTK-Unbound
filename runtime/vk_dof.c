@@ -17,6 +17,7 @@
 #include "ui/menu.h"
 #include "ui_text.h"
 #include "vk_exec.h"
+#include "vk_own.h"
 #include "vk_prof.h"
 
 enum { DOF_PASS_PREFILTER = 0, DOF_PASS_DOWNSAMPLE = 1, DOF_PASS_GATHER = 2, DOF_PASS_POST = 3, DOF_PASS_COMPOSITE = 4, DOF_PASS_COUNT = 5 };
@@ -236,9 +237,7 @@ static int make_rgba16f(VkCtx *c, uint32_t w, uint32_t h, uint32_t mips,
 static int ensure_tmp(VkCtx *c, uint32_t w, uint32_t h) {
     if (w < 8 || h < 8) return 0;
     if (D.tmp_img && D.w == w && D.h == h) return 1;
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);
-    vk_queue_unlock();
+    own_wait_idle();
     free_tmp(c);
 
     uint32_t hw = (w + 1) / 2, hh = (h + 1) / 2;

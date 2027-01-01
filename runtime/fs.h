@@ -65,18 +65,21 @@ enum { ROMFS_PROMPTS_OK, ROMFS_PROMPTS_MISSING, ROMFS_PROMPTS_FAILED, ROMFS_PROM
        ROMFS_PROMPTS_PATCHES, ROMFS_PROMPTS_MODS_MAKING };
 const char *romfs_prompts(void);
 int romfs_prompts_ready(const char *folder);
-// The folders a start at game resolution w x h with prompts_folder (input_prompts_folder; NULL for the game's own
-// prompts) and the selected HUD width needs and that have no manifest: ROMFS_NEED_PROMPTS, prompts_folder itself (16:9);
-// at another shape (res_wants_wide_overlay) ROMFS_NEED_LAYOUT, its romfs-patches-<w>x<h>[-hud..], and
-// ROMFS_NEED_SHAPED_PROMPTS, <prompts_folder>-<w>x<h>[-hud..]. A full-layout fallback does not satisfy a requested HUD
-// cap. 0 with TOTK_ROMFS_PATCHES set.
+// Folders of RomFS changes that the settings ask for and that the setup's tool has not made yet (rom_folders.c).
+// What a picture of w x h lacks, as bits. The HUD width comes from the settings, and prompts_folder is
+// input_prompts_folder, or NULL for the game's own prompts:
+//   PROMPTS         prompts_folder itself, drawn for 16:9
+//   LAYOUT          romfs-patches-<shape>, the menus moved for a picture that is not 16:9
+//   SHAPED_PROMPTS  <prompts_folder>-<shape>, both in one
+// <shape> is <w>x<h>, with -hud.. after it when the HUD is narrower than the picture; the folder without it is no
+// substitute then. Nothing is missing when TOTK_ROMFS_PATCHES names the folders.
 enum { ROMFS_NEED_LAYOUT = 1, ROMFS_NEED_PROMPTS = 2, ROMFS_NEED_SHAPED_PROMPTS = 4 };
 int romfs_folders_missing(unsigned w, unsigned h, const char *prompts_folder);
-// 1 when build-cache/rebuild.txt names the setup's Python and tools/make_romfs_patches.py and both exist, with romfs/.
+// Can this install make them? It takes the setup's Python, tools/make_romfs_patches.py (build-cache/rebuild.txt says where
+// they are) and the game's own romfs/.
 int romfs_folders_can_prepare(void);
-// Starts the generator for each folder romfs_folders_missing names, once per folder in this process, as child
-// processes the game does not wait for; the next start loads the result. 1 when every one runs, 0 when none was
-// missing, the tools are not there or one could not start.
+// Makes them while the game goes on, each folder once a run; they are loaded at the next start. 1: all are being made.
+// 0: nothing is missing, or not all could be started.
 int romfs_folders_prepare(unsigned w, unsigned h, const char *prompts_folder);
 int romfs_prompts_off(const char *folder);
 const char *romfs_overlay(size_t k, const char **file, uint64_t *size, int *is_added);   // RomFS path of overlay k
