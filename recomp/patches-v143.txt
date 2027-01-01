@@ -2143,6 +2143,13 @@ site zgw_wheel main 2182160 3100051f @call:main+3adf7a0 3100051f   # cmn w8, #1:
 set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
 site map_cursor_speed main 21556b0 1e210800 1e210800 @page:x10 bd410541 1e210800   # fmul s0, s0, s1; ldr s1, [page, #0x104]; fmul s0, s0, s1
 
+# Dialogue text speed and instant text on 1.4.3 (see patches-v121.txt): the text writer's step adds to +0x54 in one
+# instruction here, and the dialogue screen's check for B stands in its update at main+0x215f8f0.
+set text_speed TOTK_TEXT_SPEED_SET 0
+site text_speed main 28f78bc 1f000820 @page:x9 bd410d30 1e300821 1f000820   # fmadd s0, s1, s0, s2 -> adrp x9, page; ldr s16, [x9, #0x10c]; fmul s1, s1, s16; fmadd s0, s1, s0, s2
+set text_instant TOTK_TEXT_INSTANT_SET 0
+site text_instant main 215f8f0 34ffed55 d503201f   # cbz w21, #0x215f698 -> nop
+
 # Lens flare strength on 1.4.3 (see patches-v121.txt): the same start value of an element's brightness.
 set lens_flare TOTK_LENS_FLARE_SET 0
 site lens_flare main 13bdf0 52a7f008 @load:w8+108   # mov w8, #0x3f800000 -> ldr w8, [page, #0x108]

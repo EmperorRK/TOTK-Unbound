@@ -1745,6 +1745,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_POUCH_FULL_CUE_DESC] = "Silences the refusal sound when an item cannot be picked up because that "
                                          "pouch is full, also the weapon, bow and shield pouches. The message still "
                                          "shows. Applies after a restart.",
+    [UI_MENU_TEXT_SPEED] = "Dialogue text speed",
+    [UI_MENU_TEXT_SPEED_DESC] = "How fast the words appear when someone speaks. Instant shows each page at once; you still turn the "
+                                "pages yourself. Applies at once.",
+    [UI_MENU_TEXT_SPEED_GAME] = "Game's own", [UI_MENU_TEXT_SPEED_2X] = "2x", [UI_MENU_TEXT_SPEED_4X] = "4x",
+    [UI_MENU_TEXT_SPEED_INSTANT] = "Instant",
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
