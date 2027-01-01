@@ -164,36 +164,44 @@ class SetupStep(unittest.TestCase):
     def patch(self):
         return self.dest / 'mod-patches' / 'zgw-arm'
 
-    def test_off_unless_asked(self):
+    FOLDERS = ('zgw-arm', 'zgw-arm-rings', 'zgw-arm-tattoos', 'zgw-arm-rings-tattoos')
+
+    def lines(self, folder):
+        return (self.dest / 'mod-patches' / folder / 'patch.txt').read_text(encoding='utf-8').splitlines()
+
+    def flags(self, run):
+        return [a for a in run if str(a).startswith('--') and a not in ('--zgw', '--out', '--romfs')]
+
+    def test_every_choice_is_a_row_off_by_default(self):
         for text in ('', 'zgw_arm = off\n', 'zgw_arm = maybe\n', '# zgw_arm = on\n'):
             self.ini(text)
             part, warnings = self.go()
-            self.assertEqual(part.mode(), 'off', text)
-            self.assertIsNone(part.key())
-            self.assertEqual((warnings, self.runs), ({}, []))
-            self.assertFalse(self.patch.exists())
-
-    def test_on_makes_a_patch_for_both_looks_once(self):
-        self.ini('[mods]\nTOTK_ZGW_ARM = On\n')
-        part, warnings = self.go()
-        self.assertEqual(warnings, {})
-        self.assertEqual(len(self.runs), 1)
-        self.assertNotIn('--rings', self.runs[0])
-        self.assertTrue((self.patch / 'romfs/Model/arm.bfres.mc').is_file())
-        text = (self.patch / 'patch.txt').read_text(encoding='utf-8').splitlines()
-        self.assertIn('target=ZGW', text)
-        self.assertIn('order=1', text)
-        self.assertFalse([ln for ln in text if ln.startswith('when=')])     # cel shading on and off
-        self.assertEqual(sorted(ln.split('\t')[0] for ln in text if ln.startswith('source=')),
+            self.assertEqual((part.mode(), warnings), ('off', {}), text)
+        self.assertEqual(len(self.runs), 4)              # made once, not again for the same ZGW and setting
+        self.assertEqual([self.flags(r) for r in self.runs], [[], ['--rings'], ['--tattoos'], ['--rings', '--tattoos']])
+        orders = []
+        for folder in self.FOLDERS:
+            text = self.lines(folder)
+            self.assertTrue((self.dest / 'mod-patches' / folder / 'romfs/Model/arm.bfres.mc').is_file())
+            self.assertIn('target=ZGW', text)
+            self.assertIn('default=off', text)
+            self.assertIn('group=zgw-arm', text)
+            self.assertTrue(any(ln.startswith('label=') for ln in text) and any(ln.startswith('desc=') for ln in text))
+            self.assertFalse([ln for ln in text if ln.startswith('when=')])     # cel shading on and off
+            orders.append(int(next(ln for ln in text if ln.startswith('order='))[6:]))
+        self.assertEqual(orders, sorted(set(orders)))
+        self.assertGreater(min(orders), 0)               # above zgw-clean-skin, made from the same nail map
+        self.assertEqual(sorted(ln.split('\t')[0] for ln in self.lines('zgw-arm') if ln.startswith('source=')),
                          sorted('source=' + p for p in self.modparts.ZgwArm.SOURCES))
+
+    def test_a_change_of_zgw_makes_them_again(self):
         self.go()
-        self.assertEqual(len(self.runs), 1)         # nothing changed: not made again
         os.utime(self.zgw / self.modparts.ZgwArm.SOURCES[0], ns=(10 ** 18, 10 ** 18))
         self.go()
-        self.assertEqual(len(self.runs), 1)         # a merge that rewrote the same bytes
+        self.assertEqual(len(self.runs), 4)         # a merge that rewrote the same bytes
         (self.zgw / self.modparts.ZgwArm.SOURCES[0]).write_bytes(b'new ZGW')
         self.go()
-        self.assertEqual(len(self.runs), 2)
+        self.assertEqual(len(self.runs), 8)
 
     def test_the_setting_names_off_on_and_any_extras(self):
         for text, mode in (('on', 'on'), ('rings', 'rings'), ('Tattoos', 'tattoos'), ('rings+tattoos', 'rings+tattoos'),
@@ -202,73 +210,79 @@ class SetupStep(unittest.TestCase):
             self.ini(f'zgw_arm = {text}\n')
             self.assertEqual(self.part_cls(self.kit, '1.2.1', 'en-US', self.dest).mode(), mode, text)
 
-    def test_each_choice_is_made_again_with_its_options(self):
-        seen = []
-        for text, args in (('on', []), ('rings', ['--rings']), ('tattoos', ['--tattoos']),
-                           ('rings+tattoos', ['--rings', '--tattoos']), ('tattoos+rings', None)):
+    def test_an_old_setting_keeps_its_arm_on_and_lowest(self):
+        for text, folder in (('on', 'zgw-arm'), ('rings', 'zgw-arm-rings'), ('tattoos', 'zgw-arm-tattoos'),
+                             ('tattoos+rings', 'zgw-arm-rings-tattoos')):
             self.ini(f'zgw_arm = {text}\n')
             _, warnings = self.go()
             self.assertEqual(warnings, {})
-            if args is None:            # the same choice, written another way: nothing to make
-                self.assertEqual(len(self.runs), len(seen))
-                continue
-            seen.append(text)
-            self.assertEqual(len(self.runs), len(seen), text)
-            self.assertEqual([a for a in self.runs[-1] if str(a).startswith('--') and a not in ('--zgw', '--out', '--romfs')],
-                             args)
-            self.assertTrue((self.patch / 'patch.txt').is_file())
+            for other in self.FOLDERS:
+                text_ = self.lines(other)
+                self.assertEqual('default=off' not in text_, other == folder, (text, other))
+                self.assertEqual('order=1' in text_, other == folder, (text, other))
         self.ini('zgw_arm = off\n')
         self.go()
-        self.assertFalse(self.patch.exists())
+        self.assertTrue(all('default=off' in self.lines(f) for f in self.FOLDERS))
 
-    def test_rings_follow_the_setting(self):
+    def test_rings_are_sources_of_the_ring_choices_only(self):
         ring = self.zgw / 'TexToGo/Link_RaulSkin_Ring_Alb.txtg'
         ring.write_bytes(b'ring')
-        self.ini('zgw_arm = on\n')
-        part, _ = self.go()
-        self.assertNotIn('TexToGo/' + ring.name, part.sources(self.zgw))
-        self.ini('zgw_arm = rings\n')
-        part, _ = self.go()
-        self.assertEqual(self.runs[-1][-1], '--rings')
-        self.assertIn('TexToGo/' + ring.name, part.sources(self.zgw))
-        self.assertIn(f'source=TexToGo/{ring.name}', (self.patch / 'patch.txt').read_text(encoding='utf-8'))
+        self.go()
+        for folder in self.FOLDERS:
+            self.assertEqual(f'source=TexToGo/{ring.name}' in '\n'.join(self.lines(folder)), 'rings' in folder, folder)
         ring.write_bytes(b'other ring')
         self.go()
-        self.assertEqual(len(self.runs), 3)
+        self.assertEqual(len(self.runs), 8)
 
-    def test_off_again_removes_the_patch(self):
-        self.ini('zgw_arm = on\n')
+    def test_no_zgw_no_rows(self):
         self.go()
-        self.ini('zgw_arm = off\n')
+        import shutil
+        shutil.rmtree(self.dest / 'mods' / 'ZGW')
         part, warnings = self.go()
         self.assertEqual(warnings, {})
-        self.assertFalse(self.patch.exists())
+        self.assertFalse(any((self.dest / 'mod-patches' / f).exists() for f in self.FOLDERS))
         self.assertTrue(part.ready(self.dest))
 
     def test_an_unknown_zgw_warns_once_and_installs(self):
-        self.ini('zgw_arm = on\n')
         self.code = 1
         part, warnings = self.go()
         self.assertEqual(warnings['zgw_arm'].reason, 'zgw_arm')
         self.assertIn('not one this tool knows', warnings['zgw_arm'].detail)
-        self.assertFalse(self.patch.exists())
+        self.assertFalse(any((self.dest / 'mod-patches' / f).exists() for f in self.FOLDERS))
         self.assertFalse((self.dest / 'build-cache/work/zgw-arm').exists())
         part, warnings = self.go()
         self.assertEqual((warnings, len(self.runs)), ({}, 1))      # the same ZGW is not tried again
         self.code = 0
         (self.zgw / self.modparts.ZgwArm.SOURCES[0]).write_bytes(b'new ZGW')
         part, warnings = self.go()
-        self.assertEqual((warnings, len(self.runs)), ({}, 2))
-        self.assertTrue((self.patch / 'patch.txt').is_file())
+        self.assertEqual((warnings, len(self.runs)), ({}, 5))
+        self.assertTrue(all((self.dest / 'mod-patches' / f / 'patch.txt').is_file() for f in self.FOLDERS))
         self.assertFalse((self.dest / self.modparts.ZgwArm.CHECKED).exists())
 
-    def test_a_players_own_folder_stays(self):
+    def test_hand_made_choices_are_taken_over(self):
+        # an install with zgw_arm = on and the other choices copied by hand, each with the setup's mark (the user's Custom)
         self.ini('zgw_arm = on\n')
-        self.patch.mkdir(parents=True)
-        (self.patch / 'mine.txt').write_text('x')
+        for folder in self.FOLDERS:
+            made = self.dest / 'mod-patches' / folder
+            (made / 'romfs/Model').mkdir(parents=True)
+            (made / 'romfs/Model/old.bfres.mc').write_bytes(b'old')
+            (made / '.zgw-arm').write_text('')
+            (made / 'patch.txt').write_text('target=ZGW\norder=1\nlabel=copied by hand\n')
+        _, warnings = self.go()
+        self.assertEqual((warnings, len(self.runs)), ({}, 4))
+        for folder in self.FOLDERS:
+            text = self.lines(folder)
+            self.assertIn('group=zgw-arm', text)
+            self.assertEqual('default=off' in text, folder != 'zgw-arm', folder)      # the old setting's choice stays on
+            self.assertFalse((self.dest / 'mod-patches' / folder / 'romfs/Model/old.bfres.mc').exists())
+
+    def test_a_players_own_folder_stays(self):
+        mine = self.dest / 'mod-patches' / 'zgw-arm-rings'
+        mine.mkdir(parents=True)
+        (mine / 'mine.txt').write_text('x')
         _, warnings = self.go()
         self.assertEqual((warnings, self.runs), ({}, []))
-        self.assertTrue((self.patch / 'mine.txt').is_file())
+        self.assertTrue((mine / 'mine.txt').is_file())
 
     def test_sources_are_the_files_the_tool_reads(self):
         text = (ROOT / 'tools/zgw_arm.py').read_text(encoding='utf-8')

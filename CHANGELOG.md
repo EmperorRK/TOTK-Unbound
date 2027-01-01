@@ -90,13 +90,38 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
-  lamps, torches, fires and Zonai lights cast ray-traced shadows, up to twelve of them near you, and their light and its glints no longer
-  shine through floors and walls.
+  lamps, torches, fires and Zonai lights cast ray-traced shadows, up to twelve of them near you, and their light and its
+  glints no longer shine through floors and walls.
+
+## 2.0.3 — 2027-01-01
+
+In short: A menu page for ZGW's patches, settings for gameplay clips, saved outfits that go on exactly as saved, and fixes for crashes and modded models.
+
+Highlights:
+
+- **ZGW patches page:** all ZGW choices in one place, with Zelda's own right arm plain, with rings, with markings or both; off by default (*F1 › Mods › ZGW patches*).
+- **Gameplay clips:** choose size, frame rate, length, quality and sound; they now start at 720p and 30 fps (*F1 › Camera › Photos*).
+- **Actor watcher:** set an enemy's health, fill it, or defeat the enemy so that it leaves its drops (*F1 › Game › Actors*).
+- **Armor and Inventory+:** saved outfits take off what they leave empty, a button goes back to the previous set, food shows its hearts and stamina, and modded weapons show the right damage.
+- **Co-op (beta):** works beside Master Cycle Zero on game version 1.2.1.
+- **Languages:** on-screen messages follow the menu language, and long ones fit the picture.
+- **Fixes:** a crash while changing armor with contact shadows on, crashes with some modded models, the back tattoo of ZGW's dark skin and a wrong CPU temperature.
+
+- **Saved outfits go on exactly as saved:** an outfit with an empty slot now takes off what Link wears there, with the keys,
+  the menu, automatic wearing and the new armor screen. A slot whose piece you no longer own stays as it is.
+- **ZGW patches page:** ZGW's patches and choices now have their own page (*F1 › Mods › ZGW patches*, also opened from
+  ZGW's row in the mods list), grouped into Zelda's right arm, poses and expressions, gear and hood, and world and look.
+  Patches for other mods stay in the list.
+- **Zelda's own right arm in the menu:** with ZGW installed, Setup now always makes the arm, and the ZGW patches page
+  has one choice for it: Off (the default), Plain, With rings, With markings, or Rings and markings; restart after a
+  change. Before, the arm needed a `zgw_arm` line in `totk.ini` and had no row. An install with that line keeps its
+  arm on.
 - **Gameplay clips:** holding the screenshot button now saves 720p at 30 fps instead of 480p at 15 fps. *F1 › Camera ›
   Photos* sets size (up to 1080p), frame rate (up to 60), length (5 to 60 seconds), quality, sound and how long to hold
   the button, and has a button that opens the clips folder. Clips stay off until you turn them on. Suggested by xthik806.
 - **On-screen messages** of the free camera, damage meter, world pause, benchmark flight and animations appear in the
-  chosen menu language. The Vietnamese and Traditional Chinese menus have the texts they were missing.
+  chosen menu language, and a long one goes on in a second line instead of running out of the picture. The Vietnamese
+  and Traditional Chinese menus have the texts they were missing.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
@@ -108,6 +133,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+- **Modded weapons in Inventory+** show the same damage as the game's own inventory. Some showed the number of the weapon
+  they were made from, alone and with a fused part. Reported by insan1tytest.
 - **ZGW skin with cel shading off:** the light tattoo on the lower back of ZGW's dark skin is whole again; the step that
   removes ZGW's painted pen lines faded it down the spine. The patterns at the neck of other skin colors stay too. Setup
   makes the skin again at the next update. Reported by kuromeru9483.
