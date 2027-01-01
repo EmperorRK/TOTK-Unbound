@@ -1209,8 +1209,20 @@
 # Changes while the game runs.
 # quicksave_key = f6
 # quickload_key = f7
-# Tap for a screenshot or hold for half a second to save up to 20 seconds of video and game audio in clips/.
+# Tap for a screenshot or hold to save recent gameplay as an AVI in clips/. Changes while the game runs.
 # screenshot_clips = 0
+# Maximum resolution of saved gameplay clips: 480p (854x480), 720p (1280x720) or 1080p (1920x1080). Never upscaled past the window.
+# screenshot_clip_res = 720p
+# Frame rate of saved gameplay clips: 15, 30 or 60.
+# screenshot_clip_fps = 30
+# Length of saved gameplay clips in seconds (5 to 60). The frames take at most 512 MiB of memory: the highest settings together give fewer seconds.
+# screenshot_clip_time = 20
+# Image quality of saved gameplay clips: low, medium or high.
+# screenshot_clip_quality = medium
+# Include mono game audio in saved gameplay clips (0 = video only).
+# screenshot_clip_audio = 1
+# Seconds to hold the screenshot button or key to save a clip instead of a screenshot (0.2 to 2.0).
+# screenshot_clip_hold = 0.5
 # A press saves a PNG in screenshots/ beside totk.exe (window picture, HDR tonemapped). Use + for a combo.
 # guide is Home. capture is Capture on Switch Pro, Share on Xbox Series or mute on DualSense. none disables it.
 # The buttons keep their game functions. Changes while the game runs.
@@ -1345,13 +1357,15 @@
 # and a gamepad combo, as for the HUD toggle above. Live.
 # emitter_key = none
 # emitter_pad = none
-# Armor sets (armor_sets below): put the next saved set on, and put back the outfit worn before the last change
+# Armor sets (armor_sets below): put the next or the previous saved set on, and put back the outfit worn before the last change
 # (pressed again, it swaps back). Keys none for no key; the gamepad combos none, l+r+dpad_right or zl+zr+dpad_right
-# for the next set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
+# for the next set, none, l+r+dpad_left or zl+zr+dpad_left for the previous set and none, l+r+rstick or zl+zr+rstick for the outfit before; the game does not see a combo's
 # buttons while they are held together. Live.
 # armor_next_key = f4
+# armor_prev_key = none
 # armor_back_key = f2
 # armor_next_pad = none
+# armor_prev_pad = none
 # armor_back_pad = none
 # Hide the game HUD automatically while the free camera is on, and show it again when it leaves, so a clean shot needs
 # no key at all. On by default. freecam_hide_hud below overrides it when it is not off. Changes while the game runs.

@@ -12,9 +12,13 @@
 //   1.4.3 ExpHeap:   vtable main+0x3900d18, allocation main+0x43fe0, `mov x19, xzr` at +0x440c8 (heap x19, size x23)
 //   1.4.3 FrameHeap: vtable main+0x3900e40, allocation main+0x163538, `cbz x10` at +0x163608 and +0x1636c4 (heap x0,
 //                    size x1)
+// 1.4.3's four operator new functions hold copies of both allocations, which skip those places. Each copy leaves at
+// `mov x24, xzr` with the heap in x19, the size in x21 and the alignment in w20:
+//   main+0x6a920: +0x6b0c8 (FrameHeap), +0x6b228 (ExpHeap); main+0x64db0: +0x6550c, +0x65870; main+0x6f110: +0x6f89c (both)
+// or, in main+0x6fc20, at `mov x26, xzr` (+0x70114, both) with x21, x23 and w22. 1.2.1 has no such copies.
 // In each the allocation's frame is x29, the caller's return address at x29+8. The patch set heapwatch
 // (recomp/patches-v121.txt, patches-v143.txt) calls the host functions at patch page +0xec0 (ExpHeap), +0xed0 (1.2.1
-// FrameHeap) and +0xee0 (1.4.3 FrameHeap) there, before the instruction; they only record, the game goes on as before
+// FrameHeap), +0xee0 (1.4.3 FrameHeap), +0xed0 and +0xe00 (1.4.3 operator new) there, before the instruction; they only record, the game goes on as before
 // (a caller that copes with a failed allocation keeps working). Some heaps fail now and then in a normal game (the
 // terrain's "M_Mt" and "M_Col", "BancModule" while a save loads, measured on 1.2.1): the game falls back, so the crash
 // report blames only a heap that failed in the last RECENT_MS before the crash. The crash Master Sabers caused was RSDB's FrameHeap
@@ -103,6 +107,8 @@ void f_700472bec0(Cpu *c) { watch(c, c->x[19], c->x[23], (int32_t)c->x[22]); }  
 void f_700472bed0(Cpu *c) { watch(c, c->x[21], c->x[22], (int32_t)c->x[20]); }   // 1.2.1 FrameHeap
 void f_7003adfec0(Cpu *c) { watch(c, c->x[19], c->x[23], (int32_t)c->x[22]); }   // 1.4.3 ExpHeap
 void f_7003adfee0(Cpu *c) { watch(c, c->x[0], c->x[1], (int32_t)c->x[2]); }      // 1.4.3 FrameHeap
+void f_7003adfed0(Cpu *c) { watch(c, c->x[19], c->x[21], (int32_t)c->x[20]); }   // 1.4.3 operator new, three of them
+void f_7003adfe00(Cpu *c) { watch(c, c->x[21], c->x[23], (int32_t)c->x[22]); }   // 1.4.3 operator new, the fourth
 #endif
 
 void heap_watch_init(void) {
@@ -115,6 +121,8 @@ void heap_watch_init(void) {
     } else if (rt_game_version == 143) {
         rt_register_host(RT_PATCH_PAGE + 0xec0, f_7003adfec0);
         rt_register_host(RT_PATCH_PAGE + 0xee0, f_7003adfee0);
+        rt_register_host(RT_PATCH_PAGE + 0xed0, f_7003adfed0);
+        rt_register_host(RT_PATCH_PAGE + 0xe00, f_7003adfe00);
     }
 #endif
 }

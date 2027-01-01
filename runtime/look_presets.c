@@ -151,8 +151,6 @@ int look_preset_list(char names[][LOOK_NAME], int max) {
     return l.n;
 }
 
-const char *look_preset_backup(void) { return BACKUP; }
-
 int look_preset_folder(char *out, size_t cap) {
     plat_file_mkdir_p(DIR);
     snprintf(out, cap, "%s", DIR);

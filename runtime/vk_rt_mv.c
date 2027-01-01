@@ -10,6 +10,7 @@
 #include "host.h"
 #include "rt_mv_spv.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_rec.h"
 #include "vk_scene.h"
 
@@ -34,7 +35,6 @@ static int mv_enabled(void) {
     return v && *v ? (atoi(v) != 0) : 1;
 }
 
-int vk_rt_mv_enabled(void) { return mv_enabled(); }
 VkImageView vk_rt_mv_view(void) { return M.ok ? M.view : VK_NULL_HANDLE; }
 uint32_t vk_rt_mv_width(void) { return M.w; }
 uint32_t vk_rt_mv_height(void) { return M.h; }
@@ -86,20 +86,6 @@ static int ensure_img(VkCtx *c, uint32_t w, uint32_t h) {
     return 1;
 }
 
-static VkPipeline make_cs(VkCtx *c, VkPipelineLayout lay, const uint32_t *code, size_t bytes) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return VK_NULL_HANDLE;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = lay};
-    VkPipeline p = VK_NULL_HANDLE;
-    if (vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, &p) != VK_SUCCESS) p = VK_NULL_HANDLE;
-    vkDestroyShaderModule(c->device, m, NULL);
-    return p;
-}
-
 int vk_rt_mv_init(VkCtx *c) {
     if (!c) return 0;
     if (M.tried) return M.ok;
@@ -134,7 +120,7 @@ int vk_rt_mv_init(VkCtx *c) {
         rt_log("vk_rt_mv: descriptor layout/pipeline layout/sampler creation failed; motion vectors off");
         return 0;
     }
-    M.pipe = make_cs(c, M.lay, rt_mv_spv, sizeof rt_mv_spv);
+    vk_make_pipe(c, M.lay, rt_mv_spv, sizeof rt_mv_spv, &M.pipe);
     if (!M.pipe) {
         rt_log("vk_rt_mv: compute pipeline creation failed; motion vectors off");
         return 0;
