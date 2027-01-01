@@ -98,6 +98,8 @@ The latest setup includes the features below. Each dated entry records what chan
   longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
   *Default*.
 
+- **Long names in menus scroll at the same speed at any frame rate (1.2.1 and 1.4.3):** above 30 fps names too long for
+  their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
