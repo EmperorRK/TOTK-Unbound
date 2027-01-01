@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "bc3_decode.h"
+#include "bc_decode.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "probe_vk.h"
@@ -192,7 +192,7 @@ static int block_right(const uint8_t *block, const uint8_t want[16][4], int insi
     enum { CLOSE = 64 };
     uint8_t got[16][4], end[2][3], low[4], high[4];
     int place[16], first = __builtin_ctz(inside);
-    bc3_decode(block, got, end, place);
+    bc3_decode(block, got), bc_color_line(block + 8, end, place);
     memcpy(low, want[first], 4), memcpy(high, low, 4);
     for (int i = 0; i < 16; i++)
         for (int c = 0; c < 4 && inside >> i & 1; c++) {

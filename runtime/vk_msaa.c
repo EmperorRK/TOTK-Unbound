@@ -19,6 +19,7 @@
 #include "msaa_scene_resolve_spv.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_own.h"
 #include "vk_rec.h"
 #include "vk_scene.h"
 
@@ -356,9 +357,7 @@ static int ensure_imgs(VkCtx *c, uint32_t w, uint32_t h, int samples) {
     if (M.gbuf_ms[0] && M.w == w && M.h == h && M.samples == samples && M.p_expand && M.p_expand_r32 &&
         M.expand_samples == samples)
         return 1;
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);
-    vk_queue_unlock();
+    own_wait_idle();
     free_imgs(c);
     if (M.p_expand) { vkDestroyPipeline(c->device, M.p_expand, NULL); M.p_expand = VK_NULL_HANDLE; }
     if (M.p_expand_r32) { vkDestroyPipeline(c->device, M.p_expand_r32, NULL); M.p_expand_r32 = VK_NULL_HANDLE; }
