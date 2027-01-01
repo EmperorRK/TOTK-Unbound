@@ -17,7 +17,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 const int LAMPS = 16;   // VK_GAMELIGHTS_MAX
 
 layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-size R32F linear depth
-layout(set = 0, binding = 1, rgba8) uniform writeonly image2D u_out;      // half size: rgb the share that stays
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D u_out;      // half size: rgb diffuse, alpha reflected share
 layout(set = 0, binding = 2) readonly buffer RtUv { vec4 u[]; } u_uv;
 layout(set = 0, binding = 3) readonly buffer TriMeta { uint m[]; } u_meta;
 layout(set = 0, binding = 4) buffer RtStats {
@@ -36,7 +36,7 @@ layout(set = 0, binding = 5) uniform LampFrame {
     vec4 size;         // x, y: the full size; z: the number of lamps; w: 1 u_class holds the object classes
     vec4 alpha;        // x: cutoff, y: 1 the cutout test is on, z: 1 the TLAS holds static cells, w: record base
     vec4 cfg;          // x: 1 ground cover casts, y: a lamp's radius (m) for its soft edge, z: how far before the lamp a ray
-                       // stops (m)
+                       // stops (m), w: 1 with the G-buffer normal and reflected light
     vec4 pos[LAMPS];   // xyz: view space, w: reach (m)
     vec4 col[LAMPS];   // rgb: the light one metre off, w: the lamp's weight, 0..1: at 0 its shadow is left out
     vec4 wall[LAMPS];  // x: how dark the place behind a wall is (0: no cube), y: metres a cube value of 1 stands for,
@@ -44,6 +44,7 @@ layout(set = 0, binding = 5) uniform LampFrame {
 } fr;
 layout(set = 0, binding = 6) uniform samplerCube u_wall[LAMPS];
 layout(set = 0, binding = 7) uniform sampler2D u_class;
+layout(set = 0, binding = 8) uniform sampler2D u_normal;
 layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
 layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];
 layout(set = 2, binding = 1) readonly buffer RtDrawMeta { uvec4 d[]; } u_draw;
@@ -126,12 +127,36 @@ void main() {
     if (fr.size.w > 0.5 && is_character(ivec3(texelFetch(u_class, f, 0).rgb * 255.0 + 0.5))) tmin = 0.20;
     float h0 = ign(vec2(p)), h1 = ign(vec2(p) + vec2(29.0, 19.0));
     bool cut = fr.alpha.y > 0.5;
+    // Slot 3 stores the view normal (hwrt_probe.glsl probe_gbuffer_normal) and six bits of smoothness.
+    vec3 ns = nv, eye = normalize(-pv);
+    float a2 = 1.0;
+    if (fr.cfg.w > 0.5) {
+        vec4 nt = texelFetch(u_normal, f, 0);
+        int b = int(nt.b * 255.0 + 0.5);
+        float ee = min(dot(nt.xy, nt.xy), 1.0);
+        vec2 sign_xy = vec2((b & 2) != 0 ? 1.0 : -1.0, (b & 1) != 0 ? 1.0 : -1.0);
+        ns = vec3(nt.xy * sign_xy * (2.0 * sqrt(1.0 - ee)), 1.0 - 2.0 * ee);
+        float rough = max(0.15, 1.0 - float(int(nt.a * 255.0 + 0.5) & 252) * 0.004);
+        a2 = rough * rough * rough * rough;
+    }
+    // What each lamp's reflection weighs: its light by the GGX lobe. A lamp low over a shiny floor puts little diffuse
+    // light there and most of the reflection, so it needs its ray as well.
+    float gleam[LAMPS], gloss = 0.0, lit = 0.0;
+    for (int i = 0; i < n; i++) {
+        vec3 l = fr.pos[i].xyz - pv;
+        vec3 h = eye + l * inversesqrt(max(dot(l, l), 1e-8));
+        float nh = max(dot(ns, h), 0.0);
+        float denom = max(1.0 + (a2 - 1.0) * nh * nh / max(dot(h, h), 1e-8), a2);
+        gleam[i] = dot(fr.col[i].rgb, vec3(0.2126, 0.7152, 0.0722)) * share[i] / (denom * denom);
+        gloss += gleam[i];
+    }
     vec3 all = vec3(0.0), kept = vec3(0.0);
     for (int i = 0; i < n; i++) {
         vec3 c = fr.col[i].rgb * share[i];
         all += c;
         float vis = 1.0;
-        if (fr.col[i].w > 0.0 && max(c.r, max(c.g, c.b)) > 0.02 * total && dot(nv, fr.pos[i].xyz - pv) > 0.0) {
+        bool counts = max(c.r, max(c.g, c.b)) > 0.02 * total || (fr.cfg.w > 0.5 && gleam[i] > 0.02 * gloss);
+        if (fr.col[i].w > 0.0 && counts && dot(nv, fr.pos[i].xyz - pv) > 0.0) {
             // One ray to a point of the lamp's ball, another one at each pixel; the filter behind this evens it out
             float a = 2.0 * PI * fract(h0 + float(i) * 0.61803399), y = 1.0 - 2.0 * fract(h1 + float(i) * 0.41421356);
             vec3 ball = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) * fr.cfg.y;
@@ -142,6 +167,7 @@ void main() {
             vis = mix(1.0, vis, fr.col[i].w);
         }
         kept += c * vis;
+        lit += gleam[i] * vis;
     }
-    imageStore(u_out, p, vec4(mix(vec3(1.0), kept / max(all, vec3(1e-9)), step(vec3(1e-9), all)), 1.0));
+    imageStore(u_out, p, vec4(mix(vec3(1.0), kept / max(all, vec3(1e-9)), step(vec3(1e-9), all)), gloss > 0.0 ? lit / gloss : 1.0));
 }

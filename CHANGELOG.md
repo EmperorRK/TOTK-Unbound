@@ -90,8 +90,8 @@ The latest setup includes the features below. Each dated entry records what chan
 ## Unreleased
 
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
-  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
-  through floors and walls.
+  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light and its glints no longer
+  shine through floors and walls.
 - **Gameplay clips:** holding the screenshot button now saves 720p at 30 fps instead of 480p at 15 fps. *F1 › Camera ›
   Photos* sets size (up to 1080p), frame rate (up to 60), length (5 to 60 seconds), quality, sound and how long to hold
   the button, and has a button that opens the clips folder. Clips stay off until you turn them on. Suggested by xthik806.
