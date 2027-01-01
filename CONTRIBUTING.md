@@ -145,6 +145,26 @@ The maintainers review every pull request against [docs/pr-review-kit/](docs/pr-
 
 Accepted work merges into `main` and reaches players with the next tagged release; [CHANGELOG.md](CHANGELOG.md) lists what each one shipped.
 
+## What is where
+
+| Path | What it holds |
+|---|---|
+| [`docs/`](docs/README.md) | every document, indexed by reader in [docs/README.md](docs/README.md) |
+| [`runtime/`](runtime) | the port's runtime in C and C++: the Vulkan renderer, the in-game menu, the graphics passes and switches |
+| [`recomp/`](recomp) | the static recompiler (Python) and one patch set per game update |
+| [`installer/`](installer) | the setup application |
+| [`tools/`](tools) | build and packaging scripts, the [ZGW converter](tools/zgw/README.md), the [Compendium Patcher](tools/compendium-patcher/README.md) |
+| [`tests/`](tests) | the checks a change has to pass |
+| [`totk.ini.example`](totk.ini.example) | every player setting with its default; copy lines into `totk.ini` next to `totk.exe` |
+| [`CHANGELOG.md`](CHANGELOG.md) | the releases |
+| [`ROADMAP.md`](ROADMAP.md) | what is planned next, by area and status |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | the code taken from other projects, with its licence |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to report bugs and prepare pull requests |
+| `config.example.toml` | for building from source: copy to `config.local.toml` and set your game and key paths ([docs/building.md](docs/building.md)) |
+| `recomplauncher.json` | the manifest [RecompLauncher](https://recomplauncher.com) reads from a release; its `name` and `repo` are ours ([docs/installer.md](docs/installer.md)) |
+| `VERSION` | the port's version, stamped into the setup |
+| `AGENTS.md`, `CLAUDE.md` | instructions for AI coding agents working on the repo |
+
 ## Releases
 
 A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_custom_setup.py`. Build the native `.tkcl` merger helper first: `python tools/build_tkmerge.py` reads `refs/TkSharp` (`tools/fetch_refs.sh`) and writes `build/tkmerge/totk_tkmerge.exe` and its `.id`, which the packer copies into the setup's `bin/` and stops without. Write its [CHANGELOG.md](CHANGELOG.md) entry first, under `## <version> — <date>`, and start the GitHub release notes from it: `python tools/release_notes.py <version> > notes.md`, then `gh release create v<version> --title <version> --notes-file notes.md` (or `gh release edit`). Players download one file, `TOTK-Unbound-<version>-windows.zip`; it must carry `release-files.json`, which the in-game update reads to fetch only the files that changed ([docs/installer.md](docs/installer.md), "Updating the port"). Attach no other Windows zip: RecompLauncher picks a release's download by the words in its file name, and with the old `-update-windows.zip` beside the full one (1.3.7.1) it installed the update download, which cannot set up a game. Add known issues to the changelog entry, not only to the release page, so the two never disagree. Open the entry with an **In short:** for players, one sentence of 25 words or less, follow it with a **Highlights:** line and five to eight one-line items saying what the player gets and where (*F1 › Tab*); the release page shows those two and links to the rest (`tools/check_release_docs.py` requires both), and put file names, addresses and other developer detail under a `<details>` *Technical detail* block. Keep player-facing feature explanations focused on additions from 1.3.3.5 onward.
@@ -152,19 +172,19 @@ A release is a tag on `main` (`v<VERSION>`) with the setup zip from `tools/make_
 For each release, match `VERSION` to the newest dated changelog entry and the README's “What's in” heading and links.
 Keep the player-facing text short; the changelog entry carries the detail:
 - README “What's in <version>”: at most three bullets of two lines or less, each saying what the player gets and where to
-  find it (*F1 › Tab › Row*). The release before it moves into the closed **Earlier releases** list as one line with a link
-  to its changelog entry.
+  find it (*F1 › Tab › Row*). They replace the bullets of the release before it, which CHANGELOG.md keeps.
 - A bug-fix release (1.7.1) adds one line under the current release's bullets instead of a new “What's in”.
 - GitHub release text: the **In short:** line, five to eight one-line highlights, the install steps and a link to the
   full changelog entry, about 1,500 characters in all.
-Update “Current features” for the release notes, the README highlights and the feature table when behaviour changes.
+Update “Current features” for the release notes, the README highlights and the feature table in
+[docs/features.md](docs/features.md) when behaviour changes.
 Refresh affected [gallery](docs/settings-gallery.md) captures with `menu_test` over black and review for private data.
 Each release also carries an experimental Linux AppImage, `TOTK-Unbound-<version>-linux-x86_64.AppImage`, built on
 Linux (WSL Ubuntu works) from the same commit: `.venv/bin/python tools/make_release_linux.py --out build/release/linux
 --appimage build/release/TOTK-Unbound-<version>-linux-x86_64.AppImage`. It needs `generated/v121` (or `v143`),
 `build/pgo`, `refs/MacNativeGames` and `refs/TkSharp`, make, pkg-config, readelf and the .NET 10 SDK; it downloads
 its own LLVM, sysroot and Python ([docs/installer.md](docs/installer.md), "Linux release"). Attach it beside the
-Windows zip. It is untested: the release notes and the README's "Linux (experimental)" section list what does not
+Windows zip. It is tested less than Windows: the release notes and [docs/install.md](docs/install.md#linux-experimental) list what does not
 work there, so update that list when a Linux gap closes or a new Windows-only feature lands.
 
 Run `python tools/menu_map.py --check docs/settings-menu.md` and `python tools/check_release_docs.py` before publishing.
