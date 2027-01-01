@@ -5,6 +5,7 @@
 #include <float.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include <algorithm>
@@ -17,9 +18,25 @@
 extern "C" {
 #include "achievements.h"
 #include "cfg.h"
+#include "item_pouch.h"
 #include "launcher_report.h"
 #include "platform/platform.h"
 #include "ui_text.h"
+}
+
+// "Reward: <item>, <item>" with the names the game has for them, those of the bits in items; "" without any
+static void reward_line(const char *words, int i, unsigned items, char *out, size_t cap) {
+    char names[3 * 98] = "";
+    const char *const *const item = ach_reward(i);
+    for (int k = 0; item[k]; k++) {
+        if (!(items >> k & 1)) continue;
+        ItemData d;
+        item_data(item[k], &d);
+        const size_t n = strlen(names);
+        snprintf(names + n, sizeof names - n, "%s%s", n ? ", " : "", d.name);
+    }
+    out[0] = 0;
+    if (names[0]) snprintf(out, cap, words, names);
 }
 
 // ---- the page
@@ -44,7 +61,9 @@ static void row(int i) {
     if (s.at) date_of(s.at, value, sizeof value);
     else if (s.held) snprintf(value, sizeof value, "%s", menu_text(UI_MENU_ACH_HELD));
     else snprintf(value, sizeof value, "%d / %d", s.progress, ach_target(i));
-    opt_text_row(id, menu_text(d.title), value, nullptr, menu_text(d.desc), false);
+    char reward[400] = "";
+    if (cfg_bool("TOTK_ACH_REWARDS")) reward_line(menu_text(UI_MENU_ACH_REWARD), i, ~0u, reward, sizeof reward);
+    opt_text_row(id, menu_text(d.title), value, reward[0] ? reward : nullptr, menu_text(d.desc), false);
 }
 
 void tab_achievements(float scale) {
@@ -54,6 +73,7 @@ void tab_achievements(float scale) {
     if (cfg_bool("TOTK_ACHIEVEMENTS")) {
         opt_toggle("TOTK_ACH_SOUND", UI_MENU_ACH_SOUND, UI_MENU_ACH_SOUND_DESC);
         opt_toggle("TOTK_ACH_PAUSE_CHEATS", UI_MENU_ACH_PAUSE, UI_MENU_ACH_PAUSE_DESC);
+        opt_toggle("TOTK_ACH_REWARDS", UI_MENU_ACH_REWARDS, UI_MENU_ACH_REWARDS_DESC);
         opt_toggle("TOTK_ACH_REPORT", UI_MENU_ACH_REPORT, UI_MENU_ACH_REPORT_DESC);
         char total[64];
         snprintf(total, sizeof total, menu_text(UI_MENU_ACH_OF), ach_unlocked(), ach_count);
@@ -91,7 +111,7 @@ bool ach_popup_live(void) {
     }
     if (!popup.on && ach_note_take(&popup.note)) {
         popup.on = popup.new_icon = true, popup.since = now;
-        if (popup.note.kind != ACH_NOTE_REPORTED && cfg_bool("TOTK_ACH_SOUND")) ach_sound_play();
+        if ((popup.note.kind == ACH_NOTE_UNLOCKED || popup.note.kind == ACH_NOTE_FOUND) && cfg_bool("TOTK_ACH_SOUND")) ach_sound_play();
     }
     return popup.on;
 }
@@ -99,13 +119,21 @@ bool ach_popup_live(void) {
 void ach_popup_draw(const MenuTarget *t, float scale) {
     if (!ach_popup_live()) return;
     const AchNote &n = popup.note;
-    char counted[160];
+    char counted[400];
     const char *small = ui_text(UI_MENU_ACH_UNLOCKED), *big = "";
     if (n.kind == ACH_NOTE_UNLOCKED) {
         big = ui_text(ach_defs[n.n].title);
     } else if (n.kind == ACH_NOTE_FOUND) {
         snprintf(counted, sizeof counted, ui_text(UI_MENU_ACH_FOUND), n.n);
         big = counted, small = ui_text(UI_MENU_ACH_FOUND_WHERE);
+    } else if (n.kind == ACH_NOTE_REWARD) {
+        reward_line(ui_text(UI_MENU_ACH_REWARD), n.n, n.items, counted, sizeof counted);
+        big = ui_text(ach_defs[n.n].title), small = counted;
+    } else if (n.kind == ACH_NOTE_REWARDS) {
+        snprintf(counted, sizeof counted, ui_text(UI_MENU_ACH_REWARD_MANY), n.n);
+        big = counted, small = ui_text(UI_MENU_ACH_REWARD_WHERE);
+    } else if (n.kind == ACH_NOTE_CHEST) {
+        big = ui_text(UI_MENU_ACH_CHEST), small = ui_text(UI_MENU_ACH_CHEST_WHERE);
     } else {
         big = ui_text(UI_MENU_ACH_REPORTED), small = ui_text(UI_MENU_ACH_REPORTED_WHERE);
     }

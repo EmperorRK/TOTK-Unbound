@@ -12,6 +12,7 @@
 #include "game_flags.h"
 #include "host.h"
 #include "modules.h"
+#include "spawner.h"
 
 static int failed;
 #define CHECK(x) do { if (!(x)) printf("line %d: %s\n", __LINE__, #x), failed = 1; } while (0)
@@ -154,6 +155,113 @@ static void counting(const char *file) {
           last == find("legend_of_kingdom"));
 }
 
+// ---- the rewards, with a spawner that answers as told
+static const char *gift, *granted;   // granted: the last one asked for, kept over the looks
+static int gift_answer, gifts;
+int spawner_gift(const char *actor) { gift = granted = actor; return gifts++, 1; }
+int spawner_gift_answer(void) {
+    char name[80];
+    const int code = gift_answer;
+    gift_answer = SPAWN_NONE;
+    if (code == SPAWN_GIVEN) snprintf(name, sizeof name, "IsGet.%s", granted), flag(name, 1);   // as the game does
+    return code;
+}
+void spawner_gift_forget(void) { gift = NULL, gift_answer = SPAWN_NONE; }
+static bool asks_for(const char *actor, int answer) {   // one look: this item or, with NULL, none
+    gift = NULL;
+    ach_rewards_look(read_game);
+    const bool right = actor ? gift && !strcmp(gift, actor) : !gift;
+    if (!right) printf("asked for %s, not %s\n", gift ? gift : "nothing", actor ? actor : "nothing");
+    gift_answer = answer;
+    return right;
+}
+static void no_items(void) {
+    for (int i = 0; i < ach_count; i++)
+        for (const char *const *item = ach_reward(i); *item; item++) {
+            char name[80];
+            snprintf(name, sizeof name, "IsGet.%s", *item), flag(name, 0);
+        }
+}
+static void drain(void) { for (AchNote a; ach_note_take(&a);) free(a.icon); }
+
+static void rewards(const char *file) {
+    int last = -1, n = 0, items = 0;
+    for (int i = 0; i < ach_count; i++) {   // the list: none twice
+        n += ach_reward(i)[0] != NULL;
+        for (const char *const *a = ach_reward(i); *a; a++, items++)
+            for (int k = 0; k <= i; k++)
+                for (const char *const *b = ach_reward(k); *b; b++) CHECK(a == b || strcmp(*a, *b));
+    }
+    CHECK(n == 35 && items == 55);
+
+    forget(file), ach_rewards_afresh(), drain(), no_items();
+    flag("IsGet.Obj_OneTouchBond", 1);
+    ach_look(read_game, false, 1);
+    CHECK(asks_for(NULL, 0));
+    // Reached while playing: both items, one after the other, then one line
+    flag("IsGet.Obj_SageSoul_Rito", 1);
+    ach_look(read_game, false, 2);
+    CHECK(state("temple_wind").at == 2);
+    drain();
+    CHECK(asks_for("Armor_182_Head", SPAWN_NONE));
+    CHECK(asks_for(NULL, SPAWN_NO_SAVE));                  // no answer yet: nothing else is asked for
+    CHECK(asks_for("Armor_182_Head", SPAWN_GIVEN));        // not now: asked again
+    CHECK(asks_for("Obj_SubstituteCloth_30", SPAWN_GIVEN));
+    CHECK(asks_for(NULL, 0));
+    AchNote told;
+    CHECK(ach_note_take(&told) && told.kind == ACH_NOTE_REWARD && told.n == find("temple_wind") && told.items == 3);
+    free(told.icon);
+    CHECK(!ach_note_take(&told));
+    // One of the two was there already: the line names only the other
+    flag("IsGet.Obj_SubstituteCloth_31", 1), flag("IsGet.Obj_SageSoul_Zora", 1);
+    ach_look(read_game, false, 2), drain();
+    CHECK(asks_for("Armor_181_Head", SPAWN_GIVEN) && asks_for(NULL, 0));
+    CHECK(ach_note_take(&told) && told.kind == ACH_NOTE_REWARD && told.n == find("temple_water") && told.items == 1);
+    free(told.icon);
+    gifts = 0;
+    for (int i = 0; i < 5; i++) ach_rewards_look(read_game);
+    CHECK(!gifts);
+
+    // An older save without them gets them again; they were in it already, one line says how many
+    flag("IsGet.Armor_182_Head", 0), flag("IsGet.Obj_SubstituteCloth_30", 0);
+    ach_look_afresh(), ach_rewards_afresh();
+    CHECK(asks_for(NULL, 0));                              // not before a look at it
+    ach_look(read_game, false, 3);
+    CHECK(asks_for("Armor_182_Head", SPAWN_GIVEN) && asks_for("Obj_SubstituteCloth_30", SPAWN_GIVEN) && asks_for(NULL, 0));
+    drain();
+
+    // Another playthrough in the same profile, which has not been there: nothing
+    flag("IsGet.Obj_SageSoul_Rito", 0), flag("IsGet.Armor_182_Head", 0), flag("IsGet.Obj_SubstituteCloth_30", 0);
+    ach_look_afresh(), ach_rewards_afresh(), ach_look(read_game, false, 4);
+    CHECK(state("temple_wind").at && asks_for(NULL, 0));
+
+    // What a save had at the first look: how many items, in one line. No room: one chest at a time, the rest goes on
+    forget(file), ach_rewards_afresh(), drain(), no_items();
+    flag("IsGet.Obj_OneTouchBond", 1), flag("IsGet.Weapon_Shield_030", 1);
+    put('I', game_flag_hash("PlayerStatus.MaxLife"), 80), put('I', game_flag_hash("DefeatedEnemyNum.Enemy_Drake_Fire"), 1);
+    flag("Tribune_AllClear", 1);
+    no_items();
+    ach_look(read_game, false, 5);
+    drain();
+    CHECK(asks_for("Obj_SubstituteCloth_36", SPAWN_GIVEN));
+    CHECK(asks_for("Weapon_Bow_072", SPAWN_FULL));
+    CHECK(asks_for(NULL, 0) && asks_for(NULL, 0));         // the shield and the boomerang wait for the chest
+    CHECK(notes(ACH_NOTE_CHEST, &last) == 1 && last == find("gleeok_first"));
+    flag("IsGet.Weapon_Bow_072", 1);                       // taken out
+    CHECK(asks_for("Weapon_Shield_057", SPAWN_GIVEN) && asks_for("Weapon_Sword_059", SPAWN_HAVE) && asks_for(NULL, 0));
+    ach_look_afresh(), ach_rewards_afresh(), drain();
+
+    // The last one counts the profile's: a new playthrough does not have its reward for that
+    forget(file), ach_rewards_afresh(), no_items();
+    FILE *f = fopen(file, "w");
+    for (int i = 0; i < ach_count; i++) fprintf(f, "%s 1\n", ach_defs[i].id);
+    fclose(f), ach_file_read(file);
+    flag("IsGet.Obj_OneTouchBond", 1);
+    ach_look(read_game, false, 6);
+    CHECK(state("legend_of_kingdom").at && !ach_reached(find("legend_of_kingdom")) && asks_for(NULL, 0));
+    drain();
+}
+
 static void list(void) {
     for (int i = 0; i < ach_count; i++) {
         const AchDef *d = &ach_defs[i];
@@ -197,6 +305,7 @@ int main(int argc, char **argv) {
     list();
     rules(argv[1]);
     counting(argv[1]);
+    rewards(argv[1]);
     chime();
     puts(failed ? "achievements: FAILED" : "achievements: passed");
     return failed;
