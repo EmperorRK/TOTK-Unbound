@@ -288,7 +288,7 @@ static float ground(float cam_y) {
 
 void vk_vfog_exec(VkExec *ex, const VkExecJob *j) {
     if (!vk_vfog_wanted()) return;
-    const VkTexImage *env = j->sky_cube.img, *sh = j->shadow.img;
+    const VkTexImage *env = j->sky_cube.img ? j->sky_cube.img : j->sky_held.img, *sh = j->shadow.img;
     if (!env || env->view_type != VK_IMAGE_VIEW_TYPE_CUBE || env->layers != 6 || env->samples != 1 ||
         env->levels <= ENV_LEVEL || !(env->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !j->scene.img || !j->depth.img ||
         j->scene.samples != 1 || !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT) || !j->fr.ok)
