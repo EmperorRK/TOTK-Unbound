@@ -1,4 +1,5 @@
 """Run a local totk-coop-server and track bookmarked servers ('My servers') from the Companion launcher."""
+import base64
 import concurrent.futures
 import ipaddress
 import json
@@ -7,13 +8,16 @@ import re
 import socket
 import subprocess
 import time
+import zlib
 from pathlib import Path
 
-from .. import ini
+from . import coop_sync, modlist, play
 from .api_mods import _guard, _install
 from .server import route
 
 _HOST_RE = re.compile(r'^[A-Za-z0-9._:\-\[\]]{1,128}$')
+_MAX_LIST = 256 * 1024
+_MAX_ENCODED = 30000  # one Windows environment variable and one line in the 64 KiB status reply
 
 
 def _server_exe(install):
@@ -70,24 +74,48 @@ def parse_invite(text):
     return host, port
 
 
-def probe_server(host, port, timeout=1.0):
+def _encode_list(manifest):
+    raw = json.dumps(manifest, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    encoded = base64.b64encode(zlib.compress(raw)).decode('ascii')
+    if len(raw) > _MAX_LIST or len(encoded) > _MAX_ENCODED:
+        raise coop_sync.Refused('This list is too big to share over the status port. Export a .totkmods file instead.')
+    return encoded
+
+
+def _decode_list(room_hash, encoded):
+    """Only pass checked fields to the review panel. The unauthenticated status port can send arbitrary data."""
+    if len(encoded) > _MAX_ENCODED:
+        raise ValueError('Oversized mod list')
+    stream = zlib.decompressobj()
+    raw = stream.decompress(base64.b64decode(encoded, validate=True), _MAX_LIST + 1)
+    if len(raw) > _MAX_LIST or not stream.eof or stream.unused_data:
+        raise ValueError('Invalid compressed mod list')
+    checked = coop_sync.parse_manifest(json.loads(raw.decode('utf-8')))
+    required = [m['name'] for m in checked['mods'] if not m['textures_only']]
+    if (room_hash != checked['coop_mods_hash'] or room_hash != coop_sync.coop_mods_hash(required)
+            or any(not m['fingerprint'] for m in checked['mods'])):
+        raise ValueError('Incomplete or inconsistent mod list')
+    json.dumps(checked, ensure_ascii=False).encode('utf-8')  # reject unpaired surrogates before replying
+    return dict(checked, format=modlist.FORMAT, version=modlist.VERSION)
+
+
+def probe_server(host, port, timeout=1.0, *, read_list=False):
     """Query status port (port + 1) and measure connect latency. Never raises."""
     out = {'online': False, 'ping_ms': None, 'players': [], 'limit': None, 'proto': None}
     t0 = time.monotonic()
     try:
         with socket.create_connection((host, port + 1), timeout=timeout) as sock:
             out['ping_ms'] = int((time.monotonic() - t0) * 1000)
-            sock.settimeout(timeout)
-            chunks = []
+            data = bytearray()
             while True:
+                sock.settimeout(max(0, t0 + timeout - time.monotonic()))
                 b = sock.recv(8192)
                 if not b:
                     break
-                chunks.append(b)
-                if sum(len(c) for c in chunks) > 65536:
-                    break
-        text = b''.join(chunks).decode('utf-8', errors='replace')
-        for line in text.splitlines():
+                data.extend(b)
+                if len(data) > 65536:
+                    return out
+        for line in data.decode('utf-8', errors='replace').split('\n'):
             parts = line.split('\t')
             if parts[0] == 'S' and len(parts) >= 3:
                 out['online'] = True
@@ -95,7 +123,16 @@ def probe_server(host, port, timeout=1.0):
                 out['limit'] = int(parts[2])
             elif parts[0] == 'p' and len(parts) >= 6:
                 out['players'].append({'id': int(parts[1]), 'name': parts[5] or f'Player {parts[1]}', 'map': parts[4]})
-    except (OSError, ValueError):
+            elif parts[0] == 'M' and out['online']:
+                out['shares_mods'] = True
+                if read_list:
+                    try:
+                        _, room_hash, encoded = parts
+                        out['manifest'] = _decode_list(room_hash, encoded)
+                    except (ValueError, RecursionError, zlib.error, coop_sync.Refused):
+                        out['manifest'] = None
+                    break
+    except (OSError, ValueError, OverflowError):
         pass
     return out
 
@@ -135,6 +172,7 @@ def _local_state(app):
         'port': cfg.get('port', 5578),
         'players': cfg.get('players', 4),
         'has_password': bool(cfg.get('has_password')),
+        'share_mods': bool(cfg.get('share_mods')),
         'invite': f"totk-coop://{cfg.get('host', '127.0.0.1')}:{cfg.get('port', 5578)}" if running else '',
         'status': probe_server('127.0.0.1', cfg.get('port', 5578), timeout=0.5) if running else None,
     }
@@ -163,6 +201,17 @@ def _view(app, query, body):
     }
 
 
+@route('POST', '/api/servers/mods')
+@_guard
+def _room_mods(app, query, body):
+    # Recheck at join time. A saved address can now be running a different room.
+    entry = next((e for e in _load_book(app) if e['id'] == body.get('id')), None)
+    if not entry:
+        return 404, {'error': 'This server is no longer saved.'}
+    status = probe_server(entry['host'], entry['port'], timeout=3.0, read_list=True)
+    return 200, {'manifest': status.get('manifest'), 'invalid': 'manifest' in status and not status['manifest']}
+
+
 @route('POST', '/api/servers/start')
 @_guard
 def _start(app, query, body):
@@ -187,6 +236,13 @@ def _start(app, query, body):
     state_dir = Path(install) / 'coop-server-world'
     state_dir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
+    env.pop('TOTK_COOP_MOD_LIST', None)
+    share_mods = body.get('share_mods') is True
+    if share_mods:
+        manifest = coop_sync.export_manifest(install, room_name=name)
+        coop_sync.parse_manifest(manifest)
+        mods_hash = manifest['coop_mods_hash']
+        env['TOTK_COOP_MOD_LIST'] = _encode_list(manifest)
     if password:
         env['TOTK_COOP_PASSWORD'] = password
     else:
@@ -216,6 +272,7 @@ def _start(app, query, body):
         'port': port,
         'players': players,
         'has_password': bool(password),
+        'share_mods': share_mods,
         'host': my_address(),
     }
     return 200, {'ok': True, 'local': _local_state(app)}
@@ -273,11 +330,10 @@ def _use(app, query, body):
         host, port = parse_invite(str(body.get('address', '')))
     except ValueError as e:
         return 400, {'error': str(e)}
-    ini_path = Path(install) / 'totk.ini'
-    text = ini_path.read_text(encoding='utf-8') if ini_path.is_file() else ''
-    text = ini.set_key(text, 'online_tab', '1', section='online')
-    text = ini.set_key(text, 'coop_mode', 'join', section='online')
-    text = ini.set_key(text, 'coop_host', host, section='online')
-    text = ini.set_key(text, 'coop_port', str(port), section='online')
-    ini_path.write_text(text, encoding='utf-8', newline='\n')
+    # runtime/coop_session.c join gives a room code precedence over the address we just checked.
+    text, bom = play._read_ini(install)
+    for key, value in (('online_tab', '1'), ('coop_mode', 'join'), ('coop_room_code', ''),
+                       ('coop_host', host), ('coop_port', str(port))):
+        text = play._put(text, key, value, 'online')
+    play._write_ini(install, text, bom)
     return 200, {'ok': True, 'host': host, 'port': port}

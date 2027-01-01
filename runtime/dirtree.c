@@ -241,15 +241,16 @@ int tree_match(const char *from, const char *to, int durable) {
 }
 
 // ---- hash: for each file "F\0", its path from the top with '/' and a NUL, its size as 8 little-endian bytes, its bytes
-static int hash_folder(Sha256 *sha, const char *folder, const char *below, uint8_t *buf, TreeHash *out) {
+static int hash_folder(Sha256 *sha, const char *folder, const char *below, uint8_t *buf, TreeHash *out, int checkpoint) {
     TreeList l;
     int error = list_sorted(folder, &l);
     for (int i = 0; i < l.count && !error; i++) {
         const TreeEntry *e = &l.entry[i];
+        if (checkpoint && !below && !strcmp(e->name, "history.json")) continue;
         if (e->kind == PLAT_FS_LINK || (!below && (!strcmp(e->name, "manifest.json") || !strcmp(e->name, "label.txt")))) continue;
         char *path = tree_join(folder, e->name), *name = below ? tree_join(below, e->name) : checked(strdup(e->name));
         if (e->kind == PLAT_FS_DIR) {
-            error = hash_folder(sha, path, name, buf, out);
+            error = hash_folder(sha, path, name, buf, out, checkpoint);
         } else {
             PlatFile *f = plat_fs_open(path, 0, &error);
             PlatFileId id;
@@ -277,15 +278,18 @@ static int hash_folder(Sha256 *sha, const char *folder, const char *below, uint8
     return error;
 }
 
-int tree_hash(const char *folder, TreeHash *out) {
+static int digest(const char *folder, TreeHash *out, int checkpoint) {
     *out = (TreeHash){0};
     Sha256 sha;
     sha256_init(&sha);
     uint8_t *buf = checked(malloc(PIECE)), sum[32];
-    int error = hash_folder(&sha, folder, NULL, buf, out);
+    int error = hash_folder(&sha, folder, NULL, buf, out, checkpoint);
     free(buf);
     sha256_final(&sha, sum);
     for (int i = 0; i < 32; i++) snprintf(out->hex + 2 * i, 3, "%02x", sum[i]);
     if (error) *out->hex = 0;
     return error;
 }
+
+int tree_hash(const char *folder, TreeHash *out) { return digest(folder, out, 0); }
+int tree_hash_checkpoint(const char *folder, TreeHash *out) { return digest(folder, out, 1); }

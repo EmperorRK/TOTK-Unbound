@@ -203,7 +203,7 @@ class Verify(Part):
 class Finish(_Build):
     """totk-install.json and build-cache/rebuild.txt, the last files: with them the folder is an install."""
     name, needs = 'finish', ('compile', 'patches', 'verify')
-    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'ground')
+    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'zgw_arm', 'ground')
     outputs = ('totk-install.json', 'build-cache/rebuild.txt', 'profile')
 
     def __init__(self, kit, version, language, source):

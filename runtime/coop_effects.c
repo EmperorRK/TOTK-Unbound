@@ -19,17 +19,19 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_puppet.h"
 #include "cpu.h"
 #include "host.h"
 
 #define MAIN 0x7000000000ull
-#define START 0x7000340980ull          // (list, key, &handle, 0)
-#define END_EFFECT 0x70006e367cull     // (&handle)
-#define END_SOUND 0x7000ab5b6cull      // (&handle, -1)
-#define SHOW_HIT 0x7002b4f008ull       // (the game's hits, &hit)
-enum { HITS = 0x395f518, VALUE_IDS = 0x3a20a50 };   // in MAIN: the hits; which of an actor's values say how a hit on or by it is
+#define START MAIN_AT(0x340980, 0x9ffe64)        // (list, key, &handle, 0)
+#define END_EFFECT MAIN_AT(0x6e367c, 0xb94d1c)   // (&handle)
+#define END_SOUND MAIN_AT(0xab5b6c, 0xaf78bc)    // (&handle, -1)
+#define SHOW_HIT MAIN_AT(0x2b4f008, 0xdb5944)    // (the game's hits, &hit)
+#define HITS VER(0x395f518, 0x462f3d0)        // in MAIN
+#define VALUE_IDS VER(0x3a20a50, 0x432cc7c)   // which of an actor's values say how a hit on or by it is
 enum { PART_LINKS = 0x68, PART_VALUES = 0x80, EVENTS = 0x28 };
 enum { PLACES = 6, KEY = 48, VALUES = 12, LASTING = 64, WAITING = 64, LINE = 400, A_SECOND = 80 };
 #define LASTS 0.5   // seconds: what lives longer than this is ended by its player

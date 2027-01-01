@@ -17,10 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = {
     'input': [],
     'script': [],
-    'choices': [],
+    'choices': ['window_span.c'],
     'material_scroll': [],
     'item_search': [],
     'food_amount': [],
+    'held_items': [],
     'gear_row': [],
     'pouch_prompts': ['input_map.c'],
     'perf': [],

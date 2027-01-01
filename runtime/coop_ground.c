@@ -22,10 +22,10 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_player.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
 enum {
     PIECES = 48,          // names held for the others, of the manager's 64
     SPARE = 8,            // entries left to the game's own caves and islands
@@ -97,7 +97,7 @@ static uint64_t manager_of(uint64_t loader) {
     uint64_t scene = coop_object(loader) ? coop_get64(loader + 0x10) : 0;
     if (!coop_object(scene) || coop_get32(scene + 0x50) < 10) return 0;
     uint64_t modules = coop_get64(scene + 0x58), m = coop_object(modules) ? coop_get64(modules + 9 * 8) : 0;
-    return coop_object(m) && coop_get64(m) == MAIN + 0x36d8ba0 ? m : 0;
+    return coop_object(m) && coop_get64(m) == MAIN_AT(0x36d8ba0, 0x43913f0) ? m : 0;
 }
 
 static int ground_here(uint64_t manager) {
@@ -138,16 +138,16 @@ size_t coop_ground_recent(char *out, size_t cap) {
 static void ask(Cpu *c, uint64_t m, const Piece *p) {
     note(p, 1);
     arg = p->name;
-    rt_call(c, MAIN + 0x671140, 5, m, (uint64_t)(uintptr_t)&arg, (uint64_t)-1, (uint64_t)-1, (uint64_t)p->depths);
+    rt_call(c, MAIN_AT(0x671140, 0xb1aba4), 5, m, (uint64_t)(uintptr_t)&arg, (uint64_t)-1, (uint64_t)-1, (uint64_t)p->depths);
 }
 static void drop(Cpu *c, uint64_t m, const Piece *p) {
     note(p, 0);
     arg = p->name;
-    rt_call(c, MAIN + 0x1fcedd4, 2, m, (uint64_t)(uintptr_t)&arg);
+    rt_call(c, MAIN_AT(0x1fcedd4, 0xb233ec), 2, m, (uint64_t)(uintptr_t)&arg);
 }
 static int is_loaded(Cpu *c, uint64_t m, const Piece *p) {
     arg = p->name;
-    return (int)(rt_call(c, MAIN + 0x1fcf454, 2, m, (uint64_t)(uintptr_t)&arg) & 1);
+    return (int)(rt_call(c, MAIN_AT(0x1fcf454, 0x85e858), 2, m, (uint64_t)(uintptr_t)&arg) & 1);
 }
 
 static void tell(const Piece *p, const char *what) {

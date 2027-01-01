@@ -1,11 +1,12 @@
 // Shots that everyone sees and can be hit by. Link's arrow is shot in every world: his figure there shoots a real one from its own bow,
 // aimed as he aimed, while his own decides what is hit. A rod's ball is a thing like any other let go (coop_items.c), without its
-// blow. What is fused to an arrow, a weapon or a shield and goes off, goes off in every world. 1.4.3.
+// blow. What is fused to an arrow, a weapon or a shield and goes off, goes off in every world.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_body.h"
 #include "coop_figures.h"
 #include "coop_game.h"
@@ -15,13 +16,12 @@
 #include "coop_strike.h"
 #include "host.h"
 
-#define MAIN 0x7000000000ull
-#define SHOOT (MAIN + 0x1b76274)          // (gear): lets the arrow on its string go
-#define ARROW_STATE (MAIN + 0x7307e8)     // (arrow part, state, 0)
-#define NO_BLOWS (MAIN + 0x2833dc)        // (part that hits, kind of blow)
-#define EFFECT_KEY (MAIN + 0xc96fc4)      // (player of effects or sounds, &key, name)
-#define PLAY_EFFECT (MAIN + 0x28def64)    // (effects, &key, &handle)
-#define PLAY_SOUND (MAIN + 0x28e0ed8)     // (sounds, &key, &handle)
+#define SHOOT MAIN_AT(0x1b76274, 0x15d47b8)         // (gear): lets the arrow on its string go
+#define ARROW_STATE MAIN_AT(0x7307e8, 0xf0f2cc)     // (arrow part, state, 0)
+#define NO_BLOWS MAIN_AT(0x2833dc, 0x82eac0)        // (part that hits, kind of blow)
+#define EFFECT_KEY MAIN_AT(0xc96fc4, 0x8eac78)      // (player of effects or sounds, &key, name)
+#define PLAY_EFFECT MAIN_AT(0x28def64, 0x13953d0)   // (effects, &key, &handle)
+#define PLAY_SOUND MAIN_AT(0x28e0ed8, 0x1395478)    // (sounds, &key, &handle)
 enum { PART_ARROW = 0x440, PART_SHOOTER = 0x448, PART_BLOWS = 0x428, PART_EFFECTS = 0x68 };
 enum { ASLEEP, READY, FLYING, STUCK };    // an arrow's state, at 0x24 of its part
 enum { ON_STRING = 0x3efc, ARROW_POOL = 0x3ef8 };   // in the gear: the place in the pool of the arrow on the string, -1 none; which pool
@@ -227,7 +227,7 @@ void coop_shots_end_copy(Cpu *c, uint64_t actor, int arrow, const float at[3], i
         rt_call(c, EFFECT_KEY, 3, by, (uint64_t)(uintptr_t)&key, (uint64_t)(uintptr_t)name);
         rt_call(c, sound ? PLAY_SOUND : PLAY_EFFECT, 3, by, (uint64_t)(uintptr_t)&key, (uint64_t)(uintptr_t)&handle);
     }
-    static const uint64_t kNoElement[] = {MAIN + 0xb2b804, MAIN + 0x1b2fcfc, MAIN + 0x1b2ff18};   // (element part, 0, all): fire, ice, lightning out
+    const uint64_t kNoElement[] = {MAIN_AT(0xb2b804, 0x9f64c0), MAIN_AT(0x1b2fcfc, 0x9e34a0), MAIN_AT(0x1b2ff18, 0xa09aa4)};   // (element part, 0, all): fire, ice, lightning out
     for (int i = 0; element && i < 3; i++) rt_call(c, kNoElement[i], 3, element, (uint64_t)0, (uint64_t)0xffffffff);
 }
 void coop_shots_harmless(Cpu *c, uint64_t ball) {   // its element stays; its blow is its owner's to deal
