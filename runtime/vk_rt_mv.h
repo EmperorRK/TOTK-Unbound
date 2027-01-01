@@ -13,7 +13,6 @@ typedef struct VkExec VkExec;
 
 int  vk_rt_mv_init(VkCtx *c);
 void vk_rt_mv_release(VkCtx *c);
-int  vk_rt_mv_enabled(void);                                      // cfg TOTK_RT_MV, default 1
 // Records this frame's pass. depth: full-res R32F linear depth view in GENERAL layout. 0 when skipped.
 int  vk_rt_mv_run(VkExec *ex, VkImageView depth_view, uint32_t w, uint32_t h);
 VkImageView vk_rt_mv_view(void);                                  // RG16F, GENERAL layout; VK_NULL_HANDLE if never run

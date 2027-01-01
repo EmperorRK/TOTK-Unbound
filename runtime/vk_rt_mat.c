@@ -288,5 +288,3 @@ void vk_rt_mat_meta_flush(uint32_t ring) {
     vmaFlushAllocation(c->vma, M.meta_alloc, (VkDeviceSize)ring * RT_MAT_META_MAX * sizeof(RtDrawMeta),
                        (VkDeviceSize)RT_MAT_META_MAX * sizeof(RtDrawMeta));
 }
-
-uint32_t vk_rt_mat_used(void) { return M.n_used; }
