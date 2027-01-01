@@ -15,6 +15,13 @@ put the menu aside: the game fills the window, and left and right still change t
 away from its default. `X` or **Set back** returns the row under the cursor to its default. A dot marks a changed row, and
 a number beside a page counts them.
 
+**New after an update.** A small red dot after the name marks a setting the update added, or one that got other choices or
+another default; its description says which. The page and the tab it is on have the dot too, and so has a folded group. Once
+a row has been in view for a second it counts as seen: the page and the tab stop counting it, and its own dot goes when you
+turn the page or close the menu. Skipped versions count too. A new install marks nothing, and neither does the first
+version that has these dots. The settings you have seen are listed in `seen-settings.txt` next to `totk.exe`; without that
+file all count as seen. Buttons and pages without a setting in `totk.ini` get no dot.
+
 **Finding a setting.** Press `Ctrl+F` or click **Find a setting** at the top right and type a few letters. The results are
 the settings themselves, under the page each is on, so you can change one right there. The search takes words in any
 order, the start of a word, small typos (`frmae rate`) and common names that are not in the label (`fps`, `vsync`, `dlss`,
