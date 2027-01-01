@@ -327,7 +327,7 @@ immediate. Custom picks each menu colour, saves and loads palettes and sets the 
 and choose **Background image**. The default is Off. [Compare the fit options](settings-gallery.md#menu-backgrounds).
 
 **Updates.** Windows can check for updates, install them and display release notes here. On Linux,
-[run the new AppImage](../README.md#updating) against the existing installation.
+[run the new AppImage](install.md#updating) against the existing installation.
 
 ## Advanced
 

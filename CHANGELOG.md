@@ -89,6 +89,7 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **New icon:** the game, Setup and the Linux apps show a gold U on navy blue, the logo of TOTK: Unbound.
 - **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
 
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
