@@ -59,7 +59,6 @@ static struct {
     // Tracked frame targets (updated in replay / scan order)
     VkExecTarget scene, albedo, normal, obj_id, depth, hw_depth, sun, sky_cube;
     int depth_new;                     // the linear depth was written for the scene being drawn (vk_scene_plan)
-    int world;                         // that scene has an eight-slot G-buffer pass: the world has, a menu's character view has not
     int composited;                    // a composite pass ran since the last G-buffer pass
     int logged_old_depth;
     VkExecTarget amb, lamps;           // VkExecJob.amb and .lamps of this frame
@@ -81,6 +80,7 @@ static struct {
     uint64_t reproj_frame;   // the frame (gfx_counters.frames) it belongs to
     int reproj_near;         // 1: the camera of the scene before was close to this one's (no cut, no warp)
     int after_tonemap;
+    int world_this_frame;  // a shadow cascade past the first since the last present: a menu's character view has one shadow map alone
     int gbuf_this_frame;   // a G-buffer pass since the last present (vk_scene_plan): the world was drawn
     uint32_t tm_w, tm_h;
 
@@ -152,16 +152,27 @@ int vk_scene_linear_depth(VkExecTarget *depth, float *znear, float *zfar) {
     return 1;
 }
 
-void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
+void vk_scene_present(void) {
+    __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&S.world_this_frame, 0, __ATOMIC_RELEASE);
+}
 
 // The depth of a menu's character view, as its tonemap to w x h draws: the inventory's Link or item, over the world the menu
-// froze. 0 for the world's own scene. A linear depth does not tell the two apart: 1.4.3 makes one for its inventory too.
+// froze. 0 in a frame that draws the world. Its G-buffer does not tell the two apart (1.4.3 gives its inventory the linear
+// depth and the eight-slot pass too); its shadows do.
 int vk_scene_figure_depth(uint32_t w, uint32_t h, VkExecTarget *depth) {
-    if (!vk_scene_world_tonemap(w, h) || S.world || !S.hw_depth.tex) return 0;
+    if (!vk_scene_world_tonemap(w, h) || __atomic_load_n(&S.world_this_frame, __ATOMIC_ACQUIRE) || !S.hw_depth.tex) return 0;
     *depth = S.hw_depth;
     if (!(depth->img = vk_texture_get(depth->tex)) || depth->width != w || depth->height != h) return 0;
     depth->image = depth->img->image;
     return 1;
+}
+
+// Why vk_scene_figure_depth said no, for the log
+void vk_scene_figure_why(uint32_t w, uint32_t h, char *out, size_t n) {
+    snprintf(out, n, "tonemap %ux%u, scene %ux%u, depth %ux%u format %d, G-buffer this frame %d, world this frame %d", w, h,
+             S.scene.width, S.scene.height, S.hw_depth.width, S.hw_depth.height, (int)S.hw_depth.format,
+             __atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE), __atomic_load_n(&S.world_this_frame, __ATOMIC_ACQUIRE));
 }
 
 // The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
@@ -396,9 +407,9 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             __atomic_store_n(&S.gbuf_this_frame, 1, __ATOMIC_RELEASE);
             S.hw_depth = ex->depth;
             // The first G-buffer pass after a composite starts another scene, which has no linear depth yet
-            if (S.composited) S.composited = S.depth_new = S.world = 0;
+            if (S.composited) S.composited = S.depth_new = 0;
             if (g.lin_depth) {
-                S.depth = *g.lin_depth, S.depth_new = S.world = 1;
+                S.depth = *g.lin_depth, S.depth_new = 1;
                 vk_hwrt_note_depth(ex->pass_w, ex->pass_h, (uint64_t)(uintptr_t)S.depth.image);
             }
             if (g.albedo) S.albedo = *g.albedo;
@@ -421,6 +432,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             return 0;
         }
         if (is_shadow_cascade(ex)) {   // four passes a frame, a layer of one image each
+            if (ex->depth.base_layer) __atomic_store_n(&S.world_this_frame, 1, __ATOMIC_RELEASE);
             S.shadow = ex->depth;
             S.shadow_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
         }

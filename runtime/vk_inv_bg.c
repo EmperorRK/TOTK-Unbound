@@ -58,17 +58,21 @@ static void missed(const VkExecTarget *t) {
     if (t->height < 400) return;   // a small item preview
     const uint64_t now = plat_now_ns();
     if (!recent(&missed_ns, now) || recent(&drew_ns, now)) __atomic_store_n(&missed_since, now, __ATOMIC_RELAXED);
+    static int told;
+    if (!told && !recent(&drew_ns, now) && now >= __atomic_load_n(&missed_since, __ATOMIC_RELAXED) + GIVE_UP_NS) {
+        char why[256];
+        told = 1;
+        vk_scene_figure_why(t->width, t->height, why, sizeof why);
+        rt_log("vk: no inventory background, the default colors stay: %s", why);
+    }
     __atomic_store_n(&missed_ns, now, __ATOMIC_RELAXED);
 }
 
 int inv_bg_state(void) {
-    static int told;
     const uint64_t now = plat_now_ns(), since = __atomic_load_n(&missed_since, __ATOMIC_RELAXED);
     if (recent(&drew_ns, now)) return INV_BG_BEHIND;
     if (!recent(&missed_ns, now)) return INV_BG_COVER;
-    if (now < since + GIVE_UP_NS) return INV_BG_BEHIND;
-    if (!told) told = 1, rt_log("vk: inventory background: no depth of the character view, the default colors stay");
-    return INV_BG_PLAIN;
+    return now < since + GIVE_UP_NS ? INV_BG_BEHIND : INV_BG_PLAIN;
 }
 
 void inv_bg_look(unsigned page_rgb, float veil, float fade) {

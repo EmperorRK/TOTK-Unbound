@@ -44,6 +44,7 @@
 #pragma GCC diagnostic pop
 #endif
 
+#include "ui/menu_backend.h"
 #include "ui/menu_bg.h"
 
 extern "C" {
@@ -536,7 +537,7 @@ const char *inv_bg_error(void) { return inv.error; }
 void inv_bg_frame(const MenuTarget *t) {
     const char *file = cfg_bool("TOTK_ARMOR_BROWSER") ? cfg_value("TOTK_INV_BG") : "off";
     const bool off = !*file || !strcmp(file, "off");
-    if (inv.job && inv.job->done.load(std::memory_order_acquire)) {
+    if (inv.job && inv.job->done.load(std::memory_order_acquire) && menu_backend_ready()) {   // a picture from totk.ini is read before the back end is up
         Job *j = inv.job;
         inv.job = NULL;
         if (!off && !strcmp(j->file, file)) {
