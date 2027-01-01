@@ -113,6 +113,11 @@ set camerafollow TOTK_HIGHFPS_FIX    1
 site camerafollow main 19069c bd412e82 bd412e82 b001be68 f9453908 f9400108 bd401106 1e260842   # ldr s2, [x20, #0x12c]
 #   the same load; adrp x8, main+0x395d000; ldr x8, [x8, #0xa70]; ldr x8, [x8]; ldr s6, [x8, #0x10] (r); fmul s2, s2, s6
 
+# A shower in sunshine can end in the second half of each game hour, by a chance of 1/900 that is drawn in every update. Above
+# 30 fps it was drawn more often, so showers ended too soon. Multiply the chance by the frame ratio, at most 1.
+set sunshower TOTK_HIGHFPS_FIX    1
+site sunshower main 22bcc0 bd469d01 bd469d01 f001c52a f943e54a f940654a bd403942 1e2e1003 1e237842 1e220821   # ldr s1, [x8, #0x69c]
+
 # Output resolution (runtime/resolution.c). The window size comes from page +48, the size of the final picture from
 # page +32; the address of the display's settings goes to page +40.
 site output main bdb578 d280f008 @page:x8   # mov x8, #0x780 -> adrp x8, page
