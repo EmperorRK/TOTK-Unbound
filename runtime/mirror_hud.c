@@ -6,6 +6,7 @@
 // The game gives each such marker a place in its layout; here its pane's transform is reflected inside its parent
 // (mirror_hud_reflect), right after the game computed it (the hooks are ui_layout.c's). The pane's own values are never
 // written. The land of both maps is one picture, drawn elsewhere and shown by one pane, so that one is simply flipped.
+// The line of Hero's Path is no pane either: ui_layout.c mirrors its corners as the game adds them (mirror_hud_line).
 #include "mirror_hud.h"
 
 #include <stdatomic.h>

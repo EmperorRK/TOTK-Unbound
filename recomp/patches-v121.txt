@@ -1883,6 +1883,12 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main c9cc14 2a4a106a @host:d40   # orr w10, w3, w10, lsr #4 -> bl page+0xd40
 site ui_layout main c9cc30 39416268 @host:d50   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 4836c 97fffccc @host:d60   # bl matrix function -> bl page+0xd60
+# The mirrored world needs the sites above for the HUD's panes, and these for the line of Hero's Path: the four calls that
+# add a piece of it, with its two corners on the map's screen.
+site ui_layout main 196c18c 94064292 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c60c 94064172 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c67c 94064156 @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 196c6f8 94064137 @host:7f0   # bl add piece -> bl page+0x7f0
 
 # The ragdoll button (runtime/ragdoll.c), on 1.2.1 and 1.4.3. PICK is where the player's reaction selector, with
 # nothing to react to, loads its None child (a request loads the HugeHit one), SPEED and HEADING are in the enter of

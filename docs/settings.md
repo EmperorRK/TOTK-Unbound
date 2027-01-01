@@ -320,7 +320,7 @@ A Blood Moon plays one of three movies (`Event/Movie/DmT_SY_BloodyMoon*_PreRende
 
 #### `mirror_world`
 
-`1` turns the finished 3D picture left for right just before the game draws its HUD over it (`runtime/vk_post.c`, `runtime/shaders/mirror.comp`), so texts stay readable. What the HUD shows at a place of the world goes to the mirrored side: life bars and alerts of enemies, speech bubbles, item names, the lock-on and aiming marks and the stamina wheel beside Link. The map and the minimap are mirrored as well, with their icons, cursor, north mark and arrows (`runtime/mirror_hud.c`). The place readout still gives the game's own coordinates.
+`1` turns the finished 3D picture left for right just before the game draws its HUD over it (`runtime/vk_post.c`, `runtime/shaders/mirror.comp`), so texts stay readable. What the HUD shows at a place of the world goes to the mirrored side: life bars and alerts of enemies, speech bubbles, item names, the lock-on and aiming marks and the stamina wheel beside Link. The map and the minimap are mirrored as well, with their icons, cursor, north mark, arrows and the line of Hero's Path (`runtime/mirror_hud.c`). The place readout still gives the game's own coordinates.
 
 Both sticks, the mouse and the motion sensor are turned to match (`runtime/mirror_world.c`), except while a menu or a dialogue is open. The D-pad and the other buttons keep their meaning. Signs and writings that are part of the world are mirrored with it. Frame generation pauses while it is on, as it would work from the unmirrored motion.
 

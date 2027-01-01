@@ -1718,6 +1718,12 @@ set ui_layout TOTK_UI_LAYOUT_SITES 0
 site ui_layout main 5930f4 2a491069 @host:d40   # orr w9, w3, w9, lsr #4 -> bl page+0xd40
 site ui_layout main 593110 39416268 @host:d50   # ldrb w8, [x19, #0x58] -> bl page+0xd50
 site ui_layout main 10d816c 97fffcf3 @host:d60   # bl matrix function -> bl page+0xd60
+# The mirrored world needs the sites above for the HUD's panes, and these for the line of Hero's Path: the four calls that
+# add a piece of it, with its two corners on the map's screen.
+site ui_layout main 215d510 940001ee @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 215d594 940001cd @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 215d9d4 940000bd @host:7f0   # bl add piece -> bl page+0x7f0
+site ui_layout main 215da70 94000096 @host:7f0   # bl add piece -> bl page+0x7f0
 
 # Autobuild preview of an actor build (issue #571), as in patches-v121.txt. 1.4.3 has 1.2.1's main+0xaefd34 inlined in
 # main+0x271190: for list entries that pass its object checks it ORs a bit into [[this + 0x28] + 0x880] (the load at

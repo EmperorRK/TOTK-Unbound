@@ -22,6 +22,7 @@
 #include "inv_cam.h"
 #include "layout.h"
 #include "mirror_hud.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 #include "ui_text.h"
 
@@ -247,6 +248,7 @@ void ui_layout_frame(void) {
 #define HOST_FORCE (RT_PATCH_PAGE + 0xd40)
 #define HOST_AFTER (RT_PATCH_PAGE + 0xd50)
 #define HOST_TREE  (RT_PATCH_PAGE + 0xd60)
+#define HOST_LINE  (RT_PATCH_PAGE + 0x7f0)
 
 // The slot of a pane, or NULL. Runs for every visible pane, so it looks at the pointers without the lock.
 static Slot *slot_at(uint64_t pane) {
@@ -307,9 +309,17 @@ static void tree_hook(Cpu *c) {
     step(pane, ctx);
 }
 
+// bl <add a piece>(line, corner, corner, fades, other layer, which line): the line of Hero's Path on the map is no pane. The
+// game places it anew every frame, from the middle of the map's screen, and both corners are the caller's own copies.
+static void line_hook(Cpu *c) {
+    if (mirror_world_on()) mirror_hud_line((float *)(uintptr_t)c->x[1], (float *)(uintptr_t)c->x[2]);
+    rt_call(c, MOD_MAIN_BASE + (rt_game_version == 143 ? 0x215dcc8 : 0x1afcbd4), 6, c->x[0], c->x[1], c->x[2], c->x[3], c->x[4], c->x[5]);
+}
+
 __attribute__((constructor)) static void ui_layout_register(void) {
     rt_register_host(HOST_FORCE, force_hook);
     rt_register_host(HOST_AFTER, after_hook);
     rt_register_host(HOST_TREE, tree_hook);
+    rt_register_host(HOST_LINE, line_hook);
 }
 #endif

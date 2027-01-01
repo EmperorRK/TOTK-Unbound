@@ -23,6 +23,13 @@ static inline int mirror_hud_reflect(const float p[12], float m[12]) {
 // What the pane shows, itself turned left to right around its middle.
 static inline void mirror_hud_flip(float m[12]) { m[0] = -m[0], m[4] = -m[4], m[8] = -m[8]; }
 
+// A piece of a line, by the two corners across its start: at the other side, and swapped, so that the piece keeps its turn.
+static inline void mirror_hud_line(float a[2], float b[2]) {
+    float x = a[0], y = a[1];
+    a[0] = -b[0], a[1] = b[1];
+    b[0] = -x, b[1] = y;
+}
+
 int mirror_hud_active(void);              // the hooks are needed
 void mirror_hud_frame(void);              // on the thread that reads the pad: finds the panes
 int mirror_hud_has(uint64_t pane);        // this pane's matrix is to be computed afresh

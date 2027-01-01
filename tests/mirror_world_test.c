@@ -60,6 +60,9 @@ static void hud(void) {
     CHECK(!mirror_hud_reflect(gone, mc) && !memcmp(mc, want, sizeof mc));
     memcpy(want, c, sizeof want), mirror_hud_flip(want);
     CHECK(want[0] == -c[0] && want[4] == -c[4] && want[3] == c[3] && want[1] == c[1]);
+    float l[2] = {30, 5}, r[2] = {34, 7};
+    mirror_hud_line(l, r);
+    CHECK(l[0] == -34 && l[1] == 7 && r[0] == -30 && r[1] == 5);
 }
 
 int main(void) {
