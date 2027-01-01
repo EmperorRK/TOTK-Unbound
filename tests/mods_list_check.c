@@ -93,8 +93,8 @@ static void show_mods(void) {
         for (int k = 0; k < m->option_count; k++)
             say("  option %s/%s %d", m->options[k].group, m->options[k].name, m->options[k].selected);
         for (int k = 0; k < m->patch_count; k++)
-            say("  patch %s \"%s\" state %d want %d %s", m->patches[k].id, m->patches[k].label, m->patches[k].state,
-                m->patches[k].want, m->patches[k].romfs);
+            say("  patch %s \"%s\" state %d want %d %s%s", m->patches[k].id, m->patches[k].label, m->patches[k].state,
+                m->patches[k].want, m->patches[k].romfs, m->patches[k].shadowed ? " (a higher one of its group serves)" : "");
     }
 }
 

@@ -317,9 +317,13 @@ class Zgw(_ModPatch):
 
 class ZgwArm(_ModPatch):
     """ZGW's Zelda with her own right arm in place of the Zonai arm (tools/zgw_arm.py): the left arm mirrored, with ZGW's
-    nails and skin dyes. totk.ini zgw_arm: off (the default, ZGW's arm), on, or the extras rings (the Zonai rings on her
-    fingers) and tattoos (ZGW's markings on the arm), alone or together: rings+tattoos."""
-    name, target, MARK = 'zgw_arm', PATCHES + '/zgw-arm', '.zgw-arm'
+    nails and skin dyes. Setup makes one patch per choice (CHOICES: the plain arm, with the Zonai rings on her fingers,
+    with ZGW's markings, with both), so each has its own switch under ZGW in the Mods tab, all off: the game's arm is the
+    default. They share the group zgw-arm, so of those switched on only the highest serves files (runtime/mods_patches.c).
+    A totk.ini zgw_arm from before (on, rings, tattoos, rings+tattoos) still turns its choice on: that patch is made on
+    by default and lowest in the group, so a choice switched on in the menu wins over it, and switching it off sticks."""
+    name, MARK = 'zgw_arm', '.zgw-arm'
+    target = PATCHES + '/zgw-arm'
     after = _ModPatch.after + ('zgw',)
     TOOLS = ('zgw_arm.py', 'ainb_graph.py', 'zgw_skin.py', 'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py',
              'zgw_outfit_maps.py', 'imgops.py', 'txtg.py', 'matl_index.py', 'coop/gamefiles.py')
@@ -334,10 +338,21 @@ class ZgwArm(_ModPatch):
     CHECKED = 'build-cache/zgw-arm.json'      # the key of the last run that met a ZGW the tool cannot use
 
     EXTRAS = ('rings', 'tattoos')
+    # zgw_arm value, folder, extras, menu label, menu description; the later ones are higher in the group
+    CHOICES = (
+        ('on', 'zgw-arm', (), "Zelda's own right arm",
+         "Her right arm like her left one in place of the Zonai arm, with ZGW's nails and skin dyes. Takes effect at the next start."),
+        ('rings', 'zgw-arm-rings', ('rings',), "Own right arm with the Zonai rings",
+         "Her own right arm, keeping the Zonai rings on her fingers and wrist. Takes effect at the next start."),
+        ('tattoos', 'zgw-arm-tattoos', ('tattoos',), "Own right arm with ZGW's markings",
+         "Her own right arm, keeping ZGW's markings on the shoulder. Takes effect at the next start."),
+        ('rings+tattoos', 'zgw-arm-rings-tattoos', ('rings', 'tattoos'), "Own right arm with rings and markings",
+         "Her own right arm, keeping the Zonai rings and ZGW's markings. Takes effect at the next start."),
+    )
 
     def mode(self):
-        """off, on, rings, tattoos or rings+tattoos, as totk.ini says. The extras may come in any order, joined by +, a
-        comma or spaces; a value with anything else counts as off."""
+        """What a totk.ini zgw_arm from before asks for: off, on, rings, tattoos or rings+tattoos. The extras may come in
+        any order, joined by +, a comma or spaces; a value with anything else counts as off."""
         value = (setting(self.folder / 'totk.ini', 'zgw_arm') or 'off').strip().lower()
         if value in ('on', '1', 'true', 'yes'):
             return 'on'
@@ -346,26 +361,28 @@ class ZgwArm(_ModPatch):
             return 'off'
         return '+'.join(e for e in self.EXTRAS if e in words)
 
-    def extras(self):
-        return set(self.mode().split('+')) & set(self.EXTRAS)
-
     def mod(self):
-        return zgw_of(self.folder) if self.mode() != 'off' else None
+        return zgw_of(self.folder)
 
-    def sources(self, romfs):
+    def sources(self, romfs, extras=EXTRAS):
         files = [f for f in self.SOURCES if (romfs / f).is_file()]
-        if 'rings' in self.extras():
+        if 'rings' in extras:
             files += sorted('TexToGo/' + p.name for p in _entries(romfs / 'TexToGo') if p.name.startswith(self.RINGS))
         return files
 
+    def targets(self, folder):
+        return [folder / PATCHES / c[1] for c in self.CHOICES]
+
     @property
     def outputs(self):
-        if not self.mod() or self.theirs(self.folder / self.target):
+        if not self.mod() or any(self.theirs(t) for t in self.targets(self.folder)):
             return ()
-        return () if read_json(self.folder / self.CHECKED).get('failed') == self.key() else (self.target + '/patch.txt',)
+        if read_json(self.folder / self.CHECKED).get('failed') == self.key():
+            return ()
+        return tuple(f'{PATCHES}/{c[1]}/patch.txt' for c in self.CHOICES)
 
     def ready(self, folder):
-        return bool(self.mod()) or not (folder / self.target / self.MARK).is_file()
+        return bool(self.mod()) or not any((t / self.MARK).is_file() for t in self.targets(folder))
 
     def key(self):
         mod = self.mod()
@@ -383,30 +400,36 @@ class ZgwArm(_ModPatch):
         return [mod[0], self.mode(), files, merge.game_key(self.folder), digest(*(tools / n for n in self.TOOLS))]
 
     def make(self, job):
-        target, mod = job.folder / self.target, self.mod()
-        if self.theirs(target):
-            job.log(f'{target} is a folder of yours: left as it is')
-            return
-        _clear(target)
+        mod, legacy = self.mod(), self.mode()
+        for target in self.targets(job.folder):
+            if self.theirs(target):
+                job.log(f'{target} is a folder of yours: left as it is')
+                return
+        for target in self.targets(job.folder):
+            _clear(target)
         if not mod:
             return
         name, romfs = mod
-        work = job.folder / WORK / 'zgw-arm'
-        _clear(work)
-        extras = tuple(f'--{e}' for e in self.EXTRAS if e in self.extras())
-        code, last = self.kit.tool(job, 'tools/zgw_arm.py', '--zgw', romfs.parent, '--out', work,
-                                   '--romfs', job.folder / 'romfs', *extras)
-        if code:
-            # A ZGW the tool does not know: the game runs with ZGW's own Zonai arm, as without this setting, and the
-            # next run tries again only when ZGW, the setting or the tool changed.
+        for order, (value, folder, extras, label, desc) in enumerate(self.CHOICES, 2):
+            work = job.folder / WORK / folder
             _clear(work)
-            write_json(job.folder / self.CHECKED, {'failed': self.key()})
-            job.warn('zgw_arm', '\n'.join(last[-3:]))
-            return
+            code, last = self.kit.tool(job, 'tools/zgw_arm.py', '--zgw', romfs.parent, '--out', work,
+                                       '--romfs', job.folder / 'romfs', *(f'--{e}' for e in extras))
+            if code:
+                # A ZGW the tool does not know: no arm rows, the game runs with ZGW's own Zonai arm, and the next run
+                # tries again only when ZGW, the setting or the tool changed.
+                _clear(work)
+                for target in self.targets(job.folder):
+                    _clear(target)
+                write_json(job.folder / self.CHECKED, {'failed': self.key()})
+                job.warn('zgw_arm', '\n'.join(last[-3:]))
+                return
+            # order 1 and up: its nail normal map wins over zgw-clean-skin's, which is made from the same ZGW file. The
+            # choice an old zgw_arm names is on by default and lowest, so any choice switched on in the menu beats it.
+            switch = ('order=1',) if value == legacy else (f'order={order}', 'default=off')
+            self.finish(work, job.folder / PATCHES / folder, romfs, self.sources(romfs, extras), f'target={name}',
+                        *switch, 'group=zgw-arm', f'label={label}', f'desc={desc}')
         (job.folder / self.CHECKED).unlink(missing_ok=True)
-        # order=1: its nail normal map wins over zgw-clean-skin's, which is made from the same ZGW file.
-        self.finish(work, target, romfs, self.sources(romfs), f'target={name}', 'order=1',
-                    "label=Zelda's own right arm for ZGW")
 
 
 class Ground(_ModPatch):
