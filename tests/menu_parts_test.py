@@ -25,6 +25,7 @@ TESTS = {
     'gear_row': [],
     'pouch_prompts': ['input_map.c'],
     'perf': [],
+    'new_settings': [],
     'mod_text': ['ui/mod_text.cpp', 'CATALOG'],
     'language': ['CATALOG'],
     'amiibo_folder': [],

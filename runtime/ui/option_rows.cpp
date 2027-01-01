@@ -14,6 +14,7 @@
 
 #include "menu_palette.h"   // the custom palette string the warning colour reads (a C header, its own guards)
 #include "ui/gfx_costs.h"
+#include "ui/new_settings.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -135,6 +136,7 @@ struct DescEntry {
     char note[512];       // the row's own note, or why it is greyed out
     char def_text[64];    // the default as the row would show it, "" while the row is at it
     bool restart;         // read at start
+    NewMark fresh;        // an update added or changed it
 };
 
 struct DrawerState {
@@ -430,6 +432,7 @@ struct RowDisplay {
     const char *def_text = nullptr;   // the default value as the row shows it
     float frac = -1.0f;               // a slider's place between its ends, 0..1; below 0 none
     int fold = 0;                     // a closed (1) or open (2) group
+    bool fresh = false;               // a group with new settings in it
 };
 
 static int draw_host_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable,
@@ -451,21 +454,21 @@ static void apply_focus_if_targeted(const char *id_key) {
 // A row label left of its value, from x to max_x. Translations run longer than the English, and a label cut at the
 // value's edge loses its last letters with no sign that anything is missing. A label that does not fit is drawn
 // smaller, down to 80 % of the row's font size, centred on the same line; one still too wide is shortened at a
-// character boundary and ends in an ellipsis.
-static void draw_fitted_label(ImDrawList *dl, ImFont *font, float fs, float x, float y, float max_x, ImU32 col,
+// character boundary and ends in an ellipsis. Returns where the text ends.
+static float draw_fitted_label(ImDrawList *dl, ImFont *font, float fs, float x, float y, float max_x, ImU32 col,
                               const char *label) {
     const float room = max_x - x;
-    if (room <= 0.0f) return;
+    if (room <= 0.0f) return x;
     const float w = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label).x;
     if (w <= room) {
         dl->AddText(font, fs, ImVec2(x, y), col, label);
-        return;
+        return x + w;
     }
     const float lfs = fmaxf(fs * 0.8f, fs * room / w);
     const float ly = y + (fs - lfs) * 0.5f;
     if (font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, label).x <= room) {
         dl->AddText(font, lfs, ImVec2(x, ly), col, label);
-        return;
+        return max_x;
     }
     const char *dots = font->FindGlyphNoFallback(0x2026) ? "\xE2\x80\xA6" : "...";
     const float dots_w = font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, dots).x;
@@ -478,6 +481,43 @@ static void draw_fitted_label(ImDrawList *dl, ImFont *font, float fs, float x, f
     dl->AddText(font, lfs, ImVec2(x, ly), col, label, label + n);
     float tw = font->CalcTextSizeA(lfs, FLT_MAX, 0.0f, label, label + n).x;
     dl->AddText(font, lfs, ImVec2(x + tw, ly), col, dots);
+    return x + tw + dots_w;
+}
+
+// Red, unless the theme's background swallows it or its dot for changed settings is red too: then the colour of the text.
+static ImU32 new_dot_color(void) {
+    const ImVec4 *c = ImGui::GetStyle().Colors;
+    auto light = [](const ImVec4 &v) {
+        auto lin = [](float x) { return x <= 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f); };
+        return 0.2126f * lin(v.x) + 0.7152f * lin(v.y) + 0.0722f * lin(v.z);
+    };
+    const float ground = light(c[ImGuiCol_WindowBg]);
+    const ImVec4 red = ground < 0.18f ? ImVec4(1.0f, 0.42f, 0.37f, 1.0f) : ImVec4(0.72f, 0.13f, 0.10f, 1.0f);
+    const float a = light(red), contrast = (fmaxf(a, ground) + 0.05f) / (fminf(a, ground) + 0.05f);
+    const ImVec4 &mine = c[ImGuiCol_TabSelectedOverline];
+    const float dx = red.x - mine.x, dy = red.y - mine.y, dz = red.z - mine.z;
+    const bool distinct = contrast >= 3.0f && dx * dx + dy * dy + dz * dz > 0.04f;
+    return ImGui::ColorConvertFloat4ToU32(distinct ? red : c[ImGuiCol_Text]);
+}
+
+float opt_new_room(void) { return ImGui::GetFontSize() * 0.5f; }
+
+void opt_new_dot(ImDrawList *dl, float x, float y, float fs, bool cut_out) {
+    const float r = ImGui::GetFontSize() * 0.115f;
+    const ImVec2 at(x + ImGui::GetFontSize() * 0.25f, y + fs * 0.24f);
+    if (cut_out) {
+        ImVec4 bg = ImGui::GetStyle().Colors[ImGuiCol_WindowBg];
+        bg.w = 1.0f;
+        dl->AddCircleFilled(at, r * 1.6f, ImGui::ColorConvertFloat4ToU32(bg));
+    }
+    dl->AddCircleFilled(at, r, new_dot_color());
+}
+
+// A row's mark, None without one. A row whose middle is in view while it is drawn gets on with being seen.
+static NewMark row_mark(const char *key, ImVec2 middle) {
+    if (g_new_settings.none()) return NewMark::None;
+    if (ImGui::GetCurrentWindowRead()->ClipRect.Contains(middle)) g_new_settings.in_view(key);
+    return g_new_settings.mark(key);
 }
 
 static int draw_option_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable) {
@@ -1105,8 +1145,10 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const float rad = 7.0f * g_ui.scale;
     const float cell_pad = 6.0f * g_ui.scale;
-    draw_fitted_text(dl, pos.x + 16.0f * g_ui.scale, col_x[0] - fs * 0.3f, pos.y, row_h, theme.label_fg, label, false,
-                     fs, true);
+    const bool fresh = row_mark(key, ImVec2(pos.x + total_w * 0.5f, pos.y + row_h * 0.5f)) != NewMark::None;
+    const float label_x = pos.x + 16.0f * g_ui.scale, label_max = col_x[0] - fs * 0.3f - (fresh ? opt_new_room() : 0.0f);
+    draw_fitted_text(dl, label_x, label_max, pos.y, row_h, theme.label_fg, label, false, fs, true);
+    if (fresh) opt_new_dot(dl, fminf(label_x + ImGui::CalcTextSize(label).x, label_max), pos.y + (row_h - fs) * 0.5f, fs);
 
     int outcome = -1;
     bool any_foc = false, any_hov = false;
@@ -1224,9 +1266,10 @@ void opt_host_heading(const char *title) {
     ImGui::Dummy(ImVec2(0.0f, 4.0f * u));
 }
 
-bool opt_host_fold(const char *id, const char *title, const char *note, bool open) {
+bool opt_host_fold(const char *id, const char *title, const char *note, bool open, bool fresh) {
     RowDisplay disp = {note, true, false, nullptr};
     disp.fold = open ? 2 : 1;
+    disp.fresh = fresh;
     int act = draw_host_row(id, title, "", disp, false, nullptr, nullptr);
     return act == ROW_ACT_PRESS || (act == ROW_ACT_NEXT && !open) || (act == ROW_ACT_PREV && open);
 }
@@ -1245,10 +1288,12 @@ static void host_desc(DescEntry &d, const char *key, const char *label, const ch
     else snprintf(d.note, sizeof d.note, "%s", disp.sub_note ? disp.sub_note : "");
     snprintf(d.def_text, sizeof d.def_text, "%s", !changed ? "" : disp.def_text ? disp.def_text : meta->def);
     d.restart = meta && !meta->live && !disabled;
+    d.fresh = g_new_settings.mark(key);
 }
 
 // One line: the name, and the value at the right. Only the row under the cursor or the mouse carries the arrows and a
-// slider's track, a gold dot marks a setting the player changed, and everything else is in the description.
+// slider's track, a gold dot marks a setting the player changed, a red one after the name a new setting, and
+// everything else is in the description.
 static int draw_host_row(const char *key, const char *label, const char *desc, const RowDisplay &disp, bool movable,
                          const char *disabled, const char *long_body) {
     const CfgMeta *meta = cfg_meta(key);
@@ -1313,6 +1358,7 @@ static int draw_host_row(const char *key, const char *label, const char *desc, c
         action = ROW_ACT_NONE;
     }
 
+    const bool fresh = row_mark(key, ImVec2(pos.x + row_w * 0.5f, pos.y + row_h * 0.5f)) != NewMark::None || disp.fresh;
     if (focused) host_desc(g_ui.desc_focus, key, label, desc, disp, meta, disabled, long_body, changed);
     if (hovered) host_desc(g_ui.desc_hover, key, label, desc, disp, meta, disabled, long_body, changed);
     if (!g_ui.desc_first.key[0]) host_desc(g_ui.desc_first, key, label, desc, disp, meta, disabled, long_body, changed);
@@ -1394,7 +1440,9 @@ static int draw_host_row(const char *key, const char *label, const char *desc, c
             right = x0;
         }
     }
-    draw_fitted_label(dl, font, fs, left, ty, right - 8.0f * u, locked ? off : disp.fold && !lit ? quiet : fg, label);
+    const float label_end = draw_fitted_label(dl, font, fs, left, ty, right - 8.0f * u - (fresh ? opt_new_room() : 0.0f),
+                                              locked ? off : disp.fold && !lit ? quiet : fg, label);
+    if (fresh) opt_new_dot(dl, label_end, ty, fs, lit);
     if (lit) g_host.pop_at = ImVec2(ImGui::GetWindowPos().x + ImGui::GetWindowWidth(), pos.y);
     ImGui::PopID();
     return locked ? ROW_ACT_NONE : action;
@@ -1449,7 +1497,12 @@ void opt_host_desc(ImVec2 size) {
         if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         return ImGui::IsItemClicked();
     };
+    if (d.fresh != NewMark::None) {
+        ImGui::TextDisabled("%s", menu_text(d.fresh == NewMark::Added ? UI_MENU_DOCK_NEW_SETTING : UI_MENU_DOCK_NEW_CHOICES));
+        any = true;
+    }
     if (d.def_text[0]) {
+        if (any) ImGui::SameLine();
         ImGui::TextDisabled(g_words[5], d.def_text);
         any = true;
         if (link(g_words[4])) snprintf(g_host.reset_key, sizeof g_host.reset_key, "%s", d.key);
