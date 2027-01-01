@@ -104,6 +104,9 @@ The latest setup includes the features below. Each dated entry records what chan
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **ZGW headgear without the mask:** 15 new switches under ZGW in *F1 › Mods › Take masks off* leave the mask out of the Rubber
+  Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
+  applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
 
 ## 2.0.2 — 2026-12-31
 
