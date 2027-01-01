@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mods that bring player animations work together:** the setup now merges the player's animation files of several mods
+  instead of using the highest mod's alone. With ZGW above Master Cycle Zero, Link and Zelda get the bike's riding poses
+  back (#642). The setup merges again by itself after the update.
 - **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
 - Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
   Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
