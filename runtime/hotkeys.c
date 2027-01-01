@@ -150,7 +150,12 @@ static uint32_t picture_press(Hotkey *h, int fresh, int blocked, uint32_t tap) {
         return 0;
     }
     int held = picture_key ? h->key_held : h->whole;
-    if (held && plat_now_ns() - picture_since < 500000000ull) return 0;
+    double hold_s = cfg_double("TOTK_SCREENSHOT_CLIP_HOLD");
+    if (!(hold_s > 0.0)) hold_s = 0.5;
+    if (hold_s < 0.2) hold_s = 0.2;
+    else if (hold_s > 2.0) hold_s = 2.0;
+    uint64_t hold_ns = (uint64_t)(hold_s * 1e9 + 0.5);
+    if (held && plat_now_ns() - picture_since < hold_ns) return 0;
     picture_key = picture_pad = 0;
     return held ? CLIP_BIT : tap;
 }
