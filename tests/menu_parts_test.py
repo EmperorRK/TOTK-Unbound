@@ -20,6 +20,7 @@ TESTS = {
     'choices': ['window_span.c'],
     'material_scroll': [],
     'item_search': [],
+    'food_amount': [],
     'held_items': [],
     'gear_row': [],
     'pouch_prompts': ['input_map.c'],
