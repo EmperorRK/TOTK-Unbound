@@ -413,7 +413,7 @@ know are left out, since a mod's or tool's entry can hold a path.
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
 (the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` (the marks
-of **Main**; each added profile has a `map-marks-<id>.json`) and
+of **Main**; each added profile has a `map-marks-<id>.json`, and a [save profile](save-profiles.md) keeps its `map-marks.json` in its own folder) and
 `map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
 copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
