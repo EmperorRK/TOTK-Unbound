@@ -1,0 +1,147 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_nonuniform_qualifier : require
+#include "character.glsl"
+// Ray-traced shadows of the game's own lamps, torches, fires and glowing things (hwrt_game_lights), first pass: the
+// share of their light that reaches each surface point, at half size.
+//
+// The game adds each lamp's light to its ambient target without asking what stands in between; only the nearer lamps
+// carry a cube of 3x3 values a side with the distances to the walls. The light itself is already in the target when this
+// runs, summed over all lamps, so this pass works out what share of the sum should stay:
+//     sum(light i * visible i) / sum(light i),    a colour channel each,
+// with light i by the game's own falloff (vk_gamelights.c) and its wall cube, and visible i from one ray toward the lamp.
+// hwrt_lamps_frag.frag takes the rest out of what the lamps added (hwrt_added.comp). As a share, it needs no more of the game's
+// lighting than how the lamps compare with each other at that point.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+const int LAMPS = 16;   // VK_GAMELIGHTS_MAX
+
+layout(set = 0, binding = 0) uniform sampler2D u_depth;                   // full-size R32F linear depth
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D u_out;      // half size: rgb the share that stays
+layout(set = 0, binding = 2) readonly buffer RtUv { vec4 u[]; } u_uv;
+layout(set = 0, binding = 3) readonly buffer TriMeta { uint m[]; } u_meta;
+layout(set = 0, binding = 4) buffer RtStats {
+    uint valid_tris, static_tris, dynamic_tris, alpha_tris;
+    uint candidates, alpha_tested, alpha_cut, confirmed;
+    uint alpha_meta, alpha_slot, alpha_noslot, t_motion;
+    uint t_usable, t_hista, t_depthok, t_rejected;
+    uint cam_sky;
+    uint t_hits;
+    uint t_far;
+    uint alpha_base;
+} u_stats;
+layout(set = 0, binding = 5) uniform LampFrame {
+    vec4 vrow[3];      // the camera block's view rows
+    vec4 proj;         // x: px, y: py, z: far plane, w: near plane
+    vec4 size;         // x, y: the full size; z: the number of lamps; w: 1 u_class holds the object classes
+    vec4 alpha;        // x: cutoff, y: 1 the cutout test is on, z: 1 the TLAS holds static cells, w: record base
+    vec4 cfg;          // x: 1 ground cover casts, y: a lamp's radius (m) for its soft edge, z: how far before the lamp a ray
+                       // stops (m)
+    vec4 pos[LAMPS];   // xyz: view space, w: reach (m)
+    vec4 col[LAMPS];   // rgb: the light one metre off, w: the lamp's weight, 0..1: at 0 its shadow is left out
+    vec4 wall[LAMPS];  // x: how dark the place behind a wall is (0: no cube), y: metres a cube value of 1 stands for,
+                       // z: bias (m), w: 1 / the width of the soft edge (m)
+} fr;
+layout(set = 0, binding = 6) uniform samplerCube u_wall[LAMPS];
+layout(set = 0, binding = 7) uniform sampler2D u_class;
+layout(set = 1, binding = 0) uniform accelerationStructureEXT u_tlas;
+layout(set = 2, binding = 0) uniform sampler2D u_tex[4096];
+layout(set = 2, binding = 1) readonly buffer RtDrawMeta { uvec4 d[]; } u_draw;
+
+#define RT_VROW0 fr.vrow[0]
+#define RT_VROW1 fr.vrow[1]
+#define RT_VROW2 fr.vrow[2]
+#define RT_PX fr.proj.x
+#define RT_PY fr.proj.y
+#define RT_COVER_CASTS (fr.cfg.x > 0.5)
+#define RT_HAS_CELLS (fr.alpha.z > 0.5)
+#define RT_REC_BASE uint(fr.alpha.w + 0.5)
+#include "hwrt_rays.glsl"
+
+float lin_z(float d) { return d * (fr.proj.z - fr.proj.w) + fr.proj.w; }   // hwrt_trace.comp lin_z
+
+vec3 to_world(vec3 v) { return fr.vrow[0].xyz * v.x + fr.vrow[1].xyz * v.y + fr.vrow[2].xyz * v.z; }
+
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+vec3 pos_at(ivec2 q) {
+    q = clamp(q, ivec2(0), ivec2(fr.size.xy) - 1);
+    float z = max(lin_z(texelFetch(u_depth, q, 0).x), 0.05);
+    vec2 ndc = (vec2(q) + 0.5) / fr.size.xy * 2.0 - 1.0;
+    return vec3(ndc.x * z / fr.proj.x, -ndc.y * z / fr.proj.y, -z);
+}
+
+// The face normal of the surface in the depth image, from the nearer neighbour on each axis (hwrt_trace.comp normal_at)
+vec3 face_normal(ivec2 p, vec3 c) {
+    vec3 l = pos_at(p - ivec2(1, 0)), r = pos_at(p + ivec2(1, 0));
+    vec3 d = pos_at(p - ivec2(0, 1)), u = pos_at(p + ivec2(0, 1));
+    vec3 dx = abs(r.z - c.z) < abs(c.z - l.z) ? r - c : c - l;
+    vec3 dy = abs(u.z - c.z) < abs(c.z - d.z) ? u - c : c - d;
+    vec3 n = cross(dx, dy);
+    float nl = length(n);
+    if (nl < 1e-9) return vec3(0.0, 0.0, 1.0);
+    n /= nl;
+    return dot(n, c) > 0.0 ? -n : n;
+}
+
+// The share of lamp i's light the game itself lets through on the world-space way w from it, r metres long
+float game_open(int i, vec3 w, float r) {
+    vec4 c = fr.wall[i];
+    if (c.x <= 0.0) return 1.0;
+    float far = textureLod(u_wall[nonuniformEXT(i)], w / max(max(abs(w.x), max(abs(w.y), abs(w.z))), 1e-6), 0.0).x;
+    if (far > 0.99) return 1.0;   // no wall that way
+    return 1.0 - c.x * (1.0 - clamp((far * c.y + c.z - r) * c.w, 0.0, 1.0));
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, imageSize(u_out)))) return;
+    imageStore(u_out, p, vec4(1.0));
+    ivec2 f = min(p * 2, ivec2(fr.size.xy) - 1);
+    float d = texelFetch(u_depth, f, 0).x;
+    if (d <= 0.0 || d >= 0.999) return;
+    int n = int(fr.size.z + 0.5);
+    vec3 pv = pos_at(f), nv = face_normal(f, pv);
+    float z = -pv.z;
+
+    // What each lamp puts here, and the rays only for those that matter: the sum is made up of a few of them
+    float share[LAMPS], total = 0.0;
+    for (int i = 0; i < n; i++) {
+        vec3 to_l = fr.pos[i].xyz - pv;
+        float dist = max(length(to_l), 0.05), q = dist / fr.pos[i].w;
+        share[i] = 0.0;
+        if (q >= 1.0) continue;
+        float win = 1.0 - q * q * q * q;
+        float e = win * win / (dist * dist) * (max(dot(nv, to_l) / dist, 0.0) + 0.03);
+        share[i] = e * game_open(i, to_world(-to_l), dist);
+        total += share[i] * max(fr.col[i].r, max(fr.col[i].g, fr.col[i].b));
+    }
+    if (total <= 0.0) return;
+
+    vec3 P = to_world(pv), N = to_world(nv);
+    float off = 0.01 + z * 0.0015;
+    vec3 orig = P + N * off;
+    float tmin = 0.02;
+    // A character's triangles are coarser than its shading: a ray starts beyond the limb it leaves (hwrt_char_trace.comp)
+    if (fr.size.w > 0.5 && is_character(ivec3(texelFetch(u_class, f, 0).rgb * 255.0 + 0.5))) tmin = 0.20;
+    float h0 = ign(vec2(p)), h1 = ign(vec2(p) + vec2(29.0, 19.0));
+    bool cut = fr.alpha.y > 0.5;
+    vec3 all = vec3(0.0), kept = vec3(0.0);
+    for (int i = 0; i < n; i++) {
+        vec3 c = fr.col[i].rgb * share[i];
+        all += c;
+        float vis = 1.0;
+        if (fr.col[i].w > 0.0 && max(c.r, max(c.g, c.b)) > 0.02 * total && dot(nv, fr.pos[i].xyz - pv) > 0.0) {
+            // One ray to a point of the lamp's ball, another one at each pixel; the filter behind this evens it out
+            float a = 2.0 * PI * fract(h0 + float(i) * 0.61803399), y = 1.0 - 2.0 * fract(h1 + float(i) * 0.41421356);
+            vec3 ball = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) * fr.cfg.y;
+            vec3 to_l = to_world(fr.pos[i].xyz) + ball - orig;
+            float dist = length(to_l);
+            // The ray stops short of the lamp: it stands inside its own lantern, logs or bowl
+            if (dist > fr.cfg.z + tmin) vis = sun_ray(orig, to_l / dist, tmin, dist - fr.cfg.z, cut, false);
+            vis = mix(1.0, vis, fr.col[i].w);
+        }
+        kept += c * vis;
+    }
+    imageStore(u_out, p, vec4(mix(vec3(1.0), kept / max(all, vec3(1e-9)), step(vec3(1e-9), all)), 1.0));
+}

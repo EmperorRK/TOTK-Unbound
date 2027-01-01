@@ -1,7 +1,7 @@
 // The game's own lamps as data. After its half-size lighting pass the game draws a sphere for each torch, lantern, fire
 // and glowing thing in view, which adds that light to the pass's light image (17 in one frame at Hateno's campfire at
 // night), and the block bound to that draw says where the light stands, how far it reaches and what colour it has. This file reads those blocks at the draws, so an
-// effect can use the lights (the volumetric fog does, vk_vfog.c); nothing of the game's drawing changes.
+// effect can use the lights (the volumetric fog, vk_vfog.c, and their ray-traced shadows, vk_hwrt.c); nothing of the game's drawing changes.
 //
 // The block is cGamePointLight of the game's AglLightShader file (fragment uniform slot 1; the file is byte-identical in
 // 1.2.1 and 1.4.3). Rows:
@@ -33,10 +33,12 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
+#include "vk_hwrt.h"
 #include "vk_pass.h"
+#include "vk_textures.h"
 #include "vk_vfog.h"
 
-enum { MAX_SEEN = 256, MAX_TRACK = 64, CHOSEN = 12, GL_RING = 8, ROWS = 8 };
+enum { MAX_SEEN = 256, MAX_TRACK = 64, CHOSEN = 12, GL_RING = 16, ROWS = 8 };
 #define FADE_S 0.25f
 #define SAME_M 0.75f   // a light found this near to one of the frame before is that one, moved
 
@@ -63,7 +65,7 @@ static int cube_of(const VkExec *ex, const GfxShader *fs) {
 }
 
 static void look(const VkExec *ex, const GfxShader *fs) {
-    if (ex->pass_ncolor != 3 || !vk_vfog_lamps_wanted()) return;
+    if (ex->pass_ncolor != 3 || (!vk_vfog_lamps_wanted() && !vk_hwrt_game_lights_wanted())) return;
     // The lamps' pass by its targets: diffuse and reflected light, layers 0 and 1 of one image, and an RGBA8. The size is
     // left open: the blocks prove themselves
     const VkExecTarget *a = &ex->color[0], *b = &ex->color[1];
@@ -118,7 +120,7 @@ static Track *track_of(const float pos[3]) {
     return best;
 }
 
-int vk_gamelights_plan(const VkFrame *f) {
+int vk_gamelights_plan(const VkFrame *f, int again) {
     static uint64_t last;
     uint64_t now = plat_now_ns();
     float dt = fminf((float)(now - last) * 1e-9f, 0.1f);
@@ -139,7 +141,7 @@ int vk_gamelights_plan(const VkFrame *f) {
         memcpy(t->pos, s->r[4], sizeof t->pos), memcpy(t->col, s->r[3], sizeof t->col);
         t->wall[0] = s->r[0][3], t->wall[1] = s->r[0][2], t->wall[2] = s->r[5][3], t->wall[3] = s->r[6][3];
     }
-    nseen = 0;
+    if (!again) nseen = 0;
 
     // The distance of the first light left out, by insertion into the CHOSEN + 1 nearest
     float near[CHOSEN + 1];
@@ -176,3 +178,15 @@ int vk_gamelights_plan(const VkFrame *f) {
 }
 
 const VkGameLights *vk_gamelights_get(int plan) { return plan > 0 ? &ring[plan - 1] : NULL; }
+
+// A view of a lamp's wall cube, or null when the slot holds no cube
+VkImageView vk_gamelights_wall_view(int tex) {
+    view_t v;
+    int has = 0;
+    const VkTexImage *t = tex >= 0 ? vk_texture_by_id(tex, &v, &has) : NULL;
+    if (!t || !t->image || t->samples != 1 || !(t->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) return VK_NULL_HANDLE;
+    if (t->view_type != VK_IMAGE_VIEW_TYPE_CUBE && t->view_type != VK_IMAGE_VIEW_TYPE_CUBE_ARRAY) return VK_NULL_HANDLE;
+    uint32_t base = has && v.set_layers ? v.min_layer : 0, level = has && v.set_levels ? v.base_level : 0;
+    if (base + 6 > t->layers || level >= t->levels) return VK_NULL_HANDLE;
+    return vk_exec_target_view(t, t->format, VK_IMAGE_VIEW_TYPE_CUBE, VK_IMAGE_ASPECT_COLOR_BIT, level, base, 6, 0);
+}

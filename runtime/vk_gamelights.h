@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+#include "vk.h"
+
 typedef struct VkExec VkExec;
 typedef struct VkFrame VkFrame;
 typedef struct VkFxDraw VkFxDraw;
@@ -28,8 +30,11 @@ typedef struct VkGameLights {
 // The rows of vk_pass.c vk_fx_hooks: every draw of the replay (draw) or of a chunked replay's scan (scan_draw).
 int  vk_gamelights_draw(VkExec *ex, VkFxDraw *d);
 void vk_gamelights_scan_draw(VkExec *ex, const GfxShader *fs);
-// Once a frame, on the thread that plans (vk_scene.c vk_scene_plan): chooses the nearest of the lights seen since the
+// On the thread that plans (vk_scene.c vk_scene_plan): chooses the nearest of the lights seen since the
 // last call and gives them out in the camera of f. The number is for vk_gamelights_get; 0: no lights.
-int  vk_gamelights_plan(const VkFrame *f);
+// again: another plan of the same frame follows and needs the lights too.
+int  vk_gamelights_plan(const VkFrame *f, int again);
 // What a plan chose. Good for the frames in flight (GL_RING plans).
 const VkGameLights *vk_gamelights_get(int plan);
+// A view of a light's wall cube, null when the texture slot holds none
+VkImageView vk_gamelights_wall_view(int tex);
