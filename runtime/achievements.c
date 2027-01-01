@@ -116,19 +116,22 @@ int ach_target(int i) {
 
 // ---- notes
 
-static bool push(AchNoteKind kind, int n, uint8_t *icon) {
+static bool push(AchNoteKind kind, int n, unsigned items, uint8_t *icon) {
     plat_mutex_lock(&lock);
     const bool room = S.waiting < NOTES;
-    if (room) S.notes[(S.first + S.waiting++) % NOTES] = (AchNote){kind, n, icon};
+    if (room) S.notes[(S.first + S.waiting++) % NOTES] = (AchNote){kind, n, items, icon};
     plat_mutex_unlock(&lock);
     if (!room) free(icon);
     return room;
 }
 
-bool ach_note_push(AchNoteKind kind, int n) {
-    uint8_t *icon = kind == ACH_NOTE_UNLOCKED ? calloc(ACH_ICON * ACH_ICON, 4) : NULL;
-    if (icon && !armor_icon(ach_defs[n].icon, icon, ACH_ICON * 4, ACH_ICON)) free(icon), icon = NULL;
-    return push(kind, n, icon);
+bool ach_note_push(AchNoteKind kind, int n) { return ach_note_push_items(kind, n, 0); }
+
+bool ach_note_push_items(AchNoteKind kind, int n, unsigned items) {
+    const char *of = items ? ach_reward(n)[__builtin_ctz(items)] : kind == ACH_NOTE_UNLOCKED ? ach_defs[n].icon : NULL;
+    uint8_t *icon = of ? calloc(ACH_ICON * ACH_ICON, 4) : NULL;
+    if (icon && !armor_icon(of, icon, ACH_ICON * 4, ACH_ICON)) free(icon), icon = NULL;
+    return push(kind, n, items, icon);
 }
 
 bool ach_note_take(AchNote *out) {
@@ -190,6 +193,17 @@ bool ach_look(AchRead read, bool cheating, int64_t now) {
         ach_note_push(ACH_NOTE_FOUND, found);
     }
     return save;
+}
+
+bool ach_reached(int i) {
+    bool yes = true;
+    plat_mutex_lock(&lock);
+    yes = S.looked && S.reached[i] && S.state[i].at;
+    if (ach_defs[i].kind == ACH_ALL)   // it counts the profile's; a new playthrough in it has still to reach them
+        for (int k = 0; k < ach_count && yes; k++)
+            if (ach_defs[k].kind != ACH_ALL && !ach_defs[k].extra) yes = S.reached[k] && S.state[k].at;
+    plat_mutex_unlock(&lock);
+    return yes;
 }
 
 // ---- for others
@@ -283,7 +297,7 @@ static bool settings_cheat(void) {
 }
 
 static bool cheating_now(void) {
-    if (settings_cheat() || spawner_alive() > 0) return true;
+    if (settings_cheat() || spawner_alive_asked() > 0) return true;
     for (int i = 0; i < cheats_count(); i++)
         if (cheats_on(i)) return true;
     return false;
@@ -329,10 +343,12 @@ static void run(void *unused) {
         if (fs_save_load_count() != loads) {
             loads = fs_save_load_count(), wait_until = now + LOAD_NS;
             ach_look_afresh();
+            ach_rewards_afresh();
         }
         if (now >= wait_until && frame_step_world_us() >= 0 && ach_live_ready()) {
             if (!asked) asked = true, show_asked();
             unsaved |= ach_look(ach_live_read, cheating, (int64_t)time(NULL));
+            if (cfg_bool("TOTK_ACH_REWARDS") && !cheating) ach_rewards_look(ach_live_read);
         }
         if (unsaved && readable && ach_file_write(path)) unsaved = false;
     }
