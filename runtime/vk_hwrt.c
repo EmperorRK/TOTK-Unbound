@@ -2815,9 +2815,10 @@ static int gi_applied_for(const HwrtSnap *s) {
 typedef struct {
     float vrow[12], proj[4], size[4], alpha[4], cfg[4];
     float pos[VK_GAMELIGHTS_MAX][4], col[VK_GAMELIGHTS_MAX][4], wall[VK_GAMELIGHTS_MAX][4];
+    float dir[VK_GAMELIGHTS_MAX][4], cone[VK_GAMELIGHTS_MAX][4], from[VK_GAMELIGHTS_MAX][4], end[VK_GAMELIGHTS_MAX][4];
 } LampUbo;
 _Static_assert(VK_GAMELIGHTS_MAX == 16, "hwrt_lamps.comp LAMPS");
-enum { LAMP_UBO_RING = 8, LAMP_UBO_STRIDE = 1024 };   // the stride is over every device's offset alignment
+enum { LAMP_UBO_RING = 8, LAMP_UBO_STRIDE = 2048 };   // the stride is over every device's offset alignment
 _Static_assert(sizeof(LampUbo) <= LAMP_UBO_STRIDE, "the lamps' uniform block outgrew its slot");
 #define LAMP_RADIUS 0.06f   // m, the ball the rays aim at: how fast a shadow's edge softens away from what casts it
 #define LAMP_CLEAR  0.45f   // m before the lamp at which a ray stops: lanterns, logs and bowls stand around their light
@@ -2961,7 +2962,13 @@ static void lamps_apply(VkExec *ex, const VkExecJob *j, const HwrtSnap *s) {
         if (i >= g->n) continue;
         const VkGameLight *l = &g->l[i];
         memcpy(u.pos[i], l->pos, sizeof l->pos), u.pos[i][3] = l->reach;
-        for (int k = 0; k < 3; k++) u.col[i][k] = l->col[k] * l->size * l->size;
+        for (int k = 0; k < 3; k++) u.col[i][k] = l->col[k] * (l->spot ? 1.0f : l->size * l->size);
+        if (l->spot) {
+            memcpy(u.dir[i], l->dir, sizeof l->dir), u.dir[i][3] = l->beam[0];
+            memcpy(u.cone[i], (float[4]){l->beam[1], l->beam[2], l->size, l->beam[3]}, sizeof u.cone[i]);
+            memcpy(u.from[i], l->from, sizeof l->from), u.from[i][3] = l->beam[5];
+            memcpy(u.end[i], (float[4]){1.0f / l->beam[6], l->beam[4], 1.0f, 0.0f}, sizeof u.end[i]);
+        }
         u.col[i][3] = l->fade;
         u.wall[i][0] = w ? l->wall[0] : 0.0f, u.wall[i][1] = l->wall[1], u.wall[i][2] = l->wall[2];
         u.wall[i][3] = 1.0f / fmaxf(l->wall[3], 1e-3f);
