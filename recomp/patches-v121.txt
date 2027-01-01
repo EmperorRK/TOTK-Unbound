@@ -102,6 +102,11 @@ set swim     TOTK_HIGHFPS_FIX    1
 site swim main 1d877a8 bd44b126 bd44b126 d0014529 f9478529 f9400129 bd400924 52a7ed09 729c3b69 1e270125 1e2e1007 1e2538e7 1e2408e7 1e2528e7 1e2408c6 1e2718c6   # ldr s6, [x9, #0x4b0]
 #   the same load; adrp x9, main+0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s, [x9, #8] (r); then the formula, with the result in s6
 
+# A thrown spear rolls 100 degrees in every update. Angle x frame ratio.
+set spearspin TOTK_HIGHFPS_FIX    1
+site spearspin main 17930f8 b81d03a8 d00174c9 f9478529 f9400129 bd400920 1e270101 1e210800 bc1d03a0   # stur w8, [x29, #-0x30]
+#   adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s0, [x9, #8]; fmov s1, w8; fmul s0, s0, s1; stur s0, [x29, #-0x30]
+
 # Doors that wait for a wheel to turn (issues #330, #984: Riogok, Turakamik, the Wind Temple). The check
 # (ActorCheckRotateModule, main+0x21350c0) calls a wheel turning when it moved more than a fixed angle since the last
 # update, an angle meant for 1/30 s, so above 30 fps no wheel is fast enough. 1.4.3 takes the frame's length into

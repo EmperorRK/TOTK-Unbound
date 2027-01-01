@@ -90,6 +90,11 @@ set swim     TOTK_HIGHFPS_FIX    1
 site swim main 241309c bd415d25 bd415d25 d000aa49 f9453929 f9400129 bd401126 52a7ed09 729c3b69 1e270127 1e2e1010 1e273a10 1e260a10 1e272a10 1e2608a5 1e3018a5   # ldr s5, [x9, #0x15c]
 #   the same load; adrp x9, main+0x395d000; ldr x9, [x9, #0xa70]; ldr x9, [x9]; ldr s, [x9, #0x10] (r); then the formula, with the result in s5
 
+# A thrown spear rolls 100 degrees in every update. Angle x frame ratio.
+set spearspin TOTK_HIGHFPS_FIX    1
+site spearspin main 1d99550 d10043a0 d10043a0 9000de29 f9453929 f9400129 bd401126 528cde69 72a7dbe9 1e270127 1e2708c6 1e2608c7 1e2e1010 1e269011 1e3118f1 1e313a11 1e231002 1e2218e2 1e310842 1e223a02 1e260842 1e27d011 1e3118f1 1e313a11 1e251004 1e2418e4 1e310884 1e243a04 1e201011 1e3118f1 1e310884 1e243a04 1e220851 1e240842 1e222842 1e312a31 1e313a04 1e220851 1e240842 1e222842 1e312a31 1e313a04 1e214052   # sub x0, x29, #0x10
+#   sub x0, x29, #0x10; adrp x9, #0x395d000; ldr x9, [x9, #0xa70]; ldr x9, [x9]; ldr s6, [x9, #0x10]; mov w9, #0x66f3; movk w9, #0x3edf, lsl #16; fmov s7, w9; fmul s6, s6, s7; fmul s7, s6, s6; fmov s16, #1.00000000; fmov s17, #20.00000000; fdiv s17, s7, s17; fsub s17, s16, s17; fmov s2, #6.00000000; fdiv s2, s7, s2; fmul s2, s2, s17; fsub s2, s16, s2; fmul s2, s2, s6; fmov s17, #30.00000000; fdiv s17, s7, s17; fsub s17, s16, s17; fmov s4, #12.00000000; fdiv s4, s7, s4; fmul s4, s4, s17; fsub s4, s16, s4; fmov s17, #2.00000000; fdiv s17, s7, s17; fmul s4, s4, s17; fsub s4, s16, s4; fmul s17, s2, s2; fmul s2, s2, s4; fadd s2, s2, s2; fadd s17, s17, s17; fsub s4, s16, s17; fmul s17, s2, s2; fmul s2, s2, s4; fadd s2, s2, s2; fadd s17, s17, s17; fsub s4, s16, s17; fneg s18, s2
+
 # Things that stayed see-through or invisible above 63 fps. Fading in and out adds 2.1 x ratio to a counter each frame,
 # cut to a whole number, and at short frames that is 0. The four sites add at least 1: clz gives 32 for 0 only, and 32
 # >> 5 is 1. The register for it is one that the next instruction writes.
