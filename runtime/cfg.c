@@ -78,6 +78,7 @@ static const struct { const char *key, *value; } BYPASS[] = {
     {"DEPTH_COLOR", "0"}, {"DEPTH_FOG", "0"}, {"DEPTH_VIEW", "off"},
     {"AUTO_EXPOSURE", "0"},
     {"LENS_FLARE", "100"},    {"VFOG", "0"},           {"CLOUD_SHADOWS", "0"},
+    {"LAMP_STRENGTH", "100"}, {"LAMP_TINT", "0"},
     {"SKY_BRIGHTNESS", "100"}, {"SKY_SATURATION", "100"}, {"SKY_TINT", "0"},
     {"ENV_BRIGHTNESS", "100"}, {"ENV_SATURATION", "100"}, {"ENV_TINT", "0"},
     {"PARTICLES_FIREFLIES", "0"}, {"PARTICLES_BUTTERFLIES", "0"}, {"PARTICLES_LEAVES", "0"}, {"PARTICLES_ASH", "0"},
