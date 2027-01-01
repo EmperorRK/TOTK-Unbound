@@ -173,6 +173,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `armor_delete` (default `0`) | `1`: each piece in the armor list (F1 → Game → Inventory, with `armor_browser` on) has a **Remove** choice that takes this one copy out of the inventory with the game's own function, after a second press. A worn piece cannot be removed. | Off: the list only shows the armor. A removed piece does not come back when this is turned off. | Caution |
 | `armor_sets` (default `0`) | `1` saves up to 50 outfits, the first nine accessible with one key, with a list of their defense, effects and set bonus, and sets that go on by themselves in the Depths or at night. [More](#armor_sets) | Off: no keys, list or automatic wearing; saved sets stay. | Safe |
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
+| `map_fog` (default `0`) | 1 to 100: fog of war on the Purah Pad's map, in percent of darkness, over the parts the player has never been near (QOL tab). [More](#map_fog) | 0: the game's map alone. Nothing is written to the save either way. | Safe |
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
@@ -296,6 +297,14 @@ The keys (default F4 for the next set, none for the previous set and F2 for the 
 A stamp has only x and z, so the warp lands at a height by the stamp's map layer (Sky 1500, Surface 350, Depths -500; `map_travel_height` overrides it). Once Link is there, a column of raycasts finds the ground and Link is set on it: the top face for a sky stamp, the top of the lowest ground for a surface stamp, the lowest floor for a Depths stamp, and for a pin the face nearest its height. Game versions 1.2.1 and 1.4.3. `map_travel_debug = 1` logs each A on the map with the hovered icon's type.
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
+
+#### `map_fog`
+
+A Skyview Tower reveals its whole region of the map at once. With `map_fog` above 0, everything on the Purah Pad's world map that Link has not been near stays shaded: clear within 110 m of his way, fading out to 190 m. The value is the darkness in percent; around 60 the terrain under it stays readable. The sky, the surface and the Depths each have their own fog, icons and names are not dimmed, and a shrine's floor map and the minimap are left alone.
+
+Where Link has been is the game's own Hero's Path, read from the running game when the map opens and once a second while it is open (`runtime/map_fog.c`). So the fog belongs to the save that is loaded, a save from before the setting was on starts with what it had already visited, and nothing is stored or written to the save. The Hero's Path holds the last 256 hours of play: beyond that, ground visited only before then is shaded again. The shade is drawn over the map's tiles, below the icons (`runtime/vk_map_fog.c`). Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** 0: the game's map alone. Live.
 
 #### `map_zgw_chests`
 
