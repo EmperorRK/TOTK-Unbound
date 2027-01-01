@@ -129,6 +129,14 @@ site camerafollow main ae435c bd412e81 bd412e81 b001da48 f9478508 f9400108 bd400
 set sunshower TOTK_HIGHFPS_FIX    1
 site sunshower main 99dd3c bd483901 bd483901 b001e48a f9401d4a f940014a f940654a bd403942 1e2e1003 1e237842 1e220821   # ldr s1, [x8, #0x838]
 
+# Swallowed by a Like Like or held by Gloom Hands: each press shortens the wait by the length of one update, so above 30 fps a press was
+# worth less (at 120 fps a quarter). A press now lasts for the updates of one 30 fps frame (1 / frame ratio, rounded). The count of
+# updates left is kept in a free byte of the player's action node, cleared when the action starts.
+set mashpress TOTK_HIGHFPS_FIX    1
+site mashpress main 1d72ad4 b900227f f900127f   # str wzr, [x19, #0x20] -> str xzr, [x19, #0x20]
+site mashpress main 1d72c74 910023e1 394023e8 f00145c9 f9478529 f9400129 bd400922 1e2e1003 1e221863 1e200069 3940966a 4b0803eb 0a0b0129 0a2b014a 2a09014a 4b0a03eb 531f7d6b 2a0b0108 4b0b014a 3900966a 390023e8 910023e1   # add x1, sp, #8
+#   ldrb w8, [sp, #8]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmov s3, #1.00000000; fdiv s3, s3, s2; fcvtns w9, s3; ldrb w10, [x19, #0x25]; neg w11, w8; and w9, w9, w11; bic w10, w10, w11; orr w10, w10, w9; neg w11, w10; lsr w11, w11, #0x1f; orr w8, w8, w11; sub w10, w10, w11; strb w10, [x19, #0x25]; strb w8, [sp, #8]; add x1, sp, #8
+
 # The wind sways grass and trees with waves that move on by the wind's strength in every update, so they ran twice as fast at
 # 60 fps. Multiply the strength by the update's length in 1/30 s, which the function gets as an argument.
 set windwave TOTK_HIGHFPS_FIX    1
