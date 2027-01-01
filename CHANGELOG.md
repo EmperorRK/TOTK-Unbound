@@ -89,9 +89,55 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
+- **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
+  for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
+- Models added by mods now get enough memory for their materials. A small model with several materials could crash the
+  game when it first loaded, for example when the inventory showed a modded weapon (game 1.4.3). If a model still runs
+  out, 1.4.3 now names it in the crash report and gives it more room at the next start, as 1.2.1 already did.
+- **New inventory screens, Zonai Devices:** the first device you take out shows its icon instead of a white dot, the
+  counts in the grid are right, and the selected device stays in view while you pick more.
+- **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
+- **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
+  armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+- **ZGW skin with cel shading off:** the light tattoo on the lower back of ZGW's dark skin is whole again; the step that
+  removes ZGW's painted pen lines faded it down the spine. The patterns at the neck of other skin colors stay too. Setup
+  makes the skin again at the next update. Reported by kuromeru9483.
+- **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
+  Linux. Reported by gurkenjaeger.
+
+## 2.0.2 — 2026-12-31
+
+In short: Fireworks for New Year, save profiles, armor looks, rain and thunder settings, cheaper ray tracing, tap to sprint, and fixes for saves, Setup and co-op.
+
+Highlights:
+
+- **Fireworks:** place spots that send up shells over Hyrule, also for everyone in a co-op room (*F1 › Graphics › Particles › Placed particles*).
+- **Save profiles:** separate playthroughs, each with its own saves, made in the Companion under *Saves*.
+- **Looks:** show other armor than you wear and keep its effects (*F1 › Game › Gear*), or let Setup give ZGW's Zelda her own right arm (`zgw_arm` in `totk.ini`, off by default).
+- **Graphics:** ray tracing at High costs the graphics card less and its shadow edges lose their dot grid, and one borderless window can cover several monitors (*F1 › Graphics › Screen*).
+- **Tap to sprint and two buttons per action:** both under *F1 › Controls*.
+- **Quality of life:** choose how often it rains and thunders (*F1 › Cheats › World*), skip the Blood Moon cutscene, hide Ultrahand glue and keep more dropped items (*F1 › Game*).
+- **Co-op (beta):** now on game version 1.2.1 too, and on Linux. Setup makes the Online tab again.
+- **Fixes:** new saves arrive when another program holds the save folder, and Setup updates without the game files.
+
+- **Zelda's own right arm for ZGW:** with `zgw_arm = on` in `totk.ini`, Setup gives ZGW's Zelda a right arm like her left
+  one in place of the Zonai arm, made from your own ZGW files, with ZGW's nails and dyes; `rings`, `tattoos` or `rings+tattoos` keep the Zonai rings or ZGW's markings.
+  It works with cel shading on and off. Off by default.
+- One borderless window can now cover all monitors or the ones you choose, on Windows (*F1 › Graphics › Screen › Monitors
+  to fill*, off by default). Game resolutions up to 48:9, three 16:9 monitors side by side, get a HUD layout too (#111).
+- **Save profiles:** keep several playthroughs apart, each with its own saves, album, compendium, Hero's Path and options.
+  Create, copy, rename, delete and switch them in the Companion under *Saves*, with the game closed. The saves you have
+  stay where they are, as *Default*. [How it works](docs/save-profiles.md)
+- **Manual save history:** keep a copy of every save you make yourself, apart from the autosaves that replace each other
+  (*F1 › Game › Saves*, `save_manual_history`, off by default). The Companion puts one back on every game version; on
+  1.4.3 you can also load one from the F1 menu.
+- **Arabic and Hebrew text** for text packs you supply yourself: letters join and read from right to left (`rtl_text`, off
+  by default).
 - **Fireworks:** placed particles have a new kind, *Fireworks*. A spot keeps sending up shells that burst into balls, rings,
   gold willows, crackling sparks or a Triforce, light up the ground and bang. Turn it on under *F1 › Graphics ›
-  Particles › Placed particles*; amount sets how often they go up, reach how big they get.
+  Particles › Placed particles*; amount sets how often they go up, reach how big they get. In online co-op everyone
+  in the room sees the same show (`coop_fireworks = 0` keeps yours to yourself and hides theirs).
 - **More dropped items** (*F1 › Game › Quality of life*, off by default): what you drop stays on the ground until 63
   materials, and 63 weapons, bows and shields, lie there, instead of 21 each. Enemies' drops keep the game's limits
   (`more_dropped_items`, game 1.2.1 and 1.4.3, #554).
@@ -114,8 +160,10 @@ The latest setup includes the features below. Each dated entry records what chan
   frame before, it traces about half the rays; `hwrt_temporal = 0` keeps the full number.
 - **The Online tab was missing on 1.4.3:** the 2.0.0 and 2.0.1 downloads left out the files Setup makes the other players
   from, and Setup then leaves online co-op out. Run the new Setup over your folder to get it. Reported by kaido981.
-- **Online co-op on Linux (beta, 1.4.3):** the AppImage now sets it up too, with the server program, and Linux and Windows
+- **Online co-op on Linux (beta):** the AppImage now sets it up too, with the server program, and Linux and Windows
   players can share a room. The Companion's **Servers** page shows the address friends need on Linux, not `127.0.0.1`.
+- **Online co-op on game version 1.2.1 (beta):** all of it, as on 1.4.3. A room is for one game version, so everyone in it
+  needs the same one. Run the new Setup over your folder: it makes the other players' files and turns the Online tab on.
 - HD rumble no longer freezes the buttons and sticks of a Switch Pro Controller, or of a controller that connects as
   one, for as long as it shakes (#551).
 - The Companion's map follows Link between the Sky, the Surface and the Depths while **Live** is on (#550).
@@ -128,6 +176,9 @@ The latest setup includes the features below. Each dated entry records what chan
   whole. On Linux the game left its files out without saying so, while a linked ZGW still ran its code.
 - **Skip the Blood Moon cutscene:** the Blood Moon still brings enemies and items back, without its movie. Off by default.
   *F1 › Game › Quality of life* (`skip_blood_moon`)
+- **Rain and thunderstorm frequency:** choose how often each comes (less, more, never, always) and whether rain is light
+  or heavy. The weather still changes as usual, and dry regions stay dry. All three start on Normal. *F1 › Cheats › World*
+  (`weather_rain_freq`, `weather_thunder_freq`, `weather_rain_intensity`)
 - New saves reach `profile/save` again when another program, such as an open Explorer window, keeps a save folder busy.
   They stayed in `profile/save-tx` until a later save or start, so the Companion showed old progress.
 - **Hide Ultrahand glue:** turn it on under *F1 › Game › Quality of life*, and the green glue between the parts of a
@@ -142,6 +193,18 @@ The latest setup includes the features below. Each dated entry records what chan
   controller column. Put a back paddle there and the first button keeps working, in play and in menus (#505).
 - **New inventory screens:** Materials and Food now show the game's description of the item in hand. On the Armor tab,
   **A** takes off the piece Link wears. Both suggested by xthik806.
+- **ZGW pose favorites:** choose favorite poses for exploring and for the inventory, put them in your own order, and save or
+  load the list as a file (*F1 › Camera*, Poses).
+- **Descend** keeps Link on the floor he lands on. At high frame rates he could fall through it, so with the high frame rate
+  fixes on the game runs at 30 fps for 2.5 seconds after you confirm a drop. The target below no longer jumps around, and on
+  1.4.3 it no longer clashes with the Fieldworks and MCZ mods.
+- **More memory for heavy mods:** when mods outgrow the game's own memory, it can get up to 2 GB more in steps, as long as
+  the PC has room. On by default (`phys_reserve_mib`, 0 turns it off).
+- *Animals ignore Link* now covers more animals. Dogs and bees behave as in the game.
+- More items show their own picture in the inventory, and the light stays on Link while you turn him.
+- Resource size tables without file names, which some texture packs have, are no longer skipped.
+- Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
+  more of ZGW's face models and does not repeat its work for ZGW files that did not change.
 
 ## 2.0.1 — 2026-12-29
 

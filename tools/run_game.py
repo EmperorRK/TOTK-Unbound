@@ -109,7 +109,8 @@ def profile_copy(target, save):
     shutil.copytree(PROFILE, target)
     if not save:
         return
-    users = [folder for folder in (target / 'save').iterdir() if folder.is_dir()]
+    users = [folder for folder in (target / 'save').iterdir()
+             if folder.is_dir() and not folder.name.endswith('-manual-history')]   # runtime/save_history.c
     if len(users) != 1:
         sys.exit(f'run_game: {target / "save"} should hold one user, it holds {len(users)}')
     shutil.rmtree(users[0])

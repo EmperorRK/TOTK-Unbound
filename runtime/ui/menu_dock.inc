@@ -26,7 +26,7 @@ struct DockPage {
 static std::vector<DockPage> kDock = {
     {UI_MENU_DOCK_TAB_START, UI_MENU_DOCK_TAB_START, {}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
-        {UI_MENU_GRP_WINDOW, "FULLSCREEN WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
+        {UI_MENU_GRP_WINDOW, "FULLSCREEN BORDERLESS_MONITORS BORDERLESS_AREA WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
         {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_FRAMERATE, {
@@ -114,7 +114,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_READOUTS, "ENEMY_HEALTH ENEMY_HEALTH_RANGE DAMAGE_METER STAMINA_BAR DURABILITY_HUD ACTOR_WATCHER", false},
         {UI_MENU_DOCK_GRP_POPUPS, "HIDE_RUPEE_POPUP HIDE_POE_POPUP HUD_HIDE_PICKUP HUD_HIDE_COUNTER", false},
         {UI_MENU_UI_LAYOUT, "HUD_WIDTH", false}}},
-    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS", false}, {kNoText, "##play_time", false}}},
+    {UI_MENU_TAB_GAME, UI_MENU_GRP_SAVES, {{kNoText, "QUICKSAVE ##go_quicksave_keys SAVE_BACKUPS SAVE_BOOT_BACKUPS SAVE_MANUAL_HISTORY ##save_history_pick ##save_history_load", false}, {kNoText, "##play_time", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_CHEATS, {{kNoText, "", false, TAB_CHEATS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AMIIBO, {}, 1000, TAB_AMIIBO},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_AUTOBUILD, {}, 1000, TAB_AUTOBUILD},
@@ -177,7 +177,8 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_PATH_FILES, "##cam_path_save ##cam_path_load", false},
         {UI_MENU_GRP_ACTOR_PATHS, "##act_who ##act_ground ##act_give ##act_play ##act_forget", true}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_GRP_PHOTOS, {
-        {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_CLIPS SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN PAD_PHOTO_FULL FREECAM_PHOTO_BUTTONS ##shots_open", false},
+        {kNoText, "SCREENSHOT_SIZE SCREENSHOT_CROP SCREENSHOT_TIMER SCREENSHOT_HIDE_HUD SCREENSHOT_CLEAN PAD_PHOTO_FULL FREECAM_PHOTO_BUTTONS ##shots_open", false},
+        {UI_MENU_SHOT_CLIPS, "SCREENSHOT_CLIPS SCREENSHOT_CLIP_RES SCREENSHOT_CLIP_FPS SCREENSHOT_CLIP_TIME SCREENSHOT_CLIP_QUALITY SCREENSHOT_CLIP_AUDIO SCREENSHOT_CLIP_HOLD ##clips_open", false},
         {UI_MENU_GRP_FC_DOF, "DOF_ENABLE DOF_FOCUS_MODE DOF_FOCUS_DIST ##dof_measure ##dof_reset_dist DOF_APERTURE DOF_STYLE DOF_MAX_BLUR DOF_NEAR_BLUR DOF_BOKEH_GAIN", false}}},
     {UI_MENU_TAB_CAMERA, UI_MENU_TAB_POSES, {
         {UI_MENU_ANIM_GRP_PLAY, "##anim_kind ##anim_find ##anim_pick ##anim_play ##anim_stop ANIM_LOOP ANIM_SPEED ##anim_pause ##anim_frame ##anim_favorite ##anim_clear_favorite", false},
@@ -197,7 +198,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_DOCK_GRP_DEVICE, "AUDIO_DEVICE AUDIO_CHANNELS", false},
         {UI_MENU_DOCK_GRP_TURN_OFF_A_SOUND, "MUTE_PICKUP_CHIME MUTE_TALK_CUE MUTE_ACTION_CUE MUTE_DIALOGUE_CUE MUTE_POUCH_FULL_CUE MUTE_HEART_REFILL MUTE_HEART_LOSS", false}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_GRP_LANGUAGE, {
-        {kNoText, "MENU_LANG LANG ##ptbr_import ##ptbr_remove", false},
+        {kNoText, "MENU_LANG LANG RTL_TEXT ##ptbr_import ##ptbr_remove", false},
         {UI_MENU_GRP_TRANSLATIONS, "##lang_export ##lang_reload ##lang_open ##lang_*", true}}},
     {UI_MENU_GROUP_SYSTEM, UI_MENU_DOCK_PAGE_MENU_LOOK, {
         {kNoText, "MENU_THEME MENU_FONT", false},

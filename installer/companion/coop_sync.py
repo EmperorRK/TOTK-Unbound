@@ -28,6 +28,8 @@ SEMVER_RE = re.compile(r'\d+(?:\.\d+){1,3}')
 _FNV_OFFSET = 2166136261
 _FNV_PRIME = 16777619
 
+GAMES = ('1.2.1', '1.4.3')     # the game's versions that have co-op (runtime/cfg.c cfg_get)
+
 
 # ---- version, texture-only, ZGW, and co-op hash helpers
 
@@ -245,10 +247,12 @@ def parse_manifest(data):
 
 def _compare_versions(host_game, local_game, host_unbound, local_unbound, host_zgw, local_zgw):
     # Game version (e.g. 1.4.3)
-    if any(v and v != '1.4.3' for v in (host_game, local_game)):
-        # runtime/cfg.c cfg_get only enables co-op on 1.4.3.
+    if any(v and v not in GAMES for v in (host_game, local_game)):
         game_v = {'host': host_game, 'local': local_game, 'status': 'mismatch', 'blocking': True,
-                  'message': 'Co-op requires game version 1.4.3 on both installs.'}
+                  'message': 'Co-op requires game version 1.2.1 or 1.4.3, the same on both installs.'}
+    elif host_game and local_game and host_game != local_game:
+        game_v = {'host': host_game, 'local': local_game, 'status': 'mismatch', 'blocking': True,
+                  'message': f'Host plays game {host_game}, but you have {local_game}. Co-op needs the same version on both.'}
     elif host_game and local_game:
         game_v = {'host': host_game, 'local': local_game, 'status': 'match', 'blocking': False,
                   'message': f'Game version matches ({local_game}).'}
@@ -462,6 +466,11 @@ def _activate(install, report, copy_saves):
     here = play.current(install, entries)
     room_id, room_name = report['room_id'], report['room_name']
     entry, name = _profile(entries, room_id, room_name)
+    # Before the first game launch Main can exist only in memory. Give restore a folder to return to.
+    if here['id'] == play.MAIN and not here['dir']:
+        play.folder_of(install, here).mkdir(exist_ok=True)
+    elif not play.folder_of(install, here).is_dir():
+        raise Refused('The active profile folder is missing. Restore it before switching to co-op.')
     required = [m for m in report['mods'] if not m['optional']]
     on = report['order']['target_order'] + report['approval_plan']['keep_textures']
     rest = [n for n in mods._split(play.mod_list(install)['mods_order']) if n not in on]

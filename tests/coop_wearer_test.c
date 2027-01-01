@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "../runtime/coop_actors.c"
+const int rt_game_version = 143;
 #ifdef _WIN32
 #include <windows.h>
 static void *low_memory(size_t n) { return VirtualAlloc((void *)0x2000000000ull, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); }

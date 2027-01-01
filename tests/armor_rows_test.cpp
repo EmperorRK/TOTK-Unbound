@@ -62,6 +62,7 @@ int main() {
     CHECK(!can_remove(names("", "Costume", ""), none, ARMOR_HEAD, "Costume", false));
     CHECK(!can_remove(worn, none, -1, "Hat", false));
     CHECK(!can_remove(worn, none, ARMOR_PARTS, "Hat", false));
+    CHECK(settled(0, 5) && !settled(5, 5) && !settled(5, 4 + REMOVE_AFTER_NS) && settled(5, 5 + REMOVE_AFTER_NS));
     Names pick;
     choose(pick, worn, ARMOR_HEAD, "Helmet", costume);
     choose(pick, worn, ARMOR_LOWER, "Greaves", costume);

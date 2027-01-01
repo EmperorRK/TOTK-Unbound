@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_body.h"
 #include "coop_game.h"
 #include "coop_known.h"
@@ -17,9 +18,9 @@
 #include "coop_share.h"
 #include "cpu.h"
 
-#define GET_MARK 0x7002ab6c98ull    // (game data, out: a byte, key) & 1: there is such a mark
-#define SET_MARK 0x7002ab6dccull    // (game data, 1, key), seen a frame or so later
-#define GAME_DATA 0x700395dff0ull
+#define GET_MARK MAIN_AT(0x2ab6c98, 0x1aab498)   // (game data, out: a byte, key) & 1: there is such a mark
+#define SET_MARK MAIN_AT(0x2ab6dcc, 0x1406498)   // (game data, 1, key), seen a frame or so later
+#define GAME_DATA MAIN_AT(0x395dff0, 0x462e3d8)
 #define ABILITIES 0x12560253u       // Pouch.SpecialPower.Content.Name
 #define KEY_ITEMS 0x22c6530au       // Pouch.KeyItem.Content.Name
 #define KEY_COUNTS 0x60fac288u      // Pouch.KeyItem.Content.StockNum, -1: it is not counted

@@ -13,6 +13,7 @@
 #include "cpu.h"
 #include "platform/platform.h"
 
+const int rt_game_version = 143;
 static int failed;
 static void check(int ok, int line, const char *what) { if (!ok) failed++, printf("line %d: %s\n", line, what); }
 #define CHECK(x) check(!!(x), __LINE__, #x)

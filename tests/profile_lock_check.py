@@ -25,7 +25,7 @@ def main():
             raise RuntimeError('save startup source boundary changed')
         (folder / 'save_startup.c').write_text(source[:source.index(marker)], encoding='utf-8')
         extra = ['-I', args.deps / 'include', '-L', args.deps / 'lib'] if args.deps else ()
-        extra = [*extra, *(ROOT / 'runtime' / f'{m}.c' for m in ('fs_table', 'fs_mount', 'dirtree', 'save_backup', 'save_store', 'save_live', 'sha256'))]
+        extra = [*extra, *(ROOT / 'runtime' / f'{m}.c' for m in ('fs_table', 'fs_mount', 'dirtree', 'save_backup', 'save_store', 'save_live', 'save_history', 'sha256'))]
         exe = platform_layer.build(args.cc, ROOT / 'tests/profile_lock_check.c', folder, extra)
         profile = folder / 'profile'
         owner = subprocess.Popen([str(exe), str(profile), 'owner'], stdin=subprocess.PIPE,

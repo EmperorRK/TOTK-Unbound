@@ -130,7 +130,7 @@ TOOLS_FILES = [
     'modcode.py', 'plugin_code.py', 'plugin_hooks.py', 'plugin_record.py',
     'pack_shader_cache.py', 'prepare_shaders.py', 'release_manifest.py', 'romfs_index.py', 'runtime_abi.py',
     'shader_census.py', 'shader_list.py', 'txtg.py', 'ultrawide_layout.py',
-    'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'zgw_skin.py',
+    'zgw_eyes.py', 'zgw_face.py', 'zgw_matmaps.py', 'zgw_outfit_maps.py', 'zgw_skin.py', 'zgw_arm.py', 'ainb_graph.py',
 ]
 TOOLS_DIRS = ['data', 'coop']
 

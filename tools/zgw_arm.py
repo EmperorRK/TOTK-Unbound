@@ -6,7 +6,6 @@ Use an empty output folder per variant. Load its romfs above ZGW. The optional
 idle file takes precedence over other edits to Player_Zelda_Animation.
 By default the hand uses ZGW's dye controller. Pass --romfs for a nonstandard
 installation. Explicit --skin or --nail selects fixed colours instead.
-Automatic dye sync requires the Python package ainb==0.2.19.
 """
 from __future__ import annotations
 
@@ -14,13 +13,16 @@ import argparse
 import json
 from pathlib import Path
 import struct
+import sys
 
 import numpy as np
 
-import matl_index
-import txtg
-from coop.gamefiles import byml_read, byml_write, frame_dictionary, sarc_read, sarc_write
-from zgw_face import Bfres, mc_compress, mc_decompress, _unzstd
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ainb_graph  # noqa: E402
+import matl_index  # noqa: E402
+import txtg  # noqa: E402
+from coop.gamefiles import byml_read, byml_write, frame_dictionary, sarc_read, sarc_write  # noqa: E402
+from zgw_face import Bfres, mc_compress, mc_decompress, _unzstd  # noqa: E402
 
 HAND = "Model/Link.Link_RaulSkin_RightHand.bfres.mc"
 UPPER = "Model/Armor_Default.Armor_Default_RaulSkin_Upper.bfres.mc"
@@ -126,60 +128,45 @@ def dye_animation(data):
 
 def hand_controller(src):
     """Follow the current upper family without running the shop's input handlers twice."""
-    try:
-        import ainb
-    except ImportError as exc:
-        raise ValueError("install ainb==0.2.19 for automatic dye sync") from exc
-    ainb.set_tears_of_the_kingdom()
-    graph = ainb.AINB.from_binary((src / UPPER_AI).read_bytes()).as_dict()
-    nodes = graph["Nodes"]
-    if (len(nodes) != 200 or nodes[3]["Name"] != "QueryGenericGetActorName"
-            or nodes[12]["Queries"] != [3, 65]
-            or nodes[107]["Parameters"]["Inputs"]["String"][0]["Default Value"] != "CurrentUpper"
-            or [p["Node Index"] for p in nodes[21]["Plugs"]["Child"]] != [10, 29, 30, 61, 153]):
+    graph = ainb_graph.Graph((src / UPPER_AI).read_bytes())
+    nodes = graph.nodes
+    if (len(nodes) != 200 or graph.name(3) != "QueryGenericGetActorName"
+            or nodes[12].queries != [3, 65]
+            or graph.source(12, ainb_graph.STRING, 0) != (3, 1)
+            or graph.default(107, ainb_graph.STRING, 0) != "CurrentUpper"
+            or [n for n, _ in nodes[21].plug(ainb_graph.CHILD)] != [10, 29, 30, 61, 153]):
         raise ValueError("unexpected ZGW upper dye graph")
-    graph["Filename"] = Path(HAND_AI).stem
+    graph.filename = Path(HAND_AI).stem
     # The original family lookup uses the actor's own name, which on the hand
     # would always be PlayerRaulHand. Use the existing CurrentUpper query.
-    nodes[12]["Queries"] = [107, 65]
-    nodes[12]["Parameters"]["Inputs"]["String"][0].update({"Node Index": 107, "Output Index": 0})
-    nodes[107]["Plugs"]["Generic"].append({"Node Index": 12, "Name": "Value"})
-    nodes[3]["Plugs"] = {}
-    children = nodes[21]["Plugs"]["Child"]
-    children[:] = [p for p in children if p["Node Index"] in (10, 61)]
-    return ainb.AINB.from_dict(graph).to_binary()
+    nodes[12].queries = [107, 65]
+    graph.link(12, ainb_graph.STRING, 0, 107, 0)
+    graph.plug(107, ainb_graph.GENERIC, 12, "Value")
+    nodes[3].plugs = [[] for _ in nodes[3].plugs]
+    children = nodes[21].plugs[ainb_graph.CHILD]
+    children[:] = [p for p, (n, _) in zip(children, nodes[21].plug(ainb_graph.CHILD)) if n in (10, 61)]
+    return graph.to_bytes()
 
 
 def upper_controller(data):
     """Keep ZGW's transient CurrentUpper field populated outside the dye shop."""
-    import ainb
-    graph = ainb.AINB.from_binary(data).as_dict()
-    nodes = graph["Nodes"]
-    index = len(nodes)
-    if (index not in (200, 201) or nodes[3]["Name"] != "QueryGenericGetActorName"
-            or nodes[21]["Node Type"] != "Element_Simultaneous"):
+    graph = ainb_graph.Graph(data)
+    index = len(graph.nodes)
+    if (index not in (200, 201) or graph.name(3) != "QueryGenericGetActorName"
+            or graph.nodes[21].type != ainb_graph.SIMULTANEOUS):
         raise ValueError("unexpected upper actor graph")
     # The equipped actor resolves upgrades to the base family. The inventory
     # name includes the upgrade level and has no corresponding dye record.
-    inputs = {
-        "Int": [{"Name": "GameDataIndex", "Default Value": -1, "Node Index": -1,
-                 "Output Index": 0, "Flags": ["Uses Default"]}],
-        "String": [
-            {"Name": "GameDataFullName", "Default Value": "ZGW.ArmorDye.State.CurrentUpper",
-             "Node Index": -1, "Output Index": 0, "Flags": ["Uses Default"]},
-            {"Name": "Value", "Default Value": "", "Node Index": 3, "Output Index": 1, "Flags": []},
-        ],
-    }
-    nodes.append({
-        "Node Type": "UserDefined", "Node Index": index, "Name": "OneShotSetNonStructGameDataString64",
-        "GUID": "af2bd759-7158-4602-9f48-58dca35a9c87", "Flags": [], "Queries": [3], "Attachments": [],
-        "Properties": {"Bool": [{"Name": "ExecuteEveryFrame", "Default Value": True, "Flags": []}]},
-        "Parameters": {"Inputs": inputs, "Outputs": {}}, "XLink Actions": [],
-        "Plugs": {"String": [{"Node Index": 3, "Name": "Value"}]},
-    })
-    nodes[3]["Plugs"]["Generic"].append({"Node Index": index, "Name": "ActorName"})
-    nodes[21]["Plugs"]["Child"].append({"Node Index": index, "Name": ""})
-    return ainb.AINB.from_dict(graph).to_binary()
+    added = graph.add_node(
+        "OneShotSetNonStructGameDataString64", bytes.fromhex("59d72baf587102469f4858dca35a9c87"), queries=[3],
+        properties=[(ainb_graph.BOOL, "ExecuteEveryFrame", True)],
+        inputs=[(ainb_graph.INT, "GameDataIndex", -1),
+                (ainb_graph.STRING, "GameDataFullName", "ZGW.ArmorDye.State.CurrentUpper"),
+                (ainb_graph.STRING, "Value", "", (3, 1))])
+    graph.plug(added, ainb_graph.STRING_PLUG, 3, "Value")
+    graph.plug(3, ainb_graph.GENERIC, added, "ActorName")
+    graph.plug(21, ainb_graph.CHILD, added, "")
+    return graph.to_bytes()
 
 
 def sync_dyes(src, romfs):

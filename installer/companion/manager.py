@@ -125,7 +125,12 @@ def _swap_in(profile, user, staged):
     live, old = save / user, save / (OLD + user)
     if live.exists():
         os.rename(live, old)
-    os.rename(staged, live)
+    try:
+        os.rename(staged, live)
+    except OSError:
+        if old.exists():
+            os.rename(old, live)   # another program holds the staged copy: the save from before stays in place
+        raise
     if old.exists():
         shutil.rmtree(old)
 
@@ -342,3 +347,65 @@ def export_zip(profile, user, dest_folder, work):
         return out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _history_entry(profile, user, entry_id):
+    if not saves.checkpoint_id(entry_id):
+        raise Refused('invalid history checkpoint id')
+    p = saves.history_dir(profile, user) / entry_id
+    if not p.is_dir() or p.is_symlink() or os.path.isjunction(p) or not (p / 'progress.sav').is_file():
+        raise Refused('checkpoint not found in manual save history')
+    return p
+
+
+def _manual_slot(live):
+    slots = [live / f'slot_{i:02d}' for i in range(6)]
+    manual = [s.name for s in slots if saves.is_manual(s)]
+    empty = [s.name for s in slots if not s.exists()]
+    if len(manual) == 1:
+        return manual[0]
+    if not manual and empty:
+        return empty[0]
+    raise Refused('Cannot identify a unique manual slot. No save was replaced.')
+
+
+def restore_history(profile, user, entry_id):
+    """Restore an archived manual checkpoint into the manual slot while the game is closed, backing up first."""
+    src = _history_entry(profile, user, entry_id)
+    with _locked(profile):
+        recover(profile)
+        if saves.unfinished(profile):
+            raise Refused('A game save is waiting to be committed. Start and close the game first.')
+        live = saves.save_dir(profile, user)
+        target = _manual_slot(live)
+        metadata = paths.read_json(src / 'history.json')
+        if not isinstance(metadata, dict) or not metadata.get('hash'):
+            raise Refused('The checkpoint has no valid digest.')
+        before = _snapshot_locked(profile, user, 'pre-restore') if live.is_dir() else None
+        (Path(profile) / 'save').mkdir(exist_ok=True)
+        stage = Path(profile) / 'save' / (STAGE + user)
+        if live.is_dir():
+            _copy_save(live, stage)
+        else:
+            stage.mkdir(parents=True)
+        slot0 = stage / target
+        if slot0.exists():
+            shutil.rmtree(slot0)
+        slot0.mkdir(parents=True)
+        for item in src.iterdir():
+            if item.name in ('history.json', *TOOL_FILES):
+                continue
+            if item.is_dir():
+                shutil.copytree(item, slot0 / item.name)
+            else:
+                shutil.copy2(item, slot0 / item.name)
+        if saves.tree_hash(slot0)[0] != metadata['hash']:
+            raise Refused('The archived checkpoint is damaged. No save was replaced.')
+        _swap_in(profile, user, stage)
+        return before
+
+
+def delete_history(profile, user, entry_id):
+    src = _history_entry(profile, user, entry_id)
+    with _locked(profile):
+        shutil.rmtree(src)

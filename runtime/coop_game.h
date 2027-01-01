@@ -18,8 +18,8 @@ uint64_t game_player_actor(void);                          // the Player actor's
 int coop_figure_part(uint64_t actor);
 int coop_figure_zgw(int part, const char *key, float *out);
 int coop_peer_placement_vector(uint64_t obj, uint64_t owner, int rotation, float out[3], int *peer_out);
-int game_player_anim(char *out, size_t cap, float *frame);   // the animation Link plays and its frame (1.4.3), 1 when read
-int game_player_anim_layers(char out[][64], int max);       // frame_rate.c: every layer's animation (1.4.3)
+int game_player_anim(char *out, size_t cap, float *frame);   // the animation Link plays and its frame, 1 when read
+int game_player_anim_layers(char out[][64], int max);       // frame_rate.c: every layer's animation
 int game_player_gear_state(int st[3], float *charge, int *nocked);
 int game_player_zonai(int zon[2]);   // player_read.c (PROP-010): Zonai device fused to weapon / shield switched on
 int game_player_skeleton(uint8_t out[127][0x60]);           // Link's bones as they are now, in kLinkBones' order
@@ -30,7 +30,7 @@ void game_player_pose_capture(uint64_t model);      // the world-calc hooks (job
 int game_player_finished(GamePose *out);            // any thread: 0 when none is recent
 extern const char *const kLinkBones[127];
 int game_skeleton_map(uint64_t skel, int16_t map[127]);   // player_read.c: Link's bones in a skeleton, by name
-// Link's life in quarter hearts (1.4.3; max from PlayerStatus.MaxLife), 1 when read; and written (1 when done).
+// Link's life in quarter hearts (max from PlayerStatus.MaxLife), 1 when read; and written (1 when done).
 int game_player_life(int *quarters, int *max_quarters);
 int game_player_life_set(int quarters);
 int game_player_life_force(int quarters);   // without comparing it with the save's copy first: only for his death
@@ -47,7 +47,7 @@ void coop_ore_dropped(uint64_t object, const char *item, int n);                
 void coop_ore_reserved(uint64_t object, const char *item, int n, int first);     // hidden in it; first: forget the last lot (coop.c)
 uint64_t game_player_life_addr(void);                     // where that life word is, 0 not found
 int game_player_equip(char out[5][64]);                    // weapon, shield, bow, what is fused to the first two, by actor name
-int game_player_armor(char out[3][48], uint8_t dye[3]);                   // what Link wears now: head, upper, lower (1.4.3)
+int game_player_armor(char out[3][48], uint8_t dye[3]);                   // what Link wears now: head, upper, lower
 int game_player_place(float pos[3], float rot[9]);        // his place and whole rotation (3x3, rows; columns right, up, forward)
 // coop_view.c: which way on the window a place is from its middle, as a part of its width and height; the length means nothing.
 int coop_view_way(const float world[3], float out[2]);

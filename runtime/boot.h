@@ -7,6 +7,7 @@
 
 typedef struct {
     const char *exefs, *romfs, *profile;   // folders
+    const char *save_profile;              // --save-profile: named save profile under <install>/save-profiles/
     int boot;                              // --boot: only until the game's graphics begin
     double seconds;                        // --seconds: the game's time to run for, 0 without an end
     const char *shot;                      // --shot: a picture of the last frame goes there

@@ -8,6 +8,7 @@
 #include "downscale_lanczos_spv.h"
 #include "host.h"
 #include "platform/platform.h"
+#include "vk_fxutil.h"
 
 #define SLOTS 8
 
@@ -46,20 +47,6 @@ static struct {
     uint32_t ow, oh;
     VkImageView src_view[SLOTS];
 } S = {.lock = PLAT_MUTEX_INIT};
-
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
-                        VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa,
-                               .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = new_l,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
 
 static int init_scale(VkCtx *c) {
     S.tried = 1;
@@ -169,10 +156,10 @@ int vk_scale_downscale(VkCommandBuffer cb, int slot, VkImage src, VkFormat src_f
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                                 XF = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
                                 ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, S.out_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, S.out_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
 
     // If hardware decoded sRGB automatically (because src_fmt stayed SRGB), skip srgb_to_lin by passing is_pq-like flag?
     // Actually if svi.format stayed SRGB, hardware reads linear directly; better: only convert when svi.format != SRGB.
@@ -195,8 +182,8 @@ int vk_scale_downscale(VkCommandBuffer cb, int slot, VkImage src, VkFormat src_f
     vkCmdDispatch(cb, ((uint32_t)dw + 7) / 8, ((uint32_t)dh + 7) / 8, 1);
 
     // Blit 1:1 from RGBA16F out_img into swapchain dst (handles BGRA8, RGBA8, and A2B10G10R10 automatically)
-    img_barrier(cb, S.out_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+    vk_img_barrier(cb, S.out_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, XF, VK_ACCESS_2_TRANSFER_READ_BIT);
     VkImageBlit region = {
         .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
         .srcOffsets = {{0, 0, 0}, {dw, dh, 1}},
@@ -204,8 +191,8 @@ int vk_scale_downscale(VkCommandBuffer cb, int slot, VkImage src, VkFormat src_f
         .dstOffsets = {{dst_rect[0], dst_rect[1], 0}, {dst_rect[0] + dw, dst_rect[1] + dh, 1}}};
     vkCmdBlitImage(cb, S.out_img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    1, &region, VK_FILTER_NEAREST);
-    img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, 0, ALL, 0);
+    vk_img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, 0, ALL, 0);
 
     if (!S.logged) {
         S.logged = 1;

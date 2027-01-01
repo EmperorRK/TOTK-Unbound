@@ -11,6 +11,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
+#include "coop_fireworks.h"
 #include "platform/platform.h"
 #include "vk_emitters.h"
 #include "vk_particles.h"
@@ -28,6 +29,7 @@ enum { BANGS = 64, VOICES = 24 };
 typedef struct { float delay, left, right, crackle; } Bang;   // delay in s; the two sides' loudness
 
 static double show_clock;          // the planning thread's alone
+static _Atomic int64_t shown_ms;   // the same for the others
 static _Atomic int near_shows;
 static struct { PlatMutex lock; int n; FwLight l[FW_LIGHTS]; } lit = {.lock = PLAT_MUTEX_INIT};
 static struct { Bang b[BANGS]; _Atomic uint32_t in, out; } ring;   // one writer (planning), one reader (sound)
@@ -72,24 +74,29 @@ static void send_bang(const FwShell *s, const float cam[3], const float right[3]
 }
 
 int fireworks_step(double dt, const float cam[3], const float right[3], FwShell out[FW_SHELLS]) {
-    Emitter e[MAX_EMITTERS];
-    const int spots = vk_emitters_list(e);
+    CoopFirework e[MAX_EMITTERS + COOP_FIREWORKS];   // ours, then the other players'
+    Emitter own[MAX_EMITTERS];
+    int spots = vk_emitters_list(own);
     FwLight light[FW_LIGHTS];
     int n = 0, lights = 0, near = 0;
     show_clock += dt;
+    atomic_store(&shown_ms, (int64_t)(show_clock * 1000.0));
+    for (int i = 0; i < spots; i++) e[i] = (CoopFirework){own[i], show_clock};
+    spots += coop_fireworks_list(e + spots, COOP_FIREWORKS, show_clock);
     for (int i = 0; i < spots; i++) {
-        if (e[i].kind != PART_FIREWORK) continue;
-        const float x = e[i].pos[0] - cam[0], y = e[i].pos[1] - cam[1], z = e[i].pos[2] - cam[2];
+        const Emitter *w = &e[i].e;
+        if (w->kind != PART_FIREWORK) continue;
+        const float x = w->pos[0] - cam[0], y = w->pos[1] - cam[1], z = w->pos[2] - cam[2];
         if (x * x + y * y + z * z > FW_FAR * FW_FAR) continue;
         near++;
-        const double every = fmax(EVERY * 100.0 / (double)e[i].amount, EVERY_LEAST);
-        const double now = show_clock + (double)unit(e[i].serial, 9) * every;   // two spots do not fire as one
+        const double every = fmax(EVERY * 100.0 / (double)w->amount, EVERY_LEAST);
+        const double now = e[i].clock + (double)unit(w->serial, 9) * every;   // two spots do not fire as one
         const int64_t last = (int64_t)floor(now / every), first = (int64_t)floor((now - LIFE) / every) - 1;
         for (int64_t k = first < 0 ? 0 : first; k <= last && n < FW_SHELLS; k++) {
-            const double age = now - ((double)k + 0.6 * (double)unit(e[i].serial + (uint32_t)k * 31u, 8)) * every;
+            const double age = now - ((double)k + 0.6 * (double)unit(w->serial + (uint32_t)k * 31u, 8)) * every;
             if (age < 0.0 || age >= LIFE) continue;
             FwShell *s = &out[n++];
-            shell_of(&e[i], k, age, s);
+            shell_of(w, k, age, s);
             const float since = s->age - FW_RISE;
             if (since >= 0.0f && (double)since < dt) send_bang(s, cam, right);
             if (since < 0.0f || since >= FLASH || lights == FW_LIGHTS) continue;
@@ -109,7 +116,9 @@ int fireworks_step(double dt, const float cam[3], const float right[3], FwShell 
     return n;
 }
 
-int fireworks_on(void) { return atomic_load(&near_shows) > 0 && vk_emitters_wanted(); }
+double fireworks_clock(void) { return (double)atomic_load(&shown_ms) / 1000.0; }
+
+int fireworks_on(void) { return atomic_load(&near_shows) > 0 && (vk_emitters_wanted() || coop_fireworks_any()); }
 
 int fireworks_lights(FwLight out[FW_LIGHTS]) {
     if (!fireworks_on()) return 0;

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define rt_game_version declared_const   // here it is chosen when it starts
 #include "cfg.h"
 #include "coop_net.h"
 #include "coop_player.h"
@@ -13,7 +14,9 @@
 #include "host.h"
 #include "mods.h"
 #include "platform/platform.h"
+#undef rt_game_version
 
+int rt_game_version = 143;   // or what GAME_VERSION in the environment says
 static const char *g_name, *g_what;
 void rt_log(const char *fmt, ...) {
     char s[600];
@@ -57,6 +60,7 @@ SILENT(coop_thrown_lines, char *o, size_t c) SILENT(coop_travelers_lines, char *
 int main(int argc, char **argv) {
     if (argc != 3) return 2;
     g_name = argv[1], g_what = argv[2];
+    if (getenv("GAME_VERSION")) rt_game_version = atoi(getenv("GAME_VERSION"));
     coop_session_start(!strncmp(g_what, "host:", 5) ? 1 : 2);
     getchar();   // until its input ends
     return 0;

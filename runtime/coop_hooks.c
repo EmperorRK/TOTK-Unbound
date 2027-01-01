@@ -1,12 +1,13 @@
-// Where the game's own steps call the co-op (patch sets coop and hithook of recomp/patches-v143.txt, game version 1.4.3). Nothing is
-// decided here: a hook fetches what its module needs from the registers, asks it, and does what the replaced instruction did.
+// Where the game's own steps call the co-op (patch sets coop and hithook of recomp/patches-v143.txt and
+// patches-v121.txt). Nothing is decided here: a hook fetches what its module needs from the registers, asks it, and does what the replaced instruction did.
 //
 // There are three kinds of site. In place of a call: the hook goes on into the called function (go_on, which returns to the site as
 // the game's own call would), makes the call itself where the module comes after it (as_was), or leaves it out. In place of any other
 // instruction: the hook does that instruction, and every register it does not write must be as before (KEPT). They run on whichever
 // of the game's threads is there.
 //
-// The file is compiled for each install: the hooks are addresses on the game version's patch page.
+// The file is compiled for each install: the hooks are addresses on the game version's patch page. The registers are those of the
+// site on 1.4.3; where 1.2.1 has something elsewhere, the hook says so.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include "char_model.h"
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_clock.h"
 #include "coop_death.h"
 #include "coop_devices.h"
@@ -67,7 +69,7 @@ static uint64_t node_actor(uint64_t node) {   // whose behaviour a node of an AI
 static void target_refreshed(Cpu *c) {
     uint64_t record = X(0);
     coop_target_before_refresh(record);
-    as_was(c, 0x461500);
+    as_was(c, VER(0x461500, 0x65eaa8));
     coop_target_after_refresh(record);
 }
 static void actor_place_asked(Cpu *c) {   // x0: the link to an actor, x1: where its place goes
@@ -77,12 +79,12 @@ static void actor_place_asked(Cpu *c) {   // x0: the link to an actor, x1: where
 }
 static void thing_looked_at(Cpu *c) {
     uint64_t thing = X(0), point = X(8);
-    as_was(c, 0x92ac0c);
+    as_was(c, VER(0x92ac0c, 0xdef5dc));
     coop_target_look(thing, point);
 }
 static void thing_perceived(Cpu *c) {
     uint64_t thing = LD64(X(0) + 0x30);
-    X(22) = thing ? coop_target_perceived(LD64(X(19) + 0xb0), thing) : 0;
+    X(VER(22, 23)) = thing ? coop_target_perceived(LD64(X(19) + 0xb0), thing) : 0;
 }
 static void sensors_done(Cpu *c) {
     coop_target_sensed(c);
@@ -92,69 +94,69 @@ static void sensors_done(Cpu *c) {
 // ---- dying
 static void life_taken(Cpu *c) { X(13) = (uint32_t)coop_life_step(X(9), (int32_t)X(10), (int32_t)X(8)); }
 static void event_asked(Cpu *c) {   // Link's update; of the events it asks for only the Game Over counts (its descriptor)
-    if (X(1) == GAME(0x36788a8)) coop_game_over(X(19));
-    as_was(c, 0x2b231cc);
+    if (X(1) == GAME(VER(0x36788a8, 0x4331538))) coop_game_over(X(19));
+    as_was(c, VER(0x2b231cc, 0x1579028));
 }
 static void event_result(Cpu *c) {   // Sequence_EventResult: which button of the Game Over screen
     static const char *const nothing = "";
     const char *result = X(1) ? (const char *)(uintptr_t)LD64(X(1)) : NULL;
     if ((uint32_t)X(2) == 0x6000f875 && result && coop_retry(result)) X(1) = (uint64_t)(uintptr_t)&nothing;
-    as_was(c, 0xd3e670);
+    as_was(c, VER(0xd3e670, 0x111e3e8));
 }
 static void pause_kind(Cpu *c) {
-    if ((uint32_t)as_was(c, 0x7d4310) == 0xb5b0a658 && coop_retry_pause()) X(0) = 0;   // GameOverPause; 0 is no pause at all
+    if ((uint32_t)as_was(c, VER(0x7d4310, 0x89011c)) == 0xb5b0a658 && coop_retry_pause()) X(0) = 0;   // GameOverPause; 0 is no pause at all
 }
-static void dead_hands_open(Cpu *c) { if (!coop_death_keeps_gear((int)X(2))) as_was(c, 0x1b738e4); }
+static void dead_hands_open(Cpu *c) { if (!coop_death_keeps_gear((int)X(2))) as_was(c, VER(0x1b738e4, 0x1342dac)); }
 
 // ---- things: picked up, let go, made, gone
-static void picked_up(Cpu *c) { if (!coop_item_pickup(c, X(0), 0)) go_on(c, 0x1bd9f24); }
-static void collected(Cpu *c) { if (!coop_item_pickup(c, X(0), 1)) go_on(c, 0x1bd80b8); }
+static void picked_up(Cpu *c) { if (!coop_item_pickup(c, X(0), 0)) go_on(c, VER(0x1bd9f24, 0x1586c30)); }
+static void collected(Cpu *c) { if (!coop_item_pickup(c, X(0), 1)) go_on(c, VER(0x1bd80b8, 0x1628c08)); }
 static void let_go(Cpu *c) {
     KEPT(coop_item_released(X(0), X(1), X(2)));
-    go_on(c, 0x1b599ac);
+    go_on(c, VER(0x1b599ac, 0x15bb2a8));
 }
 static void out_of_pouch(Cpu *c) {
     KEPT(coop_item_dropped(X(0)));
-    go_on(c, 0x2098590);
+    go_on(c, VER(0x2098590, 0x1a5e348));
 }
 static void gear_dropped(Cpu *c) {
     uint64_t part = X(0);
     uint8_t before = 0;
     coop_get(part + 0x516, &before, 1);   // it is on the ground
-    as_was(c, 0x1b694d4);
+    as_was(c, VER(0x1b694d4, 0x15c8c78));
     coop_gear_dropped(c, part, before);
 }
 static void gear_thrown(Cpu *c) {
     KEPT(coop_weapon_thrown(c, X(19)));
-    go_on(c, 0x567750);
+    go_on(c, VER(0x567750, 0xacc874));
 }
 static void bloom_opens(Cpu *c) {
-    X(1) = c->sp + 0x50;
+    X(1) = c->sp + VER(0x50, 0x80);
     coop_item_bloom(X(19) ? LD64(X(19) + 0x10) : 0, X(1), X(0));
 }
 static void died(Cpu *c) {
     coop_item_died(X(19), (int)X(1));
-    go_on(c, 0x1b4fb9c);
+    go_on(c, VER(0x1b4fb9c, 0x15a9fc4));
 }
 static void actor_made(Cpu *c) {   // of any kind: x8 is that kind's function
     coop_actor_created(X(0), X(2), (int)X(1));
     c->pc = X(8), rt_dispatch(CPUB(c));
 }
-static void fuse_asked(Cpu *c) { if (!coop_fuse_request(X(0), X(1))) go_on(c, 0x1b23ed0); }
+static void fuse_asked(Cpu *c) { if (!coop_fuse_request(X(0), X(1))) go_on(c, VER(0x1b23ed0, 0x15830e4)); }
 static void fused(Cpu *c) {
     uint64_t attach = X(0), weapon = X(1);
-    as_was(c, 0x4fd1bc);
+    as_was(c, VER(0x4fd1bc, 0x6dfb08));
     coop_fuse_commit(c, attach, weapon);
 }
 static void boulder_lets_go(Cpu *c) {   // x0: inside one of the places for drops made ahead, 8 behind whose they are
     uint32_t whose = X(0) ? LD32(X(0) - 8) : 0;
-    as_was(c, 0x1c777b8);
+    as_was(c, VER(0x1c777b8, 0xbb29c0));
     coop_ore_released(whose);
 }
 static void body_placed(Cpu *c) {   // asked for nearly every actor in the world
     uint64_t actor = X(0), place = X(1);
-    if (!coop_pose_pinned(actor)) { go_on(c, 0x257310); return; }
-    as_was(c, 0x257310);
+    if (!coop_pose_pinned(actor)) { go_on(c, VER(0x257310, 0x823fd8)); return; }
+    as_was(c, VER(0x257310, 0x823fd8));
     coop_pose_override(actor, place);
 }
 
@@ -164,29 +166,29 @@ static void shot(Cpu *c) {
     float from[3] = {0}, way[3] = {0};
     coop_shot_before(part, X(3), X(5));
     coop_get(X(3), from, sizeof from), coop_get(X(5), way, sizeof way);
-    as_was(c, 0x1bfbc44);
+    as_was(c, VER(0x1bfbc44, 0x16490d0));
     KEPT(coop_shot(part, what, from, way));
 }
 static void shot_over(Cpu *c) {
     coop_shot_end(coop_get64(X(0) + 0x18));
-    go_on(c, 0x7307e8);
+    go_on(c, VER(0x7307e8, 0xf0f2cc));
 }
 static void shot_reason(Cpu *c) {   // the game writes a line for its log here, each reason its own
-    uint64_t actor = node_actor(X(19));
-    int why = X(3) == GAME(0x2c9aead) ? SHOT_TIMED_OUT : X(3) == GAME(0x2cdd462) ? SHOT_TOO_FAR
-              : X(3) == GAME(0x2c1636d) ? SHOT_HIT_WALL : X(3) == GAME(0x2c7164b) ? SHOT_HIT_FOE : 0;
+    uint64_t actor = node_actor(X(19)), text = RT_V143 ? X(3) : LD64(X(1));   // on 1.2.1 through a function that ends the shot too
+    int why = text == GAME(VER(0x2c9aead, 0x3782cd8)) ? SHOT_TIMED_OUT : text == GAME(VER(0x2cdd462, 0x377aacf)) ? SHOT_TOO_FAR
+              : text == GAME(VER(0x2c1636d, 0x37c56d4)) ? SHOT_HIT_WALL : text == GAME(VER(0x2c7164b, 0x376aa5d)) ? SHOT_HIT_FOE : 0;
     if (actor && why) coop_shot_why(actor, why);
-    go_on(c, 0x408590);
+    go_on(c, VER(0x408590, 0x1b7145c));
 }
-static void arrow_counted(Cpu *c) { if (!coop_figure_eu(X(0))) go_on(c, 0x1b78bb0); }   // this player's arrows, not of a figure's shot
+static void arrow_counted(Cpu *c) { if (!coop_figure_eu(X(0))) go_on(c, VER(0x1b78bb0, 0x15d65bc)); }   // this player's arrows, not of a figure's shot
 static void hit_asked(Cpu *c) {
     uint64_t from = coop_get64(X(2)), target = coop_get64(X(5));
     if (coop_hit_refused(from, target, X(3))) { X(0) = 0; return; }
-    go_on(c, 0x1a52548);
+    go_on(c, VER(0x1a52548, 0x85eaa0));
 }
 static void link_is_hit(Cpu *c) {
     KEPT(coop_strike_step(c));
-    go_on(c, 0x315dd4);
+    go_on(c, VER(0x315dd4, 0x9edc80));
 }
 
 // ---- figures of the other players, and how everybody looks
@@ -196,8 +198,8 @@ static void bones_done(Cpu *c, uint64_t at) {   // a model's bones are final: Li
     coop_horse_neck(X(0));
     go_on(c, at);
 }
-static void bones_1(Cpu *c) { bones_done(c, 0x451390); }
-static void bones_2(Cpu *c) { bones_done(c, 0x24cc30); }
+static void bones_1(Cpu *c) { bones_done(c, VER(0x451390, 0x64d388)); }
+static void bones_2(Cpu *c) { bones_done(c, VER(0x24cc30, 0x823060)); }
 static void energy_shown(Cpu *c) {
     c->v[9] = (__uint128_t)LD32(c->sp + 0x30);
     coop_battery_values(c);
@@ -208,28 +210,29 @@ static void glider(Cpu *c, int open) {
 }
 static void glider_opens(Cpu *c) { glider(c, 1); }
 static void glider_closes(Cpu *c) { glider(c, 0); }
-static void pouch_worn(Cpu *c) { if (coop_figure_player(node_actor(X(0))) < 0) go_on(c, 0x2791ee0); }   // a figure wears its own player's
-static void figure_static_equip(Cpu *c) { if (coop_figure_player(X(0)) >= 0) { X(0) = 0; return; } go_on(c, 0x0cbffa0); }   // ZGW's PouchPlayer slime head must not dress a figure
+static void pouch_worn(Cpu *c) { if (coop_figure_player(node_actor(X(0))) < 0) go_on(c, VER(0x2791ee0, 0x219f614)); }   // a figure wears its own player's
+static void figure_static_equip(Cpu *c) { if (coop_figure_player(X(0)) >= 0) { X(0) = 0; return; } go_on(c, VER(0x0cbffa0, 0xfa7f08)); }   // ZGW's PouchPlayer slime head must not dress a figure
 // Inside the game's function that puts a piece on, at its first step: x0 whose gear, x1 the slot, x22 the piece's name. Refused, it
 // goes on with no name, finds no piece by it and answers 0.
 static void clothes_put_on(Cpu *c) {
     static const char none[] = "";
     static const char *const nothing = none;
-    if (!coop_figure_clothes_refused(X(0), (int)X(1))) { go_on(c, 0xc4961c); return; }
+    if (!coop_figure_clothes_refused(X(0), (int)X(1))) { go_on(c, VER(0xc4961c, 0x6a2c14)); return; }
     X(0) = 0, X(22) = (uint64_t)(uintptr_t)&nothing;
 }
 // The animations of one actor come from up to 32 files, each with the skeleton it was made for where the bones are to be fitted. A
 // cutscene's own animations have none: they are made for Link. When Link is drawn as somebody else, they get his other files' one.
 static void animations_joined(Cpu *c) {
-    uint64_t skeletons = X(4) + 0x18, links = 0;
-    uint32_t n = (uint32_t)X(3);
+    const uint64_t files = X(VER(4, 3)), skeletons = files + 0x18;
+    uint64_t links = 0;
+    uint32_t n = (uint32_t)X(VER(3, 2));
     const char *drawn = char_model_drawn();
-    if (drawn && *drawn && X(20) && X(1) && X(4) && n <= 32 && coop_get64(X(20) + 0x70) == game_player_actor() && game_player_actor()) {
+    if (drawn && *drawn && X(20) && (X(1) || !RT_V143) && files && n <= 32 && coop_get64(X(20) + 0x70) == game_player_actor() && game_player_actor()) {
         for (uint32_t i = 0; i < n && !links; i++) links = LD64(skeletons + 8 * i);
         for (uint32_t i = 0; links && i < n; i++) if (!LD64(skeletons + 8 * i)) ST64(skeletons + 8 * i, links);
-        if (links && !LD64(X(4) + 0x10)) ST64(X(4) + 0x10, skeletons);
+        if (links && !LD64(files + 0x10)) ST64(files + 0x10, skeletons);
     }
-    as_was(c, 0xa0a1f0);
+    as_was(c, VER(0xa0a1f0, 0x9870b4));
 }
 // ZGW's animation nodes look at this player's save and settings. For another player's figure the value is that player's.
 static int zgw_value(uint64_t node, uint64_t name_at, float *out) {
@@ -247,7 +250,7 @@ static void zgw_value_for(Cpu *c, uint64_t name_at) {
     memcpy(&bits, &v, 4);
     c->v[0] = c->v[0] >> 32 << 32 | bits;
 }
-static void zgw_frame(Cpu *c) { zgw_value_for(c, 0x30), go_on(c, 0x67ba78); }
+static void zgw_frame(Cpu *c) { zgw_value_for(c, 0x30), go_on(c, VER(0x67ba78, 0x6c1ad0)); }
 static void zgw_float(Cpu *c) { zgw_value_for(c, 0x20), c->pc = X(8), rt_dispatch(CPUB(c)); }
 // ZGW's scripts on clothes also keep what this player wears on his head (his colours are looked up by it), and change his colours
 // when he presses the buttons for it. On another player's figure they do neither: they write what he wears, and see no controller.
@@ -267,17 +270,17 @@ static void controller_asked(Cpu *c) {
     if (coop_figure_part(node_actor(X(19))) >= 0) X(0) = 0;
     X(20) = (uint32_t)X(0);
 }
-static void item_known(Cpu *c) { X(0) = rt_call(c, GAME(0x1bd9dac), 1, X(0)) & 1 || coop_item_no_show(X(19)); }
+static void item_known(Cpu *c) { X(0) = rt_call(c, GAME(VER(0x1bd9dac, 0x156da68)), 1, X(0)) & 1 || coop_item_no_show(X(19)); }
 static void sheathed(Cpu *c, uint64_t at, int turn) {   // where a weapon on a back sits: x0 the weapon's holder, x1 the answer
     uint64_t holder = X(0), out = X(1), wearer = 0;
     float v[3];
     int slot = -1;
-    if (holder && coop_get32(holder + 0x38) == 1) wearer = rt_call(c, GAME(0x2fb468), 1, holder);
+    if (holder && coop_get32(holder + 0x38) == 1) wearer = rt_call(c, GAME(VER(0x2fb468, 0x666e24)), 1, holder);
     rt_call(c, GAME(at), 2, holder, out);
     if (holder && out && coop_peer_placement_vector(holder, wearer, turn, v, &slot)) coop_put(out, v, sizeof v);
 }
-static void sheathed_place(Cpu *c) { sheathed(c, 0x60342c, 0); }
-static void sheathed_turn(Cpu *c) { sheathed(c, 0x602318, 1); }
+static void sheathed_place(Cpu *c) { sheathed(c, VER(0x60342c, 0xb6f914), 0); }
+static void sheathed_turn(Cpu *c) { sheathed(c, VER(0x602318, 0xb53c74), 1); }
 
 static void effect_starts(Cpu *c) {   // x0: whose, x1: which
     KEPT(coop_effect_started(X(0), X(1)));
@@ -285,14 +288,14 @@ static void effect_starts(Cpu *c) {   // x0: whose, x1: which
 }
 static void hit_shown(Cpu *c) {   // x1: what the game knows of it
     KEPT(coop_hit_shown(X(1)));
-    go_on(c, 0x7c5278);
+    go_on(c, VER(0x7c5278, 0xdb6ef4));
 }
 
 // ---- glue and devices
-static void joint_made(Cpu *c) { coop_glue_made(as_was(c, 0x1916830)); }
+static void joint_made(Cpu *c) { coop_glue_made(as_was(c, VER(0x1916830, 0x6aba10))); }
 static void bond_measured(Cpu *c) {   // the two bodies, and where in each of them the bond is
     coop_glue_frames(X(1), X(2), X(3), X(4));
-    go_on(c, 0x299daec);
+    go_on(c, VER(0x299daec, 0x13bd210));
 }
 static void autobuild_joint(Cpu *c) {
     coop_glue_frames(X(25), X(26), X(24) + 0x30, X(24) + 0x60);
@@ -300,7 +303,7 @@ static void autobuild_joint(Cpu *c) {
 }
 static void joint_removed(Cpu *c) {
     coop_glue_unbond(X(1), X(2) & 1);
-    go_on(c, 0x1cf54d4);
+    go_on(c, VER(0x1cf54d4, 0x68aac4));
 }
 static void physics_gone(Cpu *c) { X(20) = X(0), coop_glue_destroyed(X(0)); }
 // Who pays for a running device: 1 the player with the battery, 2 nobody. One that another player switched on is not paid here.
@@ -321,7 +324,7 @@ static void device_switched(Cpu *c) {   // whatever the cause; the flags say whe
     int asked = X(1) & 1;
     uint8_t message = 0, message2 = 0, by_hit = 0, on = 0;
     coop_get(node + 0x40, &message, 1), coop_get(node + 0x9c, &message2, 1), coop_get(gear + 0x8d, &by_hit, 1);
-    as_was(c, 0x9fb82c);
+    as_was(c, VER(0x9fb82c, 0xe791b8));
     coop_get(node + 0x9a, &on, 1);
     coop_dev_switched(actor, asked, on & 1, message, message2, by_hit);
 }
@@ -329,23 +332,50 @@ static void device_switched(Cpu *c) {   // whatever the cause; the flags say whe
 // ---- the world: ground, logic, travelers, weather, the map
 static void ground_loaded(Cpu *c) {
     uint64_t loader = X(0);
-    as_was(c, 0x65b710);
+    as_was(c, VER(0x65b710, 0xb1333c));
     KEPT(coop_ground_tick(c, loader));
 }
-static void logic_made(Cpu *c) { coop_trg_group(as_was(c, 0x504d4), 1); }
+static void logic_made(Cpu *c) { coop_trg_group(as_was(c, VER(0x504d4, 0xb89f4c)), 1); }
 static void logic_gone(Cpu *c) { coop_trg_group(X(0), 0), X(0) = LD64(X(0) + 0x20); }
 static void travelers(Cpu *c) {
     KEPT(coop_travelers_frame(c, X(0)));
-    X(8) = LD64(X(0) + 0x78);
+    X(VER(8, 9)) = LD64(X(0) + 0x78);
 }
 static void dragons(Cpu *c) {
     KEPT(coop_dragons_frame(c, X(0)));
     X(8) = *(volatile uint8_t *)(uintptr_t)(X(0) + 0x41);
 }
-static void weather_chosen(Cpu *c) { coop_weather_asked(c, GAME(0x22fed8)); }
+typedef struct { uint64_t x1, x2; __uint128_t time, moon; } Asked;   // the climate's switches, the time, the Blood Moon's strength
+static int weather_143(Cpu *c, uint64_t climate, void *how) {
+    const Asked *a = how;
+    c->v[0] = a->time, c->v[1] = a->moon;
+    return (int32_t)rt_call(c, GAME(0x22fed8), 3, climate, a->x1, a->x2);
+}
+static int weather_121(Cpu *c, uint64_t climate, void *how) {   // there the update of the sky has that function's steps in itself
+    const Asked *a = how;
+    float moon;
+    memcpy(&moon, &a->moon, sizeof moon);
+    c->v[0] = a->time;
+    int weather = (int32_t)rt_call(c, GAME(0x8c1d60), 1, climate), kind = (int32_t)rt_call(c, GAME(0x9a02ac), 1, climate);
+    if ((kind == 1 && weather == 0 && *(volatile uint8_t *)(uintptr_t)(a->x1 + 4)) || (kind == 2 && weather == 2)) weather = 8;
+    return moon > 0 && rt_call(c, GAME(0x9a6100), 2, climate, (uint64_t)6) & 1 ? 0 : weather;
+}
+static void weather_chosen(Cpu *c) {
+    if (RT_V143) {   // in place of the call
+        Asked a = {X(1), X(2), c->v[0], c->v[1]};
+        uint64_t climate = X(0);
+        X(0) = (uint32_t)coop_weather_asked(c, X(19), climate, weather_143(c, climate, &a), weather_143, &a);
+        return;
+    }
+    Asked a = {X(24) + 8, 0, LD32(X(24)), c->v[8]};   // after those steps: w23 is the weather, x22 the climate
+    int weather;
+    KEPT(weather = coop_weather_asked(c, X(19), X(22), (int32_t)X(23), weather_121, &a));
+    X(23) = (uint32_t)weather;
+    c->v[0] = LD32(X(20) + 0xc);
+}
 static void map_made(Cpu *c) {   // from the stack: the icons, what they are made in, the map's screen
-    uint64_t icons = LD64(c->sp + 0x170);
-    KEPT(coop_minimap_made(c, icons, LD64(c->sp + 0x168), LD64(c->sp + 0x800)));
+    uint64_t icons = LD64(RT_V143 ? c->sp + 0x170 : X(29) - 0x18);
+    KEPT(coop_minimap_made(c, icons, LD64(c->sp + VER(0x168, 0x110)), LD64(c->sp + VER(0x800, 0x830))));
     X(19) = icons;
 }
 static void map_shown(Cpu *c) {
@@ -356,7 +386,7 @@ static void map_shown(Cpu *c) {
 // ---- what an event gives, and quests
 // Some events hand out armour that every player gets for themselves: from a chest, which each of them opens, and in Koltin's shop.
 static int in_own_event(Cpu *c) {   // the event's flows; which of them runs does not matter, as giving is a flow of its own
-    uint64_t event = coop_get64(coop_get64(GAME(0x3ada558)) + 0x58), flows = coop_get64(event + 0xeb8);
+    uint64_t event = coop_get64(coop_get64(GAME(VER(0x3ada558, 0x47258c8))) + 0x58), flows = coop_get64(event + 0xeb8);
     uint32_t n = coop_get32(event + 0xeb0);
     int own = 0;
     for (uint32_t i = 0; flows && n <= 64 && i < n && !own; i++) {
@@ -372,16 +402,21 @@ static void event_gives(Cpu *c) {
     int n = (int)X(4), kind = (int)X(3);
     char item[48] = "";
     if (X(1)) coop_get(coop_get64(X(1)), item, sizeof item - 1);
-    if (as_was(c, 0x20986b0) & 1 && *item) KEPT(coop_rewards_pouch_add(item, n, kind, kind == ARMOUR && in_own_event(c)));
+    if (as_was(c, VER(0x20986b0, 0xce0eec)) & 1 && *item) KEPT(coop_rewards_pouch_add(item, n, kind, kind == ARMOUR && in_own_event(c)));
 }
 static void event_pays(Cpu *c) {
+    if (!RT_V143) {   // the end of the event's step x19, which has the number
+        KEPT(coop_rewards_rupee_add((int)coop_get32(coop_get64(X(19) + 0x20) & ~3ull)));
+        X(8) = LD32(X(19) + 0x18);
+        return;
+    }
     int n = (int)X(0);
     as_was(c, 0x21960a0);
     coop_rewards_rupee_add(n);
 }
 static void quest_steps(Cpu *c, int in_event) {
     uint32_t quest = (uint32_t)X(1), step = (uint32_t)X(2);
-    int took = as_was(c, 0x1a43d9c) & 1;
+    int took = as_was(c, VER(0x1a43d9c, 0x14d3c24)) & 1;
     coop_rewards_step(quest, step, in_event, took);
 }
 static void quest_step_event(Cpu *c) { quest_steps(c, 1); }
@@ -390,13 +425,13 @@ static void quest_looked_up(Cpu *c) {   // before an event sets a step, which it
     uint32_t quest = (uint32_t)X(2);
     uint64_t out = X(1), node = X(19);
     char step[16] = "";
-    if (!(as_was(c, 0xd7405c) & 1) || coop_get32(coop_get64(out) + 0x10) != COMPLETE_STEP) return;
+    if (!(as_was(c, VER(0xd7405c, 0x6c020c)) & 1) || coop_get32(coop_get64(out) + 0x10) != COMPLETE_STEP) return;
     if (coop_get(coop_get64(coop_get64(node + 0x30) & ~3ull), step, 9) && !strcmp(step, "Complete")) coop_rewards_attempt(quest);
 }
 
 static void awaited_actors(Cpu *c) {   // coop_actors.c coop_links_open
     if (!coop_links_shut(1)) return;
-    as_was(c, 0x753590);
+    as_was(c, VER(0x753590, 0xcfb3d4));
     coop_links_shut(0);
 }
 // ActorLink::getActor (main+0x1b0950) rejects ACTOR_SYSTEM state 4, which coop_links_open temporarily writes on the render thread
@@ -413,9 +448,9 @@ static void link_state_read(Cpu *c) {
 static void sound_emitter_unlink(Cpu *c) {
     uint64_t em = X(0), inst = X(1);
     if (!em || !inst) return;
-    rt_call(c, GAME(0x2bb7a60), 1, em + 0x1d0);
-    rt_call(c, GAME(0x9bd4a0), 2, em, inst);
-    rt_call(c, GAME(0x2bb7a70), 1, em + 0x1d0);
+    rt_call(c, GAME(VER(0x2bb7a60, 0x2b17270)), 1, em + 0x1d0);
+    rt_call(c, GAME(VER(0x9bd4a0, 0xf2f49c)), 2, em, inst);
+    rt_call(c, GAME(VER(0x2bb7a70, 0x2b17280)), 1, em + 0x1d0);
 }
 // Starting a sound (main+0x9665a4) first walks emitter+0x1b8 for a child already playing the same sound: x10 is the child, x9 the
 // offset of its list node, x12 the list's head less that offset, and the child's sound is at +0xe8. Twice (sessions of 2026-12-25
@@ -423,17 +458,19 @@ static void sound_emitter_unlink(Cpu *c) {
 // reused, and the walk read address 0x8. Such a child gets a stand-in sound whose id matches nothing, and the walk ends after it:
 // the next pointer of a reused child cannot be trusted. Not finding a sound that already plays only starts it again.
 static void sound_child_read(Cpu *c) {
-    uint64_t sound = LD64(X(10) + 0xe8);
-    if (sound) { X(13) = sound; return; }
+    enum { CHILD, NODE, HEAD, SOUND };
+    const uint8_t *in = RT_V143 ? (const uint8_t[]){10, 9, 12, 13} : (const uint8_t[]){23, 25, 27, 8};   // the registers
+    uint64_t sound = LD64(X(in[CHILD]) + 0xe8);
+    if (sound) { X(in[SOUND]) = sound; return; }
     static __thread uint64_t sound_of[2], info[8], id[6], child[0x60];
     static int told;
     info[0x30 / 8] = (uint64_t)(uintptr_t)id, ((uint32_t *)id)[0x28 / 4] = 0xffffffffu;   // +0x39 bit 5 clear: the id at +0x30 -> +0x28
     sound_of[1] = (uint64_t)(uintptr_t)info;
-    X(13) = (uint64_t)(uintptr_t)sound_of;
-    uint64_t node = X(9);
+    X(in[SOUND]) = (uint64_t)(uintptr_t)sound_of;
+    uint64_t node = X(in[NODE]);
     if (node + 16 <= sizeof child) {
-        child[(node + 8) / 8] = X(12) + node;   // its next node is the head: the walk is over
-        X(10) = (uint64_t)(uintptr_t)child;
+        child[(node + 8) / 8] = X(in[HEAD]) + node;   // its next node is the head: the walk is over
+        X(in[CHILD]) = (uint64_t)(uintptr_t)child;
     }
     if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED)) rt_log("coop: a sound's emitter listed a child without a sound; the search stopped there");
 }
@@ -466,16 +503,16 @@ static void body_shape_read(Cpu *c) {
 static void hand_to_slot(Cpu *c) {
     uint64_t data = X(0), entry = X(1), gear = X(27);
     int slot = (int)X(4);
-    int there = as_was(c, 0x282ed8) & 1, leave = 0;
+    int there = as_was(c, VER(0x282ed8, 0x942fe8)) & 1, leave = 0;
     if (there) KEPT(leave = coop_icons_changing(c, gear, (unsigned)X(28), slot, X(21), data, entry));
     if (leave) X(0) = 0;   // as without such a slot
 }
 static void picture_kept(Cpu *c) {
-    uint64_t photo = LD64(c->sp + 0x1b0), manager = LD64(c->sp + 0x1b8), entry = c->sp + 0x290;
+    uint64_t photo = LD64(c->sp + VER(0x1b0, 0x1e8)), manager = LD64(c->sp + VER(0x1b8, 0x1e0)), entry = c->sp + VER(0x290, 0x2c0);
     int outdated;
-    KEPT(uint64_t model = rt_call(c, GAME(0x1b0950), 2, manager + 0x1fd20, (uint64_t)1);
+    KEPT(uint64_t model = rt_call(c, GAME(VER(0x1b0950, 0xbae08c)), 2, manager + 0x1fd20, (uint64_t)1);
          outdated = coop_icons_outdated(c, manager, model, photo ? coop_get64(photo + 0xb0) : 0, kept_.x[0], entry, kept_.x[2]));
-    if (outdated) X(0) = 0; else go_on(c, 0x923d20);
+    if (outdated) X(0) = 0; else go_on(c, VER(0x923d20, 0x7ab63c));
 }
 
 static const struct { uint16_t at; void (*hook)(Cpu *c); } kHooks[] = {   // on the patch page, as the sites have it

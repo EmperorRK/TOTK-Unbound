@@ -18,6 +18,7 @@ sit in the entry itself. Every key keeps its place: a reader or a writer touches
 added survive. A layout version not in LAYOUTS is read for its header only and never written.
 """
 import hashlib
+import re
 import os
 import shutil
 import struct
@@ -147,6 +148,20 @@ def in_use(profile):
         return True
     except OSError:
         return None
+
+
+def unfinished(profile):
+    """True while the game still has to finish a save at its next start (runtime/save_store.h): a commit that waits as
+    save-tx/ready-<n> is newer than save/<user>, and with save-tx/inplace there that folder may be half changed. With the
+    folder gone, old or new holds the save. Nothing may copy or replace the save then."""
+    tx = Path(profile) / 'save-tx'
+    try:
+        names = {p.name for p in tx.iterdir()}
+    except FileNotFoundError:
+        return False
+    if 'inplace' in names or any(n.startswith('ready-') for n in names):
+        return True
+    return bool(names & {'old', 'new'}) and not users_of(profile)
 
 
 # ---- a consistent copy of the committed save
@@ -425,3 +440,78 @@ def temp_dir(state):
     base = Path(state) / 'tmp'
     base.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(dir=base))
+
+
+# ---- manual save history (<save_dir>-manual-history/)
+
+def checkpoint_id(name):
+    return bool(re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-fA-F]{8}', name))
+
+
+def is_manual(slot_dir):
+    """True for the player's own save, False for an autosave, None when the slot's caption.sav does not say. The game
+    rotates the slot numbers, so only the caption tells. It is laid out like progress.sav."""
+    try:
+        data = (Path(slot_dir) / 'caption.sav').read_bytes()
+    except OSError:
+        return None
+    end = struct.unpack_from('<I', data, 8)[0] if 0x20 <= len(data) <= MAX_CAPTION else 0
+    if end > len(data):
+        return None
+    auto = murmur3('CaptionData.IsAutoSave')
+    for at in range(0x20, end - 7, 8):
+        key, value = struct.unpack_from('<II', data, at)
+        if key == auto:
+            return not value
+    return None
+
+
+def history_dir(profile, user):
+    return Path(profile) / 'save' / f'{user}-manual-history'
+
+
+def history_entries(profile, user):
+    """Archived manual checkpoints in <profile>/save/<user>-manual-history/, newest first."""
+    root = history_dir(profile, user)
+    out = []
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return out
+    from . import paths
+    for d in entries:
+        if not checkpoint_id(d.name) or not d.is_dir() or d.is_symlink() or os.path.isjunction(d):
+            continue
+        prog_path = d / 'progress.sav'
+        if not prog_path.is_file():
+            continue
+        m = paths.read_json(d / 'history.json')
+        if not isinstance(m, dict):
+            m = {}
+        entry = {
+            'id': d.name,
+            'created': m.get('created_utc'),
+            'game_version': m.get('game_version'),
+            'hash': m.get('hash'),
+            'size': m.get('size'),
+            'picture': picture(d) is not None,
+        }
+        try:
+            st = prog_path.stat()
+            entry['modified'] = int(st.st_mtime)
+            prog = read_progress(prog_path)
+            entry['layout'] = prog.layout
+            if prog.known:
+                entry['rupees'] = prog.get('PlayerStatus.CurrentRupee')
+                entry['hearts'] = prog.get('PlayerStatus.MaxLife')
+        except (OSError, ValueError):
+            pass
+        out.append(entry)
+    out.sort(key=lambda e: e['id'], reverse=True)
+    return out
+
+
+def history_picture(profile, user, entry_id):
+    if not checkpoint_id(entry_id):
+        return None
+    return picture(history_dir(profile, user) / entry_id)

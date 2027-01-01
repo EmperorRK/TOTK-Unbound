@@ -65,6 +65,8 @@ const char *ov_language(void) {
         if (!strcmp(code, "zh-CN")) code = "zh-Hans";
         if (!strcmp(code, "zh-TW")) code = "zh-Hant";
         if (!strcmp(code, "pt")) return "pt";
+        // User-supplied Arabic / Hebrew packs overlay onto US English game resources.
+        if (!strcmp(code, "ar") || !strcmp(code, "he")) return "en-US";
         for (size_t i = 0; i < sizeof languages / sizeof *languages; i++)
             if (!strcmp(code, languages[i].code)) return available(languages[i].code);
         rt_fatal("TOTK_LANG '%s' is not a Switch language code", code);
@@ -104,6 +106,44 @@ int ov_pt_br_pack_active(void) {
     asked = cfg_get("TOTK_LOCALE");
     if (!asked || !*asked) asked = plat_user_locale();
     return tolower((unsigned char)asked[0]) == 'p' && tolower((unsigned char)asked[1]) == 't' && (!asked[2] || asked[2] == '-' || asked[2] == '_');
+}
+
+// ---- user-supplied Arabic / Hebrew text packs (lang/ar/romfs or lang/he/romfs beside totk.exe).
+static int beside_exe_dir(char *path, size_t room, const char *name) {
+    char exe[2048];
+    char *end = plat_exe_path(exe, sizeof exe) ? plat_last_sep(exe) : NULL;
+    if (!end) return 0;
+    *end = 0;
+    return snprintf(path, room, "%s/%s", exe, name) < (int)room && plat_dir_exists(path);
+}
+
+int ov_rtl_pack_path(const char *lang, char *path, size_t room) {
+    if (!lang || (strcmp(lang, "ar") && strcmp(lang, "he"))) return 0;
+    char rel[32], found[2100];
+    snprintf(rel, sizeof rel, "lang/%s/romfs", lang);
+    if (!beside_exe_dir(found, sizeof found, rel)) return 0;
+    return !path || !room || snprintf(path, room, "%s", found) < (int)room;
+}
+
+int ov_rtl_pack_active(char lang_out[8]) {
+    if (lang_out) lang_out[0] = 0;
+    const char *asked = cfg_get("TOTK_LANG");
+    if (asked && (!strcmp(asked, "ar") || !strcmp(asked, "he"))) {
+        if (ov_rtl_pack_path(asked, NULL, 0)) {
+            if (lang_out) snprintf(lang_out, 8, "%s", asked);
+            return 1;
+        }
+        return 0;
+    }
+    if (!cfg_bool("TOTK_RTL_TEXT")) return 0;
+    static const char *const kRtl[] = {"ar", "he"};
+    for (int i = 0; i < 2; i++) {
+        if (ov_rtl_pack_path(kRtl[i], NULL, 0)) {
+            if (lang_out) snprintf(lang_out, 8, "%s", kRtl[i]);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // ---- fonts

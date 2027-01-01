@@ -70,6 +70,7 @@ TESTS = {
     'setup_core_build_test':    ('.venv-py314', None, [], ''),
     'setup_core_window_test':   ('.venv-py314', None, [], ''),
     'setup_core_command_test':  ('.venv-py314', None, [], ''),
+    'zgw_arm_setup_test':       ('.venv-py314', None, [], ''),
     'files_test': ('.venv', 'cc', ['--cc', '<cc>'], 'compiles the file and save modules into unit tests with clang'),
     'autobuild_code_check': ('.venv', 'cc', ['--cc', '<cc>'], 'compiles the Autobuild code readers and history rules with clang'),
     'romfs_prompts_test':       ('.venv-py314', None, [], ''),

@@ -7,6 +7,7 @@
 // some displays; input_sdl.c and ui/menu_sdl.cpp convert with gfx_window_sdl_density.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <string.h>
 
 #include "cfg.h"
 #include "gfx.h"
@@ -20,6 +21,7 @@
 #include "ui/menu.h"
 #include "vk.h"
 #include "window_ask.h"
+#include "window_span.h"
 
 int swkbd_sdl_event(const SDL_Event *e);   // textentry_sdl.c: 1 when the event was for the text box's own window
 
@@ -39,6 +41,15 @@ void wsys_client_size(int *w, int *h) { *w = SEEN(w), *h = SEEN(h); }
 int gfx_window_monitor_size(int *w, int *h) {
     *w = SEEN(monitor_w), *h = SEEN(monitor_h);
     return *w > 0;
+}
+
+// One window over several monitors is not to be had here: Wayland lets no program place its window, and X11 window
+// managers keep a borderless one under their panels or on one monitor. Fullscreen covers one.
+int gfx_window_monitors(SpanMonitor *out, int max) { return (void)out, (void)max, 0; }
+int gfx_window_max_side(void) { return 0; }
+static void say_no_span(void) {
+    if (strcmp(cfg_value("TOTK_BORDERLESS_MONITORS"), "one"))
+        rt_log("gfx: borderless_monitors works on Windows only; fullscreen covers one monitor");
 }
 
 // ---- the thread's state
@@ -233,6 +244,7 @@ static void open_window(void *arg) {
     __atomic_store_n(&window, made, __ATOMIC_RELEASE);
     if (cfg_get("TOTK_BACKGROUND_WINDOW")) rt_log("gfx: TOTK_BACKGROUND_WINDOW has no effect with SDL windows");
     window_ask_given();
+    say_no_span();
     picture_size(w, h);   // the display's scale is known only now
     if (gfx_cfg_fullscreen() != GFX_FS_WINDOWED) set_full(gfx_cfg_fullscreen());
     SDL_SyncWindow(made);

@@ -236,6 +236,30 @@ python tools/zgw_skin.py --zgw <your ZGW mod folder> --out <new folder> [--size 
 
 Put that folder above ZGW in your mod manager.
 
+### Zelda's own right arm for ZGW
+
+ZGW's Zelda wears the Zonai arm of the game. With `zgw_arm = on` in `totk.ini` the setup gives her a right arm like her
+left one instead, made on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from
+ZGW is downloaded or shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam,
+ZGW's nails on the right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does.
+Two extras go with it, alone or together: `zgw_arm = rings` keeps the Zonai rings on her fingers, `tattoos` keeps
+ZGW's markings on the arm, and `rings+tattoos` keeps both. `off`, the default, keeps the arm as the game and ZGW give it
+and removes the patch at the next setup run. The setup writes the mod patch `mod-patches/zgw-arm` (about 0.8 MB, a few seconds), which loads above
+ZGW with cel shading on and off; the Mods tab switches it off and on under ZGW. It is made again when ZGW's files or
+the setting change. Its nail normal map wins over the one in `zgw-clean-skin`.
+
+If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
+before with its Zonai arm, and the setup tries again when ZGW or the setting changes.
+
+For use without this port:
+
+```
+python tools/zgw_arm.py --zgw <your ZGW mod folder> --out <new folder> --romfs <game romfs> [--rings] [--tattoos] [--relaxed-idle]
+```
+
+`--tattoos` keeps ZGW's shoulder markings, and `--relaxed-idle` gives the right wrist and fingers the left hand's pose when she stands still.
+Put that folder above ZGW in your mod manager.
+
 ## TKMM archives (.tkcl)
 
 A mod packaged as a TKMM `.tkcl` archive goes into `mods` as the file itself:

@@ -4,7 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import profiles, saves
+from . import profiles, save_profiles, saves
 from .server import Raw, route
 
 
@@ -63,7 +63,32 @@ def _saves(app, query, body):
     view['user'] = user
     if user:
         view.update(read_slots(app, profile, user))
+        view['history'] = saves.history_entries(profile, user)
+    else:
+        view['history'] = []
     return 200, {'profile': view, 'must_choose': False}
+
+
+@route('GET', '/api/saves/history')
+def _history(app, query, body):
+    profile = current_profile(app)[0]
+    if not profile:
+        return 200, {'entries': []}
+    users = profiles.users_in(profile)
+    user = (query.get('user') or [None])[0] or profiles.active_user(profile) or (users[0] if users else None)
+    if user not in users:
+        return 200, {'entries': []}
+    return 200, {'user': user, 'entries': saves.history_entries(profile, user)}
+
+
+@route('GET', '/api/saves/history/picture')
+def _history_picture(app, query, body):
+    profile = current_profile(app)[0]
+    user, entry_id = ((query.get(k) or [''])[0] for k in ('user', 'id'))
+    if not profile or user not in profiles.users_in(profile) or not entry_id:
+        return 404, {'error': 'no such checkpoint'}
+    jpeg = saves.history_picture(profile, user, entry_id)
+    return Raw(jpeg, ctype='image/jpeg') if jpeg else (404, {'error': 'this checkpoint has no picture'})
 
 
 @route('GET', '/api/saves/picture')
@@ -75,3 +100,97 @@ def _picture(app, query, body):
         return 404, {'error': 'no such slot'}
     jpeg = saves.picture(saves.save_dir(profile, user) / slot)
     return Raw(jpeg, ctype='image/jpeg') if jpeg else (404, {'error': 'this slot has no picture'})
+
+
+def _install_root(app):
+    if app.install:
+        return Path(app.install)
+    prof = current_profile(app)[0]
+    if prof:
+        if prof.name == 'profile':
+            return prof.parent
+        if prof.parent.name == save_profiles.PROFILES_DIR:
+            return prof.parent.parent
+    return None
+
+
+@route('GET', '/api/saves/save-profiles')
+def _save_profiles_list(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 200, {'active': save_profiles.DEFAULT_NAME, 'overridden': False, 'override_reason': None, 'profiles': []}
+    return 200, save_profiles.list_profiles(inst)
+
+
+@route('POST', '/api/saves/save-profiles/create')
+def _save_profiles_create(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.create_profile(inst, str((body or {}).get('name', '')))
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}
+
+
+@route('POST', '/api/saves/save-profiles/copy')
+def _save_profiles_copy(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.copy_profile(inst, str((body or {}).get('source', '')), str((body or {}).get('name', '')))
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}
+
+
+@route('POST', '/api/saves/save-profiles/rename')
+def _save_profiles_rename(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.rename_profile(inst, str((body or {}).get('old_name', '')), str((body or {}).get('new_name', '')))
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}
+
+
+@route('POST', '/api/saves/save-profiles/delete')
+def _save_profiles_delete(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.delete_profile(inst, str((body or {}).get('name', '')))
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}
+
+
+@route('POST', '/api/saves/save-profiles/switch')
+def _save_profiles_switch(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.switch_profile(inst, str((body or {}).get('name', '')))
+        app.data['profile'] = Path(res['path'])
+        app.profile = Path(res['path'])
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}
+
+
+@route('POST', '/api/saves/save-profiles/open')
+def _save_profiles_open(app, query, body):
+    inst = _install_root(app)
+    if not inst:
+        return 409, {'error': 'No game install folder found.'}
+    try:
+        res = save_profiles.open_profile_folder(inst, str((body or {}).get('name', '')))
+        return 200, res
+    except save_profiles.ProfileError as e:
+        return 409, {'error': str(e)}

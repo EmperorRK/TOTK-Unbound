@@ -340,11 +340,34 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_SHOT_CROP_4X3] = "Classic 4:3",
     [UI_MENU_SHOT_CROP_21X9] = "Cinema 21:9",
     [UI_MENU_SHOT_CLIPS] = "Gameplay clips",
-    [UI_MENU_SHOT_CLIPS_DESC] = "Keeps up to 20 seconds of video and game audio in memory. Tap the screenshot button for a photo or hold it for half a second to save an AVI in clips/.",
+    [UI_MENU_SHOT_CLIPS_DESC] = "Keeps recent gameplay video and audio in memory. Tap the screenshot button for a photo or hold it to save an AVI in clips/.",
     [UI_CLIP_SAVED] = "Clip saved in clips/",
     [UI_CLIP_EMPTY] = "No video yet. Try again in a moment.",
     [UI_CLIP_FAILED] = "Could not save the clip",
     [UI_CLIP_BUSY] = "A clip is already being saved",
+    [UI_MENU_CLIP_RES] = "Clip resolution",
+    [UI_MENU_CLIP_RES_DESC] = "Maximum size of saved clips (aspect ratio kept, never upscaled past the window). Higher sizes use more CPU and memory.",
+    [UI_MENU_CLIP_RES_480] = "480p",
+    [UI_MENU_CLIP_RES_720] = "720p",
+    [UI_MENU_CLIP_RES_1080] = "1080p",
+    [UI_MENU_CLIP_FPS] = "Clip frame rate",
+    [UI_MENU_CLIP_FPS_DESC] = "Frames per second recorded into clips. Higher rates are smoother but use more CPU and memory.",
+    [UI_MENU_CLIP_FPS_15] = "15 fps",
+    [UI_MENU_CLIP_FPS_30] = "30 fps",
+    [UI_MENU_CLIP_FPS_60] = "60 fps",
+    [UI_MENU_CLIP_TIME] = "Clip length",
+    [UI_MENU_CLIP_TIME_DESC] = "How many seconds of recent gameplay to keep in memory for each clip (5 to 60 seconds).",
+    [UI_MENU_CLIP_QUALITY] = "Clip quality",
+    [UI_MENU_CLIP_QUALITY_DESC] = "JPEG image quality of saved clips. Higher quality looks sharper and makes larger files.",
+    [UI_MENU_CLIP_QUAL_LOW] = "Low",
+    [UI_MENU_CLIP_QUAL_MED] = "Medium",
+    [UI_MENU_CLIP_QUAL_HIGH] = "High",
+    [UI_MENU_CLIP_AUDIO] = "Clip audio",
+    [UI_MENU_CLIP_AUDIO_DESC] = "Include mono game audio in saved clips. Turn off to save video-only clips.",
+    [UI_MENU_CLIP_HOLD] = "Clip hold time",
+    [UI_MENU_CLIP_HOLD_DESC] = "How long to hold the screenshot button before saving a clip instead of taking a photo.",
+    [UI_MENU_CLIP_OPEN] = "Open the clips folder",
+    [UI_MENU_CLIP_OPEN_DESC] = "Opens the clips folder beside totk.exe in your file manager.",
     [UI_MENU_SHOT_TIMER] = "Self-timer",
     [UI_MENU_SHOT_TIMER_DESC] =
         "Seconds between pressing the photo button and the photo, with a countdown at the top. Time to lock the "
@@ -641,6 +664,24 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WM_EXCLUSIVE] = "Exclusive fullscreen",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen.",
     [UI_MENU_WINDOW_SIZE_CUSTOM] = "Custom",
+    [UI_MENU_BORDERLESS_MONITORS] = "Monitors to fill",
+    [UI_MENU_BORDERLESS_MONITORS_DESC] = "Stretches the borderless window over several monitors. They are numbered from "
+                                         "left to right. To fill them, also pick a game resolution of the window's "
+                                         "shape; until then the picture has black bars. With three monitors, HUD width "
+                                         "16:9 keeps the HUD on the middle one.",
+    [UI_MENU_BORDERLESS_ONE] = "The game's own monitor",
+    [UI_MENU_BORDERLESS_ALL] = "All monitors",
+    [UI_MENU_BORDERLESS_SOME] = "Monitors",
+    [UI_MENU_BORDERLESS_NEEDS_TWO] = "This needs two or more monitors.",
+    [UI_MENU_BORDERLESS_NEEDS_MODE] = "Set Window mode to Borderless fullscreen to use this.",
+    [UI_MENU_BORDERLESS_WINDOWS_ONLY] = "Only available on Windows.",
+    [UI_MENU_BORDERLESS_AREA] = "Monitors of different sizes",
+    [UI_MENU_BORDERLESS_AREA_DESC] = "What the window covers when the monitors differ in size or height. The shared part "
+                                     "is visible on every monitor and leaves the rest of the larger ones to the "
+                                     "desktop. Everything fills them all, but the parts of the picture beyond a "
+                                     "smaller monitor's edge cannot be seen.",
+    [UI_MENU_BORDERLESS_AREA_SHARED] = "The shared part",
+    [UI_MENU_BORDERLESS_AREA_FULL] = "Everything",
     [UI_MENU_PRESENT] = "Presentation",
     [UI_MENU_PRESENT_DESC] = "How finished frames reach the screen. Mailbox: no tearing and little delay; a newer "
                              "frame replaces one still waiting. VSync: no tearing, each frame waits for the screen's "
@@ -1413,6 +1454,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ARMOR_CLEAR_DESC] = "Empties the set: its pieces, name and automatic wearing.",
     [UI_MENU_ARMOR_NEXT_KEY] = "Next armor set",
     [UI_MENU_ARMOR_NEXT_KEY_DESC] = "Puts the next saved armor set on and shows the sets for a moment (Inventory+: Armor).",
+    [UI_MENU_ARMOR_PREV_KEY] = "Previous armor set",
+    [UI_MENU_ARMOR_PREV_KEY_DESC] = "Puts the saved armor set before this one on: like Next armor set, in reverse order.",
+    [UI_MENU_ARMOR_PREV_PAD] = "Previous armor set (controller)",
+    [UI_MENU_ARMOR_PREV_PAD_DESC] = "The button combination that puts the previous saved armor set on. The game does not "
+                                    "see the buttons while they are held together.",
     [UI_MENU_ARMOR_BACK_KEY] = "Previous outfit",
     [UI_MENU_ARMOR_BACK_KEY_DESC] = "Puts back the outfit Link wore before the last armor set change; pressed again, "
                                     "swaps back.",
@@ -1524,6 +1570,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_CLEAR_CODE_DESC] = "Join by address or let the broker choose a code when hosting. Restart to apply.",
     [UI_MENU_COOP_CLEAR_BROKER] = "Use direct play",
     [UI_MENU_COOP_CLEAR_BROKER_DESC] = "Clear the saved broker and room code. Restart to play by address only.",
+    [UI_MENU_SAVE_MANUAL_HISTORY] = "Retain manual saves",
+    [UI_MENU_SAVE_MANUAL_HISTORY_DESC] = "Keep a copy of every unique manual save in a -manual-history archive beside the save folder, separate from rotating autosaves. No copy is deleted on its own, and each takes about 3 MB.",
+    [UI_MENU_SAVE_HISTORY_PICK] = "Manual save history",
+    [UI_MENU_SAVE_HISTORY_PICK_DESC] = "Choose an archived manual checkpoint from the -manual-history folder.",
+    [UI_MENU_SAVE_HISTORY_LOAD] = "Load selected checkpoint",
+    [UI_MENU_SAVE_HISTORY_LOAD_DESC] = "Load the chosen archived manual checkpoint through the game's normal load screen without overwriting your slots.",
+    [UI_MENU_SAVE_HISTORY_EMPTY] = "No archived manual saves yet.",
+    [UI_MENU_RTL_TEXT] = "Right-to-left (Arabic / Hebrew) text",
+    [UI_MENU_RTL_TEXT_DESC] = "Enable user-supplied Arabic or Hebrew text packs in lang/ar/romfs or lang/he/romfs beside totk.exe and load RTL glyphs for the menu. Restart to apply.",
     [UI_MENU_COOP_HOST] = "Server address",
     [UI_MENU_COOP_HOST_DESC] = "IPv4 address or hostname of the host or co-op server to join (for example 127.0.0.1 or a "
                                "Tailscale address). Takes effect at the next start.",
@@ -2573,7 +2628,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AB_ST_NEEDS_SAVE] = "History is full: save the game once, then try again",
     [UI_MENU_AB_ST_WRITE] = "Nothing was changed",
     [UI_MENU_MENU_LANG] = "Menu language", [UI_MENU_MENU_LANG_DESC] = "Language of this menu and the overlay.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatic (from Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatic",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Your friends on Discord see \"Playing TOTK: Unbound\" and for how long, while the "
                                  "game is open. To use another Discord application, set discord_app_id and "
@@ -3113,6 +3168,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WORLD_TIME_MIN_DESC] = "The minutes past the hour picked in Time of day.",
     [UI_MENU_WORLD_CLOUDS] = "Cloud pattern",
     [UI_MENU_WORLD_CLOUDS_DESC] = "Swaps the clouds for another of the patterns they are made from. 0 leaves them to the game.",
+    [UI_MENU_WEATHER_RAIN_FREQ] = "Rain frequency",
+    [UI_MENU_WEATHER_RAIN_FREQ_DESC] = "How often it rains. Weather still changes as usual, and dry regions stay dry. Where it is cold enough, rain falls as snow, so this changes snow too. Thunderstorms have their own setting.",
+    [UI_MENU_WEATHER_THUNDER_FREQ] = "Thunderstorm frequency",
+    [UI_MENU_WEATHER_THUNDER_FREQ_DESC] = "How often thunderstorms come. Regions that never have them stay without.",
+    [UI_MENU_WEATHER_RAIN_INTENSITY] = "Rain intensity",
+    [UI_MENU_WEATHER_RAIN_INTENSITY_DESC] = "Makes all rain light or heavy. Thunderstorms keep their own rain.",
+    [UI_MENU_WEATHER_FREQ_NORMAL] = "Normal", [UI_MENU_WEATHER_FREQ_LESS] = "Less",
+    [UI_MENU_WEATHER_FREQ_MORE] = "More", [UI_MENU_WEATHER_FREQ_NEVER] = "Never",
+    [UI_MENU_WEATHER_FREQ_ALWAYS] = "Always", [UI_MENU_WEATHER_RAIN_LIGHT] = "Light",
+    [UI_MENU_WEATHER_RAIN_HEAVY] = "Heavy",
     [UI_MENU_WORLD_CLIMATE] = "Climate",
     [UI_MENU_WORLD_CLIMATE_DESC] = "Gives the whole world one region's climate: its temperature, wind, sky and the weather it tends to have. "
                                    "Cold and heat hurt as they do in that region. A weather picked above still wins. Dark woods turns the "
@@ -3554,7 +3619,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_OUTPUT_RES_TYPED] = "Custom game resolution",
     [UI_MENU_OUTPUT_RES_TYPED_DESC] = "Type any game resolution as width x height, such as 3440x1440, and press "
                                       "Enter: from 1280x720 to 7680x4320 (odd numbers are rounded down to even ones). "
-                                      "Any shape from 4:3 to 32:9 gets a HUD layout of its own. Applies after a "
+                                      "Any shape from 4:3 to 48:9 gets a HUD layout of its own. Applies after a "
                                       "restart.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Exact 3D render scale",
     [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Any 3D render scale from 25 to 400 %: type it with the keyboard, or step it "

@@ -36,7 +36,10 @@ static const Mode *configure(int argc, char **argv) {
     }
     int n = plat_exe_path(exe, sizeof exe);
     if (n > 0 && n < (int)sizeof exe) cmdline_folders(exe, &config);
-    return cmdline_read(argc, argv, &config);
+    const char *before = config.profile;
+    const Mode *mode = cmdline_read(argc, argv, &config);
+    if (mode && n > 0 && n < (int)sizeof exe) cmdline_apply_save_profile(exe, &config, config.profile != before);
+    return mode;
 }
 
 // Play time, the account and saves that were not finished are written to the profile: a second game must not take the first

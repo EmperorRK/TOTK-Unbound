@@ -29,6 +29,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_chat.h"
 #include "coop_death.h"
 #include "coop_foes.h"
@@ -45,7 +46,7 @@
 #include "host.h"
 #include "platform/platform.h"
 
-#define REQUEST_EVENT 0x7002b231ccull   // (Link's part for events, {name, 0, 0})
+#define REQUEST_EVENT MAIN_AT(0x2b231cc, 0x1579028)   // (Link's part for events, {name, 0, 0})
 enum { EVENT_PART = 0x90, EVENT_TRIES = 60, STRIKES = 3 };
 
 // "<what>@<when>.."; the part before the @ into what, NULL when it is not set.

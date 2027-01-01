@@ -16,6 +16,8 @@ uint64_t kern_now_ns(void) { return clock_ns; }
 int problem_rec_active(void) { return 0; }
 void problem_report_audio(const float *o, int f, int c, int r, uint64_t t) { (void)o, (void)f, (void)c, (void)r, (void)t; }
 float snd_volume_player(void) { return player; }
+float snd_volume_effects(void) { return 1; }
+void fireworks_mix(float *const *rows, int channels, int frames, int rate, float gain) { (void)rows, (void)channels, (void)frames, (void)rate, (void)gain; }
 int snd_volume_wants_silence(void) { return silent; }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; }

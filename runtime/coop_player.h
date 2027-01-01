@@ -59,6 +59,7 @@ unsigned coop_rescue_approval(int id);
 int coop_rescue_seconds(void);
 uint32_t coop_patch_signature(void);
 const char *coop_join_error(void);
+void coop_refuse(const char *why);   // instead of coop_session_start: co-op stays off, and the menu says why
 int coop_player_tags(CoopTag *out, int max);
 int coop_player_seen(int id);   // heard from in the last seconds
 // Where player id is shown and what they play right now; 0 when nothing came for a moment (a strike is judged by it).

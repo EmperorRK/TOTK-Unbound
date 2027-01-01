@@ -3,7 +3,8 @@
 //
 // What Link wears (head, body, legs) is saved as one of ARMOR_SETS sets. The first ARMOR_QUICK are the quick sets, put
 // on again with one key or controller combo (TOTK_ARMOR_NEXT_KEY / _PAD, input.c), which steps to the next saved quick
-// set; the rest are worn from the menu, which also moves sets up and down the list; TOTK_ARMOR_BACK_KEY / _PAD puts back the
+// set (TOTK_ARMOR_PREV_KEY / _PAD: to the one before); the rest are worn from the menu, which also moves sets up and
+// down the list; TOTK_ARMOR_BACK_KEY / _PAD puts back the
 // outfit worn before the last change, so pressing it twice swaps between two outfits. A set can go on by itself in a
 // situation: in the Depths (below DEPTHS_Y), where it is too cold or too hot for Link without protection, or at night
 // (NIGHT_FROM to NIGHT_TO); the outfit before comes back when the situation ends, unless the player changed clothes
@@ -161,7 +162,7 @@ static struct { char names[ARMOR_PARTS][ARMOR_ACTOR]; int dye[ARMOR_PARTS], look
 static _Atomic int pending_outfit;
 static struct { char names[ARMOR_PARTS][ARMOR_ACTOR]; int owned[ARMOR_PARTS], known; } asked;
 static _Atomic int browser, sets_enabled;
-static _Atomic int want_pins, want_pins_save, want_next, want_back, want_refresh = 1;
+static _Atomic int want_pins, want_pins_save, want_step, want_back, want_refresh = 1;
 static _Atomic int want_wear = -1, want_save = -1;
 static _Atomic uint64_t want_hood;   // plat_now_ns of the hood key's press, 0 for none
 static _Atomic int want_hood_up = -1;   // -1 the other way, else 1 up, 0 down
@@ -401,9 +402,10 @@ void armor_sets_pins(void) { atomic_store(&want_pins, 1); }
 void armor_sets_pins_save(void) { atomic_store(&want_pins_save, 1); }
 uint64_t armor_sets_shown_ns(void) { return atomic_load(&shown_ns); }
 
-void armor_sets_hotkey(int back) {
+void armor_sets_hotkey(int what) {
     if (!armor_sets_live()) return;
-    atomic_store(back ? &want_back : &want_next, 1);
+    if (what == ARMOR_KEY_BACK) atomic_store(&want_back, 1);
+    else atomic_store(&want_step, what == ARMOR_KEY_PREV ? -1 : 1);
 }
 
 void armor_sets_wear(int set) {
@@ -481,7 +483,7 @@ void armor_sets_title(const ArmorState *st, int i, char *out, size_t cap) {
 typedef struct { uint64_t mgr, pouch, eu; } Ctx;
 static _Alignas(16) uint8_t scratch[0x100];   // guest addresses are host addresses
 static struct { int active, frames, settle, pins, want[ARMOR_PARTS], need[ARMOR_PARTS]; } job;
-static char back[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the last change (armor_sets_hotkey back)
+static char back[ARMOR_PARTS][ARMOR_ACTOR];   // the outfit before the last change (ARMOR_KEY_BACK)
 static int have_back;
 static struct {
     int in, set;                          // the situation in force (settled; ARMOR_AUTO_NEVER none), the set put on for it
@@ -883,14 +885,14 @@ static void save_pins(Cpu *c, const Ctx *x) {
     if (!same) prefetch_start();
 }
 
-// The quick set (1..ARMOR_QUICK) after the one worn (or put on last), wrapping; -1 when none is saved. A set worn from
-// further down the list starts the round at the first quick set.
-static int next_set(void) {
+// The quick set (1..ARMOR_QUICK) after (step 1) or before (step -1) the one worn (or put on last), wrapping; -1 when
+// none is saved. A set worn from further down the list starts the round at the first quick set, or at the last.
+static int step_set(int step) {
     plat_mutex_lock(&lock);
     int from = state.current >= 0 ? state.current : state.last, pick = -1;
-    if (from >= ARMOR_QUICK) from = -1;
+    if (from < 0 || from >= ARMOR_QUICK) from = step > 0 ? -1 : ARMOR_QUICK;
     for (int k = 1; k <= ARMOR_QUICK && pick < 0; k++) {
-        int d = ((from < 0 ? -1 : from) + k + ARMOR_QUICK) % ARMOR_QUICK;
+        int d = (from + step * k + ARMOR_QUICK) % ARMOR_QUICK;
         if (state.sets[d].used && (d != state.current || k == ARMOR_QUICK)) pick = d;
     }
     plat_mutex_unlock(&lock);
@@ -1270,7 +1272,7 @@ static void host_frame(Cpu *c) {
     inv_cam_item_step(c);
     inv_pose_frame(c);
     // while a change is landing the requests wait for the next frames
-    int next = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0, shared = 0;
+    int step = 0, go_back = 0, wear_d = -1, save_d = -1, refresh = 0, places = 0, pins = 0, pins_save = 0, shared = 0;
     char row[ARMOR_PARTS][ARMOR_ACTOR];
     int apply_row = 0;
     unsigned remove_row = 0;
@@ -1283,16 +1285,16 @@ static void host_frame(Cpu *c) {
             plat_mutex_unlock(&lock);
             apply_row = inv_armor_rows();
         }
-        next = atomic_exchange(&want_next, 0), go_back = atomic_exchange(&want_back, 0);
+        step = atomic_exchange(&want_step, 0), go_back = atomic_exchange(&want_back, 0);
         wear_d = atomic_exchange(&want_wear, -1), save_d = atomic_exchange(&want_save, -1);
         refresh = atomic_exchange(&want_refresh, 0), pins = atomic_exchange(&want_pins, 0);
         shared = atomic_exchange(&pending_outfit, 0);
         pins_save = atomic_exchange(&want_pins_save, 0) && atomic_load(&sets_enabled);
         if (apply_row || !atomic_load(&sets_enabled)) {
-            next = go_back = 0;
+            step = go_back = 0;
             wear_d = save_d = -1;
         } else places = !(frame % 15) && (place.set >= 0 || any_auto());
-        if (!apply_row && !shared && !pins && !pins_save && !next && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
+        if (!apply_row && !shared && !pins && !pins_save && !step && !go_back && wear_d < 0 && save_d < 0 && !refresh && !places) return;
     }
     uint64_t keep[19];   // the loop's next instructions still use x8 and the others
     memcpy(keep, c->x, sizeof keep);
@@ -1315,10 +1317,10 @@ static void host_frame(Cpu *c) {
                 if (job.active) atomic_store(&want_wear, wear_d);
                 else wear_set(c, &x, wear_d);
             }
-            if (next && job.active) {
-                atomic_store(&want_next, 1);
-            } else if (next) {
-                int d = next_set();
+            if (step && job.active) {
+                atomic_store(&want_step, step);
+            } else if (step) {
+                int d = step_set(step);
                 if (d >= 0) wear_set(c, &x, d);
                 else menu_toast(UI_MENU_ARMOR_NONE_SAVED, 2500);
             }
@@ -1336,7 +1338,7 @@ static void host_frame(Cpu *c) {
             if (places && !job.active) place_step(c, &x);
         }
     } else {
-        if (next || go_back || wear_d >= 0 || save_d >= 0) rt_log("armor sets: no save is loaded; the request is dropped");
+        if (step || go_back || wear_d >= 0 || save_d >= 0) rt_log("armor sets: no save is loaded; the request is dropped");
         if (refresh) atomic_store(&want_refresh, 1);   // the inventory is read once a save is loaded
     }
     memcpy(c->x, keep, sizeof keep);
@@ -1418,7 +1420,7 @@ int armor_sets_import(const char names[ARMOR_PARTS][ARMOR_ACTOR], const char *na
 int armor_sets_owned(const char names[ARMOR_PARTS][ARMOR_ACTOR], int owned[ARMOR_PARTS]) { (void)names; memset(owned, 0, ARMOR_PARTS * sizeof *owned); return 0; }
 void armor_sets_pins(void) {}
 void armor_sets_pins_save(void) {}
-void armor_sets_hotkey(int back) { (void)back; }
+void armor_sets_hotkey(int what) { (void)what; }
 void armor_sets_wear(int set) { (void)set; }
 void armor_sets_save(int set) { (void)set; }
 void armor_sets_clear(int set) { (void)set; }

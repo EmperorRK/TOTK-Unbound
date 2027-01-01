@@ -239,6 +239,7 @@ struct Row {
 };
 static struct {
     uint64_t seen, appeared;
+    uint64_t wear_ns;        // when A last put something on
     unsigned opened;         // which opening of the tab this is
     int row;
     bool outfits, find;
@@ -512,6 +513,7 @@ static void act_name(int what) {
 
 static bool can_remove_row(void) {
     if (v.outfits || v.find || v.naming || v.row < 0 || v.row >= ARMOR_PARTS) return false;
+    if (!armor_rows::settled(v.wear_ns, plat_now_ns())) return false;
     const Row &r = v.rows[v.row];
     return r.at >= 0 && r.at < (int)r.list.size() &&
            armor_rows::can_remove(worn(), v.pick, v.row, stock.pouch.actor[r.list[r.at]], v.outfits);
@@ -534,7 +536,7 @@ static void act(int what, uint64_t now) {
     case ARMOR_ACT_LEFT: go(v.row, -1, now); break;
     case ARMOR_ACT_RIGHT: go(v.row, 1, now); break;
     case ARMOR_ACT_WEAR:
-        if (!armor_rows::same(v.pick, Names{})) armor_pouch_wear(v.pick.actor);
+        if (!armor_rows::same(v.pick, Names{})) armor_pouch_wear(v.pick.actor), v.wear_ns = plat_now_ns();
         else if (can_remove_row()) armor_pouch_remove(v.row, worn().actor[v.row]);
         break;
     case ARMOR_ACT_OUTFITS:

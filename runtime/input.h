@@ -107,6 +107,7 @@ void menu_ui_over_poll(void);
 int quicksave_on(void);                             // the setting, and a game version it knows
 void quicksave_keys(uint8_t *down, int act);        // takes its two keys out of down; with act they work
 void quicksave_request(int load);                   // as the keys do: 0 save, 1 load
+void quicksave_request_load_dir(const char *dir);   // load an archived checkpoint folder via the Load menu
 int quicksave_busy(void);                           // a load is on its way through the game's menus
 int quicksave_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);   // 1: these are its presses, not the player's
 
@@ -150,7 +151,6 @@ void vk_itempick_hotkey(void);          // vk_itempick.c: the surface in the mid
 void vk_wlight_hotkey(void);            // vk_wlight.c: set down or take away a placed light (TOTK_WORLD_LIGHT_KEY / _PAD)
 void vk_emitters_hotkey(void);          // vk_emitters.c: set down or take away a particle emitter (TOTK_EMITTER_KEY / _PAD)
 void freecam_hud_toggle(void);          // flip the manual HUD hide (TOTK_HUD_TOGGLE_KEY / TOTK_HUD_TOGGLE_PAD)
-int  freecam_hud_hidden(void);          // the manual HUD hide's state (the menu's status row)
 void freecam_get_telemetry(FreecamTelemetry *out);
 // Keyframe spline paths (freecam-paths/*.path, up to 64 keys)
 int  freecam_path_add_key(void);

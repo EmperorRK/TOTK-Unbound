@@ -17,7 +17,8 @@ RUNTIME = ROOT / 'runtime'
 
 # test: the files under test it does not include itself, the argument lists of its runs, whether it also takes `random <seed>`, the system it needs
 UNITS = {
-    'window_win': (['window_ask'], [[]], True, 'nt'),
+    'window_span': (['window_span'], [[]], True, None),
+    'window_win': (['window_ask', 'window_span'], [[]], True, 'nt'),
     'window_sdl': (['window_ask'], [[], ['no_video'], ['no_vulkan']], True, None),
     'null':       (['gfx_null', 'gfx_backend', 'vk_formats'], [[], ['null'], ['outside']], True, None),
     'crumbs':     (['vk_crumbs'], [[]], True, None),

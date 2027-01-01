@@ -14,6 +14,10 @@
 
 static Emitter spot[MAX_EMITTERS];
 static int spots;
+static int friends;
+static double friend_clock;   // a friend's show clock less ours
+int coop_fireworks_any(void) { return friends; }
+int coop_fireworks_list(CoopFirework *out, int cap, double clock) { return friends && cap ? (out[0] = (CoopFirework){spot[0], clock + friend_clock}, 1) : 0; }
 int vk_emitters_wanted(void) { return spots > 0; }
 int vk_emitters_list(Emitter out[MAX_EMITTERS]) { return memcpy(out, spot, sizeof spot), spots; }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
@@ -113,6 +117,15 @@ int main(int argc, char **argv) {
     assert(fireworks_on());
     spots = 0;
     assert(!fireworks_on());
+
+    // a friend's show with our clock is the one we would see ourselves
+    static FwShell theirs[FW_SHELLS];
+    spots = 1, spot[0].amount = 100;
+    int ours = fireworks_step(0, cam, right, shell);
+    spots = 0, friends = 1;
+    assert(ours && fireworks_step(0, cam, right, theirs) == ours && !memcmp(shell, theirs, sizeof shell[0] * (size_t)ours) && fireworks_on());
+    friend_clock = 100;
+    assert(fireworks_step(0, cam, right, theirs) && memcmp(shell, theirs, sizeof shell[0]));
     puts("fireworks: all checks pass");
     return 0;
 }

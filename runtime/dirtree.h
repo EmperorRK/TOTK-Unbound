@@ -42,3 +42,6 @@ int tree_match(const char *from, const char *to, int durable);     // makes the 
 // (installer/companion/saves.py tree_hash).
 typedef struct { char hex[65]; int files; uint64_t bytes; } TreeHash;
 int tree_hash(const char *folder, TreeHash *out);
+
+// The checkpoint metadata is written after hashing the original slot.
+int tree_hash_checkpoint(const char *folder, TreeHash *out);

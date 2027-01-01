@@ -30,6 +30,7 @@
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_scene.h"
@@ -177,27 +178,6 @@ static struct {
     float clock;            // the game's clock at the last frame
     double time_s;
 } G = {.lock = PLAT_MUTEX_INIT};
-
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkPipelineStageFlags2 ss, VkAccessFlags2 sa,
-                        VkPipelineStageFlags2 ds, VkAccessFlags2 da, VkImageLayout old_l) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa, .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1,
-                           .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static void mem_barrier(VkCommandBuffer cb, VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds,
-                        VkAccessFlags2 da) {
-    VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = ss, .srcAccessMask = sa,
-                           .dstStageMask = ds, .dstAccessMask = da};
-    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
-    vkCmdPipelineBarrier2(cb, &d);
-}
 
 static VkDescriptorType bind_type(uint32_t i) {
     return i == B_UBO ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : i >= B_SCENE ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
@@ -389,17 +369,17 @@ void vk_water_exec(VkExec *ex, const VkExecJob *j) {
                                       .pBufferInfo = i == B_UBO ? &bi : NULL};
     }
     VkProfSpan span = vk_prof_begin(cb, PROF_WATER);
-    img_barrier(cb, G.normal.img, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
-    img_barrier(cb, G.albedo.img, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    vk_img_general(cb, G.normal.img, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    vk_img_general(cb, G.albedo.img, ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.pipe);
     rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.layout, 0, NB, w);
     vkCmdDispatch(cb, (fw + 7) / 8, (fh + 7) / 8, 1);
-    mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, TR, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vk_mem_barrier(cb, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, TR, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
     copy_back(cb, &G.normal, &j->normal);
     copy_back(cb, &G.albedo, &j->albedo);
     vk_texture_storage_written(j->scene.img);
-    mem_barrier(cb, CS | TR, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL,
-                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_mem_barrier(cb, CS | TR, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT, ALL,
+                   VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_prof_end(cb, &span, 1);
     ex->recorded += 10;
     vk_exec_draw_new_cb(ex);   // the game's bound compute pipeline and descriptors were replaced: bind them again

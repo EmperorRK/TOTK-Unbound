@@ -7,7 +7,8 @@ ZeldaV3_RaulSkin_Alb.0..17 and _Red_Alb. With the port's lighting they read as d
 
 - colour: the chosen stroke groups are filled from the skin around them (a normalised Gaussian fill with a feathered
   edge, which also takes the light rim beside each stroke), the same mask in every variant (a patterned one is filled
-  one colour at a time, so the pattern's edges stay sharp); then the painted light
+  one colour at a time, so the pattern's edges stay sharp, and what a variant draws there apart from tone 0, such as
+  the tattoo over the dark skin's lower back, is left); then the painted light
   goes the same way (groups 10 to 12): the highlight ovals on the breasts, the light spots on the buttocks and what
   the stroke fill leaves at the collarbones and the breast fold are removed, and the shade painted under the breasts
   is halved, since the port's lighting, ambient occlusion and ray tracing light those shapes from the mesh;
@@ -464,13 +465,37 @@ def fill(img: np.ndarray, area: np.ndarray, sigma: float = 14, skin: np.ndarray 
 PATTERN_STEP, PATTERN_TEXELS = 40, 1500
 
 
+# A texel in the cleaned areas is a tone's own drawing (a tattoo or marking across the spine, a pattern at the neck)
+# when it stands off the skin around it by more than OWN_STEP levels more than tone 0 does there, tone 0's offset
+# scaled to the tone's brightness. The strokes are painted the same in every tone and stay under it; ZGW's tattoo
+# over the lower back of its dark skin stands off by 30 to 90 levels.
+OWN_STEP, OWN_REACH = 15, 24
+
+
+def tone_offset(rgb: np.ndarray, wide: np.ndarray, skin: np.ndarray) -> tuple[np.ndarray, float]:
+    """(luminance of rgb minus the skin around it, for texels in wide; the mean luminance of the skin)."""
+    lum = rgb.mean(2)
+    return lum - fill(rgb, wide, skin=skin).mean(2), float(lum[skin > 0.5].mean())
+
+
+def own_marks(rgb: np.ndarray, ref: tuple[np.ndarray, float], wide: np.ndarray, skin: np.ndarray) -> np.ndarray:
+    """Bool mask of the texels in wide that rgb draws apart from the reference tone (ref = tone_offset of tone 0)."""
+    off, mean = tone_offset(rgb, wide, skin)
+    own = (np.abs(off - ref[0] * (mean / max(ref[1], 1.0))) > OWN_STEP) & (wide > 0) & (skin > 0.5)
+    return imgops.dilate_disk(own.astype(np.uint8), 1) > 0
+
+
 def clean_colour(rgb: np.ndarray, area: np.ndarray | None, paint: list[tuple[np.ndarray, float]],
-                 skin: np.ndarray) -> tuple[np.ndarray, bool]:
+                 skin: np.ndarray, keep: np.ndarray | None = None) -> tuple[np.ndarray, bool]:
     """(rgb with the strokes in area filled and each of paint's (mask, share) blended out, whether it is patterned).
     The strokes are found on tone 0 and lie across a patterned tone's pattern; filled in one go they smear its edges
     into grey spots (down the spine, under the breasts, at the collarbones). So such a tone's light and dark parts are
     filled apart, without the two texels along the edge between them: each stroke takes the colour it lies on and the
-    edges stay as ZGW drew them."""
+    edges stay as ZGW drew them. The texels in keep (own_marks) are the tone's own drawing: left as they are and kept
+    out of every fill's mean."""
+    if keep is not None and keep.any():
+        skin = skin * ~keep
+
     def run(img, part):
         if area is not None:
             img = fill(img, area, skin=part)
@@ -772,13 +797,23 @@ def main(argv: list[str] | None = None) -> int:
                 paint.append((m, PAINT[g][3]))
                 navel = navel or g == NAVEL[0]
 
+    # what tone 0 draws in and around the cleaned areas, for each tone to tell its own markings from the strokes
+    wide = ref_offset = None
+    if skin is not None and (area is not None or paint):
+        cover = np.zeros(skin.shape, np.uint8)
+        for m in ([area] if area is not None else []) + [m for m, _ in paint]:
+            cover |= (m > 0).astype(np.uint8)
+        wide = imgops.dilate_disk(cover, OWN_REACH).astype(np.float32)
+        ref_offset = tone_offset(ref[..., :3].astype(np.float32), wide, skin)
+
     def albedo(path: Path) -> str:
         t = txtg.Txtg.parse(path.read_bytes())
         img = txtg.decode(t)
         if img.shape[:2] != (2048, 2048):
             return f"{path.name}: {img.shape[1]}x{img.shape[0]}, left as ZGW has it"
         rgb = img[..., :3].astype(np.float32)
-        rgb, patterned = clean_colour(rgb, area, paint, skin)
+        keep = own_marks(rgb, ref_offset, wide, skin) if ref_offset is not None else None
+        rgb, patterned = clean_colour(rgb, area, paint, skin, keep)
         if navel:
             rgb = shade_navel(rgb)
         new = np.dstack([np.clip(rgb + 0.5, 0, 255).astype(np.uint8), img[..., 3]])

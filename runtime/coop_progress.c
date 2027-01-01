@@ -39,6 +39,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_game.h"
 #include "coop_known.h"
 #include "coop_rewards.h"
@@ -73,8 +74,8 @@ enum { FLAGS = COOP_COUNT(kProgressOnce) + COOP_COUNT(kProgressSeeds) + COOP_COU
        CLASH_MS = 2000, MOVE_MS = 10000, MOVE_TRIES = 3, STEPS_A_FRAME = 4, SAY_SLICE = 2048,
        TAKE_BUDGET_NS = 1500000, TEXT_MOST = 8 << 20 };
 
-#define TAKE_STEP 0x7001a43d9cull   // (book of quests, quest, step, without a banner, 1, also one that is refused in play)
-#define BOOK_OF_QUESTS 0x7003a59c40ull
+#define TAKE_STEP MAIN_AT(0x1a43d9c, 0x14d3c24)   // (book of quests, quest, step, without a banner, 1, also one that is refused in play)
+#define BOOK_OF_QUESTS MAIN_AT(0x3a59c40, 0x46a4848)
 #define EVENT_CONTROL 0x8c1bbe2fu   // Sequence_ControlInEvent: Idle, or what an event or a change of map does
 #define SWORD_PULLED 0x3f48a65fu   // HaveMasterSword
 
@@ -394,11 +395,11 @@ static uint32_t shrine_here(void) {   // the flag of the shrine Link is in, 0 no
     return game_flag_hash(name);
 }
 static void light_the_depths(Cpu *c) {   // the map of the Depths, and its darkness, look at the Lightroots only when told to
-    uint64_t at = coop_get64(coop_get64(0x700395dc78ull));
+    uint64_t at = coop_get64(coop_get64(MAIN_AT(0x395dc78, 0x462e188)));
     at = coop_get64(at + 0x128), at = coop_get64(at + 0xa58);
     if (!at) return;
-    rt_call(c, 0x7000b54c14ull, 1, at);   // forget the one place it would do
-    rt_call(c, 0x7000b54c30ull, 1, at);   // all of them
+    rt_call(c, MAIN_AT(0xb54c14, 0x103de88), 1, at);   // forget the one place it would do
+    rt_call(c, MAIN_AT(0xb54c30, 0x103dea4), 1, at);   // all of them
 }
 static void take_over(Cpu *c, uint64_t now) {
     if (!S.ndue || now < S.take_at) return;

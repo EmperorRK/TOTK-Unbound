@@ -15,5 +15,8 @@ const char *ov_language(void);                             // the game's languag
 // the player chose Portuguese.
 int ov_pt_br_pack_path(char *path, size_t room);
 int ov_pt_br_pack_active(void);
+// User-supplied RTL (Arabic / Hebrew) text pack in lang/<ar|he>/romfs beside totk.exe (never ships game files).
+int ov_rtl_pack_path(const char *lang, char *path, size_t room);
+int ov_rtl_pack_active(char lang_out[8]);
 const char *ov_shared_font_dir(char *path, size_t room);   // the folder with the console's fonts; returns path
 uint64_t ov_bfttf_size(const uint8_t *file, uint64_t bytes);   // of the font in one of the console's font files; 0: not one

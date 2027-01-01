@@ -1,4 +1,8 @@
-"""Check all right-arm options offline. Pass the player's ZGW mod folder as the only argument."""
+"""Check all right-arm options offline.
+
+    python tests/zgw_arm_check.py <ZGW mod folder> [<game romfs folder>]
+
+The game's romfs defaults to the one beside the mods folder."""
 import itertools
 from pathlib import Path
 import struct
@@ -117,11 +121,10 @@ def check_dyes(dest):
     assert refs["ASRef"] == "?AS/ZGW_ArmorDye_Upper.root.asb"
     ai = arm.byml_read(pack[refs["AIInfoRef"][1:]])
     assert ai["RootAIRef"].endswith("/ZGW_Armor_Dye_Hands.root.ain")
-    import ainb
-    nodes = ainb.AINB.from_binary((dest / arm.HAND_AI).read_bytes()).as_dict()["Nodes"]
-    lookup = nodes[12]["Parameters"]["Inputs"]["String"][0]
-    assert lookup["Output Index"] == 0
-    assert nodes[lookup["Node Index"]]["Parameters"]["Inputs"]["String"][0]["Default Value"] == "CurrentUpper"
+    ag = arm.ainb_graph
+    hand = ag.Graph((dest / arm.HAND_AI).read_bytes())
+    node, output = hand.source(12, ag.STRING, 0)
+    assert output == 0 and hand.default(node, ag.STRING, 0) == "CurrentUpper"
     pending = [0]
     seen = set()
     while pending:
@@ -129,18 +132,17 @@ def check_dyes(dest):
         if index in seen:
             continue
         seen.add(index)
-        node = nodes[index]
-        assert "SetGameData" not in node["Name"]
-        pending.extend(child["Node Index"] for child in node["Plugs"].get("Child", []))
+        assert "SetGameData" not in hand.name(index)
+        pending.extend(child for child, _ in hand.nodes[index].plug(ag.CHILD))
     assert {6, 150} <= seen
     for path in (dest / "AI").glob("*Upper.root.ainb"):
-        upper = ainb.AINB.from_binary(path.read_bytes()).as_dict()["Nodes"]
-        writer = upper[upper[21]["Plugs"]["Child"][-1]["Node Index"]]
-        assert writer["Name"] == "OneShotSetNonStructGameDataString64"
-        target, value = writer["Parameters"]["Inputs"]["String"]
-        assert target["Default Value"] == "ZGW.ArmorDye.State.CurrentUpper"
-        source = upper[value["Node Index"]]["Parameters"]["Outputs"]["String"]
-        assert source[value["Output Index"]]["Name"] == "ActorName"
+        upper = ag.Graph(path.read_bytes())
+        writer = upper.nodes[21].plug(ag.CHILD)[-1][0]
+        assert upper.name(writer) == "OneShotSetNonStructGameDataString64"
+        assert upper.default(writer, ag.STRING, 0) == "ZGW.ArmorDye.State.CurrentUpper"
+        node, output = upper.source(writer, ag.STRING, 1)
+        name = struct.unpack_from("<I", upper.nodes[node].outputs[ag.STRING][output])[0] & 0x7fffffff
+        assert upper.string(name) == "ActorName"
     assert (dest / arm.UPPER_AI).is_file()
     resources = arm.byml_read(pack[refs["AnimationRef"][1:]])["AnimationResources"]
     projects = [item["ModelProjectName"] for item in resources]
@@ -189,14 +191,14 @@ def check_nails(src, dest):
     assert not list((dest / "TexToGo").glob("*NailUpper_Alb*"))
 
 
-def main(zgw):
+def main(zgw, romfs=None):
     src = zgw / "romfs"
     original = arm.Bfres(arm.mc_decompress((src / arm.HAND).read_bytes()))
     upper = arm.Bfres(arm.mc_decompress((src / arm.UPPER).read_bytes()))
     (ROOT / "build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as tmp:
         automatic = Path(tmp) / "automatic"
-        arm.build(zgw, automatic)
+        arm.build(zgw, automatic, romfs=romfs)
         check_dyes(automatic / "romfs")
         check_nails(src, automatic / "romfs")
         print("automatic dye bindings passed", flush=True)
@@ -226,4 +228,4 @@ def main(zgw):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)

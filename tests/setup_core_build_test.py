@@ -245,7 +245,8 @@ class BuildTest(unittest.TestCase):
                 return [p.name for p in window.parts_for(setup)]
         with_it = names('1.4.3')
         self.assertIn('coop', with_it)
-        self.assertNotIn('coop', names('1.2.1'))
+        self.assertIn('coop', names('1.2.1'))
+        self.assertNotIn('coop', names('1.1.0'))
         (kit / modparts.Coop.TOOL).unlink()
         self.assertEqual(names('1.4.3'), [n for n in with_it if n != 'coop'])
 
@@ -390,6 +391,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(shapes.wanted([(3440, 1440)], None), [(2560, 1080), (3440, 1440)])  # its own and what the game takes
         self.assertEqual(shapes.wanted([(2000, 1000)], None), [])          # not in the game's list: 16:9 until it is chosen
         self.assertEqual(shapes.wanted([], '2000x1000'), [(2000, 1000)])
+        self.assertEqual(shapes.wanted([(5760, 1080)], None), [])          # three monitors joined by the driver: only when chosen
+        self.assertEqual(shapes.wanted([], '7680x1440'), [(5760, 1080)])
 
     def test_shape_folders(self):
         def one(part, job, folder, *arguments):
@@ -544,6 +547,26 @@ class BuildTest(unittest.TestCase):
             self.assertIn('finish', engine.missing())
             self.assertEqual(engine.run(), {})
             self.assertTrue((game / 'profile').is_dir())
+
+    def test_an_update_keeps_the_save_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, game = Path(tmp, 'release'), Path(tmp, 'game')
+            source.mkdir()
+            (source / 'VERSION').write_text('2.0.2', encoding='utf-8')
+            user = '0123456789abcdef0123456789abcdef'
+            kept = {'save_profile.txt': b'Run 2\n', f'profile/save/{user}/slot_00/progress.sav': b'default',
+                    f'save-profiles/Run 2/save/{user}/slot_04/progress.sav': b'named', 'save-profiles/Run 2/account.uid': b'u' * 16,
+                    f'save-profiles/Run 2/save/{user}-manual-history/20261231-100000-000-0123abcd/progress.sav': b'checkpoint',
+                    'build-kit/VERSION': b'2.0.1'}
+            for name, data in kept.items():
+                (game / name).parent.mkdir(parents=True, exist_ok=True)
+                (game / name).write_bytes(data)
+            finish = finishparts.Finish(buildparts.Kit(source), '1.2.1', 'en-US', {'inputs': {'base': {'name': 'b'}}})
+            Engine(game, [finishparts.KitCopy(source), *map(Given, ('compile', 'patches', 'verify')), finish]).run()
+            self.assertEqual((game / 'build-kit/VERSION').read_text(encoding='utf-8'), '2.0.2')
+            for name, data in kept.items():
+                if name != 'build-kit/VERSION':
+                    self.assertEqual((game / name).read_bytes(), data, name)
 
     def test_kit_copy_recovers_stray_windows_200_profile_before_replacing_kit(self):
         with tempfile.TemporaryDirectory() as tmp:

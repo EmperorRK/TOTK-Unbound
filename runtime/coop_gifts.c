@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "coop_actors.h"
+#include "coop_at.h"
 #include "coop_body.h"
 #include "coop_game.h"
 #include "coop_known.h"
@@ -10,11 +11,10 @@
 #include "coop_share.h"
 #include "cpu.h"
 
-#define MAIN 0x7000000000ull
-#define POUCH_KIND (MAIN + 0x2195a40)     // (out: the kind of item, name): which part of the pouch it goes to
-#define POUCH_ADD (MAIN + 0x20986b0)      // (pouch, name, what it is made of, kind, how many, 1, 0, 0; on the stack 0, five times -1, 0, 0)
-#define FIND_SCREEN (MAIN + 0x1bdabe0)    // (screens, hash of its name)
-#define PICKED_UP (MAIN + 0x21681a4)      // (UIPickUpScreen, what was picked up): "you got .."
+#define POUCH_KIND MAIN_AT(0x2195a40, 0x1706d80)    // (out: the kind of item, name): which part of the pouch it goes to
+#define POUCH_ADD MAIN_AT(0x20986b0, 0xce0eec)      // (pouch, name, what it is made of, kind, how many, 1, 0, 0; on the stack 0, five times -1, 0, 0)
+#define FIND_SCREEN MAIN_AT(0x1bdabe0, 0x162bdcc)   // (screens, hash of its name)
+#define PICKED_UP MAIN_AT(0x21681a4, 0x162be8c)     // (UIPickUpScreen, what was picked up): "you got .."
 #define PICK_UP_SCREEN 0x3f4f927fu
 #define GEM "CaveMasterMedal"
 enum { NOTICES = 32, NOTICE_MS = 1500, DROPPED_MS = 15000, DROPPED_EVERY_MS = 500, HEARTS_MOST = 30 };
@@ -36,21 +36,21 @@ void coop_progress_give(Cpu *c, const char *item, int n) {
     coop_unbundle(&item, &n);
     snprintf(name, sizeof name, "%s", item);
     text = (uint64_t)(uintptr_t)name, kind = 0;
-    uint64_t pouch = coop_get64(coop_get64(MAIN + 0x39601e8)), at = (uint64_t)(uintptr_t)&text;
+    uint64_t pouch = coop_get64(coop_get64(MAIN_AT(0x39601e8, 0x4630020))), at = (uint64_t)(uintptr_t)&text;
     if (!pouch) { rt_log("coop: progress: no pouch for %s", name); return; }
     rt_call(c, POUCH_KIND, 2, (uint64_t)(uintptr_t)&kind, at);
     const uint64_t more[8] = {0, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0, 0};
     uint64_t sp = c->sp;
     c->sp -= sizeof more;
     for (int i = 0; i < 8; i++) ST64(c->sp + 8u * (unsigned)i, more[i]);
-    rt_call(c, POUCH_ADD, 8, pouch, at, coop_get64(MAIN + 0x395db70), (uint64_t)kind, (uint64_t)n, (uint64_t)1, (uint64_t)0, (uint64_t)0);
+    rt_call(c, POUCH_ADD, 8, pouch, at, coop_get64(MAIN_AT(0x395db70, 0x462e0f0)), (uint64_t)kind, (uint64_t)n, (uint64_t)1, (uint64_t)0, (uint64_t)0);
     c->sp = sp;
     rt_log("coop: progress: %s x%d given", name, n);
     if (seen_in_pouch(name) && asked - said < NOTICES) snprintf(notice[asked++ % NOTICES], sizeof *notice, "%s", name);
 }
 static void show(Cpu *c, const char *item) {
     static uint64_t picked[0x230 / 8];   // the notice only looks at the name
-    uint64_t screen = rt_call(c, FIND_SCREEN, 2, coop_get64(coop_get64(MAIN + 0x3960158)), (uint64_t)PICK_UP_SCREEN);
+    uint64_t screen = rt_call(c, FIND_SCREEN, 2, coop_get64(coop_get64(MAIN_AT(0x3960158, 0x462fec8))), (uint64_t)PICK_UP_SCREEN);
     memset(picked, 0, sizeof picked);
     picked[0x18 / 8] = (uint64_t)(uintptr_t)item;
     if (screen) rt_call(c, PICKED_UP, 2, screen, (uint64_t)(uintptr_t)picked);

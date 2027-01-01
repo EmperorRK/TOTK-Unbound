@@ -1,4 +1,4 @@
-// Written by tools/coop/progress_lists.py from the game's own files (1.4.3); change that. Flags, quests and values are the hashes
+// Written by tools/coop/progress_lists.py from the game's own files (1.4.3, which has all of 1.2.1's); change that. Flags, quests and values are the hashes
 // of their names (game_flag_hash). Read by coop_progress.c and its parts; what the lists mean is at the top of the tool.
 #pragma once
 #include <stdint.h>

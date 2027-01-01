@@ -25,6 +25,7 @@ typedef struct { float pos[3], rgb[3], reach; } FwLight;   // world; the light i
 // air. right is the camera's right in the world, for the side a bang comes from.
 int  fireworks_step(double dt, const float cam[3], const float right[3], FwShell out[FW_SHELLS]);
 float fireworks_height(float radius);                 // m from the ground to the burst
+double fireworks_clock(void);                         // any thread: s of show so far, as the shells count it
 int  fireworks_on(void);                              // any thread: 1 while a show is near enough to be stepped
 int  fireworks_lights(FwLight out[FW_LIGHTS]);        // any thread: the bursts that light the ground now
 void fireworks_mix(float *const *rows, int channels, int frames, int rate, float gain);   // the sound renderer's thread

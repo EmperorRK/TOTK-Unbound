@@ -34,6 +34,7 @@
 #include "shafts_march_spv.h"
 #include "shafts_src_spv.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_prof.h"
 
 static struct {
@@ -69,32 +70,6 @@ static struct {
     uint32_t qw, qh;
 } G = {.lock = PLAT_MUTEX_INIT};
 
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkPipelineStageFlags2 ss, VkAccessFlags2 sa,
-                        VkPipelineStageFlags2 ds, VkAccessFlags2 da, VkImageLayout old_l) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa, .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1,
-                           .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static int make_pipe(VkCtx *c, const uint32_t *code, size_t bytes, VkPipeline *out) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return 0;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = G.layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS;
-}
-
 // One layout for the three passes: two sampled images and the image written.
 static int init(VkCtx *c) {
     G.tried = 1;
@@ -119,9 +94,9 @@ static int init(VkCtx *c) {
     if (!G.push || vkCreateDescriptorSetLayout(c->device, &dci, NULL, &G.dsl) != VK_SUCCESS ||
         vkCreatePipelineLayout(c->device, &li, NULL, &G.layout) != VK_SUCCESS ||
         vkCreateSampler(c->device, &si, NULL, &G.lin_samp) != VK_SUCCESS ||
-        !make_pipe(c, shafts_src_spv, sizeof shafts_src_spv, &G.p_src) ||
-        !make_pipe(c, shafts_march_spv, sizeof shafts_march_spv, &G.p_march) ||
-        !make_pipe(c, shafts_apply_spv, sizeof shafts_apply_spv, &G.p_apply)) {
+        !vk_make_pipe(c, G.layout, shafts_src_spv, sizeof shafts_src_spv, &G.p_src) ||
+        !vk_make_pipe(c, G.layout, shafts_march_spv, sizeof shafts_march_spv, &G.p_march) ||
+        !vk_make_pipe(c, G.layout, shafts_apply_spv, sizeof shafts_apply_spv, &G.p_apply)) {
         rt_log("vk: sun shafts off: their pipelines could not be created");
         return 0;
     }
@@ -163,8 +138,8 @@ static int ensure_imgs(VkCtx *c, uint32_t qw, uint32_t qh) {
     }
     VkCommandBuffer cb = vk_upload_begin();
     for (int i = 0; i < 2; i++)
-        img_barrier(cb, G.img[i], VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
-                    VK_IMAGE_LAYOUT_UNDEFINED);
+        vk_img_general(cb, G.img[i], VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                       VK_IMAGE_LAYOUT_UNDEFINED);
     vk_upload_end();
     G.qw = qw, G.qh = qh;
     return 1;
@@ -227,27 +202,27 @@ void vk_shafts_exec(VkExec *ex, const VkExecJob *j) {
     VkProfSpan span = vk_prof_begin(cb, PROF_SHAFTS);
     // 1. the sky. A sky pixel is capped at a luminance of 8: the sky around the sun measured 1.5 to 4 at 3:30 PM on
     // the Lurelin beach (plain sky 0.9), so the cap only meets a sun disc or an effect many times brighter.
-    img_barrier(cb, G.img[0], ALL, 0, CS, WR, VK_IMAGE_LAYOUT_GENERAL);
+    vk_img_general(cb, G.img[0], ALL, 0, CS, WR, VK_IMAGE_LAYOUT_GENERAL);
     float pc_src[16] = {(float)qw, (float)qh, 1.0f / (float)fw, 1.0f / (float)fh, 8.0f};
     pass(cb, G.p_src, scene_v, depth_v, G.view[0], pc_src, qw, qh);
     // 2. the march: 48 steps over the whole way to the sun, each step keeping 96 % of the weight of the one before
-    img_barrier(cb, G.img[0], CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
-    img_barrier(cb, G.img[1], ALL, 0, CS, WR, VK_IMAGE_LAYOUT_GENERAL);
+    vk_img_general(cb, G.img[0], CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
+    vk_img_general(cb, G.img[1], ALL, 0, CS, WR, VK_IMAGE_LAYOUT_GENERAL);
     float pc_march[16] = {(float)qw, (float)qh, 1.0f / (float)qw, 1.0f / (float)qh, sx, sy, 48.0f, 0.96f,
                           1.0f, 1.0f / px, 1.0f / py, 0, sv[0], sv[1], sv[2], 0};
     pass(cb, G.p_march, G.view[0], G.view[0], G.view[1], pc_march, qw, qh);
     // 3. onto the scene colour: at full strength 1.6 times the gathered light, of which a pixel 30 m from the camera
     // gets 63 %. The gathered light is in the scene's own units, so the shafts keep their weight in the picture
     // whatever the game's exposure is.
-    img_barrier(cb, G.img[1], CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
+    vk_img_general(cb, G.img[1], CS, WR, CS, RD, VK_IMAGE_LAYOUT_GENERAL);
     float pc_apply[16] = {(float)fw, (float)fh, 1.0f / (float)fw, 1.0f / (float)fh,
                           debug ? 1.0f : strength * 1.6f, zfar, 30.0f, (float)debug,
                           vk_depth_near(j->fr.znear)};
     pass(cb, G.p_apply, G.view[debug == 2 ? 0 : 1], depth_v, scene_v, pc_apply, fw, fh);
     vk_prof_end(cb, &span, 3);
     vk_texture_storage_written(j->scene.img);   // a write-back snapshot of the scene colour made before is stale
-    img_barrier(cb, j->scene.image, CS, WR, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-                VK_IMAGE_LAYOUT_GENERAL);
+    vk_img_general(cb, j->scene.image, CS, WR, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
+                   VK_IMAGE_LAYOUT_GENERAL);
     ex->recorded += 18;
     if (!G.logged) {
         G.logged = 1;

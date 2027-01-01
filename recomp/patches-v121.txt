@@ -2085,11 +2085,175 @@ site bodyparts main 191d5fc 6a09011f 0a090108 f9401e69 dac01129 d346fd29 d100052
 # People react to ZGW's Princess' New Clothes (runtime/zgw_clothes.c, a ZGW patch in the Mods tab). The player's update
 # marks him as NakedPlayer when what he wears is named Armor_Default_Upper and Armor_Default_Lower: before each of the two
 # comparisons the host call gets the worn name in x9 and the bare one in x10. The last site is where a piece's series
-# (x8) is compared with the one a conversation asks for (x9). Appended last so every set above keeps its number.
+# (x8) is compared with the one a conversation asks for (x9).
 set new_clothes TOTK_ZGW_NEW_CLOTHES_SITES 0
 site new_clothes main 694048 eb0a013f @call:main+472b7d0 eb0a013f   # cmp x9, x10: the top's name
 site new_clothes main 695768 eb0a013f @call:main+472b7d0 eb0a013f   # cmp x9, x10: the trousers' name
 site new_clothes main 156b1a0 eb08013f @call:main+472b7e0 eb08013f   # cmp x9, x8: ZGW hooks the instruction before it
+
+# ---- Online co-op (runtime/coop*.c). The sites call runtime/coop_hooks.c, which has the reasons, through the patch page: +0x1400 to
+# +0x1970, +0x1da0 and +0x1db0. coop.c coop_patches_start turns the sets off while online co-op is not offered (online_tab).
+set coop     TOTK_COOP_PATCH     1
+# Whom enemies see, and where he is (coop_target.c).
+site coop main 65e5e0 94000132 @host:1da0   # bl 0x65eaa8 -> +0x1da0: a target record is brought up to date
+site coop main 6d9fe0 97fe12b2 @host:1da0   # bl 0x65eaa8 -> +0x1da0: a target record is brought up to date
+site coop main 65f5f0 aa0003f4 @host:1410   # mov x20, x0 -> +0x1410: asks for an actor's place
+site coop main deedec 940001fc @host:1400   # bl 0xdef5dc -> +0x1400: the point an enemy looks at
+site coop main 648ad0 f9401817 @host:1db0   # ldr x23, [x0, #0x30] -> +0x1db0: what a sensor picked up
+site coop main 6485e8 b9806268 @host:1420   # ldrsw x8, [x19, #0x60] -> +0x1420: after the sensors
+# Dying (coop_death.c).
+site coop main 64b500 4b08014d @host:1430   # sub w13, w10, w8 -> +0x1430: the life after a blow
+site coop main 696348 943b8b38 @host:1440   # bl 0x1579028 -> +0x1440: Link's update asks for an event: the Game Over
+site coop main 1f29984 97c7d299 @host:1750   # bl 0x111e3e8 -> +0x1750: which button of the Game Over screen
+site coop main 19b9e80 97bb58a7 @host:1760   # bl 0x89011c -> +0x1760: the pause it asks for
+site coop main 1c59a8c 97dba4c8 @host:17d0   # bl 0x1342dac -> +0x17d0: the dying Link drops what he holds
+site coop main 1c59ad4 97dba4b6 @host:17d0   # bl 0x1342dac -> +0x17d0: the dying Link drops what he holds
+site coop main 1c59b1c 97dba4a4 @host:17d0   # bl 0x1342dac -> +0x17d0: the dying Link drops what he holds
+# Things picked up, let go, dropped, thrown, fused (coop_items.c), and what boulders held (coop_breaks.c).
+site coop main 1586c28 94000002 @host:1490   # bl 0x1586c30 -> +0x1490: Link's button picks it up
+site coop main 1749528 97f8f5c2 @host:1490   # bl 0x1586c30 -> +0x1490: Link's button picks it up
+site coop main 640f0c 943f9f3f @host:14a0   # bl 0x1628c08 -> +0x14a0: it flies to him, or into a basket
+site coop main 158b248 94027670 @host:14a0   # bl 0x1628c08 -> +0x14a0: it flies to him, or into a basket
+site coop main 6d9308 943b87e8 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15bafd4 940000b5 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15bb0e4 94000071 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15bb18c 94000047 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15bbf4c 97fffcd7 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15bea48 97fff218 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15c211c 97ffe463 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15c2338 97ffe3dc @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main 15c284c 97ffe297 @host:14b0   # bl 0x15bb2a8 -> +0x14b0: out of his hands
+site coop main cd70a0 94361caa @host:16d0   # bl 0x1a5e348 -> +0x16d0: made for something dropped out of the pouch
+site coop main cd8374 943617f5 @host:16d0   # bl 0x1a5e348 -> +0x16d0: made for something dropped out of the pouch
+site coop main cd994c 9436127f @host:16d0   # bl 0x1a5e348 -> +0x16d0: made for something dropped out of the pouch
+site coop main ce3b14 94239459 @host:16e0   # bl 0x15c8c78 -> +0x16e0: a held piece goes to the ground
+site coop main 15c9990 97fffcba @host:16e0   # bl 0x15c8c78 -> +0x16e0: a held piece goes to the ground
+site coop main 1675418 97fd4e18 @host:16e0   # bl 0x15c8c78 -> +0x16e0: a held piece goes to the ground
+site coop main 15c9ac8 97d40b6b @host:1500   # bl 0xacc874 -> +0x1500: a held piece is thrown
+site coop main 1601414 910203e1 @host:14c0   # add x1, sp, #0x80 -> +0x14c0: before the light of a Bright Bloom is placed
+site coop main 64ce10 943d746d @host:14d0   # bl 0x15a9fc4 -> +0x14d0: a death is accepted
+site coop main 7fd97c d63f0100 @host:1510   # blr x8 -> +0x1510: an actor was made, of any kind
+site coop main 1586bf0 97fff13d @host:1700   # bl 0x15830e4 -> +0x1700: a thing is asked to fuse
+site coop main 676f4c 9401a2ef @host:1710   # bl 0x6dfb08 -> +0x1710: and does
+site coop main 15b68b4 97d7f043 @host:1740   # bl 0xbb29c0 -> +0x1740: drops made ahead are let go
+site coop main bb28fc 94000031 @host:1740   # bl 0xbb29c0 -> +0x1740: drops made ahead are let go
+site coop main cfa8e8 940002bb @host:18c0   # bl 0xcfb3d4 -> +0x18c0: the list of awaited actors (coop_actors.c)
+site coop main bae200 b944254a @host:1920   # ldr w10, [x10, #0x424] -> +0x1920: ActorLink::getActor: hide our temporary STATE_ALL
+# Shots (coop_shots.c) and hits.
+site coop main 16479a8 940005ca @host:1520   # bl 0x16490d0 -> +0x1520: something is shot
+site coop main 16494a0 97ffff0c @host:1520   # bl 0x16490d0 -> +0x1520: something is shot
+site coop main 1645860 97e3269b @host:1530   # bl 0xf0f2cc -> +0x1530: a shot is over
+site coop main 1b71450 94000003 @host:1540   # bl 0x1b7145c -> +0x1540: why: the line for the log
+site coop main 1b715ac 97ffffac @host:1540   # bl 0x1b7145c -> +0x1540: why: the line for the log
+site coop main 1b719cc 97fffea4 @host:1540   # bl 0x1b7145c -> +0x1540: why: the line for the log
+site coop main 1b71d4c 97fffdc4 @host:1540   # bl 0x1b7145c -> +0x1540: why: the line for the log
+site coop main 15d49c8 940006fd @host:17c0   # bl 0x15d65bc -> +0x17c0: the archer's arrows are counted
+site coop main 15d4ddc 940005f8 @host:17c0   # bl 0x15d65bc -> +0x17c0: the archer's arrows are counted
+site coop main 15d52c4 940004be @host:17c0   # bl 0x15d65bc -> +0x17c0: the archer's arrows are counted
+site coop main 83e8b4 9400807b @host:17a0   # bl 0x85eaa0 -> +0x17a0: may this touch count?
+# The other players' figures (coop_puppet.c, coop_figures.c, coop_mounts.c).
+site coop main 63c690 9400433e @host:14e0   # bl 0x64d388 -> +0x14e0: a model's bones are final
+site coop main 821810 94000614 @host:14f0   # bl 0x823060 -> +0x14f0: the same, for actors in the world
+site coop main afd294 f9400028 @host:18a0   # ldr x8, [x1] -> +0x18a0: an effect or a sound starts (coop_effects.c)
+site coop main f2f0bc 940000f8 @host:1930   # bl 0xf2f49c -> +0x1930: SoundInstance unlink holds emitter+0x1d0 mutex
+site coop main 22636ec 97b32f6c @host:1930   # bl 0xf2f49c -> +0x1930: the same, on emitter reassign
+site coop main 2260b8c 97b33a44 @host:1930   # bl 0xf2f49c -> +0x1930: the same, on pool clear
+site coop main efa278 f94076e8 @host:1940   # ldr x8, [x23, #0xe8] -> +0x1940: a listed child without its sound ends the walk
+site coop main 657018 aa0103f6 @host:1960   # mov x22, x1 -> +0x1960: a rigid body's new shape whose memory was given back is none (coop_hooks.c body_shape_read)
+site coop main d613e0 940156c5 @host:18b0   # bl 0xdb6ef4 -> +0x18b0: something hit something: its spark and its sound
+site coop main db596c 94000562 @host:18b0   # bl 0xdb6ef4 -> +0x18b0: something hit something: its spark and its sound
+site coop main d269c4 bd4033e9 @host:1550   # ldr s9, [sp, #0x30] -> +0x1550: the battery on a belt
+site coop main 1d6e568 97b9642a @host:1800   # bl 0xbc7610 -> +0x1800: a glider opens
+site coop main 1d6f2b8 97b960d6 @host:1810   # bl 0xbc7610 -> +0x1810: and closes
+site coop main 219f09c 9400015e @host:16f0   # bl 0x219f614 -> +0x16f0: an AI that wears what is in the pouch
+site coop main 1eafb5c 97c3e0eb @host:1910   # bl 0xfa7f08 -> +0x1910: OneShotEquipmentUserRequestCreateStaticEquipment: not on a figure
+site coop main 1eafe04 97c3e041 @host:1910   # bl 0xfa7f08 -> +0x1910: the same, by blackboard
+site coop main 67d1e8 9400968b @host:1970   # bl 0x6a2c14 -> +0x1970: a piece is put on: on a figure, only by the co-op
+site coop main fda2bc 97e6b37e @host:1570   # bl 0x9870b4 -> +0x1570: the animations of an actor are joined (char_model.c)
+# ZGW's look and sheathed weapons, for each player as they set it: ZGW's two animation nodes, and where a weapon on a back sits.
+site coop main 1baec9c 97ac4b8d @host:1860   # bl 0x6c1ad0 -> +0x1860: ExecuteASSetAndSetFrame
+site coop main 1baed9c 97ac4b4d @host:1860   # bl 0x6c1ad0 -> +0x1860: ExecuteASSetAndSetFrame
+site coop main 1f4af20 d63f0100 @host:1870   # blr x8 -> +0x1870: OneshotTrySetF32ToASBlackboard
+site coop main 1f29ef0 f9402008 @host:18d0   # ldr x8, [x0, #0x40] -> +0x18d0: OneShotSetNonStructGameDataString64: what it writes
+site coop main 1f29f3c f9402009 @host:18e0   # ldr x9, [x0, #0x40] -> +0x18e0: the same, for one of several
+site coop main 1fd30a8 2a0003f4 @host:18f0   # mov w20, w0 -> +0x18f0: QueryControllerGetMask: is there a controller?
+site coop main 1628d24 97fd1351 @host:1900   # bl 0x156da68 -> +0x1900: picked up: has he had one like it before?
+site coop main b6f7bc 94000056 @host:1880   # bl 0xb6f914 -> +0x1880: its place
+site coop main cb3988 97faefe3 @host:1880   # bl 0xb6f914 -> +0x1880: its place
+site coop main cce588 97fa84e3 @host:1880   # bl 0xb6f914 -> +0x1880: its place
+site coop main 15f4204 97d5edc4 @host:1880   # bl 0xb6f914 -> +0x1880: its place
+site coop main b53b1c 94000056 @host:1890   # bl 0xb53c74 -> +0x1890: its turn
+site coop main c1e124 97fcd6d4 @host:1890   # bl 0xb53c74 -> +0x1890: its turn
+site coop main cb6be0 97fa7425 @host:1890   # bl 0xb53c74 -> +0x1890: its turn
+site coop main 15f41b4 97d57eb0 @host:1890   # bl 0xb53c74 -> +0x1890: its turn
+# Glue (coop_glue.c).
+site coop main 1770574 97bced27 @host:1580   # bl 0x6aba10 -> +0x1580: a joint is made
+site coop main 15a7a24 97c40ffb @host:1580   # bl 0x6aba10 -> +0x1580: a joint is made
+site coop main 1770520 97f1333c @host:1590   # bl 0x13bd210 -> +0x1590: where on the two bodies
+site coop main 1770848 97f13272 @host:1590   # bl 0x13bd210 -> +0x1590: where on the two bodies
+site coop main 17708a0 97f1325c @host:1590   # bl 0x13bd210 -> +0x1590: where on the two bodies
+site coop main 659354 940149af @host:1560   # bl 0x6aba10 -> +0x1560: Autobuild's
+site coop main 66723c 94008e22 @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main 15e8d8c 97c2874e @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main 16567dc 97c0d0ba @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main 1656b3c 97c0cfe2 @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main 1657044 97c0cea0 @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main 1e97a88 979fcc0f @host:15a0   # bl 0x68aac4 -> +0x15a0: a joint is removed
+site coop main e4c944 aa0003f4 @host:15b0   # mov x20, x0 -> +0x15b0: a joint or body is destroyed
+# Devices (coop_devices.c).
+site coop main 683b54 b9004668 @host:15c0   # str w8, [x19, #0x44] -> +0x15c0: who pays its energy
+site coop main 684f00 f9001660 @host:15d0   # str x0, [x19, #0x28] -> +0x15d0: the same for a build
+site coop main 1dd5070 f941154a @host:15f0   # ldr x10, [x10, #0x228] -> +0x15f0: it is told to switch
+site coop main e783dc 94000377 @host:1600   # bl 0xe791b8 -> +0x1600: it switches
+# The world (coop_ground.c, coop_triggers.c, coop_travelers.c, coop_weather.c, coop_clock.c, coop_minimap.c).
+site coop main b12074 940004b2 @host:1610   # bl 0xb1333c -> +0x1610: the map is loaded
+site coop main b86000 94000fd3 @host:17e0   # bl 0xb89f4c -> +0x17e0: a logic group is made
+site coop main b86058 94000fbd @host:17e0   # bl 0xb89f4c -> +0x17e0: a logic group is made
+site coop main 13eed48 f9401000 @host:17f0   # ldr x0, [x0, #0x20] -> +0x17f0: and taken down
+site coop main cd1d20 f9403c09 @host:1820   # ldr x9, [x0, #0x78] -> +0x1820: road travelers
+site coop main a16450 39410408 @host:1830   # ldrb w8, [x0, #0x41] -> +0x1830: dragons
+site coop main 99ea98 bd400e80 @host:1720   # ldr s0, [x20, #0xc] -> +0x1720: a climate's next weather
+site coop main 1b576f0 17d6e09a 14af53d4   # b 0x110f958 -> +0x1640: an event sets the time
+site coop main b37560 940006fd @host:1650   # bl 0xb39154 -> +0x1650: the clock goes on
+site coop main 6f71cc f85e83b3 @host:1620   # ldur x19, [x29, #-0x18] -> +0x1620: the icons of the map are made
+site coop main d1ef54 f9480809 @host:1630   # ldr x9, [x0, #0x1010] -> +0x1630: and shown
+# What events give, and quests (coop_rewards.c).
+site coop main 1e74f98 97b9afd5 @host:1660   # bl 0xce0eec -> +0x1660: into the pouch
+site coop main 1ecb4d0 b9401a68 @host:1670   # ldr w8, [x19, #0x18] -> +0x1670: rupees
+site coop main 1e89fc8 17d92717 14a289ae   # b 0x14d3c24 -> +0x1680: a quest's step, from an event
+site coop main 190164c 97ef4976 @host:1690   # bl 0x14d3c24 -> +0x1690: from the map
+site coop main 1e89e84 97a0d8e2 @host:16a0   # bl 0x6c020c -> +0x16a0: is the quest done already?
+# Menus that stop nothing (coop_menus.c), and the weapon pictures in them (coop_icons.c).
+site coop main 1d30f94 f9000116 @host:1730   # str x22, [x8] -> +0x1730: the buttons Link holds
+site coop main 219a3a4 97bdbaa3 @host:1770   # bl 0x1108e30 -> +0x1770: can he throw a material?
+site coop main 219ce3c 97bdaffd @host:1770   # bl 0x1108e30 -> +0x1770: can he throw a material?
+site coop main 219cf28 97bdafc2 @host:1770   # bl 0x1108e30 -> +0x1770: can he throw a material?
+site coop main 695064 321e014a @host:1780   # orr w10, w10, #4 -> +0x1780: an unused one is to be put away
+site coop main 6515e8 94003dbd @host:1790   # bl 0x660cdc -> +0x1790: what was chosen in a strip
+site coop main 835f3c 9404342b @host:16b0   # bl 0x942fe8 -> +0x16b0: what he holds is written to its slot
+site coop main cda9f0 97eb4313 @host:16c0   # bl 0x7ab63c -> +0x16c0: a picture counts from now on
+
+# Caves and wells. The game keeps those near a player in a ring of 32 to say where their darkness ends, and forgets what does not fit:
+# such a cave is never let go of, and the next loading screen waits for it for good. One player never meets 32 at once; two players in
+# Hyrule Field do. So there is room for 512, more than the game has, and one that still found none is not marked as waiting.
+site coop main c7f8d4 52802001 52820001   # mov w1, #0x1000: its bytes
+site coop main c7f8e8 52800409 52804009   # mov w9, #0x200: entries of the ring
+site coop main c7f7a0 52800401 52804001   # mov w1, #0x200: entries of the list it is sorted in
+site coop main 1592128 540001ca 5400022a   # b.ge 0x159216c: no room: past the marking
+
+# Where other players' things are drawn (coop_pins.c), on +0x1470. A set of its own: Master Cycle Zero changes the same calls
+# on 1.2.1, and a mod's code turns off the whole set it clashes with.
+set cooppins TOTK_COOP_PINS      1
+site cooppins main 821504 94000ab5 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
+site cooppins main 245510c 978f3bb3 @host:1470   # bl 0x823fd8 -> +0x1470: an actor's place from its body (coop_pins.c)
+
+# What ore deposits and boulders give (coop_drops.c), on +0x1840.
+set coopdrop TOTK_COOP_DROPS     1
+site coopdrop main 16b3ac0 9400000c @host:1840   # bl 0x16b3af0 -> +0x1840: an object makes its drops
+
+# Blows between players (coop_strike.c); on in a session only.
+set hithook  TOTK_HIT_HOOK       0
+site hithook main 9def04 94003b5f @host:1850   # bl 0x9edc80 -> +0x1850: Link takes this frame's hits
 
 # No function-entry hooks: only 1.4.3's resolution change during play uses g_fnprof (runtime/resolution.c res_init).
 hook none

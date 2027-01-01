@@ -1,4 +1,4 @@
-// One weather for the whole session, on 1.4.3.
+// One weather for the whole session.
 //
 // The game keeps 52 climates (regions). Each has a forecast, three days of six 4-hour blocks, which every game rolls from its
 // own random numbers. What the sky shows is decided from it once a frame per area by main+0x22fed8: the block's forecast,
@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coop_at.h"
 #include "host.h"
 #include "platform/platform.h"
 #include "world_env.h"
@@ -59,7 +60,7 @@ static void put(uint64_t a, const void *v, size_t n) {
 // The climates' address, 0 outside the world; copies all of them when asked.
 static uint64_t climates(Climate *copy, int *links) {
     uint64_t p = 0, at = 0;
-    if (!get(0x7000000000ull + 0x395dc20, &p, 8) || !get(p, &p, 8) || !get(p + 0xd0, &p, 8) || !get(p + 0x220, &at, 8)) return 0;
+    if (!get(MAIN_AT(0x395dc20, 0x462e148), &p, 8) || !get(p, &p, 8) || !get(p + 0xd0, &p, 8) || !get(p + 0x220, &at, 8)) return 0;
     if (links && !get(p + 0x1f4, links, 4)) return 0;
     return !copy || get(at, copy, CLIMATES * sizeof *copy) ? at : 0;
 }
@@ -194,21 +195,19 @@ static void sky_at_once(uint64_t sky, int climate, int weather, unsigned session
     put(sky + SKY_STATE, &s, sizeof s);
 }
 
-// The question is asked with x0 the climate, x1 and w2 its switches, s0 the time and s1 the Blood Moon's strength, by the
-// update of the sky in x19. It changes nothing, so the reference may ask it for the other climates too.
-void coop_weather_asked(Cpu *c, uint64_t fn) {
+// A sky asks what the weather of its climate is; the game's own answer is weather, and the session's is returned. Asking changes
+// nothing, so the reference may ask for the other climates too.
+int coop_weather_asked(Cpu *c, uint64_t sky, uint64_t climate, int weather, int (*ask)(Cpu *c, uint64_t climate, void *how), void *how) {
     static uint64_t next;
-    uint64_t climate = c->x[0], x1 = c->x[1], x2 = c->x[2], sky = c->x[19], now = plat_now_ms();
-    __uint128_t time = c->v[0], moon = c->v[1];
-    int weather = (int32_t)rt_call(c, fn, 3, climate, x1, x2), role = coop_world_role();
+    uint64_t now = plat_now_ms();
+    int role = coop_world_role();
     if (role == 1 && now >= next) {
         int8_t mine[CLIMATES];
         uint64_t at = climates(NULL, NULL);
         next = now + 500;
         for (int i = 0; at && i < CLIMATES; i++) {
             uint64_t one = at + (uint64_t)i * sizeof(Climate);
-            c->v[0] = time, c->v[1] = moon;
-            mine[i] = ((const Climate *)(uintptr_t)one)->number == i ? (int8_t)rt_call(c, fn, 3, one, x1, x2) : -1;
+            mine[i] = ((const Climate *)(uintptr_t)one)->number == i ? (int8_t)ask(c, one, how) : -1;
         }
         if (at) {
             plat_mutex_lock(&lock);
@@ -223,7 +222,7 @@ void coop_weather_asked(Cpu *c, uint64_t fn) {
         plat_mutex_unlock(&lock);
         if (theirs >= 0) weather = theirs, sky_at_once(sky, (int)i, theirs, session);
     }
-    c->x[0] = (uint32_t)weather;
+    return weather;
 }
 
 // ---- the session
