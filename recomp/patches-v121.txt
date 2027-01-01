@@ -1522,22 +1522,20 @@ site ultrahand main af0dac 7100591f 7102051f   # safety valve
 site ultrahand main 1655a4c 7100591f 7102051f   # bind-point reject
 site ultrahand main 176fe80 7100591f 7102051f   # overflow walk
 
-# More dropped items (TOTK_MORE_DROPPED_ITEMS): what Link drops stays until 63 of a kind lie around. The scene component
+# More dropped items (TOTK_MORE_DROPPED_ITEMS): more loose items stay on the ground. The scene component
 # LimiterActorCountMgr keeps 12 groups of 0x78 bytes from +0x18, each with its number, its count (+0x18) and its limit
 # (+0x68); main+0x2805d7c writes the limits when a scene starts. Its update (main+0x1014454) takes the oldest actors of a
 # group away while the count is over the limit. Group 1 is materials and group 2 weapons, bows and shields that Link let go
-# of, 21 each (main+0x1a5e348 sorts them); enemies' drops and the rest have groups of their own, which stay as they are.
-# Both comparisons of the update get limit | 63 for these two groups, so a mod that stores a higher limit keeps at least
-# its own. The lists are linked through the actors and have no size, but each item also takes one of the 384 places for
-# sensed objects, and from 364 in use (main+0x280a51c) the game reloads the scene with an emergency Blood Moon. 127 of each
-# reached that, 63 of each leaves room. Off by default; the update looks at the limits only after an item came or went, so
-# off takes the surplus away at the next one.
+# of, 21 each (main+0x1a5e348 sorts them), group 3 the loot of what dies or breaks, 20, and group 4 the weapons enemies let
+# go of, 15. Before both comparisons of the update the runtime puts its own limit into w9 for these four (x23 is the group's
+# number, w8 the count), and at the start of the update it chooses them (runtime/loot_limit.c): up to 63, and the game's own
+# when the pool of sensed objects fills, because at 364 of its 384 places (main+0x280a51c) the game reloads the scene with an
+# emergency Blood Moon. Off by default; the update looks at the limits only after an item came or went, so off takes the
+# surplus away at the next one.
 set dropped_items TOTK_MORE_DROPPED_ITEMS 0
-# x23 is the group's number, w8 the count and w9 the limit. w12 becomes -1 for the groups 1 and 2 and 0 for the others,
-# without the flags, which only one word of a site may use: sub w12, w23, #1; lsr w12, w12, #1; sub w12, w12, #1;
-# asr w12, w12, #31; orr w9, w9, w12, lsr #26; cmp w8, w9
-site dropped_items main 1014700 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # before the first one goes
-site dropped_items main 1014864 6b09011f 510006ec 53017d8c 5100058c 131f7d8c 2a4c6929 6b09011f   # after each one
+site dropped_items main 1014484 39421288 @call:main+472b300 39421288   # ldrb w8, [x20, #0x84]: the lock is held, x20 is the component
+site dropped_items main 1014700 6b09011f @call:main+472b310 6b09011f   # cmp w8, w9: before the first one goes
+site dropped_items main 1014864 6b09011f @call:main+472b310 6b09011f   # cmp w8, w9: after each one
 
 # Free Autobuild (QOL tab, TOTK_FREE_AUTOBUILD): supplies missing blueprint parts with zero Zonaite cost, even with
 # 0 Zonaite in the pouch. ActorInfo+0x48 is AutoBuilderReplaceConsumption (cost per replaced part). Zeroing it at the

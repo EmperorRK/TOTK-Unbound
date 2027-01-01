@@ -103,6 +103,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **ZGW skin with cel shading off:** the light tattoo on the lower back of ZGW's dark skin is whole again; the step that
   removes ZGW's painted pen lines faded it down the spine. The patterns at the neck of other skin colors stay too. Setup
   makes the skin again at the next update. Reported by kuromeru9483.
+- **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
+  31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, all
+  limits fall back to the game's own, so that the extra items do not bring on an emergency Blood Moon
+  (`more_dropped_items`, off by default, #554).
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
 
