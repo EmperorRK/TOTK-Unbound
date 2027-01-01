@@ -139,6 +139,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOCK_CHANGED] = ", %d changed",
     [UI_MENU_DOCK_COMMON_SETTINGS] = "Common settings",
     [UI_MENU_DOCK_CHANGED_BY_YOU] = "Changed by you",
+    [UI_MENU_DOCK_NEW_SETTING] = "New setting",
+    [UI_MENU_DOCK_NEW_CHOICES] = "New choices or default",
     [UI_MENU_DOCK_QUIT_DESC] = "Closes the game. Anything since your last save is lost.",
     [UI_MENU_DOCK_QUIT_THE_GAME] = "Quit the game",
     [UI_MENU_DOCK_RESTART_DESC] = "Closes the game and starts it again. Anything since your last save is lost.",
@@ -178,8 +180,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GROUP_HOTKEYS] = "Port hotkeys", [UI_MENU_GROUP_FIXED_SHORTCUTS] = "Fixed shortcuts",
     [UI_MENU_HOTKEYS_RESET] = "Reset hotkeys to defaults", [UI_MENU_HOTKEYS_RESET_DESC] = "Restores every port hotkey (screenshots, free camera, color bypass, quick save, cursor release and walk) to its default without changing Switch button remapping.",
     [UI_MENU_CG_BYPASS] = "Bypass grade (A/B)", [UI_MENU_CG_BYPASS_DESC] = "Temporarily switches off all custom tonemapping and grading so you can compare against vanilla live. HUD is never graded.",
-    [UI_MENU_CG_BYPASS_KEY] = "Bypass grade key", [UI_MENU_CG_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to toggle Bypass grade (A/B) without opening the menu. Delete clears it.",
-    [UI_MENU_CG_BYPASS_PAD] = "Bypass grade button", [UI_MENU_CG_BYPASS_PAD_DESC] = "Gamepad button or combo that toggles Bypass grade (A/B) live without opening the menu. totk.ini accepts any combo (color_bypass_pad).",
+    [UI_MENU_CG_BYPASS_KEY] = "Bypass grade key", [UI_MENU_CG_BYPASS_KEY_DESC] = "Press this key or mouse button in play or free camera to turn Compare with the game's colors on or off without opening the menu. Delete clears it.",
+    [UI_MENU_CG_BYPASS_PAD] = "Bypass grade button", [UI_MENU_CG_BYPASS_PAD_DESC] = "Gamepad button or combo that turns Compare with the game's colors on or off without opening the menu. totk.ini accepts any combo (color_bypass_pad).",
     [UI_CG_BYPASS_ON] = "Color grade: bypassed (vanilla)", [UI_CG_BYPASS_OFF] = "Color grade: active",
     [UI_FIRST_PERSON_ON] = "First-person camera: on", [UI_FIRST_PERSON_OFF] = "First-person camera: off",
     [UI_MENU_CG_RESET] = "Reset profile to game default", [UI_MENU_CG_RESET_DESC] = "Resets the active SDR or HDR color grading controls back to vanilla defaults.",
@@ -492,7 +494,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DOF_MEASURE_DESC] = "Measures the distance from the camera to whatever is in the center of the frame, sets Focus distance to it and switches Focus mode to Manual, so the focus stays locked there while you move the camera. Depth of Field must be showing (with the free camera on, or set to Always). The Lock focus key (F5 by default, Controls, Keybinds) does the same without opening the menu.",
     [UI_MENU_DOF_MEASURE_KEY] = "Lock focus key",
     [UI_MENU_DOF_MEASURE_KEY_DESC] = "A key or mouse button that measures the distance to the center of the frame and "
-        "locks the Depth of Field focus there (Manual focus), as Measure focus distance on the Free camera tab does. "
+        "locks the Depth of Field focus there (Manual focus), as Measure focus distance on the Photos page does. "
         "F5 by default; while it is set it presses no other button.",
     [UI_MENU_DOF_MEASURE_PAD] = "Lock focus button",
     [UI_MENU_DOF_MEASURE_PAD_DESC] = "Gamepad button or combo that locks the Depth of Field focus on the center of "
@@ -525,8 +527,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                           "stay sharp. High and Ultra also find diagonal edges. Applies at once.",
     [UI_MENU_MSAA] = "Hardware MSAA",
     [UI_MENU_MSAA_DESC] = "Hardware multisample anti-aliasing (2x, 4x, 8x): draws the 3D scene with several samples a "
-                          "pixel, for clean geometry edges. The most expensive option on this page (see the row at the "
-                          "top). Works at native resolution or with supersampling, not while DLSS or FSR upscales. "
+                          "pixel, for clean geometry edges. The most expensive option on this page. "
+                          "Works at native resolution or with supersampling, not while DLSS or FSR upscales. "
                           "Applies at once.",
     [UI_MENU_MSAA_BLOCKED] = "Off while DLSS or FSR upscales the 3D scene: they need it drawn with one sample a pixel.",
     [UI_MENU_MSAA_2X] = "2x", [UI_MENU_MSAA_4X] = "4x", [UI_MENU_MSAA_8X] = "8x",
@@ -537,7 +539,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MSAA_STD] = "Standard", [UI_MENU_MSAA_SS] = "Supersample (SSAA)",
     [UI_MENU_DOWNSCALER] = "Downscale filter (SSAA)",
     [UI_MENU_DOWNSCALER_DESC] = "The filter that shrinks the picture when the 3D scene is drawn larger than the "
-                                "window (a 3D render scale above 100 %). Lanczos is the sharpest, Bilinear the "
+                                "window (a Render scale above 100 %). Lanczos is the sharpest, Bilinear the "
                                 "softest. Applies at once.",
     [UI_MENU_DOWN_BILINEAR] = "Bilinear", [UI_MENU_DOWN_CATMULL] = "Catmull-Rom", [UI_MENU_DOWN_LANCZOS] = "Lanczos-3",
     [UI_MENU_SSR_Q] = "Screen-space reflections (SSR)",
@@ -647,6 +649,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
+    [UI_MENU_RT_GAME_LIGHTS] = "Lamp and fire shadows",
+    [UI_MENU_RT_GAME_LIGHTS_DESC] = "The game's own lamps, torches and fires cast ray-traced shadows, up to twelve of "
+                                    "them near you, and their light no longer shines through floors and walls. Off by "
+                                    "default. Applies at once.",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
@@ -822,8 +828,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HDR] = "HDR output",
     [UI_MENU_HDR_DESC] = "Bright highlights on an HDR display. Needs HDR turned on in Windows (\"Use HDR\") or in a "
                          "Wayland compositor with color management; without it the picture stays SDR. Applies after a "
-                         "restart. HDR keeps a grading profile of its own: while this is on, the sliders above change "
-                         "the HDR profile and leave the SDR one as it is.",
+                         "restart. HDR keeps a grading profile of its own: while this is on, the sliders on the Color "
+                         "page change the HDR profile and leave the SDR one as it is.",
     [UI_MENU_HDR_PEAK] = "Peak brightness",
     [UI_MENU_HDR_PEAK_DESC] = "Your display's peak in nits; the brightest highlights stop there.",
     [UI_MENU_HDR_GAME] = "Game brightness",
@@ -881,7 +887,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                   "one zip in the reports folder.",
     [UI_REPORT_TOAST_SAVING] = "Saving problem report...",
     [UI_REPORT_TOAST_SAVED] = "Problem report saved in the reports folder beside totk.exe",
-    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Problem report saved (no video: turn on F1 > Advanced > Problem recorder)",
+    [UI_REPORT_TOAST_SAVED_NO_VIDEO] = "Problem report saved (no video: turn on Problem recorder under F1 > System > Problem reports)",
     [UI_REPORT_TOAST_FAILED] = "Problem report could not be saved: see totk.log",
     [UI_REPORT_TOAST_BUSY] = "A problem report is already being saved",
     [UI_MENU_DLSS_PRESET] = "DLSS model",
@@ -902,7 +908,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DLSS_DESC] = "The size the 3D scene is drawn at before the upscaler (DLSS or FSR 3.1) brings it to full "
                           "size: Quality 67 %, Balanced 58 %, Performance 50 %, Ultra Performance 33 %. Smaller saves "
                           "GPU time. Native draws it at full size and only smooths the edges. Used in place of the "
-                          "3D render scale. Works right away.",
+                          "Render scale. Works right away.",
     [UI_MENU_DLSS_DLAA] = "Native", [UI_MENU_DLSS_QUALITY] = "Quality", [UI_MENU_DLSS_BALANCED] = "Balanced",
     [UI_MENU_DLSS_PERFORMANCE] = "Performance", [UI_MENU_DLSS_ULTRA] = "Ultra Performance",
     [UI_MENU_FXAA] = "Game anti-aliasing (FXAA)",
@@ -1005,8 +1011,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MATL_GRP_TYPES] = "Gloss by type of item",
     [UI_MENU_MATL_TYPES_NOTE] = "0% leaves a type as the game has it. Higher is shinier, up to a mirror at 100%; "
                                 "below 0% is duller.",
-    [UI_MENU_MATL_TYPES_NO_SSR] = "Screen-space reflections are off (Lighting tab): glossy surfaces catch the light "
-                                  "but do not mirror their surroundings.",
+    [UI_MENU_MATL_TYPES_NO_SSR] = "Screen-space reflections are off (Reflections, on the Lighting page): glossy "
+                                  "surfaces catch the light but do not mirror their surroundings.",
     [UI_MENU_MATL_TYPE_ARMOR] = "Armor and outfits",
     [UI_MENU_MATL_TYPE_ARMOR_DESC] = "What Link and other characters wear from the armor sets. Works on top of each "
                                      "outfit's own materials and on textures named in glossy.txt; skin, hair and eyes "
@@ -1329,6 +1335,16 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_WARDROBE_LEGS] = "Legs",
     [UI_MENU_ARMOR_BROWSER] = "New inventory screens",
     [UI_MENU_ARMOR_BROWSER_DESC] = "Replaces the pause inventory with full-screen layouts: a fitting room on the Armor tab (up and down pick head, body or legs, X shows whole outfits, Y finds an effect) and matching screens for weapons, bows, shields, materials, food, Zonai devices, key items and System with 3D item previews and in-place holding. R3 goes to the game's own grid and back.",
+    [UI_MENU_GRP_INV_LOOK] = "Look of the inventory screens",
+    [UI_MENU_INV_THEME] = "Inventory theme",
+    [UI_MENU_INV_THEME_DESC] = "The colors of the new inventory screens. Light is dark text on near white. Same as this menu follows the Menu theme, your own menu colors included. Custom uses the three colors below.",
+    [UI_MENU_INV_THEME_MENU] = "Same as this menu",
+    [UI_MENU_INV_COL_PAGE_DESC] = "What lies behind the lists and the world around Link. A change switches the theme to Custom.",
+    [UI_MENU_INV_COL_TEXT_DESC] = "Names, numbers, signs and buttons. Keep it far lighter or far darker than the background.",
+    [UI_MENU_INV_COL_ACCENT_DESC] = "Stars, effect levels and the arrows beside Link.",
+    [UI_MENU_INV_BG_DESC] = "A picture of your own behind Link and the items on the new inventory screens. Put PNG, JPG, BMP or TGA files in the backgrounds folder next to totk.exe, press Reload list, then pick one here.",
+    [UI_MENU_INV_BG_FADE] = "Fade the picture",
+    [UI_MENU_INV_BG_FADE_DESC] = "How far the picture fades into the theme's background color. Raise it when the text is hard to read.",
     [UI_MENU_ARMOR_CLEAR_SEARCH] = "Clear search",
     [UI_MENU_ARMOR_FIND] = "Find armor",
     [UI_MENU_ARMOR_FIND_DESC] = "Type a name, series, actor or effect.",
@@ -1373,6 +1389,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ACTORS_PLACE] = "X %.1f  Y %.1f  Z %.1f, %.1f m from Link",
     [UI_MENU_ACTORS_LET_GO] = "Stop following",
     [UI_MENU_ACTORS_IS_LINK] = "Link and the gear he carries cannot be changed here.",
+    [UI_MENU_ACTORS_LIFE_SET] = "Set health",
+    [UI_MENU_ACTORS_LIFE_FULL] = "Full health",
+    [UI_MENU_ACTORS_LIFE_STAGED] = "The health of this boss cannot be changed: its fight goes by stages and could get stuck.",
+    [UI_MENU_ACTORS_LIFE_WAITS] = "Happens as soon as the game moves this actor again.",
+    [UI_MENU_ACTORS_KILL] = "Kill",
+    [UI_MENU_ACTORS_KILL_NOTE] = "It is defeated as in a fight: it falls and leaves its drops.",
+    [UI_MENU_ACTORS_KILL_EYE] = "Only destroying its eye defeats this one.",
     [UI_MENU_ACTORS_FREEZE] = "Freeze",
     [UI_MENU_ACTORS_HIDE] = "Hide",
     [UI_MENU_ACTORS_DELETE] = "Delete",
@@ -1417,8 +1440,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FULL_SET_BONUS_STAR1] = "1 star",
     [UI_MENU_FULL_SET_BONUS_ANY] = "No upgrade",
     [UI_MENU_ARMOR_SETS_DESC] = "Saves what Link wears as one of up to 50 sets. Sets 1 to 9 are the quick sets: one "
-                                "key puts the next of them on (Key bindings: Next armor set, Previous outfit), with no "
-                                "menu; the others are worn from here. The sets list shows "
+                                "key puts the next of them on (Controls, Keybinds: Next armor set, Previous "
+                                "outfit), with no menu; the others are worn from here. The sets list shows "
                                 "each set's defense, its effects and set bonus, and pieces no longer in the inventory. "
                                 "A set can go on by itself in the Depths and come off again when Link leaves. Kept "
                                 "in the profile folder (armor-sets.txt). Game versions 1.2.1 and 1.4.3.",
@@ -1495,6 +1518,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "fast-travel there, as to a shrine. Link is set down on the ground below it: the top of "
                                 "a sky island, the surface, or the Depths floor, by the stamp's map layer. A alone keeps "
                                 "the stamp menu. Game version 1.2.1.",
+    [UI_MENU_MAP_FOG] = "Fog of war on the map",
+    [UI_MENU_MAP_FOG_DESC] = "Darkens the parts of the Purah Pad's map you have never been near, also where a Skyview "
+                             "Tower has already revealed them. Going there clears the fog. It follows the Hero's Path "
+                             "of the save you play, so places you visited before are clear from the start. Higher is "
+                             "darker; 0 is off.",
     [UI_MENU_MAP_ZGW_CHESTS] = "ZGW chests on the map",
     [UI_MENU_MAP_ZGW_CHESTS_DESC] = "Shows a chest on the Purah Pad's map at each of ZGW's own chests you have opened, "
                                     "on the layer it is on. Chests you have not opened stay hidden. Nothing is written "
@@ -1520,6 +1548,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_MIRROR_WORLD] = "Mirrored world",
+    [UI_MENU_MIRROR_WORLD_DESC] = "All of Hyrule is mirrored: what was left is now right, also on the map and the minimap. "
+                                  "The sticks, the mouse and motion aiming follow the picture, and texts and menus stay "
+                                  "readable. Frame generation pauses while this is on.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
                                      "screen still goes black while the game reloads the world, as it does after the cutscene.",
@@ -1749,6 +1781,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_POUCH_FULL_CUE_DESC] = "Silences the refusal sound when an item cannot be picked up because that "
                                          "pouch is full, also the weapon, bow and shield pouches. The message still "
                                          "shows. Applies after a restart.",
+    [UI_MENU_TEXT_SPEED] = "Dialogue text speed",
+    [UI_MENU_TEXT_SPEED_DESC] = "How fast the words appear when someone speaks. Instant shows each page at once; you still turn the "
+                                "pages yourself. Applies at once.",
+    [UI_MENU_TEXT_SPEED_GAME] = "Game's own", [UI_MENU_TEXT_SPEED_2X] = "2x", [UI_MENU_TEXT_SPEED_4X] = "4x",
+    [UI_MENU_TEXT_SPEED_INSTANT] = "Instant",
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
@@ -1775,11 +1812,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_HIDE_RUPEE_POPUP] = "Hide rupee popup",
     [UI_MENU_HIDE_RUPEE_POPUP_DESC] = "The rupee counter no longer pops up in the top-right corner when your rupees "
                                       "change. You still get the rupees, and the small name line stays "
-                                      "(Hide item pickup popup hides that). Applies at once.",
+                                      "(Picked up items hides that). Applies at once.",
     [UI_MENU_HIDE_POE_POPUP] = "Hide Poe popup",
     [UI_MENU_HIDE_POE_POPUP_DESC] = "The Poe counter no longer pops up in the top-right corner when your Poes change. "
                                     "You still get the Poes, and the small name line stays "
-                                    "(Hide item pickup popup hides that). Applies at once.",
+                                    "(Picked up items hides that). Applies at once.",
     [UI_MENU_HUD_HIDE_PICKUP] = "Hide item pickup popup",
     [UI_MENU_HUD_HIDE_PICKUP_DESC] = "Hide the item name and picture shown after picking something up. The window for "
                                      "an item you find for the first time stays. Restart to apply.",
@@ -2098,7 +2135,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "set to Off also frees the cursor.",
     [UI_MENU_WALK_KEY] = "Walk key",
     [UI_MENU_WALK_KEY_DESC] = "While you hold this key, the keyboard moves the sticks only part of the way and Link "
-                              "walks. Set how far with the walk scale. Has no effect on the mouse or a controller.",
+                              "walks. Set how far with Walking speed (Game, Quality of life). Has no "
+                              "effect on the mouse or a controller.",
     [UI_MENU_WALK_KEY_TAKEN] = "also %s",
     [UI_MENU_WALK_SCALE] = "Walk scale",
     [UI_MENU_WALK_SCALE_DESC] = "How far the keyboard moves the sticks while you hold the walk key. At full Link "
@@ -2275,7 +2313,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
         "does; buttons by position joined with +, Home (guide) included. none by default, so only the key toggles. "
         "Changes while the game runs.",
     [UI_MENU_FIRST_PERSON_KEY] = "First-person camera key",
-    [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera & photo) on or "
+    [UI_MENU_FIRST_PERSON_KEY_DESC] = "A key or mouse button that turns the first-person camera (Camera, Game camera) on or "
         "off, in play. None by default; while it is set it presses no other button. Game 1.2.1 and 1.4.3.",
     [UI_MENU_TAB_POSES] = "Poses",
     [UI_MENU_ANIM_GRP_PLAY] = "Animation",
@@ -2895,13 +2933,23 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DREAM_HOME] = "Bigger dream home",
     [UI_MENU_DREAM_HOME_DESC] = "Your house in Tarrey Town holds 32 rooms instead of 15, and the shop there stocks 99 of most "
                                 "rooms. Restart required. Keep this on once you have more than 15 rooms: with it off, the "
-                                "game drops the rest. Leave Ultrahand part unlimited on for large builds.",
+                                "game drops the rest. Leave Unlimited Ultrahand parts on for large builds.",
     [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
+    [UI_MENU_POUCH_SLOTS] = "Room for 100 weapons, bows and shields",
+    [UI_MENU_POUCH_SLOTS_DESC] = "80 more places for weapons and shields and 86 more for bows than you have now, up to 100 "
+                                 "each. Restart required. While a save has items in the extra places it must not be loaded "
+                                 "on a Switch, in an emulator or in an older version of this game: they would lose those "
+                                 "items. A copy of your save from before is kept in the save backups. Off: items in the "
+                                 "extra places stay, but no new ones fit there.",
+    [UI_MENU_POUCH_SLOTS_REFUSED] = "Off for this start: a mod changes the same game code or save data, so you keep the "
+                                    "game's own number of places.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
-    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63 pieces of loot "
+                                      "and 31 weapons from enemies. When very many items and enemies are around you, the oldest still vanish. Off is the "
+                                      "game's limits of 21, 21, 20 and 15.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
@@ -3030,6 +3078,20 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_ZGW_MIMICS_NORMAL] = "As in ZGW",
     [UI_MENU_ZGW_MIMICS_FEWER] = "Fewer",
     [UI_MENU_ZGW_MIMICS_MORE] = "More",
+    [UI_MENU_ZGW_PAGE] = "ZGW patches",
+    [UI_MENU_ZGW_PAGE_DESC] = "ZGW's patches and choices: Zelda's right arm, poses and expressions, gear and hood, world and look.",
+    [UI_MENU_ZGW_NONE] = "ZGW is not in the mods folder.",
+    [UI_MENU_ZGW_GRP_ARM] = "Zelda's right arm",
+    [UI_MENU_ZGW_ARM] = "Right arm",
+    [UI_MENU_ZGW_ARM_DESC] = "Off keeps the Zonai arm the game gives her. The others give Zelda her own right arm like her left one, with ZGW's nails and dyes: plain, with the Zonai rings, with ZGW's markings, or with both. Takes effect at the next start.",
+    [UI_MENU_ZGW_ARM_PLAIN] = "Plain",
+    [UI_MENU_ZGW_ARM_RINGS] = "With rings",
+    [UI_MENU_ZGW_ARM_TATTOOS] = "With markings",
+    [UI_MENU_ZGW_ARM_BOTH] = "Rings and markings",
+    [UI_MENU_ZGW_ARM_MISSING] = "Setup has not made the arm for this ZGW yet: run Setup once. If it still does not appear, Setup's log says why.",
+    [UI_MENU_ZGW_GRP_POSES] = "Poses and expressions",
+    [UI_MENU_ZGW_GRP_GEAR] = "Gear and hood",
+    [UI_MENU_ZGW_GRP_WORLD] = "World and look",
     [UI_MENU_MODS_PATCH_STALE] = "The mod's files changed since the setup made this patch. Run the setup again to "
                                  "make it for the new files.",
     [UI_MENU_MODS_PATCH_CEL_OFF] = "Made by the setup from your own copy of the mod above, for Cel shading off "
@@ -3627,8 +3689,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GRP_PRESENCE] = "Presence",
     [UI_MENU_GRP_BUILD] = "Build",
     [UI_MENU_KEYBINDS_NOTE] = "Set under Controls, Keybinds",
-    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "Fullscreen is on, so the window size is not used; turn Fullscreen off to pick "
-                                       "one.",
+    [UI_MENU_WINDOW_SIZE_FULLSCREEN] = "Fullscreen is on, so the window size is not used; set Window mode to "
+                                       "Windowed to pick one.",
     [UI_MENU_WINDOW_SIZE_TYPED] = "Custom window size",
     [UI_MENU_WINDOW_SIZE_TYPED_DESC] = "Type any window size as width x height, such as 2560x1080, and press Enter: "
                                        "from 640x360 to 7680x4320.",
@@ -3638,7 +3700,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                       "Any shape from 4:3 to 48:9 gets a HUD layout of its own. Applies after a "
                                       "restart.",
     [UI_MENU_RENDER_SCALE_EXACT] = "Exact 3D render scale",
-    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Any 3D render scale from 25 to 400 %: type it with the keyboard, or step it "
+    [UI_MENU_RENDER_SCALE_EXACT_DESC] = "Any Render scale from 25 to 400 %: type it with the keyboard, or step it "
                                         "with left and right. Applies after a restart.",
     [UI_MENU_ENTRY_BAD] = "Not a size in range: nothing was changed.",
     [UI_MENU_PROF_PINNED] = "Pinned (A clears it)",

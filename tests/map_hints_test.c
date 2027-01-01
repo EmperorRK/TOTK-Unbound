@@ -7,7 +7,8 @@
 
 #include "input_map.h"
 #include "map_hints.h"
-#include "../runtime/map_hints.c"   // its flag lookup is tested here too
+#include "../runtime/map_hints.c"   // its flag lookup and its marks are tested here too
+#include "../runtime/map_view.c"
 
 // Minimal runtime stubs for standalone unit testing.
 const int rt_game_version = 121;
@@ -23,8 +24,22 @@ unsigned menu_ui_open_mask(const char *const *names, unsigned n) { (void)names; 
 uint64_t menu_ui_open_screen(const char *name) { (void)name; return map_open ? (uint64_t)(uintptr_t)screen : 0; }
 static uint64_t focus;
 int menu_ui_focus(char *name, size_t n, uint64_t *node) { (void)n; name[0] = 0; *node = focus; return focus != 0; }
-int plat_exe_path(char *out, size_t n) { (void)out; (void)n; return 0; }
-uint8_t *plat_file_read(const char *path, uint64_t *size) { (void)path; (void)size; return NULL; }
+static int mirrored;
+int mirror_world_on(void) { return mirrored; }
+int plat_exe_path(char *out, size_t n) { snprintf(out, n, "x/totk.exe"); return 1; }
+static const char *list;      // the companion's file, NULL for none
+static int64_t list_time;
+static int list_reads;
+int plat_fs_mtime(const char *path, int64_t *t) { assert(!strcmp(path, "x/build-cache/map-hints.txt")); *t = list_time; return list != NULL; }
+uint8_t *plat_file_read(const char *path, uint64_t *size) {
+    (void)path;
+    if (!list) return NULL;
+    list_reads++;
+    *size = strlen(list);
+    uint8_t *text = malloc(*size + 1);
+    memcpy(text, list, *size + 1);
+    return text;
+}
 static uint64_t now_ns = 1000000000ull;
 uint64_t plat_now_ns(void) { return now_ns; }
 void plat_mutex_lock(PlatMutex *m) { (void)m; }
@@ -56,8 +71,42 @@ static void flag_lookup(void) {
     readable = 0;
 }
 
+// The list is read again only when it was written since, what was found stays marked, and a new list shows nothing
+// before it is marked. In the mirrored world the places lie at the other side.
+static void list_and_marks(void) {
+    MapHintDot dots[4];
+    float alpha;
+    int mode;
+    assert(!map_hints_available() && list_reads == 0);
+    list = "K S 0 100 50 B 11 One\nK S 0 200 -50 B 12 Two\n", list_time = 1000, now_ns += 4000000000ull;
+    assert(map_hints_available() && list_reads == 1 && nitems == 2);
+    hints = "exact", held = 1, map_screen = (uint64_t)(uintptr_t)screen;
+    const float zoom = 1.f, middle[2] = {20, 10};
+    const uint32_t surface = 1;
+    memcpy((char *)screen + 0x2BC, &zoom, 4), memcpy((char *)screen + 0x2C0, &surface, 4), memcpy((char *)screen + 0x2C8, middle, 8);
+    items[0].layer = items[1].layer = 1;
+    for (int i = 0; i < 5; i++) now_ns += 100000000ull, assert(map_hints_snapshot(&mode, &alpha, dots, 4, NULL, 0, NULL) == 0);
+    assert(alpha == 1.f);
+    done_flags[0] = 1, unmarked = 0;   // as refresh_states leaves it
+    for (int i = 0; i < 5; i++) now_ns += 4000000000ull, assert(map_hints_available());
+    assert(list_reads == 1 && done_flags[0] && !unmarked);
+    for (mirrored = 0; mirrored < 2; mirrored++) {
+        assert(map_hints_snapshot(&mode, &alpha, dots, 4, NULL, 0, NULL) == 1);
+        assert(dots[0].lx == (mirrored ? -540.f : 540.f) && dots[0].ly == 120.f && !strcmp(dots[0].label, "Two"));
+    }
+    mirrored = 0;
+    list_time++, now_ns += 4000000000ull;
+    assert(map_hints_available() && list_reads == 2 && unmarked);
+    assert(map_hints_snapshot(&mode, &alpha, dots, 4, NULL, 0, NULL) == 0);
+    list = NULL, now_ns += 4000000000ull;
+    assert(!map_hints_available());
+    hints = "off", held = 0, map_screen = 0, fade_alpha = 0, last_fade_ms = 0;
+    memset(screen, 0, sizeof screen);
+}
+
 int main(void) {
     flag_lookup();
+    list_and_marks();
     // Fuzzy offset is deterministic, never dead-center, and stays strictly inside radius.
     const float R = 120.0f;
     float ox1 = 0, oz1 = 0, ox2 = 0, oz2 = 0;

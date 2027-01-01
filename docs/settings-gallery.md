@@ -1,13 +1,13 @@
 # Settings gallery
 
-**Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/TOTK-Unbound/blob/v1.8.0/docs/settings-gallery.md).
+**Playing an older version?** Its own gallery is at its release tag, such as [2.0.3](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.3/docs/settings-gallery.md).
 
-The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**. In play the game stays in view beside the menu.
+Most pictures show **1.9.0** and have no Online tab yet; pages added later are newer. They were taken on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**. In play the game stays in view beside the menu.
 
 Press **F1** to open settings. Change tab with **Q / E** or **LB / RB** and page with **PgUp / PgDn** or **LT / RT**. Select any
 picture to open it at full resolution. Hardware and installed files can change which rows appear.
 
-[Feature table](../README.md#features-at-a-glance) · [How the menu works](menu.md) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
+[Feature table](features.md#features-at-a-glance) · [How the menu works](menu.md) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
 **[Start](#start)**
 
@@ -21,7 +21,7 @@ picture to open it at full resolution. Hardware and installed files can change w
 
 **[Camera](#camera)** · [Game camera](#game-camera) · [Free camera](#free-camera) · [Camera paths](#camera-paths) · [Photos](#photos) · [Poses](#poses)
 
-**[Mods](#mods)** · [Installed mods](#installed-mods) · [Texture packs](#texture-packs)
+**[Mods](#mods)** · [Installed mods](#installed-mods) · [ZGW patches](#zgw-patches) · [Texture packs](#texture-packs)
 
 **[Companion](#companion)** · [Companion app](#companion-app) · [Live map](#live-map)
 
@@ -377,7 +377,7 @@ Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and t
 
 [![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
 
-Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
+Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, change an enemy's or animal's health, kill it so that it leaves its drops, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
 
 ## Online
 
@@ -611,6 +611,12 @@ Play an animation on Link, hold it on one frame or change its speed. [Rows and d
 
 Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. **Built-in fixes** lists the port's own patches, and on game 1.4.3 **Flowing garments**. A mod with options shows **Configure options**, and a single choice says *Choose one*. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
 
+### ZGW patches
+
+[![ZGW patches page](images/tabs/zgw-patches.png)](images/tabs/zgw-patches.png)
+
+The port's patches for ZGW, shown when ZGW is installed. **Right arm** gives Zelda her own arm, plain or with rings, tattoos or both; **Off** keeps the arm the game gives her. Restart to apply a change. [ZGW setup](zgw.md#player-guide) · [Rows and defaults](settings-menu/mods.md#zgw-patches)
+
 ### Texture packs
 
 [![Texture packs page](images/tabs/texture-packs.png)](images/tabs/texture-packs.png)
@@ -702,7 +708,7 @@ Choose **Off** to return to the game view.
 
 [![General page](images/tabs/general.png)](images/tabs/general.png)
 
-Updates, Discord Rich Presence and running without focus. On Windows, automatic updates are optional; [Linux updates](../README.md#updating) use the
+Updates, Discord Rich Presence and running without focus. On Windows, automatic updates are optional; [Linux updates](install.md#updating) use the
 AppImage. [Rows and defaults](settings-menu/system.md#general)
 
 #### Read What’s new

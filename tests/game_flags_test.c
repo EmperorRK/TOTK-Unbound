@@ -117,6 +117,19 @@ int main(void) {
     CHECK(game_array_elems(game_flag_hash("p32"), &at, &saved, &count, &each) && at == r && saved == r2 && count == 6 && each == 12);
     CHECK(!game_array_elems(game_flag_hash("ea1"), &at, &saved, &count, &each));
     CHECK(game_flag_tables(base, size) && base[1] == (uint64_t)(uintptr_t)e && size[0] == 24 * N && size[2] == 40 * N);
+    // The reads for both versions, which take the manager they are given
+    uint64_t mine = (uint64_t)(uintptr_t)manager;
+    uint8_t *ua = table(21, 64, 12, "ua");
+    uint64_t points = array(ua + 64 * 5 + 0x20, 9, 4);
+    CHECK(game_flag_read_uints(mine, game_flag_hash("ua5"), &count) == points && count == 9);
+    CHECK(!game_flag_read_uints(mine, game_flag_hash("ua6"), &count) && !game_flag_read_uints(mine, game_flag_hash("ua12"), &count));
+    CHECK(game_flag_read_int(mine, game_flag_hash("i5"), &z) && z == 5 && !game_flag_read_int(mine, game_flag_hash("b5"), &z));
+    CHECK(!game_flag_read_int(0, game_flag_hash("i5"), &z) && !game_flag_read_uints(0, game_flag_hash("ua5"), &count));
+    uint64_t holder = mine;   // main+0x395DFF0 holds the address of the pointer to the manager
+    CHECK(!game_flags_manager());
+    uint8_t *slot = VirtualAlloc((void *)(uintptr_t)0x7003950000ull, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (slot) put64((uint8_t *)(uintptr_t)0x700395DFF0ull, (uint64_t)(uintptr_t)&holder);
+    CHECK(slot && game_flags_manager() == mine);
     // a new manager: nothing remembered from the old one
     CHECK(game_flag_get(game_flag_hash("b0")) == 1);
     manager = calloc(1, 4096);

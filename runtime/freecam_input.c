@@ -7,6 +7,7 @@
 #include "freecam_press.h"
 #include "input.h"
 #include "input_wsys.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 #include "screenshot.h"
 #include "ui/menu.h"
@@ -177,6 +178,8 @@ static uint64_t fly(const HotInput *in, const int16_t triggers[2], float turn, u
         .roll = both ? 0 : ON(B_RIGHT) - ON(B_LEFT), .fov = both ? 0 : ON(B_DOWN) - ON(B_UP),
         .slow = whole(in, combo_setting(&slow.combo)) || key_down(in, &slow),
     };
+    const int mirrored = mirror_world_on();   // its picture is, so to the right is to the left
+    if (mirrored) pad.lx = -pad.lx, pad.rx = -pad.rx, pad.roll = -pad.roll;
     freecam_pad(&pad);
     const int shoulder[2] = {ON(B_L), ON(B_R)};
 #undef ON
@@ -188,6 +191,7 @@ static uint64_t fly(const HotInput *in, const int16_t triggers[2], float turn, u
     if (ikb_captured() && ikb_foreground() && input_cursor_allowed()) {
         int32_t dx, dy;
         ikb_mouse_take(&dx, &dy);
+        if (mirrored) dx = -dx;
         if (dx || dy) freecam_mouse(dx * turn, dy * turn);
     }
     return photo_presses(buttons);

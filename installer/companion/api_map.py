@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import manager, map_catalog, map_formats as formats, map_places, map_temples, map_tiles, paths, profiles, saves
+from . import manager, map_catalog, map_formats as formats, map_places, map_temples, map_tiles, paths, profiles, save_profiles, saves
 from .api_saves import current_profile
 from .server import Raw, route
 
@@ -1188,8 +1188,9 @@ def object_route(app, query, body):
 
 
 # The player's own marks: place or chest ID -> done (True) or not done (False). A mark overrides what the save says.
-# A profile the Play page made (play.py: <install>/profiles/<id>, a random id) has a file of its own; Main and a save
-# folder that is none of these profiles use MARKS.
+# A profile the Play page made (play.py: <install>/profiles/<id>, a random id) has a file of its own. A save profile
+# (save_profiles.py) keeps MARKS in its folder, so a copy, a new name and a removal take the marks along. Main and any
+# other save folder use MARKS in the state folder.
 MARKS = 'map-marks.json'
 
 
@@ -1198,6 +1199,8 @@ def marks_file(state, profile):
     p = Path(profile) if profile else None
     if p and re.fullmatch(r'[0-9a-f]{8}', p.name) and (p.parent / 'profiles.json').is_file():
         return state / f'map-marks-{p.name}.json'
+    if p and p.parent.name == save_profiles.PROFILES_DIR:
+        return p / MARKS
     return state / MARKS
 
 

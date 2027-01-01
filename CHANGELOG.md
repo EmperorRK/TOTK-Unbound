@@ -92,6 +92,96 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
   you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
   active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
+- **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
+  The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
+  follow the picture, and texts stay readable.
+- **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
+- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
+  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
+- **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
+  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
+  through floors and walls.
+- **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
+  for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
+  be turned faster to break free.
+
+- **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+- **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
+  60 fps.
+
+- **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
+  and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
+  in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
+- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
+  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
+  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+- **Spin attacks at any frame rate (1.2.1 and 1.4.3):** above 30 fps the stick had to be turned faster before Link did a
+  spin attack, twice as fast at 60 fps. The speed of 30 fps is now enough.
+
+- **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
+  longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
+  *Default*.
+- **Thrown spears spin as fast at any frame rate (1.2.1 and 1.4.3):** above 30 fps a spear you throw turned too fast in
+  the air, twice as fast at 60 fps.
+
+- **Long names in menus scroll at the same speed at any frame rate (1.2.1 and 1.4.3):** above 30 fps names too long for
+  their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
+- **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
+  shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
+  do at 30 fps.
+- **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
+  loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
+  black.
+- **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
+  in half the time at 60 fps.
+- **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
+  their updates arrive unevenly, so they stutter far less.
+- **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
+  (it stopped with "missing or damaged").
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
+- **New settings are marked:** after an update, a small red dot shows which settings are new or got other choices or another
+  default, and which page and tab they are on. A dot goes away once you have seen the row. It starts with the update after
+  this one, because the game first has to know which settings you already have
+  ([#630](https://github.com/EmperorRK/TOTK-Unbound/issues/630)).
+- **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
+  31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, or the
+  game runs low on memory for them, all limits fall back to the game's own (`more_dropped_items`, off by default, #554).
+- **Inventory themes:** the new inventory screens can be light, dark text on near white, follow the settings menu's theme or
+  use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
+  (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
+  apharisc.
+
+## 2.0.3 — 2027-01-01
+
+In short: A menu page for ZGW's patches, settings for gameplay clips, saved outfits that go on exactly as saved, and fixes for crashes and modded models.
+
+Highlights:
+
+- **ZGW patches page:** all ZGW choices in one place, with Zelda's own right arm plain, with rings, with markings or both; off by default (*F1 › Mods › ZGW patches*).
+- **Gameplay clips:** choose size, frame rate, length, quality and sound; they now start at 720p and 30 fps (*F1 › Camera › Photos*).
+- **Actor watcher:** set an enemy's health, fill it, or defeat the enemy so that it leaves its drops (*F1 › Game › Actors*).
+- **Armor and Inventory+:** saved outfits take off what they leave empty, a button goes back to the previous set, food shows its hearts and stamina, and modded weapons show the right damage.
+- **Co-op (beta):** works beside Master Cycle Zero on game version 1.2.1.
+- **Languages:** on-screen messages follow the menu language, and long ones fit the picture.
+- **Fixes:** a crash while changing armor with contact shadows on, crashes with some modded models, the back tattoo of ZGW's dark skin and a wrong CPU temperature.
+
+- **Saved outfits go on exactly as saved:** an outfit with an empty slot now takes off what Link wears there, with the keys,
+  the menu, automatic wearing and the new armor screen. A slot whose piece you no longer own stays as it is.
+- **ZGW patches page:** ZGW's patches and choices now have their own page (*F1 › Mods › ZGW patches*, also opened from
+  ZGW's row in the mods list), grouped into Zelda's right arm, poses and expressions, gear and hood, and world and look.
+  Patches for other mods stay in the list.
+- **Zelda's own right arm in the menu:** with ZGW installed, Setup now always makes the arm, and the ZGW patches page
+  has one choice for it: Off (the default), Plain, With rings, With markings, or Rings and markings; restart after a
+  change. Before, the arm needed a `zgw_arm` line in `totk.ini` and had no row. An install with that line keeps its
+  arm on.
+- **Gameplay clips:** holding the screenshot button now saves 720p at 30 fps instead of 480p at 15 fps. *F1 › Camera ›
+  Photos* sets size (up to 1080p), frame rate (up to 60), length (5 to 60 seconds), quality, sound and how long to hold
+  the button, and has a button that opens the clips folder. Clips stay off until you turn them on. Suggested by xthik806.
+- **On-screen messages** of the free camera, damage meter, world pause, benchmark flight and animations appear in the
+  chosen menu language, and a long one goes on in a second line instead of running out of the picture. The Vietnamese
+  and Traditional Chinese menus have the texts they were missing.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
@@ -103,11 +193,23 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Online co-op with Master Cycle Zero** works on game version 1.2.1: the mod turned off nearly all of the co-op's changes to the game, without a word in the menu. Now only the exact place of other players' things can be a little off. If another mod's code clashes with the co-op's main part, co-op stays off and *F1 › Online › Room › Status* says why.
 - **Previous armor set:** a key and a controller combination that go through the saved quick sets backwards, beside *Next
   armor set* (*F1 › Controls*, `armor_prev_key` and `armor_prev_pad`, none by default). Suggested by stoya27.
+- **Modded weapons in Inventory+** show the same damage as the game's own inventory. Some showed the number of the weapon
+  they were made from, alone and with a fused part. Reported by insan1tytest.
 - **ZGW skin with cel shading off:** the light tattoo on the lower back of ZGW's dark skin is whole again; the step that
   removes ZGW's painted pen lines faded it down the spine. The patterns at the neck of other skin colors stay too. Setup
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
+  output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
+  the game had already freed. Reported by .motenai.
+- **Actor watcher:** set the health of an enemy or animal, restore it in full, or kill it so that it falls as in a fight and
+  leaves its drops (*F1 › Game › Actors*). Story bosses whose fights go by stages keep their health. A Stalnox
+  only falls when its eye is destroyed, so it has no Kill button (#559).
+- **Food in Inventory+:** a dish now shows how many hearts or how much stamina its effect gives, as the game's own inventory
+  does, instead of leaving the amount out.
+- Help texts in the settings menu that named an old page or row now name the right one, such as *Problem recorder* under
+  *F1 › System › Problem reports*.
 
 ## 2.0.2 — 2026-12-31
 

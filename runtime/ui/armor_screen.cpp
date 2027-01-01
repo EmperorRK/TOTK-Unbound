@@ -322,6 +322,7 @@ static void make_outfits(void) {
                     any = true;
                 }
             if (!any) continue;
+            for (int p = 0; p < ARMOR_PARTS; p++) o.bare[p] = !st.sets[i].set.actor[p][0];
             char title[ARMOR_TEXT];
             armor_sets_title(&st, i, title, sizeof title);
             o.title = title, o.set = i;
@@ -413,15 +414,27 @@ static void go(int row, int by, uint64_t now) {
     r.at = at, r.from = by > 0 ? 1 : -1, r.flipped = now;
 }
 
-// The saved outfit Link shows now, -1 none; of several the one with the most pieces.
+// What Link shows now as an outfit to save: a costume is all three parts at once.
+static Names outfit_now(void) {
+    Names on = armor_rows::shown(worn(), v.pick);
+    for (int p = 0; p < ARMOR_PARTS; p++)
+        if (costume(on.actor[p]))
+            for (int q = 0; q < ARMOR_PARTS; q++)
+                if (q != p) on.actor[q][0] = 0;
+    return on;
+}
+
+// The saved outfit Link shows now, with nothing on where it has an empty part; -1 none. Of several the one with the most
+// pieces: one that misses a piece can match beside a whole one.
 static int saved_now(void) {
-    const Names on = armor_rows::shown(worn(), v.pick);
+    const Names on = outfit_now();
     int best = -1, most = 0;
     for (int i = 0; i < (int)v.all.size(); i++) {
         if (v.all[i].set < 0) continue;
         int parts = 0;
         for (int p = 0; p < ARMOR_PARTS && parts >= 0; p++)
             if (v.all[i].wear.actor[p][0]) parts = strcmp(v.all[i].wear.actor[p], on.actor[p]) ? -9 : parts + 1;
+            else if (v.all[i].bare[p] && on.actor[p][0]) parts = -9;
         if (parts > most) best = i, most = parts;
     }
     return best;
@@ -431,16 +444,12 @@ static void begin_name(void) {
     int i = v.outfits && v.outfit >= 0 && v.all[v.circle[v.outfit]].set >= 0 ? v.circle[v.outfit] : saved_now();
     v.fresh_set = i < 0;
     if (i >= 0) {
-        v.naming = v.all[i].set + 1, v.keep = v.all[i].wear;
+        v.naming = v.all[i].set + 1;
         static ArmorState st;
         armor_sets_state(&st);
         v.name = st.sets[v.naming - 1].set.name;
     } else {
-        v.keep = armor_rows::shown(worn(), v.pick);
-        for (int p = 0; p < ARMOR_PARTS; p++)   // a costume is all three parts at once
-            if (costume(v.keep.actor[p]))
-                for (int q = 0; q < ARMOR_PARTS; q++)
-                    if (q != p) v.keep.actor[q][0] = 0;
+        v.keep = outfit_now();
         if (!v.keep.actor[0][0] && !v.keep.actor[1][0] && !v.keep.actor[2][0]) return;
         const int free = armor_sets_free();
         if (free < 0) return menu_toast(UI_MENU_ARMOR_FULL, 3500);
@@ -457,7 +466,8 @@ static void end_name(bool keep) {
         const size_t from = v.name.find_first_not_of(' '), to = v.name.find_last_not_of(' ');
         std::string name = from == std::string::npos ? "" : v.name.substr(from, to - from + 1);
         if (!name.empty()) name = armor_rows::unique(v.all, name, v.naming - 1);
-        armor_sets_put(v.naming - 1, v.keep.actor, name.c_str());
+        if (v.fresh_set) armor_sets_put(v.naming - 1, v.keep.actor, name.c_str());
+        else armor_sets_name(v.naming - 1, name.c_str());   // its pieces stay, one that is gone too
     }
     v.naming = 0;
     make_outfits();
@@ -991,7 +1001,9 @@ void draw(const MenuTarget *t, bool looking) {
         if (known_effects != generation) known_effects = generation, make_effects();
         if (v.built != generation) make_outfits();
         for (int p = 0; p < ARMOR_PARTS; p++)   // a pick that is on for good now, or gone from the pouch
-            if (!strcmp(v.pick.actor[p], worn().actor[p]) || place(v.pick.actor[p]) < 0) v.pick.actor[p][0] = 0;
+            if (const char *pick = v.pick.actor[p]; !strcmp(pick, ARMOR_LOOK_BARE) ? !worn().actor[p][0]
+                                                                                   : !strcmp(pick, worn().actor[p]) || place(pick) < 0)
+                v.pick.actor[p][0] = 0;
         make_lists(query);
         float cx, cy;
         if (inv_armor_click(&cx, &cy) && !looking) {
@@ -1017,6 +1029,7 @@ void draw(const MenuTarget *t, bool looking) {
     dl = inv_draw_list();
     A = inv_alpha(now);
     refresh_prompts();
+    start_page(false);
     game_art::wanted(t, S, all_letters());
     pictures = menu_texture(MENU_TEX_ARMOR, t, stock.icons.empty() ? nullptr : stock.icons.data(), stock.across * stock.cell,
                             stock.icons.empty() ? 0 : (int)(stock.icons.size() / 4 / (stock.across * stock.cell)), new_icons);

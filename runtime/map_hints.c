@@ -3,11 +3,7 @@
 // Reads build-cache/map-hints.txt next to totk.exe (written by installer/companion/api_map.py write_game_hints from
 // the player's own RomFS). No game data lives in the repository.
 //
-// Map screen offsets (AppMap_00, 1.2.1 and 1.4.3, same as runtime/map_chests.c):
-//   +0x2B0 u32  1 while a shrine/temple floor map is shown, 0 for world map
-//   +0x2BC f32  zoom
-//   +0x2C0 u32  layer: 0 Sky, 1 Surface, 2 Depths
-//   +0x2C8 f32  cx, cy (x and negated z of the world point at the map's centre)
+// Whether the map is open and what it shows: runtime/map_view.c. One more field of its screen, on 1.2.1 and 1.4.3:
 //   +0x308 u32  1 on the plain map; 0 in Hero's Path and while a list closes, 12 in the stamp list
 //
 // GameData completion checks (1.2.1 and 1.4.3, same as runtime/map_chests.c and runtime/armor_sets.c):
@@ -29,12 +25,10 @@
 #include "input.h"
 #include "input_map.h"
 #include "layout.h"
+#include "map_view.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 
-#define MAP_SHRINE 0x2B0
-#define MAP_ZOOM 0x2BC
-#define MAP_LAYER 0x2C0
-#define MAP_CENTRE 0x2C8
 #define MAP_STATE 0x308
 #define MAP_STATE_PLAIN 1
 
@@ -85,7 +79,8 @@ static uint8_t *done_flags;
 static int nitems;
 static HintRegion regions[MAX_REGIONS];
 static int nregions;
-static uint64_t loaded_ms;
+static int64_t loaded_time = -1;        // when the list read last was written, -1 none read yet, 0 there was none
+static int unmarked = 1;           // the list is new: what the save has found is not in done_flags yet
 static volatile uint64_t map_screen;
 static volatile int32_t blocked;   // a list or window of the map has the D-pad
 static volatile int32_t held;      // D-pad Down is held long enough to ask for the hints
@@ -131,10 +126,18 @@ static int kind_from_char(char c) {
     }
 }
 
+// Reads the list again when the companion has written it since.
 static void load_catalog(void) {
     char path[2100];
     uint64_t size = 0;
-    uint8_t *text = hints_path(path, sizeof path) ? plat_file_read(path, &size) : NULL;
+    int64_t written = 0;
+    int have = hints_path(path, sizeof path) && plat_fs_mtime(path, &written);
+    plat_mutex_lock(&lock);
+    int same = have ? written == loaded_time : loaded_time == 0;
+    plat_mutex_unlock(&lock);
+    if (same) return;
+    uint8_t *text = have ? plat_file_read(path, &size) : NULL;
+    int text_read = text != NULL;   // else it is tried again next time
     HintItem *list = NULL;
     HintRegion regs[MAX_REGIONS];
     memset(regs, 0, sizeof regs);
@@ -199,7 +202,8 @@ static void load_catalog(void) {
     nitems = flags ? n : 0;
     memcpy(regions, regs, sizeof regions);
     nregions = nr;
-    loaded_ms = plat_now_ms();
+    loaded_time = text_read ? written : 0;
+    unmarked = 1;
     plat_mutex_unlock(&lock);
     static int logged = -1;
     if (n != logged) rt_log("map hints: %d places in %d regions%s", n, nr, n == MAX_HINTS ? " (the list is longer)" : ""), logged = n;
@@ -302,6 +306,7 @@ static void refresh_states(void) {
     }
     int open = 0, total = nitems;
     for (int k = 0; k < nregions; k++) open += regions[k].unlocked;
+    unmarked = 0;
     plat_mutex_unlock(&lock);
     static int logged = -1;
     if (found != logged)
@@ -332,8 +337,7 @@ void map_hints_guest(Cpu *c) {
     if (now - last_poll_ms < 50) return;
     last_poll_ms = now;
 
-    static const char *const full[] = {"AppMenuOverlay_00", "AppMap_00", "AppMenuBG_00"};
-    uint64_t scr = menu_ui_open_mask(full, 3) == 7 ? menu_ui_open_screen("AppMap_00") : 0;
+    uint64_t scr = map_view_screen();
 
     blocked = scr && map_busy(scr);
     if (scr && !was_open) {
@@ -341,7 +345,7 @@ void map_hints_guest(Cpu *c) {
         last_mark_ms = 0;
     }
     was_open = scr != 0;
-    if (scr && nitems > 0 && now - last_mark_ms > 1000) {
+    if (scr && nitems > 0 && (unmarked || now - last_mark_ms > 1000)) {
         refresh_states();
         last_mark_ms = now;
     }
@@ -371,10 +375,9 @@ uint64_t map_hints_buttons(uint64_t buttons, uint64_t now) {
 }
 
 int map_hints_available(void) {
-    plat_mutex_lock(&lock);
-    int stale = !loaded_ms || plat_now_ms() - loaded_ms > 3000;
-    plat_mutex_unlock(&lock);
-    if (stale) load_catalog();   // the menu asks each frame: the file is looked at again every 3 s
+    static uint64_t looked_ms;
+    uint64_t now = plat_now_ms();
+    if (!looked_ms || now - looked_ms > 3000) load_catalog(), looked_ms = now;   // the menu asks each frame
     plat_mutex_lock(&lock);
     int n = nitems;
     plat_mutex_unlock(&lock);
@@ -428,15 +431,9 @@ int map_hints_snapshot(int *mode_out, float *alpha_out, MapHintDot *out, int max
     else if (fade_alpha > target) fade_alpha = fmaxf(target, fade_alpha - step);
 
     if (alpha_out) *alpha_out = fade_alpha;
-    if (fade_alpha <= 0.005f || !scr || !mem_guest_readable(scr + MAP_SHRINE, MAP_CENTRE + 8 - MAP_SHRINE)) return 0;
-
-    uint32_t shrine = 0, layer = 0;
-    float zoom = 0, c[2] = {0, 0};
-    memcpy(&shrine, (const void *)(uintptr_t)(scr + MAP_SHRINE), 4);
-    memcpy(&zoom, (const void *)(uintptr_t)(scr + MAP_ZOOM), 4);
-    memcpy(&layer, (const void *)(uintptr_t)(scr + MAP_LAYER), 4);
-    memcpy(c, (const void *)(uintptr_t)(scr + MAP_CENTRE), 8);
-    if (shrine || layer > 2 || !(zoom > 0.05f && zoom < 50.f) || !isfinite(c[0]) || !isfinite(c[1])) return 0;
+    MapView v;
+    if (fade_alpha <= 0.005f || !map_view_read(scr, &v) || v.floor_map) return 0;
+    const float side = mirror_world_on() ? -1.f : 1.f;   // the mirrored world mirrors the map (mirror_hud.c)
 
     int en[MH_KIND_COUNT];
     for (int k = 0; k < MH_KIND_COUNT; k++) en[k] = kind_enabled(k);
@@ -445,14 +442,18 @@ int map_hints_snapshot(int *mode_out, float *alpha_out, MapHintDot *out, int max
     float best_hover = 1e9f;
 
     plat_mutex_lock(&lock);
+    if (unmarked) {   // rather none for a moment than places already found
+        plat_mutex_unlock(&lock);
+        return 0;
+    }
 
-    // Find nearest region to map cursor (c[0], -c[1]).
+    // The region nearest to the map's cursor.
     int cur_reg = -1;
     if (nregions > 0) {
         float best_d2 = 1e30f;
-        float wz = -c[1];
+        float wz = -v.cy;
         for (int r = 0; r < nregions; r++) {
-            float dx = regions[r].x - c[0], dz = regions[r].z - wz;
+            float dx = regions[r].x - v.cx, dz = regions[r].z - wz;
             float d2 = dx * dx + dz * dz;
             if (d2 < best_d2) best_d2 = d2, cur_reg = r;
         }
@@ -470,12 +471,12 @@ int map_hints_snapshot(int *mode_out, float *alpha_out, MapHintDot *out, int max
         int reg_ok = (nregions == 0) || (it->region < nregions && regions[it->region].unlocked);
         if (!reg_ok) continue;
 
-        if (region_out && region_out->valid && it->region == cur_reg && it->layer == layer) {
+        if (region_out && region_out->valid && it->region == cur_reg && it->layer == v.layer) {
             region_out->total[it->kind]++;
             if (done_flags[i]) region_out->done[it->kind]++;
         }
 
-        if (done_flags[i] || it->layer != layer || !en[it->kind]) continue;
+        if (done_flags[i] || it->layer != v.layer || !en[it->kind]) continue;
         if (n >= max) continue;
 
         float wx = it->x, wz = it->z, rad_layout = 0.0f;
@@ -485,13 +486,13 @@ int map_hints_snapshot(int *mode_out, float *alpha_out, MapHintDot *out, int max
             map_hints_fuzzy_offset(it->hash, rw, &ox, &oz);
             wx += ox;
             wz += oz;
-            rad_layout = 3.0f * zoom * rw;
+            rad_layout = 3.0f * v.zoom * rw;
             if (rad_layout < 14.0f) rad_layout = 14.0f;
             if (rad_layout > 180.0f) rad_layout = 180.0f;
         }
 
-        float lx = 3.0f * zoom * (wx - c[0]);
-        float ly = 3.0f * zoom * (-wz - c[1]);
+        float lx = side * 3.0f * v.zoom * (wx - v.cx);
+        float ly = 3.0f * v.zoom * (-wz - v.cy);
         if (fabsf(lx) > 1050.0f || fabsf(ly) > 650.0f) continue;
 
         MapHintDot d = {0};

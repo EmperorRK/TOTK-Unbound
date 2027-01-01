@@ -53,7 +53,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_WLIGHT_GRP_PLACE, "##wlight_side ##wlight_height ##wlight_ahead ##wlight_here ##wlight_copy ##wlight_remove", false},
         {kNoText, "##wlight_clear", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_RAY_TRACING, {
-        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SHADOW_DIST HWRT_SKY RTGI RT_AMBIENT HWRT_CHARS HWRT_LIGHTS RT_STATIC_CACHE", false}}},
+        {kNoText, "RT_PRESET HWRT HWRT_STRENGTH HWRT_SOFTNESS HWRT_SHADOW_DIST HWRT_SKY RTGI RT_AMBIENT HWRT_CHARS HWRT_LIGHTS HWRT_GAME_LIGHTS RT_STATIC_CACHE", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_DOCK_PAGE_SKY_AND_WEATHER, {
         {UI_MENU_COLOR_BRIGHTNESS, "SCENERY_DAY_LIGHT SCENERY_NIGHT_LIGHT SCENERY_CAVE_LIGHT", false},
         {UI_MENU_DOCK_GRP_SUN, "SUN_SHAFTS LIGHT_BEAMS", false},
@@ -89,15 +89,15 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_LOOKS, {{kNoText, "", false, TAB_LOOKS}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SHADERS, {{kNoText, "", false, TAB_SHADERS}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_QOL, {
-        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_ZGW_CHESTS ##zgw_chests_off MAP_HINTS ##map_hints_off MAP_HINTS_KOROKS MAP_HINTS_SHRINES MAP_HINTS_CAVES MAP_HINTS_BOSSES MAP_HINTS_CHESTS DESCEND ##descend_off WALK_SCALE", false},
+        {UI_MENU_DOCK_GRP_TRAVEL, "QUICK_TRAVEL MAP_TRAVEL MAP_FOG MAP_ZGW_CHESTS ##zgw_chests_off MAP_HINTS ##map_hints_off MAP_HINTS_KOROKS MAP_HINTS_SHRINES MAP_HINTS_CAVES MAP_HINTS_BOSSES MAP_HINTS_CHESTS DESCEND ##descend_off WALK_SCALE MIRROR_WORLD", false},
         {UI_MENU_GRP_QOL_BUILDING, "ULTRAHAND_PARTS MORE_DROPPED_ITEMS FREE_AUTOBUILD AUTOBUILD_NORMAL_LOOK GLUE_HIDE GLUE_IN_ULTRAHAND DREAM_HOME ##dream_home_off", false},
-        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS", false},
+        {UI_MENU_DOCK_GRP_MENUS, "FAST_QUICK_MENU EXIT_BUTTONS TEXT_SPEED", false},
         {UI_MENU_DOCK_GRP_LESS_CLUTTER, "SKIP_BLOOD_MOON HIDE_ITEM_SPARKLE HIDE_DIALOGUE_HINT", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_GRP_TELEPORT, {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
-        {UI_MENU_SPAWN_CAT_WEAPONS, "DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
+        {UI_MENU_SPAWN_CAT_WEAPONS, "POUCH_SLOTS ##pouch_slots_off DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
         {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},
@@ -107,6 +107,7 @@ static std::vector<DockPage> kDock = {
         {kNoText, "INVENTORY_PLUS ARMOR_PREVIEW UI_LAYOUT ##ui_layout_edit", false},
         {UI_MENU_DOCK_GRP_ITEM_CAMERA, "INV_CAM INV_CAM_HOVER_DELAY INV_CAM_AUTO INV_CAM_TRANSITION_MS", false},
         {UI_MENU_DOCK_GRP_CAMERA_POSITION_PER_ARMOR_PART, "INV_CAM_HEAD_ZOOM INV_CAM_HEAD_HEIGHT INV_CAM_BODY_ZOOM INV_CAM_BODY_HEIGHT INV_CAM_LEGS_ZOOM INV_CAM_LEGS_HEIGHT", true},
+        {UI_MENU_GRP_INV_LOOK, "INV_THEME ##inv_col_page ##inv_col_text ##inv_col_accent INV_BG INV_BG_FADE ##inv_bg_reload", false},
         {UI_MENU_ARMOR_FIND, "", false, TAB_INVENTORY, "TOTK_ARMOR_BROWSER", "TOTK_ARMOR_SETS"}}},
     {UI_MENU_TAB_GAME, UI_MENU_TAB_OUTFITS, {{kNoText, "", false, TAB_OUTFITS}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_HUD, {
@@ -187,6 +188,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_GRP_ZGW_POSES, "##zgw_pose_manage", false}}},
     {UI_MENU_TAB_MODS, UI_MENU_MODS_INSTALLED, {{kNoText, "", false, TAB_MODS, nullptr, "TOTK_REALTIME"},
         {UI_MENU_DOCK_GRP_BUILT_IN_FIXES, "REALTIME GARMENT_MOTION CLOTH_LOOSE HIGHFPS_FIX CLIMB_FIX ##mods_quickmenu", true}}, 760},
+    {UI_MENU_TAB_MODS, UI_MENU_ZGW_PAGE, {{kNoText, "", false, TAB_ZGW}}, 760},
     {UI_MENU_TAB_MODS, UI_MENU_TAB_TEXPACKS, {{kNoText, "", false, TAB_TEXPACKS}}, 760},
     {UI_MENU_TAB_COMPANION, UI_MENU_GRP_COMPANION_APP, {
         {kNoText, "##companion_open ##companion_status", false},
@@ -271,7 +273,7 @@ static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"FIRST_PERSON_HEIGHT", "FIRST_PERSON"}, {"FIRST_PERSON_FORWARD", "FIRST_PERSON"},
     {"FIRST_PERSON_HIDE_PLAYER", "FIRST_PERSON"}, {"FIRST_PERSON_VIEW", "FIRST_PERSON"},
     {"FIRST_PERSON_FOLLOW_MS", "FIRST_PERSON"}, {"MENU_BG_FIT", "MENU_BG"}, {"MENU_BG_DIM", "MENU_BG"},
-    {"MENU_BG_BLUR", "MENU_BG"}, {"FREECAM_ORBIT_SPEED", "FREECAM_ORBIT"}, {"DOF_FOCUS_MODE", "DOF_ENABLE"},
+    {"MENU_BG_BLUR", "MENU_BG"}, {"INV_BG_FADE", "INV_BG"}, {"FREECAM_ORBIT_SPEED", "FREECAM_ORBIT"}, {"DOF_FOCUS_MODE", "DOF_ENABLE"},
     {"DOF_FOCUS_DIST", "DOF_ENABLE"}, {"##dof_measure", "DOF_ENABLE"}, {"##dof_reset_dist", "DOF_ENABLE"},
     {"DOF_APERTURE", "DOF_ENABLE"}, {"DOF_STYLE", "DOF_ENABLE"}, {"DOF_MAX_BLUR", "DOF_ENABLE"},
     {"DOF_NEAR_BLUR", "DOF_ENABLE"}, {"DOF_BOKEH_GAIN", "DOF_ENABLE"},
@@ -418,6 +420,21 @@ static int dock_page_of(const char *key, int tab, int *group) {
     return -1;
 }
 
+static std::vector<int> g_dock_new;   // for each page, how many of its rows are new and not seen yet (ui/new_settings.h)
+
+static void dock_count_new(void) {
+    static unsigned counted;
+    static double when = -1;
+    if (g_dock_new.size() == kDock.size() && counted == g_new_settings.version() && when == g_dock_time) return;
+    counted = g_new_settings.version();
+    when = g_dock_time;
+    g_dock_new.assign(kDock.size(), 0);
+    if (g_new_settings.none()) return;
+    for (int p = 0; p < (int)kDock.size(); p++)
+        for (int g = 0; g < (int)kDock[p].groups.size(); g++)
+            for (const DockRow &r : dock_group_rows(p, g)) g_dock_new[p] += g_new_settings.due(r.key.c_str());
+}
+
 static void dock_index(float scale) {
     if (g_dock_time >= 0 && g_dock_ver == cfg_set_version() && ImGui::GetTime() - g_dock_time < 0.5 && !g_index.empty()) return;
     search_index(scale);
@@ -511,14 +528,15 @@ static void dock_draw_page(int page, float scale) {
         if (rows.empty() && (grp.tab < 0 || grp.from || grp.to)) continue;   // a whole function may have only a text to show
         if (grp.fold) {
             int changed = 0;
-            for (const DockRow &r : rows) changed += dock_changed(r.key);
+            bool fresh = false;
+            for (const DockRow &r : rows) changed += dock_changed(r.key), fresh |= g_new_settings.due(r.key.c_str());
             const std::string id = dock_fold_id(page, g);
             bool &open = g_dock_open[id];
             char note[160];
             int k = snprintf(note, sizeof note, menu_text(open ? UI_MENU_DOCK_HIDE : rows.size() == 1 ? UI_MENU_DOCK_1_SETTING : UI_MENU_DOCK_D_SETTINGS),
                              (int)rows.size());
             if (changed && k > 0 && k < (int)sizeof note) snprintf(note + k, sizeof note - k, menu_text(UI_MENU_DOCK_CHANGED), changed);
-            if (opt_host_fold(id.c_str(), menu_text(grp.title), note, open)) open = !open;
+            if (opt_host_fold(id.c_str(), menu_text(grp.title), note, open, fresh)) open = !open;
             if (!open) continue;
         } else if (grp.title != kNoText) {
             opt_host_heading(menu_text(grp.title));
@@ -716,6 +734,7 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
                    menu_text(UI_MENU_DOCK_LESS), menu_text(UI_MENU_DOCK_SET_BACK),
                    menu_text(UI_MENU_DOCK_DEFAULT_S), menu_text(UI_MENU_DOCK_NEEDS_A_RESTART));
     dock_index(scale);
+    dock_count_new();
     const float u = 1.5f * scale;
     const ImGuiStyle &st = ImGui::GetStyle();
     const ImVec4 bg4 = st.Colors[ImGuiCol_WindowBg];
@@ -804,6 +823,9 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         ImGui::PopID();
         const bool on = t == tab_now && !searching;
         dl->AddText(ImGui::GetFont(), ts, ImVec2(x + gap * 0.5f, (top_h - sz.y) * 0.5f), on || ImGui::IsItemHovered() ? fg : quiet, name);
+        bool fresh = false;
+        for (int p = tabs[t]; p < (int)kDock.size() && kDock[p].cat == kDock[tabs[t]].cat; p++) fresh |= g_dock_new[p] != 0;
+        if (fresh) opt_new_dot(dl, x + gap * 0.5f + sz.x - 2 * u, (top_h - sz.y) * 0.5f, sz.y);
         if (on) dl->AddRectFilled(ImVec2(x + gap * 0.5f, top_h - 3 * u), ImVec2(x + bw - gap * 0.5f, top_h), fg);
         x += bw;
     }
@@ -839,9 +861,11 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
                 for (const DockRow &r : dock_group_rows(p, g)) changed += dock_changed(r.key);
             // a long page name (French, Russian) is drawn smaller, so it ends before the count and the list's edge
             const char *name = menu_text(kDock[p].name);
-            const float room = b.x - a.x - (changed ? 40 : 18) * u, nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
+            const float room = b.x - a.x - (changed ? 40 : 18) * u - (g_dock_new[p] ? opt_new_room() : 0);
+            const float nw0 = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, name).x;
             const float ts = nw0 > room ? fmaxf(fs * room / nw0, fs * 0.7f) : fs;
             dl->AddText(ImGui::GetFont(), ts, ImVec2(a.x + 10 * u, (a.y + b.y - ts) * 0.5f), on || over ? fg : quiet, name);
+            if (g_dock_new[p]) opt_new_dot(dl, a.x + 10 * u + nw0 * ts / fs, (a.y + b.y - ts) * 0.5f, ts);
             if (changed) {
                 char n[12];
                 snprintf(n, sizeof n, "%d", changed);
@@ -856,6 +880,12 @@ static void layout_dock(uint32_t w, uint32_t h, float scale) {
         opt_focus_first();
         g_focus_page = -1;
     }
+    // New settings are seen as their rows stand in view; the dots of those seen go once another page is turned to.
+    static int shown_page = -1;
+    const int shows = searching ? -2 : g_dock_page;
+    if (shows != shown_page) g_new_settings.leave_page();
+    shown_page = shows;
+    g_new_settings.frame(g_dock_away || g_modal || opt_list_open() ? 0 : ImGui::GetIO().DeltaTime);
     const float rows_x = list_w + (list_w > 0 ? 4 : 16) * u, desc_h = opt_host_desc_height();
     ImGui::SetCursorScreenPos(ImVec2(rows_x, top_h + 8 * u));
     if (page.own >= 0 && !searching) {   // its panes fill the room the root window says it has

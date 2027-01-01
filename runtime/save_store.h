@@ -41,6 +41,8 @@ typedef struct {
 // The store of a user (32 hex digits) in a profile folder, with whatever a crash left put in order and the backup of
 // this start made. Stops the game when that is impossible: playing on would risk the save.
 void save_store_open(SaveStore *s, const char *profile, const char *user, const char *game);
+// The newest save as the one backup with this reason (save_backup_keep)
+int save_store_keep(const SaveStore *s, const char *reason);
 void save_store_close(SaveStore *s);                  // frees it; the disk stays as it is
 
 const char *save_store_committed(const SaveStore *s);   // the folder of the committed save

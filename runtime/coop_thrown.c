@@ -13,7 +13,7 @@
 #include "coop_player.h"
 #include "host.h"
 
-enum { HOLDERS = 48, THINGS = 12, TOLD = 48, LINKS = 1024, MOVING_MS = 28 };
+enum { HOLDERS = 48, THINGS = 12, TOLD = 48, LINKS = 1024, MOVING_MS = 28, MOMENTS = 16 };   // MOMENTS: enough for the longest coop_clock_shown is behind
 #define LIES_S 1.0          // then it is nobody's any more
 #define JUMP_M 5.0f
 
@@ -130,7 +130,7 @@ size_t coop_thrown_lines(char *out, size_t cap) {
 // ---- theirs
 
 typedef struct { double t; CoopSpot at; } Moment;
-typedef struct { uint64_t enemy; int number, n, dies; char name[40]; double came; Moment pose[8]; uint64_t actor; CoopHold hold; } Told;   // pose[0] the newest
+typedef struct { uint64_t enemy; int number, n, dies; char name[40]; double came; Moment pose[MOMENTS]; uint64_t actor; CoopHold hold; } Told;   // pose[0] the newest
 static Told told[TOLD];
 
 void coop_thrown_line(const char *line) {
@@ -159,7 +159,7 @@ void coop_thrown_line(const char *line) {
     memmove(o->pose + 1, o->pose, sizeof o->pose - sizeof *o->pose);
     o->pose[0] = (Moment){ms ? (double)ms / 1000 : 0, at};   // 0: an older version, which does not say when
     if (!ms) o->pose[0].t = came;
-    o->n += o->n < 8, o->came = came;
+    o->n += o->n < MOMENTS, o->came = came;
     plat_mutex_unlock(&lock);
 }
 static uint64_t numbered(uint64_t enemy, const Told *o) {

@@ -255,7 +255,7 @@ static void step_surface(const Rec *b) {
         level %= VK_PICK_LEVELS;
         vk_matlayer_type_set(VK_ITEM_TERRAIN, VALUES[level]);
         vk_matlayer_profile_save();
-        snprintf(name, sizeof name, "%s", ui_text(UI_MENU_MATL_TYPE_TERRAIN));
+        snprintf(name, sizeof name, "%s", menu_text(UI_MENU_MATL_TYPE_TERRAIN));
     } else {
         int known = vk_itemtype_name_of_id(b->id, name, sizeof name), have = vk_itempick_level(b->id);
         if (known == 2 && !have) return menu_toast(UI_MENU_GLOSS_PICK_BODY, 3500);
@@ -266,7 +266,7 @@ static void step_surface(const Rec *b) {
         level = (have + 1) % VK_PICK_LEVELS;
         vk_itempick_set(b->id, level);
         if (level && !vk_itempick_level(b->id)) return menu_toast(UI_MENU_GLOSS_PICK_FULL, 3500);
-        if (!known) snprintf(name, sizeof name, "%s", ui_text(UI_MENU_GLOSS_PICK_UNNAMED));
+        if (!known) snprintf(name, sizeof name, "%s", menu_text(UI_MENU_GLOSS_PICK_UNNAMED));
     }
     rt_log("vk_itempick: %016llx %s: %s", (unsigned long long)b->id, name, LEVELS[level]);
     menu_toast_name(SAID[level], name, 2500);
