@@ -25,9 +25,6 @@ int ptbr_import_supported(void);
 // file is chosen and prod.keys is not found nearby, opens a second dialog for prod.keys before running import_ptbr.py.
 void ptbr_import_start(const char *source_type_name, const char *keys_type_name);
 
-// Direct non-dialog import (for automated tests). keys may be NULL.
-void ptbr_import_file(const char *source_path, const char *keys_path);
-
 // Removes <exe_dir>/romfs-pt-br/Mals/EUen.Product.121.sarc.zs and cleans up empty parent folders. 1 if removed.
 int ptbr_import_remove(void);
 

@@ -962,20 +962,6 @@ int vk_texture_slot_read(int id, int w, int h, uint8_t *rgba, int *format) {
     return 1;
 }
 
-// The blocks of a square 4x4 ASTC picture in slot id, row by row; returns its side, 0 when it is none or has no room.
-int vk_texture_slot_astc(int id, uint8_t *blocks, size_t room) {
-    lock();
-    const Slot *s = slot_at(id);
-    tex_t t;
-    if (s) t = s->t;
-    unlock();
-    const int side = s ? (int)t.d.width : 0;
-    if (!s || (t.d.format != NVN_FORMAT_RGBA_ASTC_4x4 && t.d.format != NVN_FORMAT_RGBA_ASTC_4x4_SRGB) || side % 4 || (int)t.d.height != side || (size_t)side * (size_t)side > room) return 0;
-    const NVNcopyRegion r = {0, 0, 0, side, side, 1};
-    vk_read_texels(&t, NULL, &r, blocks, (uint64_t)side * 4, (uint64_t)side * (uint64_t)side);
-    return side;
-}
-
 size_t vk_texture_slot_copy(int id, uint8_t *dst, size_t room, int *w, int *h, int *format) {
     lock();
     const Slot *s = slot_at(id);

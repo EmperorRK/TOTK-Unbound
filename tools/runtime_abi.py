@@ -161,20 +161,3 @@ def write_abi_files(src_runtime_dir, dst_runtime_dir):
         (dst / filename).write_text(digest + '\n', encoding='ascii')
         written[kind] = digest
     return written
-
-
-def read_or_compute_abi(runtime_dir, kind):
-    """The ABI digest for `kind`: the stamped file of a release, live computation in a source checkout, or None for a
-    release folder that has neither (the caller then falls back to the full runtime_key)."""
-    _, filename, _ = ABI_SPECS[kind]
-    rt = Path(runtime_dir)
-    stamped = rt / filename
-    if stamped.is_file():
-        text = stamped.read_text(encoding='ascii', errors='replace').strip()
-        if len(text) == 64:
-            return text
-    # A source checkout: the release builders copy only the headers and INSTALL_SIDE sources of runtime/ into their
-    # output, so a folder with the C sources here is the repository itself.
-    if (rt / 'gfx_shader.c').is_file() and (rt / 'boot.c').is_file():
-        return compute_abi(rt, kind)
-    return None

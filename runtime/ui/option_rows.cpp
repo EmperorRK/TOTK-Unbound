@@ -975,48 +975,6 @@ bool opt_slider_text(const char *id, const char *label, float *val, float def_va
     return true;
 }
 
-bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float cur, UiTextId desc, float step,
-                     const char *fmt, const char *word, const char *word_text) {
-    if (host_skips(key)) return false;
-    const char *raw = cfg_get(key);
-    bool is_word = word && *word && raw && !strcasecmp(raw, word);
-    double cur_val = is_word ? hi : (cur >= 0.0f ? cur : cfg_stored_double(key));
-    const CfgMeta *meta = cfg_meta(key);
-    double def_val = (meta && meta->def[0]) ? strtod(meta->def, nullptr) : lo;
-
-    char shown[48];
-    if (is_word) snprintf(shown, sizeof shown, "%s", (word_text && *word_text) ? word_text : word);
-    else snprintf(shown, sizeof shown, fmt, cur_val);
-    RowDisplay disp = {shown, !is_word && fabs(cur_val - def_val) < step * 0.01, true, nullptr};
-    char def_shown[48];
-    snprintf(def_shown, sizeof def_shown, fmt, def_val);
-    disp.def_text = def_shown;
-    disp.frac = (float)((cur_val - lo) / (hi - lo));
-
-    int act = draw_catalog_row(key, label, desc, disp);
-    if (act == ROW_ACT_NONE) return false;
-
-    int mult = (g_ui.repeat_fast && (hi - lo) > 40.0f * step) ? 10 : 1;
-    double next_val = act == ROW_ACT_DRAG
-                          ? lo + round((hi - lo) * g_host.drag / step) * step
-                          : round(cur_val / step) * step + (act == ROW_ACT_PRESS ? step : act * step * mult);
-    if (act == ROW_ACT_PRESS && next_val > hi + step * 0.01) next_val = lo;
-    if (next_val < lo) next_val = lo;
-    if (next_val > hi) next_val = hi;
-
-    if (next_val >= hi - step * 0.01) {
-        if (is_word) return false;
-        write_cfg_value(key, word);
-        return true;
-    }
-    if (!is_word && fabs(next_val - cur_val) < step * 0.01) return false;
-
-    char buf[32];
-    snprintf(buf, sizeof buf, "%d", (int)lround(next_val));
-    write_cfg_value(key, buf);
-    return true;
-}
-
 // ---- Binding rows: a label and a column per cell ----
 
 // Where txt breaks into the two lines whose wider one is the narrowest: at a space, or at any character in a text

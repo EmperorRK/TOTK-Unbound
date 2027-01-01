@@ -1,7 +1,6 @@
 """Locate tools, libraries and metadata in a release folder or a source checkout."""
 from __future__ import annotations
 
-import hashlib
 import os
 import shutil
 import subprocess
@@ -19,7 +18,6 @@ KIT_ITEMS = (
     'python', 'llvm', 'runtime', 'bin', 'recomp', 'tools', 'data', 'installer',
     'licenses', 'THIRD_PARTY_NOTICES.md', 'LICENSE', 'totk.ini.example', 'VERSION',
 )
-TEMP_IN_DEST = Path('build-cache', 'work') if WIN else Path('.setup-temp')
 
 
 def version_tag(version: str) -> str:
@@ -210,15 +208,3 @@ def uses_kit(layout: Layout) -> bool:
 
 def kit_folder(dest: Path | str) -> Path:
     return Path(dest) / KIT
-
-
-def temp_folder(base: Path | str, dest: Path | str) -> Path:
-    target = Path(dest)
-    key = str(target).lower() if WIN else str(target)
-    digest = hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]
-    return Path(base) / f'{target.name or "root"}-{digest}'
-
-
-def temp_for(layout: Layout, dest: Path | str, override: Path | str | None = None) -> Path:
-    base = override or layout.temp
-    return temp_folder(Path(base).resolve(), dest) if base else Path(dest) / TEMP_IN_DEST

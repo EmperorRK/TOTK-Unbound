@@ -67,7 +67,7 @@ class MergeDiscoveryTest(unittest.TestCase):
             (dest / 'mods').mkdir()
             (dest / 'mods' / 'a.tkcl').write_bytes(b'hello')
             inputs = merge.discover_tkcl_mods(dest)
-            self.assertTrue(merge.pending_merge(dest))
+            self.assertFalse(merge.merge_is_current(dest, inputs, '', inputs))
 
             mroot = merge.merged_root(dest)
             (mroot / 'romfs').mkdir(parents=True)
@@ -178,15 +178,6 @@ class MergeDiscoveryTest(unittest.TestCase):
         source = (ROOT / 'runtime/mods_merge.c').read_text(encoding='utf-8')
         table = source.split('merge_exts[] = {', 1)[1].split('};', 1)[0]
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', table)), merge.MERGEABLE_EXTS)
-
-    def test_calibration_ema(self):
-        with tempfile.TemporaryDirectory() as td:
-            dest = Path(td)
-            merge.update_calibration(dest, 100_000_000, 10.0)   # 10 MB/s
-            merge.update_calibration(dest, 200_000_000, 10.0)   # 20 MB/s -> EMA = 0.4*20 + 0.6*10 = 14.0
-            bench = merge._load_bench(dest)
-            self.assertEqual(bench['runs'], 2)
-            self.assertAlmostEqual(bench['mb_per_s'], 14.0, places=1)
 
 
 class PortugueseBaseLayerTest(unittest.TestCase):

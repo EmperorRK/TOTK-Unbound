@@ -2995,13 +2995,6 @@ void vk_hwrt_exec(VkExec *ex, const VkExecJob *j) {
     denoise_composite(ex, j, &s, in_light);
 }
 
-void vk_hwrt_alpha_stats(uint64_t *draws, uint64_t *alpha_state, uint64_t *scan_kill, uint64_t *flagged) {
-    if (draws) *draws = H.draws_seen;
-    if (alpha_state) *alpha_state = H.draws_alpha_state;
-    if (scan_kill) *scan_kill = H.draws_scan_kill;
-    if (flagged) *flagged = H.draws_flagged;
-}
-
 // Destroys all of ray tracing's objects but the material heap, which other threads tell about released textures at any
 // time (vk_rt_mat_view_gone) and which is small. The GPU is done with them.
 static void hwrt_free(VkCtx *c) {

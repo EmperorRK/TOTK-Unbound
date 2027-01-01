@@ -25,10 +25,6 @@ def section(text, version):
     return m.group(1).strip() if m else None
 
 
-def version_key(version):
-    return tuple(int(part) for part in version.split('.'))
-
-
 MAX_HIGHLIGHTS = 8
 
 

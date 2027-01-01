@@ -62,8 +62,6 @@ static float link_pos[3];
 static int my_id;
 static float test_pos[3];
 static int test_on;
-static volatile uint32_t counts[4];
-enum { MOVED, SHOWN, OFFERED, ASKED };
 
 static int get(uint64_t a, void *out, size_t n) { return plat_mem_read(a, out, n); }
 static uint64_t get_ptr(uint64_t a) {
@@ -71,7 +69,6 @@ static uint64_t get_ptr(uint64_t a) {
     return get(a, &v, 8) && v >= 0x10000000ull && v < RT_ADDRESS_LIMIT && !(v & 7) ? v : 0;
 }
 static uint32_t word(uint64_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
-static void count(int what) { __atomic_add_fetch(&counts[what], 1, __ATOMIC_RELAXED); }
 
 static float apart2(const float a[3], const float b[3]) {
     float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
@@ -239,7 +236,6 @@ void coop_target_after_refresh(uint64_t record) {
         for (int axis = 0; axis < 3; axis++) ours.p[k][axis] = game.p[k][axis] - game.p[0][axis] + seats[seat].pos[axis];
     f->record[i].game = game, f->record[i].ours = ours, f->record[i].moved = 1;
     *at = ours;
-    count(MOVED);
 }
 
 static int copied_seat(uint64_t enemy) {   // whose copy this enemy is shown, 0 none
@@ -251,7 +247,6 @@ static int copied_seat(uint64_t enemy) {   // whose copy this enemy is shown, 0 
 uint64_t coop_target_perceived(uint64_t enemy, uint64_t thing) {
     int seat = chased && word(thing + offsetof(Thing, ref) + REF_ID) == link_id ? copied_seat(enemy) : 0;
     if (!seat) return thing;
-    count(SHOWN);
     return (uint64_t)(uintptr_t)&copies[seat];
 }
 
@@ -266,7 +261,6 @@ int coop_target_actor_pos(uint64_t ref, uint64_t out) {
     }
     if (!seat || !seats[seat].here) return 0;
     memcpy((void *)(uintptr_t)out, seats[seat].pos, 12);
-    count(ASKED);
     return 1;
 }
 
@@ -298,17 +292,5 @@ void coop_target_sensed(Cpu *c) {
     uint32_t bits;
     memcpy(&bits, &dist2, 4);
     c->v[0] = bits;
-    if (rt_call(c, MAIN_AT(0x484b14, 0x6610e0), 6, list, senses, AT(thing), AT(r.place), AT(r.speed), AT(&r.kind)) & 1) count(OFFERED);
-}
-
-void coop_target_stats(uint64_t enemy, char *out, int cap) {
-    uint64_t records = records_of(enemy);
-    uint32_t id = 0;
-    uint8_t state = 0;
-    float p[3] = {0};
-    if (records) get(records + 0x18, &id, 4), get(records + 0xe2, &state, 1), get(records + 0x20, p, 12);
-    Foe *f = foe_of(enemy);
-    snprintf(out, (size_t)cap, "target %s at %.1f %.1f %.1f, player %d (moved %u, shown %u, added %u, asked %u)",
-             state != 2 ? "none" : id == link_id ? "Link" : "other", p[0], p[1], p[2], f ? f->seat : -1, counts[MOVED],
-             counts[SHOWN], counts[OFFERED], counts[ASKED]);
+    rt_call(c, MAIN_AT(0x484b14, 0x6610e0), 6, list, senses, AT(thing), AT(r.place), AT(r.speed), AT(&r.kind));
 }
