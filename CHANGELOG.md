@@ -113,10 +113,13 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
   output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
   the game had already freed. Reported by .motenai.
-||||||| e34532b69
 - **Actor watcher:** set the health of an enemy or animal, restore it in full, or kill it so that it falls as in a fight and
   leaves its drops (*F1 › Game › Actors*). Story bosses whose fights go by stages keep their health. A Stalnox
   only falls when its eye is destroyed, so it has no Kill button (#559).
+- **Food in Inventory+:** a dish now shows how many hearts or how much stamina its effect gives, as the game's own inventory
+  does, instead of leaving the amount out.
+- Help texts in the settings menu that named an old page or row now name the right one, such as *Problem recorder* under
+  *F1 › System › Problem reports*.
 
 ## 2.0.2 — 2026-12-31
 
@@ -217,9 +220,6 @@ Highlights:
 - Resource size tables without file names, which some texture packs have, are no longer skipped.
 - Setup asks before it starts a game in which the code of a mod could not be built, removes a copy that was cut off, reads
   more of ZGW's face models and does not repeat its work for ZGW files that did not change.
-||||||| f61e5f0b7
-- Help texts in the settings menu that named an old page or row now name the right one, such as *Problem recorder* under
-  *F1 › System › Problem reports*. The translations follow.
 
 ## 2.0.1 — 2026-12-29
 
