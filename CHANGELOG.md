@@ -89,6 +89,11 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Faster updates:** Setup compiles with more of your processor when memory is short: it set aside about three times what
+  a compile job needs. ZGW's skin textures are also kept through an update unless they come out different, where any change
+  to that tool made Setup write all of them again, and cleaning the skin colors takes less time. The textures are written
+  once more on the first update to this version.
+
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.

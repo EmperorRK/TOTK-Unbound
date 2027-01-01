@@ -129,6 +129,10 @@ waits for the game to end, builds, starts the game and closes itself. After a fa
 `build-cache/rebuild.skip` then keeps the same files from starting it again until **Rebuild the game now** on the Cheats
 page or the Mods tab. `[mods] mods_rebuild = off` turns it off.
 
+`zgw` keeps the textures it made. `.zgw-textures.json` in the patch holds, for each, the recipe (source file and tools) and
+a hash of what the encoder was given (`tools/zgw_skin.py` `Textures`). The same recipe copies the texture without looking
+further; after a change to the tool its pixels are computed, and it is encoded, the slow part, only when they differ.
+
 Only the C that a mod's change reaches is translated and compiled again. A mod plugin is named by its full path in the
 build (`recomp/layout.py`), so after a move the game rebuilds once.
 
