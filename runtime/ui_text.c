@@ -590,10 +590,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                              "game's own.",
     [UI_MENU_GRP_LAMPS] = "Game lamps",
     [UI_MENU_LAMP_STRENGTH] = "Lamp strength",
-    [UI_MENU_LAMP_STRENGTH_DESC] = "How brightly lamps, torches and fires light their surroundings. 100% keeps the game's brightness.",
+    [UI_MENU_LAMP_STRENGTH_DESC] = "How brightly lamps, torches and fires light their surroundings. The flames themselves do not change. 100 is the game's own.",
     [UI_MENU_LAMP_TINT] = "Lamp tint",
     [UI_MENU_LAMP_TINT_DESC] = "At 0% each light keeps its own color. At 100% all use the hue below.",
-    [UI_MENU_LAMP_HUE] = "Lamp hue",
+    [UI_MENU_LAMP_HUE] = "Lamp tint: hue",
     [UI_MENU_SKY_TINT] = "Sky tint",
     [UI_MENU_SKY_TINT_DESC] = "How strongly the sky and the haze take the color below. 0 keeps the game's colors; "
                               "100 makes the whole sky that color.",

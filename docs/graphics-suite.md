@@ -302,7 +302,8 @@ All live.
 
 - **Game lamps** changes the light cast by lamps, torches and fires, with or without ray tracing. Set
   `lamp_strength` to 0–300% (default 100%). Raise `lamp_tint` from 0% to reveal `lamp_hue` on the same colour
-  wheel as the sky. At 100% tint all point lights use that hue. Flames themselves keep their original colours.
+  wheel as the sky. At 100% tint all point lights use that hue. Flames themselves keep their original colours. One set
+  serves all lamps: the game's data has no reliable kind that would tell a torch from a street lamp or a glowing plant.
 - **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
   up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
   reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
