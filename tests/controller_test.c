@@ -13,6 +13,7 @@
 #include "input.h"
 #include "look_presets.h"
 #include "menu_cam.h"
+#include "mirror_world.h"
 #include "rumble.h"
 #include "spawner.h"
 #include "true_pause.h"
@@ -55,6 +56,8 @@ int input_rumble_hd(const uint8_t d[8]) { HAPPENED("hd%d,%d ", !!memcmp(d, rumbl
 
 static int motion_on = 1, samples_ready;
 int input_motion_enabled(void) { return motion_on; }
+void mirror_world_motion(MotionState *s, int count) { (void)s, (void)count; }   // off: mirror_world_test.c has its own checks
+void mirror_world_pad(int32_t l[2], int32_t r[2]) { (void)l, (void)r; }
 void input_motion_start(void) { HAPPENED("sensor "); }
 MotionFusion *motion_global(void) { return (MotionFusion *)&samples_ready; }
 void motion_restart(MotionFusion *m) { if (m == motion_global()) HAPPENED("restart "); }
