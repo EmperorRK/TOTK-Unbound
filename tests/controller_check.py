@@ -76,7 +76,7 @@ int motion_read(MotionFusion *m, MotionState *s, int max, uint64_t t) {
 }
 void input_poll(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) { strcat(order, "input "), polls++, *b = 0x123, *lx = 1, *ly = -2, *rx = 3, *ry = -4; }
 #define HOOK(name) void name(struct Cpu *c) { (void)c; strcat(order, #name " "); }
-HOOK(true_pause_guest) HOOK(quicksave_guest) HOOK(m1_durability_guest) HOOK(map_travel_guest) HOOK(freecam_subject_guest)
+HOOK(true_pause_guest) HOOK(quicksave_guest) HOOK(m1_durability_guest) HOOK(map_travel_guest) HOOK(map_hints_guest) HOOK(freecam_subject_guest)
 HOOK(freecam_warp_guest) HOOK(menu_cam_guest) HOOK(bench_flight_guest) HOOK(world_env_guest) HOOK(look_auto_guest) HOOK(spawner_guest)
 HOOK(actor_path_guest) HOOK(actors_guest) HOOK(actor_tools_guest)
 void fps_scene_guest(void) { strcat(order, "fps_scene "); }
@@ -130,7 +130,7 @@ int main(void) {
     int64_t first = s.number;
     order[0] = 0;
     CHECK(call(pads[0], P(&s), 16, P(&player), 0) == 1 && s.on == 1 && s.number == first + 1 && s.buttons == 0x123 && s.s[0] == 1 && s.s[1] == -2 && s.s[2] == 3 && s.s[3] == -4);
-    CHECK(!strcmp(order, "true_pause_guest fps_scene input quicksave_guest m1_durability_guest map_travel_guest freecam_subject_guest freecam_warp_guest "
+    CHECK(!strcmp(order, "true_pause_guest fps_scene input quicksave_guest m1_durability_guest map_travel_guest map_hints_guest freecam_subject_guest freecam_warp_guest "
                          "menu_cam_guest bench_flight_guest world_env_guest world_state look_auto_guest spawner_guest actor_path_guest actors_guest animals glue actor_tools_guest reflex"));
     polls = 0;
     for (int i = 1; i < 5; i++) CHECK(call(pads[i], P(&s), 1, P(&player), 0) == 1 && !s.on && !s.buttons);
