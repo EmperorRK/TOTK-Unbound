@@ -103,6 +103,8 @@ The latest setup includes the features below. Each dated entry records what chan
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
   loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
   black.
+- **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
+  in half the time at 60 fps.
 
 ## 2.0.3 — 2027-01-01
 
