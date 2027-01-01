@@ -127,7 +127,7 @@ static int full_on(const Snap *s) { return s->paint > 0 || s->deband > 0 || s->s
 
 int vk_post_depth_wanted(void) {
     Snap s = snap();
-    return depth_on(&s);
+    return depth_on(&s) || (retro_on(&s) && s.retro == 4);   // 4: red/cyan 3D takes the distance of near and far from it
 }
 
 // ---------------------------------------------------------------- the passes

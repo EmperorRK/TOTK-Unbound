@@ -240,6 +240,7 @@ void vk_matlayer_debug_set(int on) {
 // The frame each kind was last drawn in, plus 1. Several threads record draws; each writes the same number.
 static uint64_t drawn[VK_MATL_KIND_COUNT];
 static _Thread_local int draw_marked;   // the thread's last draw has a mark from the list or a map
+static _Thread_local int draw_gear;     // that draw is worn or carried (gear_of)
 
 static int view_live(void) { return __atomic_load_n(&matl_debug, __ATOMIC_RELAXED) && !vk_cel_enabled(); }
 
@@ -247,6 +248,18 @@ static int kind_of(uint8_t mark) {   // material.glsl material_kind
     if (mark >= VK_ITEM_MARK || (mark >= VK_ITEM_PICK_MARK && mark < VK_ITEM_PICK_MARK + 8)) return VK_MATL_KIND_KEEP;
     return mark >= VK_MATL_FINE_SKIN ? VK_MATL_KIND_SKIN + (mark - VK_MATL_FINE_SKIN) / VK_MATL_FINE_LEVELS : mark >> 3;
 }
+
+// 1 when a draw with this mark and map (1 + index in M) is clothing, armour or jewellery: it holds a kind of its own and no
+// skin or hair. What only has a gloss, or fur, says nothing: 0, as for a map that has not loaded yet.
+static int gear_of(uint8_t mark, uint8_t map) {
+    const uint32_t body = 1u << VK_MATL_KIND_SKIN | 1u << VK_MATL_KIND_THIN_SKIN | 1u << VK_MATL_KIND_HAIR;
+    const uint32_t vague = 1u << VK_MATL_KIND_KEEP | 1u << VK_MATL_KIND_FUR | 1u << 31;
+    uint32_t kinds = map ? M.m[map - 1].kinds : 1u << 31;
+    if (mark && kinds >> 31) kinds |= 1u << kind_of(mark);
+    return !(kinds & body) && kinds & ~vague;
+}
+
+int vk_matlayer_drew_gear(void) { return draw_gear; }
 
 static void note_kinds(uint32_t kinds) {
     uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1;
@@ -930,7 +943,7 @@ typedef struct {
 } MatlSlotCache;
 
 int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
-    draw_marked = 0;
+    draw_marked = draw_gear = 0;
     if (!vk_matlayer_on()) return 0;
     int geometry = gbuffer(ex);
     if (!d->has_fs || !d->fs) return 0;
@@ -971,6 +984,7 @@ int vk_matlayer_draw(VkExec *ex, VkFxDraw *d) {
     }
     if (locked) vk_texture_unlock();
     if (at < 0) return 0;
+    draw_gear = gear_of(mark, map);
     // A map is sampled through the texture it belongs to: its binding in the shader, and fragment slot 31 for the map
     // (free in the game's material shaders; a shader that uses it keeps the whole-texture mark).
     uint32_t base = 0;

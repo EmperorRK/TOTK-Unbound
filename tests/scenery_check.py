@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'diff'))
-from common import MSYS_BIN, compiler  # noqa: E402
+from common import compiler, compiler_env  # noqa: E402
 
 # The settings to try on each pack, by the pack's file name.
 RUNS = {
@@ -38,9 +38,7 @@ def main():
     work = ROOT / 'build' / 'test' / 'scenery'
     work.mkdir(parents=True, exist_ok=True)
     exe = work / ('scenery_check.exe' if os.name == 'nt' else 'scenery_check')
-    env = dict(os.environ)
-    if os.name == 'nt' and MSYS_BIN.exists():
-        env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
+    env = compiler_env()
     subprocess.check_call([compiler(), '-O1', '-Wall', '-Wextra', '-DSCENERY_NO_RUNTIME', '-I', str(ROOT / 'runtime'),
                            str(ROOT / 'tests' / 'scenery_check.c'), str(ROOT / 'runtime' / 'scenery.c'), '-o',
                            str(exe)], env=env)

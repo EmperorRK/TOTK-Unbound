@@ -2,8 +2,12 @@
 
 # TOTK: Unbound
 
-Play *Tears of the Kingdom* as a native PC program on Windows and Linux, with online co-op (beta), ray tracing,
-a free camera and mod support. You bring your own game files.
+TOTK Unbound is an unofficial PC port of *The Legend of Zelda: Tears of the Kingdom* for Windows and Linux. It is a static
+recompilation (a "recomp"): the game runs as a native PC program, without an emulator. It adds online co-op (beta),
+ray tracing, a free camera and mod support. You bring your own game files.
+
+Until version 2.0 it was called **TotK Recomp SLOPPY ADDITIONS**. It is a separate project from TotK Recomp, with its
+own releases.
 
 **[Download for Windows][latest-release]** (the file ending in `windows.zip`) · **[Download for Linux][latest-release]** (experimental) · [Discord](https://discord.gg/SwQAXwrNHd)
 

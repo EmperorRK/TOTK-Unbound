@@ -375,6 +375,7 @@ int vk_fx_revive(VkExecJob *j) {
     revive_opt(&j->shadow);
     revive_opt(&j->obj_id);
     revive_opt(&j->sky_cube);
+    revive_opt(&j->sky_held);
     revive_opt(&j->hw_depth);
     const VkTexImage *si = vk_texture_get(j->scene.tex), *di = vk_texture_get(j->depth.tex);
     if (!si || !di) return 0;
