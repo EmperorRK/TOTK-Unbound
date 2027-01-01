@@ -300,6 +300,11 @@ weather. It never makes them weaker than the game has them. Live. **Graphics →
 Brightness, saturation and a tint with its hue, for the sky and for the light on the land (`runtime/vk_skycolor.c`).
 All live.
 
+- **Game lamps** changes the light cast by lamps, torches, fires and Zonai lights, with or without ray tracing. Set
+  `lamp_strength` to 0–300% (default 100%). Raise `lamp_tint` from 0% to reveal `lamp_hue` on the same colour
+  wheel as the sky. At 100% tint all of them use that hue. Flames, and the beam a Zonai light draws in the air, keep their
+  original colours. One set
+  serves all lamps: the game's data has no reliable kind that would tell a torch from a street lamp or a glowing plant.
 - **Sky color** (`sky_brightness`, `sky_saturation`, `sky_tint`, `sky_hue`) recolours the picture the game looks its sky
   up in, right after it is drawn, and the colours of the game's fog layers. The sky, the haze over far land and the
   reflections of the sky therefore agree. The shade on the land follows a little, because the sky lights it.
@@ -927,6 +932,7 @@ the HeapDef, so the range itself is the only lever there is.
 | Realistic water | `water_waves` `water_clarity` `water_tint` `water_tint_color` `water_caustics` `water_foam` `water_glow` `water_rain` `water_debug` |
 | Volumetric fog | `vfog` `vfog_height` `vfog_start` `vfog_sun` `vfog_lamps` `vfog_tint` `vfog_hue` `vfog_debug` |
 | Cloud shadows | `cloud_shadows` |
+| Game lamps | `lamp_strength` `lamp_tint` `lamp_hue` |
 | Sky and environment colour | `sky_brightness` `sky_saturation` `sky_tint` `sky_hue` `env_brightness` `env_saturation` `env_tint` `env_hue` |
 | Placed lights | `world_lights` `world_light_color` `world_light_brightness` `world_light_radius` `world_light_shadows` `world_light_glow` `world_light_shape` `world_light_cone` `world_light_softness` `world_light_follow` `world_light_heading` `world_light_tilt` `world_light_aim` `world_light_key` `world_light_pad` `world_lights_debug` |
 | Particles | `particles_when` `particles_fireflies` `particles_butterflies` `particles_leaves` `particles_ash` `particles_snow` `rain_lens` `rain_drips` |

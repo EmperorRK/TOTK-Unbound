@@ -143,6 +143,17 @@ A change counts after **Save**, from the next start. **Fill in for this PC** pic
 graphics card and screen; look it over, then save it. Changing one of these settings in the F1 menu changes it for the
 profile in use as well. The page changes nothing while the game runs.
 
+### Steam and launch options
+
+**Add to Steam** puts the game into the library of the account that used Steam last on this PC; close Steam and start it
+again to see it. Doing it again only brings the shortcut to this folder: its name, artwork and what you set for it in Steam
+stay. Steam's list as it was before the first change is kept beside it as `shortcuts.vdf.before-totk`.
+
+**Launch options**, for all profiles, hold environment variables, options for the game's command line, a program to start it
+through (`gamemoderun %command%`) and a Discord application ID of your own. All of them are empty at first. Only a start from
+the Companion uses the first three; Steam has launch options of its own. If the game no longer starts, **Start without launch
+options** leaves them out once, and a safe start always does.
+
 ### Safe start
 
 Starts the game once without mods and with plain picture settings (a 1920 × 1080 window, no upscaler, ray tracing or HDR), on a

@@ -32,6 +32,9 @@
 # start over until stopped. The flight itself starts from the menu.
 # bench_flight = all
 # bench_loop = 0
+# While a benchmark runs: bench_hide = 1 shows a progress bar in place of the game, bench_mute = 1 leaves out the sound.
+# bench_hide = 0
+# bench_mute = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -827,6 +830,12 @@
 # and wider in every weather. Live.
 # cloud_shadows = 0
 
+# Game lamps (Sky and weather): the light the game's own lamps, torches, fires and Zonai lights cast, with or without ray
+# tracing. The flames keep their look. One set for all of them, because the game's data does not say which kind a light is. Live.
+# lamp_strength = 100                # percent of the game's own brightness, 0 to 300
+# lamp_tint = 0                      # how strongly they take the hue below, percent; 0 keeps each light's own color
+# lamp_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
+
 # Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
 # env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
 # 400) and saturation (0 to 300) are percent of the game's own, tint is how strongly the hue is taken on. Live.
@@ -1559,6 +1568,23 @@
 # refused. Default: 0. Live.
 # autobuild_any_parts = 0
 
+[achievements]
+# Achievements (1 = on): 53 goals of the story, the shrines, exploration, combat and collecting, read from the running game on
+# versions 1.2.1 and 1.4.3. Each one shows a pop-up when it unlocks. They are kept in achievements.txt in the
+# folder of the save profile, for all its saves together. The list with your progress: F1 > Game > Achievements. All five change while the game runs.
+# achievements = 0
+# A short chime with each pop-up (0 = off).
+# ach_sound = 1
+# Nothing unlocks while a cheat is on (0 = cheats do not matter). What is reached meanwhile stays locked until it is reached
+# again without cheats.
+# ach_pause_cheats = 1
+# Amiibo items as rewards for 35 of them (1 = on): outfits, weapons and paraglider fabrics, each once per playthrough. No amiibo
+# is needed. Without room in the inventory the item comes in a chest in front of Link.
+# ach_rewards = 0
+# Tell RecompLauncher which achievements are unlocked (1 = on), when it started the game. Only over a pipe on this PC, and only
+# after a notice on screen; the launcher may send them to its website.
+# ach_report = 0
+
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]
 # gameplay_tweaks_enabled = 0
@@ -1767,6 +1793,9 @@
 # the start-up stage, its progress and the time left; Details shows the log) and closes the console Windows opened for
 # it. 1: the console stays and no loading window opens. Read at start. Default: 0.
 # console = 0
+# 1: the key left of 1 opens the developer console over the game, for commands such as "tp", "time" and "set"
+# (docs/controls.md). Starting totk with -dev does the same for one time. Takes effect at once. Default: 0.
+# dev_console = 0
 # Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. The menu's
 # Performance log sets perf (frame timings). Default: none.
 # trace = perf
