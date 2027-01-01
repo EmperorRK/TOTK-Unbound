@@ -1,0 +1,17 @@
+#version 450
+// The mirrored world (runtime/vk_post.c, TOTK_MIRROR_WORLD): the finished picture turned left to right before the HUD
+// is drawn over it. Pixel for pixel, so nothing is softened.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D src;
+layout(binding = 4, rgba16f) uniform writeonly image2D dst;
+
+layout(push_constant) uniform Params {
+    vec4 size;   // width, height, unused, unused
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy), size = ivec2(pc.size.xy);
+    if (p.x >= size.x || p.y >= size.y) return;
+    imageStore(dst, p, texelFetch(src, ivec2(size.x - 1 - p.x, p.y), 0));
+}

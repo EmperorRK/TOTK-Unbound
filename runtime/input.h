@@ -86,6 +86,8 @@ uint64_t menu_ui_screen(const char *layout);   // the open screen's own object (
 void menu_ui_look(void);
 // The guest address of a layout's pane by name, whether its screen is open or not; 0 when there is none
 uint64_t menu_ui_pane(const char *layout, const char *name);
+// The same below a pane, down to twelve levels; part: only in the part of that name (NULL: anywhere)
+uint64_t menu_ui_pane_below(uint64_t pane, const char *part, const char *name);
 // Where a visible pane of an open screen is, in fractions of the picture from the top left: box x0 y0 x1 y1 around what
 // it and the panes below it show, unit how far one unit of its x and of its y moves it, origin its own origin. 0: not shown.
 int menu_ui_panel_place(const char *layout, const char *name, float box[4], float unit[2], float origin[2]);

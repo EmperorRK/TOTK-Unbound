@@ -92,6 +92,111 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
   your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
   death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
+- **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
+  slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
+  and 1.4.3. Suggested by insan1tytest.
+- **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
+  The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
+  follow the picture, and texts stay readable.
+- **Mods that bring player animations work together:** the setup now merges the player's animation files of several mods
+  instead of using the highest mod's alone. With ZGW above Master Cycle Zero, Link and Zelda get the bike's riding poses
+  back (#642). The setup merges again by itself after the update.
+- **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
+- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
+  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
+- **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
+  lamps, torches, fires and Zonai lights cast ray-traced shadows, up to twelve of them near you, and their light and its
+  glints no longer shine through floors and walls.
+- **Game lamps** (*F1 › Graphics › Sky and weather*; `lamp_strength`, `lamp_tint`, `lamp_hue`): make the light of the
+  game's own lamps, torches, fires and Zonai lights weaker or stronger, or give it a colour of your own, with or without ray
+  tracing.
+- **The Flamebreaker armor with stars is back in its set too:** 2.0.2 brought only the piece without stars back to Whole
+  outfits and Find in the new inventory. All upgrade levels now show with their set and flame guard, and so do ZGW's
+  upgraded Well-Worn Hair Clips (#549).
+- **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
+  for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
+  be turned faster to break free.
+
+- **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+- **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
+  60 fps.
+
+- **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
+  and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
+  in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
+- **Shadows of bracelets, collars and anklets:** with ray tracing and *Detailed character shadows* on, they now start right
+  at the jewellery. Before, the skin beside it stayed lit and the shadow could look like a loose stroke.
+- **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
+  has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
+  are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+- **Volumetric fog and wet ground stay in a pause:** the fog used to vanish and wet ground lost the sky's shine while the
+  world was paused, for example in the free camera.
+- **Spin attacks at any frame rate (1.2.1 and 1.4.3):** above 30 fps the stick had to be turned faster before Link did a
+  spin attack, twice as fast at 60 fps. The speed of 30 fps is now enough.
+
+- **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
+  longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
+  *Default*.
+- **Thrown spears spin as fast at any frame rate (1.2.1 and 1.4.3):** above 30 fps a spear you throw turned too fast in
+  the air, twice as fast at 60 fps.
+
+- **Long names in menus scroll at the same speed at any frame rate (1.2.1 and 1.4.3):** above 30 fps names too long for
+  their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
+- **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
+  shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Faster updates:** Setup compiles with more of your processor when memory is short: it set aside about three times what
+  a compile job needs. ZGW's skin textures are also kept through an update unless they come out different, where any change
+  to that tool made Setup write all of them again, and cleaning the skin colors takes less time. The textures are written
+  once more on the first update to this version.
+- **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
+  do at 30 fps.
+- **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
+  loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
+  black.
+- **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
+  in half the time at 60 fps.
+- **The camera in conversations turns at the same speed at any frame rate (1.2.1):** above 30 fps the right stick turned it
+  too fast while someone speaks, twice as fast at 60 fps.
+- **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
+  their updates arrive unevenly, so they stutter far less.
+- **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
+  (it stopped with "missing or damaged").
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
+- **New settings are marked:** after an update, a small red dot shows which settings are new or got other choices or another
+  default, and which page and tab they are on. A dot goes away once you have seen the row. It starts with the update after
+  this one, because the game first has to know which settings you already have
+  ([#630](https://github.com/EmperorRK/TOTK-Unbound/issues/630)).
+- **More dropped items** now also covers what enemies leave: up to 63 pieces of loot, also from ore deposits and crates, and
+  31 of their weapons stay on the ground instead of 20 and 15. While very many items and enemies are around you, or the
+  game runs low on memory for them, all limits fall back to the game's own (`more_dropped_items`, off by default, #554).
+- **Inventory themes:** the new inventory screens can be light, dark text on near white, follow the settings menu's theme or
+  use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
+  (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
+  apharisc.
+- **Graphics presets:** one choice from *Potato* (for weak PCs) through *Original* and *High* to *Savage*, and one for PC
+  handhelds (*F1 › Graphics*). The menu lists what a preset would change and asks before it applies it, and *Your own
+  settings* brings back what you had before the first one, also after a restart. DLSS stays on where it works. **Use less
+  RAM** beside it saves about 0.8 GB of video memory, which is the PC's own memory on integrated graphics.
+- **New picture options,** all off by default (*F1 › Graphics*): distant objects that fade in over about a second instead
+  of popping in, ambient occlusion at half resolution for a little over half of its cost, debanding for skies and fog,
+  color-vision filters for protanopia, deuteranopia and tritanopia over the scene and the game's HUD, and screen filters:
+  CRT, handheld LCD, pixelate and red/cyan 3D.
+- **Frame rate limits of 240, 360 and uncapped.** The game itself runs at 240 frames a second at most, because its physics
+  crash above that; frame generation can show up to twice as many. A key or button of your choice holds the game at 30 fps
+  and gives the old limit back at the second press (`fps_panic_key` and `fps_panic_pad`, none by default).
+- **Setup and the game from a terminal:** `python -m installer.cli` installs, checks and starts the game, changes settings and
+  backs up saves; the AppImage takes `--cli`. Setup can keep the game data on another drive (`--data-dir`).
+- **Add to Steam and launch options:** the Companion's *Start settings* page puts the game into Steam's library and keeps your own
+  start options, environment variables and a program to start through.
+- **Developer console and quieter benchmarks:** `dev_console = 1` and the key left of 1 open a console with commands such as `tp`,
+  `time` and `set`. A benchmark can hide the picture and the sound while it runs, and its report shows the spread of frame times.
+- **Achievements:** 53 goals of the story, shrines, exploration, combat and collecting unlock while you play, with a pop-up
+  and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
+  has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
+  default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
+- **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
+  without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
@@ -140,6 +245,9 @@ Highlights:
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **ZGW headgear without the mask:** 15 new switches under ZGW in *F1 › Mods › Take masks off* leave the mask out of the Rubber
+  Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
+  applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
 - **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
   output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
   the game had already freed. Reported by .motenai.

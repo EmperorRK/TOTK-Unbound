@@ -10,9 +10,6 @@ void zgw_play_step(int buttons);           // once per pad read, outside the inp
 void zgw_pose_next(void);                  // the key: the next favorite pose, after the last none
 int zgw_poses_available(void);             // 1 when ZGW runs with a pose list and this build can show a pose
 // For the menu. id: a pose as "001"
-const char *zgw_pose_shown(void);          // the pose held now, "" for none
-int zgw_pose_favorites(void);              // how many
-int zgw_pose_is_favorite(const char *id);
 void zgw_pose_favorite(const char *id, int on);   // writes TOTK_ZGW_POSES
 
 enum { ZGW_POSES_MAX = 256 };

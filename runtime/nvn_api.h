@@ -62,7 +62,6 @@ void nvn_sync_fence(sync_t *s, uint64_t fence);  // an initialized sync now wait
 // nvn_submit_ubo_binds hands out the list of this thread's last submission, once, if it was for exactly these handles.
 void nvn_submit_ubo_log(int on);
 int nvn_submit_ubo_binds(const uint64_t *handles, int n, const p_bind_buf **binds, uint32_t *count);
-void nvn_submit_prepare_ns(uint64_t *ns, uint64_t *calls);       // time in nvn_submit_prepare while TOTK_TRACE=perf
 // The replaying side (vk_backend.c, vk_exec.c): whether it runs on its own thread, the newest submission it is done
 // with, a wait until it submitted fence value v, and counts of planned records it missed.
 int gfx_replay_async(void);

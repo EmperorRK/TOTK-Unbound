@@ -162,8 +162,6 @@ void coop_rewards_start(int on) {
     plat_mutex_unlock(&lock);
 }
 
-uint32_t coop_rewards_world_id(void) { return R.world; }
-
 void coop_rewards_world(uint32_t id) {
     if (!R.on || !id) return;
     plat_mutex_lock(&lock);

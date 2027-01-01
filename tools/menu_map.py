@@ -52,7 +52,7 @@ HAND_MADE_NAMES = {
     'row_window_size': 'Window size', 'row_output_res': 'Output resolution', 'row_gpu': 'Graphics card',
     'row_render_scale': 'Render scale', 'row_hud_width': 'HUD width', 'row_present_mode': 'Presentation',
     'row_resolution': 'Resolution', 'row_shadow_res': 'Shadow resolution', 'row_monitor': 'Monitor',
-    'row_scene_upscaler': '3D scene upscaler',
+    'row_scene_upscaler': '3D scene upscaler', 'row_gfx_preset': 'Graphics preset',
 }
 GFX_COSTS = ROOT / 'runtime/ui/gfx_costs.h'
 
@@ -107,7 +107,7 @@ def defaults():
 
 
 def ini_entries():
-    """key -> (line number of its `# key =` line, first sentence of its description).
+    """key -> first sentence of its description.
 
     The description is the comment block directly above the key, back to the previous blank line or key line, with its
     wrapped lines joined. A key that documents itself with an inline comment after its value uses that when the block
@@ -161,7 +161,7 @@ def ini_entries():
             text = text[:cut + 1]
         if text:
             last = text
-        out.setdefault(m.group(1), (i + 1, text))
+        out.setdefault(m.group(1), text)
     return out
 
 
@@ -187,7 +187,7 @@ def hand_made_rows(src):
             out[function] = key, call[3], CONTROL.get(call[1], 'row')
             continue
         name = HAND_MADE_NAMES.get(function) or function.removeprefix('row_').replace('_', ' ').capitalize()
-        out[function] = key, name, 'slider' if 'opt_slider' in code else 'choice' if 'opt_choice' in code else 'row'
+        out[function] = key, name, 'slider' if 'opt_slider' in code else 'choice' if 'opt_choice' in code or 'opt_pick_text' in code else 'row'
     return out
 
 
@@ -351,7 +351,7 @@ See the [settings gallery](settings-gallery.md) for examples of exact values, ca
 
 ```
 +--------------------------------------------------------------------------------------+
-| Q  Start  Graphics  Game  Controls  Camera  Mods  Companion  System  E   [ search ]  |
+| Q Start Graphics Game Online Controls Camera Mods Companion System E   [ search ]    |
 +------------------------------------------+-------------------------------------------+
 | Screen           | Shadows               |                                           |
 | Frame rate       |   Shadow map size   < |                                           |
@@ -384,7 +384,7 @@ load from) have no ini key and are not listed here.
 
 Each tab has a page of its own here, with its rows in menu order and the first sentence of each key's comment in
 `totk.ini.example`; there each ini key links to its full explanation in [`settings.md`](settings.md) where one is
-written, or else to its line in `totk.ini.example`.
+written, or else to `totk.ini.example`, without a line number: a new line there would change every link below it.
 
 ---
 
@@ -400,8 +400,7 @@ def render_overview(labels, tab_pages, folder):
         titles = [menu_label(labels, page) for page, _, _ in pages]
         rows.append(f'| [{name}]({file}) | ' + ' · '.join(f'[{t}]({file}#{slug(t)})' for t in titles) + ' |')
     pages = [page for _, of_tab in tab_pages for page in of_tab]
-    keys = {item[1] for _, items, _ in pages for item in items if item[0] == 'row'}
-    count = f'{len(tab_pages)} tabs, {len(pages)} pages, {len(keys)} settings.'
+    count = f'{len(tab_pages)} tabs, {len(pages)} pages.'
     return OVERVIEW_TEXT.format(tabs='\n'.join(rows), count=count)
 
 
@@ -450,10 +449,10 @@ def render_tab(tab, pages, labels, defs, anchors, ini, prev_slug, next_slug, ove
             if anchor:
                 cell = '[`%s`](../settings.md#%s)' % (short_key, anchor)
             elif short_key in ini:
-                cell = '[`%s`](../../totk.ini.example#L%d)' % (short_key, ini[short_key][0])
+                cell = '[`%s`](../../totk.ini.example)' % short_key
             else:
                 cell = '`%s`' % short_key
-            what = ini[short_key][1].replace('|', '\\|') if short_key in ini else 'See the linked settings reference.'
+            what = ini[short_key].replace('|', '\\|') if short_key in ini else 'See the linked settings reference.'
             line = '| %s%s | %s | %s | %s | %s |' % ('↳ ' if under else '', menu_label(labels, lbl) if lbl.startswith('UI_') else lbl,
                                                     cell, ctl, defs.get(short_key, ''), what)
             a(line + (' %s |' % costs.get(key, '').replace('|', '\\|') if show_cost else ''))
@@ -467,6 +466,7 @@ def render_tab(tab, pages, labels, defs, anchors, ini, prev_slug, next_slug, ove
 def build_pages(overview=OVERVIEW):
     """{path: page text} for the overview and every tab, and the menu keys settings.md does not describe."""
     src = ''.join(p.read_text(encoding='utf-8') for p in [MENU, MENU.with_name('coop_menu.cpp'), MENU.with_name('outfits_page.cpp'),
+                                                         MENU.with_name('achievements_ui.cpp'),
                                                          *sorted(MENU.parent.glob('*_tab.inc'))])
     labels = english_labels()
     defs = defaults()

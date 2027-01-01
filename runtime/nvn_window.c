@@ -7,8 +7,11 @@
 
 #include "cfg.h"
 #include "char_model.h"
+#include "frame_rate.h"
+#include "loadtime.h"
 #include "nvn_call.h"
 #include "platform/platform.h"
+#include "snd.h"
 
 enum { IMAGES = 4 };
 
@@ -180,5 +183,6 @@ NVN_PROC(nvnQueuePresentTexture) {
     // longer than 17.5 ms with the queue and 25 to 33 without (RTX 5070, DLAA, limit 60).
     w->avail[i] = cfg_bool("TOTK_FRAME_QUEUE") ? at : at + period;
     frame_step_present(at, w->interval);
+    snd_frame_shown(frame_step_world_us() < 0 || loadtime_active());
     rt_frame_presented(image, w->presents);
 }

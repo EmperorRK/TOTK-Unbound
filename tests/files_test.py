@@ -29,13 +29,15 @@ TESTS = {
     'fs_table': (['fs_table.c'], True),
     'fs_mount': (['fs_mount.c'], True),
     'fs_fail': (['fs_fail.c'], True),
-    'fs_host': (['fs_table.c', 'fs_mount.c', 'sha256.c', 'dirtree.c', 'save_backup.c', 'save_store.c', 'save_live.c', 'save_history.c'], True),
+    'fs_host': (['fs_table.c', 'fs_mount.c', 'sha256.c', 'dirtree.c', 'save_backup.c', 'save_store.c', 'save_live.c', 'save_history.c', 'pouch_slots.c', 'pouch_save.c', 'pouch_schema.c',
+                 'list_grow.c'], True),
     'dirtree': (['sha256.c'], True),
     'save_backup': (['sha256.c', 'dirtree.c'], True),
     'save_store': (['sha256.c'], True),
     'save_live': (['sha256.c', 'dirtree.c', 'save_backup.c', 'save_store.c', 'save_history.c'], True),
     'zgw_armor': ([], False),
     'armor_table': (['sarc.c'], False),
+    'zgw_masks': (['zgw_masks.c'], False),
 }
 
 

@@ -1,13 +1,13 @@
 # Settings gallery
 
-**Playing an older version?** Its own gallery is at its release tag, such as [1.8.0](https://github.com/EmperorRK/TOTK-Unbound/blob/v1.8.0/docs/settings-gallery.md).
+**Playing an older version?** Its own gallery is at its release tag, such as [2.0.3](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.3/docs/settings-gallery.md).
 
-The pictures show **1.9.0** on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**. In play the game stays in view beside the menu.
+Most pictures show **1.9.0** and have no Online tab yet; pages added later are newer. They were taken on Windows with game **1.2.1** and ZGW, over black; the Online pages show game **1.4.3**. In play the game stays in view beside the menu.
 
 Press **F1** to open settings. Change tab with **Q / E** or **LB / RB** and page with **PgUp / PgDn** or **LT / RT**. Select any
 picture to open it at full resolution. Hardware and installed files can change which rows appear.
 
-[Feature table](../README.md#features-at-a-glance) · [How the menu works](menu.md) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
+[Feature table](features.md#features-at-a-glance) · [How the menu works](menu.md) · [Every setting and default](settings-menu.md) · [Controls](controls.md)
 
 **[Start](#start)**
 
@@ -311,6 +311,12 @@ to stretch it and save the result. **Layout** switches between your layouts and 
 [![Outfits page](images/tabs/outfits.png)](images/tabs/outfits.png)
 
 Make an outfit card, a portrait of Link that carries the outfit in the strip along its bottom edge, or copy the outfit as an `OUTFIT1:` code. The name, creator and note go along, and so do the dyes and ZGW's body colors if you choose. Paste a card or code, or pick one from the outfits folder, then try it on in the inventory, put it on or save it as an armor set. *Share on Discord* copies the card for the server's outfit forums. [Rows and defaults](settings-menu/game.md#outfits) · [Guide](outfits.md)
+
+### Achievements
+
+[![Achievements page](images/tabs/achievements.png)](images/tabs/achievements.png)
+
+53 goals that unlock while you play, with a pop-up and a chime. Each save profile has its own, and nothing unlocks while a cheat is on. Off by default. [What counts](achievements.md) · [Rows and defaults](settings-menu/game.md#achievements)
 
 ### HUD
 
@@ -708,7 +714,7 @@ Choose **Off** to return to the game view.
 
 [![General page](images/tabs/general.png)](images/tabs/general.png)
 
-Updates, Discord Rich Presence and running without focus. On Windows, automatic updates are optional; [Linux updates](../README.md#updating) use the
+Updates, Discord Rich Presence and running without focus. On Windows, automatic updates are optional; [Linux updates](install.md#updating) use the
 AppImage. [Rows and defaults](settings-menu/system.md#general)
 
 #### Read What’s new

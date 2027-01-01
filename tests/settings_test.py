@@ -1,4 +1,4 @@
-"""Tests the settings (runtime/cfg*.c) outside the game: totk.ini read, changed and saved byte for byte, which source of a
+"""Tests the settings (runtime/cfg*.c) and the graphics presets (runtime/gfx_presets.c) outside the game: totk.ini read, changed and saved byte for byte, which source of a
 value wins, old names, handhelds and screens, and threads. tests/settings_test.c has the cases.
 
     python tests/settings_test.py --cc clang [--mutants]
@@ -17,7 +17,7 @@ import platform_layer
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'runtime'
-OURS = ['cfg.c', 'cfg_ini.c', 'cfg_device.c', 'cfg_table.c']
+OURS = ['cfg.c', 'cfg_ini.c', 'cfg_device.c', 'cfg_table.c', 'gfx_presets.c']
 # The machine is made up: these calls of the settings go to the test.
 RENAMES = {
     'cfg.c': '#include "platform/platform.h"\nint test_exe(char *out, size_t cap);\n#define plat_exe_path test_exe\n#define rt_game_version (*test_version())\n',
@@ -107,6 +107,21 @@ MUTANTS = [
     ('cfg_device.c', 'if (high > 0 && high < lines) lines = high;', '(void)high;'),
     ('cfg_device.c', 'if (!strcmp(now, p[i].value)) continue;', ''),
     ('cfg_device.c', 'i < n && used < cap', 'i < n'),
+    # the graphics presets
+    ('gfx_presets.c', 'if (!gfx_preset_has_own()) keep_own();', 'keep_own();'),
+    ('gfx_presets.c', 'if (!gfx_preset_has_own()) keep_own();', ''),
+    ('gfx_presets.c', 'cfg_stored_is_set(name) ? cfg_stored(name) : ""', 'cfg_stored(name)'),
+    ('gfx_presets.c', 'plain_char(*v) ? "%c" : "%%%02X"', '*v ? "%c" : "%%%02X"'),
+    ('gfx_presets.c', 'if (cfg_from_env(name)) continue;', ''),
+    ('gfx_presets.c', 'else cfg_reset(&kPotato[i].key, 1);', ''),
+    ('gfx_presets.c', 'cfg_reset(done, ARRAY_LEN(done));', '(void)done;'),
+    ('gfx_presets.c', 'strncmp(at, key, n) || at[n]', "at[n]"),
+    ('gfx_presets.c', 'if (!vk_upscaler_missing(UPSCALER_DLSS)) return "dlss";', ''),
+    ('gfx_presets.c', '&& !vk_upscaler_missing(UPSCALER_FSR4)', ''),
+    ('gfx_presets.c', ' || !strcmp(p->name, "original")', ''),
+    ('gfx_presets.c', 'if (!strcmp(now, then)) continue;', ''),
+    ('gfx_presets.c', '*kept ? kept : device ? device :', '*kept ? kept :'),
+    ('gfx_presets.c', 'rt_log("gfx_presets: the player\'s own settings are back");\n    return cfg_save();', 'return 1;'),
     # the table
     ('cfg_table.c', '{"VOLUME", "100"', '{"VOLUME", "90"'),
 ]

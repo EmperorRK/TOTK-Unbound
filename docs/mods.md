@@ -33,6 +33,22 @@ Restart the game after changing it.
 
 How it works is described at the top of `runtime/dream_home.c`, `runtime/house_schema.c` and `runtime/house_flow.c`.
 
+## Room for 100 weapons, bows and shields
+
+*F1 › Game › Gear › Weapons › Room for 100 weapons, bows and shields* (`pouch_slots = 1`, off by default) opens 80 more places for
+weapons and shields and 86 more for bows, up to 100 each, on game 1.2.1 and 1.4.3. It is part of the port, so no mod is
+needed. Restart the game after changing it.
+
+- Sorting keeps every item. With only a longer list, the game's sort drops item 33 and later.
+- **While items stand in the extra places, load the save only here.** A Switch, an emulator or an older version of this game
+  loses them. The Companion does not export such a save. Without items there, the save is the game's own and loads anywhere.
+- The save backups keep a copy from before you used the extra places (*Before the extra weapon places* in the Companion).
+- Turned off, the items in the extra places stay in the save and come back when you turn it on.
+- A mod that changes the same game code or save tables wins: the row is then grey and says so. If a save already has items
+  in the extra places, the game says so and does not start until that mod is off.
+
+How it works is described at the top of `runtime/pouch_slots.c`, `runtime/pouch_schema.c` and `runtime/pouch_save.c`.
+
 ## Install a mod
 
 1. Open the settings menu (F1, Esc, or Minus and Plus together on a controller), go to the Mods tab and choose
@@ -107,8 +123,11 @@ merge, the same background merge as for a new archive. The setup combines the ch
 the higher mod wins only where both change the same value. That includes the game's one table of all sounds
 (`SLink2`) and its one table of all effects (`ELink2`), so several mods with sounds or effects of their own work
 together; TKMM itself keeps only the highest mod's table, so keep such mods apart in `mods` instead of merging them in
-TKMM first. Files such as audio, models and textures still use the
-higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
+TKMM first. It also includes the player's animation graph (`AS/Player.root.asb.zs`) and animations
+(`Model/Player_Animation.anim.bfres.zs`), so a mod with moves of its own, such as a vehicle to ride, keeps them beside
+another mod that changes the player, such as ZGW. A change to the graph that the merge can't carry over is named in the
+merge's output, and that one action stays as the other mod has it. Files such as audio, other models and textures still
+use the higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
 it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
 The exported folder counts as one mod.
@@ -189,6 +208,15 @@ These are listed in the same places, off by default, and work at once unless not
 - **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
   nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
   every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
+- **Take masks off** (`zgw-no-mask-...`, applies at the next start): opens a list with a switch for each headgear whose mask
+  can be left out, so that the face and the hair show. In brackets the end of its name in `mod_patches_on`: Rubber Mask (`rubber`),
+  Sheikah Noble Kanzashi (`sheikah-noble`), Sheikah Mask (`sheikah`), Kunoichi Mask (`kunoichi`), Yiga Mask (`yiga`),
+  Glide Mask (`glide`), Miner's Mask (`miner`, its goggles and lamps stay), Mask of the Depths (`depths`), Mystic Headpiece (`mystic`), Ancient
+  Scholar's Aspect (`scholar`), Majora's Mask (`majora`), Korok Mask (`korok`), Evil Spirit Mask (`evil-spirit`), Vah
+  Naboris Divine Helm (`naboris`, the whole helm) and Hornet Mask (`hornet`). Every upgrade level
+  follows, defense and effects stay, and the inventory's picture still shows the mask. The monster masks, the Mask of
+  Awakening, the Zonaite Helm and the helms of Vah Ruta, Vah Medoh and Vah Rudania are not listed: ZGW's models have no hair or
+  no head under them. Shipped is only the change: the game makes it at start in the models of your own ZGW.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.
@@ -434,11 +462,15 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
-Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
-The game can run only one version of each instruction, and Descend needs all of its hooks. The
+same happens when any enabled mod patches one of Descend's 48 patched instructions with a patch file, or hooks one
+with a hook that never goes on to the game's code: Descend needs all of its instructions. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
+
+A code plugin's hook that keeps a way back to the game's code runs together with Descend: the mod's hook comes first,
+and its call of the original goes through Descend. Older versions of Master Cycle Zero for 1.2.1 hook Descend's input
+poll this way. The rebuild decides it per hook (`tools/exefs_plugins.py`, `goes_on`) and prints `above descend` for
+such a plugin.
 
 ## Code plugins (exefs subsdk)
 

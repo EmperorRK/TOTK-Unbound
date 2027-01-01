@@ -255,11 +255,6 @@ void menu_cam_guest(struct Cpu *c) {
 
 int menu_cam_hides_hud(void) { return __atomic_load_n(&arrived_open, __ATOMIC_ACQUIRE) && read_cfg().hide_hud; }
 
-int menu_cam_blur_set(void) {
-    Cfg cfg = read_cfg();
-    return cfg.on && cfg.blur > 0;
-}
-
 float menu_cam_blur(float *focus_m) {
     if (!__atomic_load_n(&arrived_open, __ATOMIC_ACQUIRE)) return 0;
     __atomic_load(&focus, focus_m, __ATOMIC_RELAXED);

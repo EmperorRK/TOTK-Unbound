@@ -91,6 +91,8 @@ def _profile_cli(a, install):
             print(f"Created save profile '{r['name']}' at {r['path']}")
         if a.profile_copy:
             r = save_profiles.copy_profile(install, a.profile_copy[0], a.profile_copy[1])
+            from . import api_map
+            api_map.copy_marks(paths.state_dir(), save_profiles.profile_path(install, r['source']), r['path'])
             print(f"Copied save profile '{r['source']}' to '{r['name']}' at {r['path']}")
         if a.profile_rename:
             r = save_profiles.rename_profile(install, a.profile_rename[0], a.profile_rename[1])

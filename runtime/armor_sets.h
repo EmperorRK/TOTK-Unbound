@@ -52,7 +52,6 @@ typedef struct {
 int armor_icon_name(const char *actor, char out[ARMOR_ACTOR]);   // exact served icon stem or its declared ActorInfo alias
 int armor_icon_elixir(const char *actor);                        // canonical elixir and ready-made aliases without a direct icon
 int armor_icon(const char *actor, uint8_t *out, int pitch, int size);      // its picture, size x size RGBA; 0 none
-int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size);   // a 4x4 ASTC picture, its blocks row by row, made size x size
 // A level-0 texture in an NVN format (linear rows of pixels or compressed blocks), decoded and scaled to size x size RGBA.
 int armor_picture_nvn(int nvn_format, const uint8_t *src, int w, int h, uint8_t *out, int size);
 // The game's icons of armour effects, name i of BonusIcon72_<name>_00: ARMOR_SIGN square RGBA tiles one after the other,
@@ -88,7 +87,6 @@ typedef struct {
 } ArmorState;
 
 #define ARMOR_POUCH_SIZE 600   // largest supported per-copy list, including ZGW
-int armor_pouch_capacity(void);
 typedef struct {
     char actor[ARMOR_POUCH_SIZE][ARMOR_ACTOR];
     char worn[ARMOR_PARTS][ARMOR_ACTOR];

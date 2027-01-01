@@ -274,11 +274,31 @@ static void summary(uint64_t *submissions) {   // TOTK_TRACE=perf
     *submissions = exec_parts = 0;
 }
 
+// TOTK_TEST_STALL=<frame>:<ms>: the first submission of that frame is held that long, once, as pipeline compiles on a
+// cold start hold one. To see what the game does after a long frame.
+static void test_stall(void) {
+    static uint64_t at;
+    static uint32_t ms;
+    static int read;
+    if (!read) {
+        const char *v = cfg_get("TOTK_TEST_STALL");
+        unsigned long long frame;
+        unsigned wait;
+        read = 1;
+        if (v && sscanf(v, "%llu:%u", &frame, &wait) == 2) at = frame, ms = wait;
+    }
+    if (!at || __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) + 1 < at) return;
+    rt_log("vk: TOTK_TEST_STALL holds frame %llu for %u ms", (unsigned long long)at, ms);
+    at = 0;
+    plat_sleep_ms(ms);
+}
+
 int vk_exec_record(VkCommandBuffer cb, const uint64_t *handles, int n, uint64_t fence) {
     static int opened;
     static uint64_t submissions;
     VkExec *ex = &queue;
     nvn_inject_replay();
+    test_stall();
     uint64_t since = kern_now_ns();
     vk_exec_draw_begin();
     if (!opened) {

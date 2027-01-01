@@ -72,9 +72,11 @@ typedef enum {
     PROF_VFOG,     // volumetric fog (vk_vfog.c): the march and the apply
     PROF_PARTICLES,   // particles (vk_particles.c): the search for drips and the draws into the scene
     PROF_RAIN_LENS,   // rain on the lens (vk_rain_lens.c): the copy and the drops
+    PROF_MAP_FOG,  // fog of war on the map (vk_map_fog.c): the shade over the tiles
     PROF_WLIGHT,   // placed lights (vk_wlight.c): the shading of every light in one pass
     PROF_CONTACT,  // contact shadows (vk_contact.c): the march, in one pass
     PROF_EYELIGHT, // eye light (vk_eyelight.c): the catchlights and the floor in one pass
+    PROF_DIST_FADE,// smooth distance fade-in (vk_distfade.c)
     // Tier 1 SSRT (Milestone 5)
     PROF_SSRT_SSR,
     PROF_SSRT_SSGI,
@@ -88,7 +90,10 @@ typedef enum {
     PROF_EXPOSURE,    // adaptive exposure (vk_exposure.c): the measurement and the scaling
     PROF_DEPTH_FX,    // depth effects (vk_post.c): the focus and the pass
     PROF_WATERCOLOR,  // watercolor (vk_post.c)
+    PROF_DEBAND,      // debanding (vk_post.c)
     PROF_SHARPEN,     // sharpening (vk_post.c)
+    PROF_MIRROR,      // the mirrored world (vk_post.c)
+    PROF_RETRO,       // retro screen filters (vk_post.c)
     // Pre-HUD SMAA 1x (Milestone 4)
     PROF_SMAA_EDGE,
     PROF_SMAA_WEIGHT,

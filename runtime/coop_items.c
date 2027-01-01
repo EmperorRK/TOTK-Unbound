@@ -80,7 +80,7 @@ typedef struct {
 static PlatMutex lock = PLAT_MUTEX_INIT;   // never held over a call into the game: its hooks come back here
 static Mine mine[MOST];
 static Copy copies[MOST];
-static uint64_t shown[MOST], arrows[MOST];   // atomic, for the hits
+static uint64_t shown[MOST];   // atomic, for the hits
 
 static struct { CoopRef ref; int kind; char fused[48]; } let_go[16];
 static int let_go_n;
@@ -135,7 +135,6 @@ static int among(const uint64_t *list, uint64_t actor) {
     return 0;
 }
 int coop_item_is_copy(uint64_t actor) { return among(shown, actor); }
-int coop_item_is_our_arrow(uint64_t actor) { return among(arrows, actor); }
 
 static void remember(uint64_t actor) {
     unsigned k = (unsigned)(actor >> 4) % 256;
@@ -316,7 +315,6 @@ static void ours(Cpu *c, double t) {
             if (m->claimed == TAKEN && actor) away[n].actor = actor, away[n++].kind = m->kind;
             memset(m, 0, sizeof *m);
         }
-        __atomic_store_n(&arrows[k], m->id && !m->over && m->kind == ITEM_ARROW ? m->id : 0, __ATOMIC_RELAXED);
     }
     plat_mutex_unlock(&lock);
     for (int i = 0; i < n; i++)

@@ -143,6 +143,17 @@ A change counts after **Save**, from the next start. **Fill in for this PC** pic
 graphics card and screen; look it over, then save it. Changing one of these settings in the F1 menu changes it for the
 profile in use as well. The page changes nothing while the game runs.
 
+### Steam and launch options
+
+**Add to Steam** puts the game into the library of the account that used Steam last on this PC; close Steam and start it
+again to see it. Doing it again only brings the shortcut to this folder: its name, artwork and what you set for it in Steam
+stay. Steam's list as it was before the first change is kept beside it as `shortcuts.vdf.before-totk`.
+
+**Launch options**, for all profiles, hold environment variables, options for the game's command line, a program to start it
+through (`gamemoderun %command%`) and a Discord application ID of your own. All of them are empty at first. Only a start from
+the Companion uses the first three; Steam has launch options of its own. If the game no longer starts, **Start without launch
+options** leaves them out once, and a safe start always does.
+
 ### Safe start
 
 Starts the game once without mods and with plain picture settings (a 1920 × 1080 window, no upscaler, ray tracing or HDR), on a
@@ -194,8 +205,9 @@ The buttons on the Saves page change saves only with the game closed: each one t
 and while the game runs they say so and change nothing. Every change makes a backup in the save backup store first,
 in the same format the game uses, so the game and the companion read each other's backups.
 
-- **Take a snapshot** puts a whole copy of your save into the store, with a name you choose. Your own backups and the
-  ones the companion makes before a change (*pre-restore*, *pre-import*, *pre-edit*) are kept until you delete them; the game's
+- **Take a snapshot** puts a whole copy of your save into the store, with a name you choose. Your own backups, the
+  ones the companion makes before a change (*pre-restore*, *pre-import*, *pre-edit*) and the one the game makes before the
+  extra weapon places (*pre-slots*) are kept until you delete them; the game's
   own snapshots are kept and removed by the game, so the companion does not delete them.
 - **Restore** puts a backup back as your save after checking it against its manifest (a damaged backup is refused).
   Your current save becomes a *pre-restore* backup first. The swap survives a crash or power cut: the next start of
@@ -206,7 +218,8 @@ in the same format the game uses, so the game and the companion read each other'
   *pre-import* backup. It refuses a folder with two saves in it, a save from a newer game update than your install, a
   save layout it does not know, and archives with paths that leave the folder.
 - **Export as .zip** writes a `.zip` of your save to your Desktop, with the save files at the top of the zip as emulators and
-  JKSV expect.
+  JKSV expect. It refuses a save with items in the extra weapon, bow or
+  shield places ([`pouch_slots`](settings.md#pouch_slots)), because every other program would lose them.
 
 ## Compendium
 
@@ -413,7 +426,7 @@ know are left out, since a mod's or tool's entry can hold a path.
 Windows: `%LOCALAPPDATA%\TotK Recomp\companion`; Linux: `~/.local/state/totk-recomp/companion`
 (`$XDG_STATE_HOME`). `window.json` (placement), `instance.json` (the running companion's port and token), `browser\`
 (the window's browser profile), `profile.json` (the profile you picked, only when you picked one), `map-prefs.json`, `map-marks.json` (the marks
-of **Main**; each added profile has a `map-marks-<id>.json`) and
+of **Main**; each added profile has a `map-marks-<id>.json`, and a [save profile](save-profiles.md) keeps its `map-marks.json` in its own folder) and
 `map-legacy\` (map choices, your marks and kept copies of imported old-map files), `zgw-wiki\` (the ZGW wiki
 copied from your ZGW app, only when you chose one), `tmp\` (copies while a page reads them). Deleting the folder resets the companion; it holds nothing of your saves.
 
