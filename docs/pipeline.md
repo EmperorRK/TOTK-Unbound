@@ -224,7 +224,8 @@ against slot 0's view-to-world rows. It mixes row 3 RGB towards the chosen hue a
 `vk_frame_tint`'s gain limit), then scales the result. `vk_usnap_lamp` writes those three floats once per address in
 the submission copy and flushes them. Without a usable copy the lamp keeps its own colour. Fog and shadow weights
 use the same RGB as the sphere, and light picked up from the lit scene already includes the edit. The block has
-no reliable source type to distinguish a fire from a coloured lamp.
+no reliable source type to distinguish a fire from a coloured lamp. The change is made on the CPU: on 1.2.1 at
+4K with 11 to 36 lamps in view the GPU time moved by -0.23 to +0.03 ms, inside the 0.35 ms spread of the readings.
 
 ## Changing what the game itself computes
 
