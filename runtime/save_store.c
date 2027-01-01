@@ -202,6 +202,13 @@ void save_store_open(SaveStore *s, const char *profile, const char *user, const 
     free(saves), free(staging);
 }
 
+int save_store_keep(const SaveStore *s, const char *reason) {
+    char *staging = tree_join(s->folder[TX], "boot-staging");
+    int kept = save_backup_keep(&s->backups, save_store_newest(s), staging, reason);
+    free(staging);
+    return kept;
+}
+
 void save_store_close(SaveStore *s) {
     for (size_t i = 0; i < sizeof s->folder / sizeof *s->folder; i++) free(s->folder[i]);
     free(s->ready), free((char *)s->backups.folder), free((char *)s->backups.user);

@@ -2,7 +2,7 @@
 #pragma once
 
 // Their floats on the patch page
-enum { TUNE_CLOCK = 0x100, TUNE_MAP_CURSOR = 0x104, TUNE_LENS_FLARE = 0x108 };
+enum { TUNE_CLOCK = 0x100, TUNE_MAP_CURSOR = 0x104, TUNE_LENS_FLARE = 0x108, TUNE_TEXT_SPEED = 0x10c };
 
 void world_tune_store(int slot, float v);
 void world_tune_live(void);              // follows the settings: gfx_present.c settings_follow, on a settings change

@@ -35,7 +35,7 @@ from . import paths, profiles, saves
 STAGE = '.companion-new-'
 OLD = '.companion-old-'
 TOOL_FILES = {'.nx_save_meta.bin', 'ExtraData0', 'ExtraData1', 'manifest.json', 'label.txt'}
-PROTECTED = ('manual', 'pre-edit', 'pre-import', 'pre-restore', 'pre-update')
+PROTECTED = ('manual', 'pre-edit', 'pre-import', 'pre-restore', 'pre-update', 'pre-slots')
 LAYOUT_ORDER = {'1.2.1': 121, '1.4.x': 143}
 
 
@@ -332,6 +332,11 @@ def export_zip(profile, user, dest_folder, work):
     tmp = Path(tempfile.mkdtemp(dir=work))
     try:
         copy = saves.snapshot(profile, user, tmp / 'save')
+        for p in sorted(copy.glob('slot_*/progress.sav')):
+            if saves.read_progress(p).extra_places:
+                raise Refused('This save has weapons, bows or shields in the extra places. A Switch, an emulator or an older '
+                              'version would lose them, so it is not exported. In the game, drop or use them until 20 weapons, '
+                              '14 bows and 20 shields are left, save every slot again and export then.')
         _, stamp, _ = _now()
         out = Path(dest_folder) / f'TotK-save-{stamp[:15]}.zip'
         n = 1
