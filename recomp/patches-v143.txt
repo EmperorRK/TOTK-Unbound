@@ -106,6 +106,14 @@ set insectweave TOTK_HIGHFPS_FIX    1
 site insectweave main 24ace94 1e202820 b000a589 f9453929 f9400129 bd401122 1e220800 1e202820   # fadd s0, s1, s0
 #   adrp x9, main+0x395d000; ldr x9, [x9, #0xa70]; ldr x9, [x9]; ldr s2, [x9, #0x10]; fmul s0, s0, s2; fadd s0, s1, s0
 
+# Burning grass. While a grass cell burns, every tenth update lowers the burn level of the grass map to a level worked out from
+# the number of updates since it caught fire: updates * 4 / 300, so the grass is fully charred after 75 of them. The burn time
+# itself (300 frames) does follow the frame time. At 60 fps the grass therefore chars in 1.25 s instead of 2.5 s. The site
+# multiplies the level by the global frame ratio; x10 and s2 are free there. 30 fps keeps the game's level.
+# main+0xc53814 on 1.2.1.
+set grassburn TOTK_HIGHFPS_FIX    1
+site grassburn main 1f10f04 1e210800 1e210800 d000de0a f943e54a f940654a bd403942 1e220800   # fmul s0, s0, s1
+
 # The camera behind Link swings after him by a share that grows with the distance he moved in the last update, reaching
 # full strength at 0.2 m. Above 30 fps each update covers proportionally less distance, so the camera followed at half
 # strength at 60 fps and a quarter at 120. Multiply the 0.2 m threshold by the global frame ratio.
