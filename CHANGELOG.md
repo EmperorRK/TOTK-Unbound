@@ -194,7 +194,7 @@ The latest setup includes the features below. Each dated entry records what chan
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
 - **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
   without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
-- **ZGW headgear without the mask:** 15 new switches under ZGW in *F1 › Mods › Take masks off* leave the mask out of the Rubber
+- **ZGW headgear without the mask:** 15 new switches in *F1 › Mods › ZGW patches › Take masks off* leave the mask out of the Rubber
   Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
   applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
 
