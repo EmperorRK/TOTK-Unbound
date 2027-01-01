@@ -118,6 +118,17 @@ site camerafollow main 19069c bd412e82 bd412e82 b001be68 f9453908 f9400108 bd401
 set sunshower TOTK_HIGHFPS_FIX    1
 site sunshower main 22bcc0 bd469d01 bd469d01 f001c52a f943e54a f940654a bd403942 1e2e1003 1e237842 1e220821   # ldr s1, [x8, #0x69c]
 
+# The wind sways grass and trees with waves that move on by the wind's strength in every update, so they ran twice as fast at
+# 60 fps. Multiply the strength by the update's length in 1/30 s, which the function gets as an argument.
+set windwave TOTK_HIGHFPS_FIX    1
+site windwave main 22cf3c bd445000 bd445000 bd400423 1e230800   # ldr s0, [x0, #0x450]; ldr s3, [x1, #4]; fmul s0, s0, s3
+
+# The shimmer of hot air moves on by a small random step in every update: twice as fast at 60 fps. Multiply the step by the
+# update's length in 1/30 s, which the same object holds.
+set hazestep TOTK_HIGHFPS_FIX    1
+site hazestep main 68fdb8 1e202820 d10b4369 bd400122 1f020400   # fadd s0, s1, s0
+#   -> sub x9, x27, #0x2d0; ldr s2, [x9] (r); fmadd s0, s0, s2, s1
+
 # Output resolution (runtime/resolution.c). The window size comes from page +48, the size of the final picture from
 # page +32; the address of the display's settings goes to page +40.
 site output main bdb578 d280f008 @page:x8   # mov x8, #0x780 -> adrp x8, page
