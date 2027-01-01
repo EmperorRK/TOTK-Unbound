@@ -830,6 +830,12 @@
 # and wider in every weather. Live.
 # cloud_shadows = 0
 
+# Game lamps (Sky and weather): the light the game's own lamps, torches, fires and Zonai lights cast, with or without ray
+# tracing. The flames keep their look. One set for all of them, because the game's data does not say which kind a light is. Live.
+# lamp_strength = 100                # percent of the game's own brightness, 0 to 300
+# lamp_tint = 0                      # how strongly they take the hue below, percent; 0 keeps each light's own color
+# lamp_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
+
 # Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
 # env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
 # 400) and saturation (0 to 300) are percent of the game's own, tint is how strongly the hue is taken on. Live.
