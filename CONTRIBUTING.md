@@ -81,6 +81,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/weather_freq.c` (rain and thunderstorm frequency) | `clang -std=gnu11 -Iruntime tests/weather_freq_test.c runtime/weather_freq.c -o <out>` (the same `layout.h` on the include path), then run it |
 | `runtime/tex_astc.c` (ASTC textures on the CPU) | `clang -std=gnu11 -Iruntime tests/tex_astc_test.c runtime/tex_astc.c -o <out>`, then run it |
 | `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
+| `runtime/item_data.c` (what Inventory+ shows about an item) | `python tests\item_power_check.py --cc <clang>` (Python 3.14 with `--romfs <extracted RomFS>` also checks every weapon of the game) |
 | `runtime/tap_sprint.c` (tap to sprint) | `python tests\tap_sprint_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |

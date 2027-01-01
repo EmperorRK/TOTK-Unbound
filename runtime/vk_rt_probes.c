@@ -28,6 +28,7 @@
 #include "hwrt_probe_blend_spv.h"
 #include "hwrt_probe_trace_spv.h"
 #include "platform/platform.h"
+#include "vk_fxutil.h"
 #include "vk_prof.h"
 #include "vk_rt_mat.h"
 #include "vk_rt_scene.h"
@@ -106,20 +107,6 @@ static struct {
     uint32_t hits, back, seen;         // the last counters read back: rays that met something, a back face, a known colour
 } P;
 
-static VkPipeline make_cs(VkCtx *c, VkPipelineLayout lay, const uint32_t *code, size_t bytes) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return VK_NULL_HANDLE;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = lay};
-    VkPipeline p = VK_NULL_HANDLE;
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, &p);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS ? p : VK_NULL_HANDLE;
-}
-
 // Image i: w x h, or w x h x d with a 3D view when d is over 1
 static int make_img(VkCtx *c, int i, VkFormat fmt, uint32_t w, uint32_t h, uint32_t d, VkImageViewType type) {
     const uint32_t layers = type == VK_IMAGE_VIEW_TYPE_CUBE ? 6u : 1u;
@@ -195,9 +182,9 @@ static int init(VkCtx *c) {
         !make_layout(c, blend_b, 5, 0, 4, &P.dsl_blend, &P.l_blend) ||
         !make_layout(c, alb_b, 8, 0, 32, &P.dsl_alb, &P.l_alb))
         return 0;
-    P.p_trace = make_cs(c, P.l_trace, hwrt_probe_trace_spv, sizeof hwrt_probe_trace_spv);
-    P.p_blend = make_cs(c, P.l_blend, hwrt_probe_blend_spv, sizeof hwrt_probe_blend_spv);
-    P.p_alb = make_cs(c, P.l_alb, hwrt_probe_albedo_spv, sizeof hwrt_probe_albedo_spv);
+    vk_make_pipe(c, P.l_trace, hwrt_probe_trace_spv, sizeof hwrt_probe_trace_spv, &P.p_trace);
+    vk_make_pipe(c, P.l_blend, hwrt_probe_blend_spv, sizeof hwrt_probe_blend_spv, &P.p_blend);
+    vk_make_pipe(c, P.l_alb, hwrt_probe_albedo_spv, sizeof hwrt_probe_albedo_spv, &P.p_alb);
     if (!P.p_trace || !P.p_blend || !P.p_alb) {
         rt_log("vk_rt_probes: the probe pipelines could not be made; no bounced light");
         return 0;

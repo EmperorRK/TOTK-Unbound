@@ -13,6 +13,7 @@
 #include "host.h"
 #include "platform/platform.h"
 #include "vk_ahead.h"
+#include "vk_fxutil.h"
 #include "vk_landing.h"
 #include "vk_rec.h"
 #include "wb_merge_spv.h"
@@ -40,12 +41,6 @@ static void *more(void *p, int *room, size_t size) {
     return p;
 }
 
-static void barrier(VkCommandBuffer cb, VkPipelineStageFlags2 after, VkAccessFlags2 written, VkPipelineStageFlags2 before, VkAccessFlags2 used) {
-    VkMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = after, .srcAccessMask = written,
-                          .dstStageMask = before, .dstAccessMask = used};
-    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &d);
-}
 enum { ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, SHADER = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT };
 #define SHADER_RW (VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT)
 
@@ -318,7 +313,7 @@ static int merge(VkCommandBuffer cb, uint64_t value, uint64_t part) {
     memcpy(w, writes + merged, sizeof *w * (size_t)count);
     qsort(w, (size_t)count, sizeof *w, by_place);
     if (masks) for (int i = 0; i < count; i++) take_mask(cb, w[i].m, value);
-    barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, SHADER, SHADER_RW);
+    vk_mem_barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, SHADER, SHADER_RW);
     for (int i = 0; i < count;) {
         Mirror *m = w[i].m;
         int c = w[i].chunk, k = 0, marks = masks && wb_masked(m, value);
@@ -332,8 +327,8 @@ static int merge(VkCommandBuffer cb, uint64_t value, uint64_t part) {
         dispatches += run_shader(cb, marks ? MERGE_MARK : MERGE, m, chunks[c].buffer, words, k, value, value);
         __atomic_store_n(&m->written, mirror_sub, __ATOMIC_RELAXED);
     }
-    barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT | ALL,
-            VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_mem_barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT | ALL,
+                   VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     n.dispatches += (uint64_t)dispatches;
     merged = nwrites, round_now++;
     return dispatches * 3 + 3;
@@ -359,7 +354,7 @@ static int copy_whole(VkCommandBuffer cb, uint64_t value, uint64_t part) {      
     int commands = 2;
     while (rr < nwhole) r = more(r, &rr, sizeof *r);
     qsort(whole, (size_t)nwhole, sizeof *whole, by_offset);
-    barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    vk_mem_barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
     for (int i = 0; i < nwhole; commands++) {
         Mirror *m = whole[i].m;
         uint32_t k = 0;
@@ -376,8 +371,8 @@ static int copy_whole(VkCommandBuffer cb, uint64_t value, uint64_t part) {      
         vkCmdCopyBuffer(cb, m->buffer, m->guest, k, r);
         __atomic_store_n(&m->written, mirror_sub, __ATOMIC_RELAXED);
     }
-    barrier(cb, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT | ALL,
-            VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_mem_barrier(cb, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT | ALL,
+                   VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     nwhole = 0;
     return commands;
 }
@@ -462,11 +457,11 @@ int vk_mem_merge_selftest(void) {
     take_mask(cb, &m, 6);
     int bad = m.mask.failed ? 6 : 0;
     if (!bad) {
-        barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, SHADER, SHADER_RW);
+        vk_mem_barrier(cb, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT, SHADER, SHADER_RW);
         run_shader(cb, MERGE_MARK, &m, b[2], w, 2, 6, until);
-        barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, SHADER, SHADER_RW);
+        vk_mem_barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, SHADER, SHADER_RW);
         wb_copy_past(cb, &r, 1, until);
-        barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+        vk_mem_barrier(cb, SHADER, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
     }
     vk_upload_end();
     vk_upload_flush(1);

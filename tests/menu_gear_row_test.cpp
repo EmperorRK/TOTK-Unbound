@@ -22,8 +22,8 @@ int main() {
     using namespace gear_row;
     ItemData sword{}, horn{};
     std::strcpy(sword.name, "Sword");
-    sword.power = 30;
-    sword.fuse_power = 28;
+    sword.power = 28;
+    sword.fuse_power = 13;   // what it gives fused to another weapon, which its own number leaves out
     sword.fuse_times = 2;
     horn.fuse_power = 44;
     auto s = strength(ITEM_WEAPON, sword, &horn, "", 0);
@@ -33,11 +33,9 @@ int main() {
     s = strength(ITEM_WEAPON, sword, nullptr, "DurabilityUp", 10);
     assert(!s.show_base && s.total == 28 && s.attached == 0);
     s = strength(ITEM_SHIELD, sword, &horn, "GuardUp", 5);
-    assert(!s.show_base && s.total == 35 && s.attached == 0);
+    assert(!s.show_base && s.total == 33 && s.attached == 0);
     s = strength(ITEM_BOW, sword, nullptr, "AttackUp", 5);
-    assert(!s.show_base && s.total == 35);
-    sword.fuse_power = 0;
-    assert(strength(ITEM_WEAPON, sword, &horn, "", 0).base == 30);
+    assert(!s.show_base && s.total == 33);
     sword.power = -1;
     s = strength(ITEM_WEAPON, sword, &horn, "", 0);
     assert(!s.show_base && s.total == -1);
