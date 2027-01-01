@@ -1992,6 +1992,15 @@
 # holding. A wears or uses an item, R3 goes to the game's own grid and back. The Inventory+ page lists the armor by
 # series. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_browser = 0
+# The colors of the new inventory screens: default (the game's cream on dark green), light (dark text on near white), menu
+# (follows menu_theme, your own menu_colors included) or custom, which takes three #RRGGBB colors from inv_colors: background,
+# text, accent. Applies at once.
+# inv_theme = default
+# inv_colors = f4f4f0,20302f,935800
+# A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds
+# folder next to totk.exe, or off. inv_bg_fade is how far it fades into the theme's background color, in percent (0 to 90).
+# inv_bg = off
+# inv_bg_fade = 60
 # Try on armour: on the armour tab the inventory's Link shows the piece under the cursor of the game's grid before
 # it is equipped (armor_browser does so by itself). ZL pins the piece, so it stays on while others are tried; held, it unpins
 # all. ZR equips all pinned pieces; held, with armor_sets on, it saves them as the first empty set instead. Moving on or
