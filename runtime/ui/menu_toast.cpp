@@ -67,7 +67,7 @@ void toast_draw(const MenuTarget *t, float scale) {
     if (now >= end || toast.text < 0 || toast.text >= UI_TEXT_COUNT) return;
 
     char line[256];
-    const char *text = ui_text((UiTextId)toast.text);
+    const char *text = menu_text((UiTextId)toast.text);
     if (toast.filled != Toast::AS_IT_IS) {
         if (toast.filled == Toast::WITH_NAME) snprintf(line, sizeof line, text, toast.name);
         else snprintf(line, sizeof line, text, toast.number);
