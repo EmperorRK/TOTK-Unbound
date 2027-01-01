@@ -322,11 +322,36 @@ static void test_clock(void) {
     SAME(wait_for_turn(&r, &c), 0);
 }
 
+// While the game loads, the sound waits from 2 s without a frame until the next one, and for a minute at most.
+static void test_picture(void) {
+    const uint64_t s = 1000000000, begin = clock_ns;
+    SAME(picture_stalls(), 0);            // no frame has been shown yet
+    snd_frame_shown(1);
+    clock_ns = begin + 2 * s;
+    SAME(picture_stalls(), 0);
+    clock_ns++;
+    log_text[0] = 0;
+    SAME(picture_stalls(), 1);
+    CHECK(log_has("the sound waits"), "the wait is logged");
+    clock_ns = begin + 20 * s;
+    snd_frame_shown(1);
+    SAME(picture_stalls(), 0);
+    CHECK(log_has("the sound goes on"), "its end is logged");
+    clock_ns += 60 * s - 1;
+    SAME(picture_stalls(), 1);
+    clock_ns++;
+    SAME(picture_stalls(), 0);            // the game may be waiting for sound
+    snd_frame_shown(0);
+    clock_ns += 20 * s;
+    SAME(picture_stalls(), 0);            // in the world a long frame leaves the sound alone
+}
+
 int main(void) {
     test_update();
     test_refused();
     test_commands();
     test_watch();
     test_clock();
+    test_picture();
     DONE("sound_service");
 }

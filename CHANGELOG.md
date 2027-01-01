@@ -100,6 +100,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
+  loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
+  black.
 
 ## 2.0.3 — 2027-01-01
 
