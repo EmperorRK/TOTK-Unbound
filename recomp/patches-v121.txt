@@ -137,6 +137,12 @@ site mashpress main 1d72ad4 b900227f f900127f   # str wzr, [x19, #0x20] -> str x
 site mashpress main 1d72c74 910023e1 394023e8 f00145c9 f9478529 f9400129 bd400922 1e2e1003 1e221863 1e200069 3940966a 4b0803eb 0a0b0129 0a2b014a 2a09014a 4b0a03eb 531f7d6b 2a0b0108 4b0b014a 3900966a 390023e8 910023e1   # add x1, sp, #8
 #   ldrb w8, [sp, #8]; adrp x9, #0x462d000; ldr x9, [x9, #0xf08]; ldr x9, [x9]; ldr s2, [x9, #8]; fmov s3, #1.00000000; fdiv s3, s3, s2; fcvtns w9, s3; ldrb w10, [x19, #0x25]; neg w11, w8; and w9, w9, w11; bic w10, w10, w11; orr w10, w10, w9; neg w11, w10; lsr w11, w11, #0x1f; orr w8, w8, w11; sub w10, w10, w11; strb w10, [x19, #0x25]; strb w8, [sp, #8]; add x1, sp, #8
 
+# Turning the stick to break free (Like Like, ice) needs more than 11.25 degrees per update, so twice the speed at 60 fps. Multiply the
+# angle by the frame ratio. 1.4.3 has this corrected by Nintendo.
+set stickturn TOTK_HIGHFPS_FIX    1
+site stickturn main 171de2c bd4ee101 bd4ee101 90017888 f9478508 f9400108 bd400902 1e220821   # ldr s1, [x8, #0xee0]
+#   ldr s1, [x8, #0xee0]; adrp x8, #0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s2, [x8, #8]; fmul s1, s1, s2
+
 # The wind sways grass and trees with waves that move on by the wind's strength in every update, so they ran twice as fast at
 # 60 fps. Multiply the strength by the update's length in 1/30 s, which the function gets as an argument.
 set windwave TOTK_HIGHFPS_FIX    1
