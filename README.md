@@ -306,6 +306,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Teleport to coordinates and saved places](docs/settings-menu/game.md#teleport) | Game › Teleport | both | — |
 | [Enemy health, damage per second, stamina and an actor list](docs/settings-menu/game.md#hud) | Game › HUD, Actors | both | off |
 | [Bigger dream home](docs/mods.md#bigger-dream-home): 32 rooms | Game › Quality of life | both | off |
+| [Room for 100 weapons, bows and shields](docs/mods.md#room-for-100-weapons-bows-and-shields) | Game › Gear | both | off |
 | [ZGW chests on the game's map](docs/settings-menu/game.md#quality-of-life) | Game › Quality of life | both, ZGW | off |
 | [Start settings, safe start and a new look](docs/companion.md) | Companion → Play | both | — |
 

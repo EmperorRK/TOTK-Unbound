@@ -1749,6 +1749,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MUTE_POUCH_FULL_CUE_DESC] = "Silences the refusal sound when an item cannot be picked up because that "
                                          "pouch is full, also the weapon, bow and shield pouches. The message still "
                                          "shows. Applies after a restart.",
+    [UI_MENU_TEXT_SPEED] = "Dialogue text speed",
+    [UI_MENU_TEXT_SPEED_DESC] = "How fast the words appear when someone speaks. Instant shows each page at once; you still turn the "
+                                "pages yourself. Applies at once.",
+    [UI_MENU_TEXT_SPEED_GAME] = "Game's own", [UI_MENU_TEXT_SPEED_2X] = "2x", [UI_MENU_TEXT_SPEED_4X] = "4x",
+    [UI_MENU_TEXT_SPEED_INSTANT] = "Instant",
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
@@ -2899,6 +2904,14 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "game drops the rest. Leave Unlimited Ultrahand parts on for large builds.",
     [UI_MENU_DREAM_HOME_REFUSED] = "Off for this start: a mod changes the same game code or the save data of the house, so it "
                                    "keeps the game's 15 rooms. Turn that mod off before you load a house with more rooms.",
+    [UI_MENU_POUCH_SLOTS] = "Room for 100 weapons, bows and shields",
+    [UI_MENU_POUCH_SLOTS_DESC] = "80 more places for weapons and shields and 86 more for bows than you have now, up to 100 "
+                                 "each. Restart required. While a save has items in the extra places it must not be loaded "
+                                 "on a Switch, in an emulator or in an older version of this game: they would lose those "
+                                 "items. A copy of your save from before is kept in the save backups. Off: items in the "
+                                 "extra places stay, but no new ones fit there.",
+    [UI_MENU_POUCH_SLOTS_REFUSED] = "Off for this start: a mod changes the same game code or save data, so you keep the "
+                                    "game's own number of places.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",

@@ -768,6 +768,7 @@ const CfgMeta cfg_rows[] = {
     {"DOF_BOKEH_GAIN", "35", "0..100", LOOK, "display"},
     {"CHEAT_ARROWS", "0", "0|1", LIVE, "cheats"},
     {"DREAM_HOME", "0", "0|1", RESTART, "cheats"},
+    {"POUCH_SLOTS", "0", "0|1", RESTART, "cheats"},   // pouch_slots.c: 100 places each for weapons, bows and shields
     {"RANDOM_ENEMIES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_BOSSES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_ITEMS", "0", "0|1", RESTART, "cheats"},
@@ -809,6 +810,7 @@ const CfgMeta cfg_rows[] = {
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
+    {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},
     // rom_made.c hidden_elements (hud_elements.h): single HUD elements hidden in the served UI layout archive
     {"HUD_HIDE_CLOCK", "0", "0|1", RESTART, "display"},
@@ -1117,6 +1119,7 @@ const CfgName cfg_names[] = {
     {"TEST_PAD_RUMBLE_MS", NULL},
     {"TEST_PAD_STALL", NULL},
     {"TEST_PREPARE_SHADERS", NULL},
+    {"TEST_STALL", NULL},
     {"TEX_HEAP_GUARD", "mods"},
     {"TXD_TRANSPOSE", NULL},
     {"UBO_SNAPSHOT", NULL},
