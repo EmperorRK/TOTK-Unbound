@@ -44,8 +44,10 @@ void dev_console_draw(float width, float height, float scale) {
     if (ImGui::Begin("##dev_console", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
                                                    ImGuiWindowFlags_NoNav)) {
         ImGui::SetWindowFontScale(.7f);
-        if (!open) text[0] = 0, back = 0;
-        static int seen;
+        // Dear ImGui may draw no frame while the console is closed and then still holds the line as it was: a name of its own
+        // for each opening starts an empty one.
+        static int opening, seen;
+        if (!open) text[0] = 0, back = 0, opening++;
         if (ImGui::BeginChild("##said", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()))) {
             if (!dev_console_lines()) ImGui::TextDisabled("help lists the commands. Tab completes one, Up brings back the last.");
             for (int i = 0; i < dev_console_lines(); i++) {
@@ -59,13 +61,15 @@ void dev_console_draw(float width, float height, float scale) {
             if (!open || seen) ImGui::SetScrollHereY(1), seen = 0;
         }
         ImGui::EndChild();
-        if (!ImGui::IsAnyItemActive()) ImGui::SetKeyboardFocusHere();
+        if (!open || !ImGui::IsAnyItemActive()) ImGui::SetKeyboardFocusHere();
+        ImGui::PushID(opening);
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::InputText("##line", text, sizeof text, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCompletion |
                                                               ImGuiInputTextFlags_CallbackHistory, while_typing)) {
             dev_console_run(text);
             text[0] = 0, back = 0, seen = 1;
         }
+        ImGui::PopID();
         open = true;
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) dev_console_close();
         else dev_console_ready();
