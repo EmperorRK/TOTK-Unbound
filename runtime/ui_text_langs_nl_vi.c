@@ -717,7 +717,7 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_STATUS] = "Status: %s",
     [UI_MENU_MENU_LANG] = "Menutaal",
     [UI_MENU_MENU_LANG_DESC] = "Taal van dit menu en de prestatieweergave.",
-    [UI_MENU_MENU_LANG_AUTO] = "Automatisch (uit Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Automatisch",
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Toont \"Speelt TOTK: Unbound\" met de speeltijd in je Discord-status terwijl het spel "
                                  "draait. discord_app_id en discord_image in totk.ini kiezen de applicatie.",
@@ -4420,7 +4420,7 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_AMIIBO_REMOVED] = "Đã nhấc amiibo ra",
     [UI_MENU_AMIIBO_STATUS] = "Trạng thái: %s",
     [UI_MENU_MENU_LANG] = "Ngôn ngữ menu", [UI_MENU_MENU_LANG_DESC] = "Ngôn ngữ của menu này và lớp phủ hiệu năng.",
-    [UI_MENU_MENU_LANG_AUTO] = "Tự động (theo Windows)",
+    [UI_MENU_MENU_LANG_AUTO] = "Tự động",
     [UI_MENU_DISCORD_RPC] = "Trạng thái Discord (Rich Presence)",
     [UI_MENU_DISCORD_RPC_DESC] = "Hiện \"Playing TOTK: Unbound\" cùng thời gian chơi trong trạng thái Discord của bạn khi game "
                                  "chạy. discord_app_id và discord_image trong totk.ini chọn ứng dụng.",

@@ -78,8 +78,9 @@ uint32_t combo_held(const HotInput *in, uint32_t combo) {
     return held;
 }
 
-static void outfit_next(void) { armor_sets_hotkey(0); }
-static void outfit_back(void) { armor_sets_hotkey(1); }
+static void outfit_next(void) { armor_sets_hotkey(ARMOR_KEY_NEXT); }
+static void outfit_prev(void) { armor_sets_hotkey(ARMOR_KEY_PREV); }
+static void outfit_back(void) { armor_sets_hotkey(ARMOR_KEY_BACK); }
 static void spawn_again(void) {
     if (!spawner_again()) rt_log("input: spawn again: nothing was spawned yet");
 }
@@ -119,6 +120,7 @@ static Hotkey table[] = {
     {KEYS("WORLD_LIGHT"),    HOT_PLAY,   0,       vk_wlight_hotkey, STATE},
     {KEYS("EMITTER"),        HOT_PLAY,   0,       vk_emitters_hotkey, STATE},
     {KEYS("ARMOR_NEXT"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_next, STATE},
+    {KEYS("ARMOR_PREV"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_prev, STATE},
     {KEYS("ARMOR_BACK"),     HOT_OUTFIT, HIDES | OUTFIT, outfit_back, STATE},
     {KEYS("SPAWN_AGAIN"),    HOT_PLAY,   0,       spawn_again, STATE},
     {KEYS("PAUSE"),          HOT_PLAY,   PAUSE,   true_pause_toggle, STATE},

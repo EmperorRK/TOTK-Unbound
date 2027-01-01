@@ -15,6 +15,7 @@
 
 #include "ui/armor_screen.h"
 #include "ui/gear_row.h"
+#include "ui/held_items.h"
 #include "ui/item_search.h"
 #include "ui/material_scroll.h"
 #include "ui/menu_bg.h"
@@ -363,30 +364,25 @@ static void draw_choices(float x, float y, float dt, bool middle) {   // x: its 
     A = was;
 }
 
-// ---- materials taken in the hand: Link stands where the large picture was, with what he holds
+// ---- items taken in the hand: Link stands where the large picture was, with what he holds. The game hides him on the
+// Zonai tab, so the device in hand stays there.
 
 static void picture(const char *actor, float x, float y, float size, float a);
 static InvHold holding;
 static float held_in;          // 0 the large picture, 1 Link
-static std::vector<std::string> held;   // what he holds, in the order it was taken; "" when it is not known
+static HeldItems held;
 
 static void follow_hold(void) {
-    const int was = holding.on ? holding.count : -1;
     inv_items_hold(&holding);
-    if (!holding.on || was < 0) held.assign(holding.on ? holding.count : 0, "");
     const Item *now = v.pouch.count ? &v.pouch.item[v.at] : nullptr;   // the game's cursor is the one that took it
     for (int i = 0, slot = inv_items_cursor(); i < v.pouch.count; i++)
         if (v.pouch.item[i].slot == slot) now = &v.pouch.item[i];
-    while ((int)held.size() < holding.count) held.push_back(now ? now->actor : "");
-    while (holding.on && (int)held.size() > holding.count) {
-        const auto one = std::find(held.rbegin(), held.rend(), now ? now->actor : "");
-        held.erase(one == held.rend() ? held.end() - 1 : one.base() - 1);
-    }
+    held.follow(holding.on, holding.count, now ? now->actor : "", !v.still);
 }
-static int held_of(const char *actor) { return holding.on ? (int)std::count(held.begin(), held.end(), actor) : 0; }
+static int held_of(const char *actor) { return held.of(actor); }
 static bool can_put_back(const Item &it) { return !holding.count || held_of(it.actor) || held_of(""); }
 
-// The count over his head with what he holds below it, and the item in hand at his feet.
+// The count with what he holds below it, and the item in hand at his feet where he stands.
 static void draw_hold(const Item &it) {
     const float was = A, x = 1050;
     A *= held_in;
@@ -398,11 +394,11 @@ static void draw_hold(const Item &it) {
     say(x - all / 2 + title + 10, 110, 27, INK, number, true);
     for (int i = 0; i < holding.most && i < 40; i++) {
         const float at_x = x + (i - (holding.most - 1) / 2.f) * each;
-        if (i < (int)held.size() && !held[i].empty()) picture(held[i].c_str(), at_x, 141, each * .95f, 1);
-        else if (i < (int)held.size()) dl->AddCircleFilled(at(at_x, 141), 5 * S, color(INK));
+        if (i < (int)held.names.size() && !held.names[i].empty()) picture(held.names[i].c_str(), at_x, 141, each * .95f, 1);
+        else if (i < (int)held.names.size()) dl->AddCircleFilled(at(at_x, 141), 5 * S, color(INK));
         else dl->AddCircle(at(at_x, 141), 4.4f * S, color(INK, .5f), 0, 1.4f * S);
     }
-    say(x, 664, 27, INK, about_or(it.actor).data.name, true, .5f, 400);
+    if (v.tab != ITEM_ZONAI) say(x, 664, 27, INK, about_or(it.actor).data.name, true, .5f, 400);
     A = was;
 }
 
@@ -1136,8 +1132,9 @@ void draw(const MenuTarget *t, bool looking) {
     else {
         draw_grid(step);
         const float was = A;
-        A *= 1 - held_in;
-        if (held_in < .98f) draw_large();
+        const float large = v.tab == ITEM_ZONAI ? 1 : 1 - held_in;
+        A *= large;
+        if (large > .02f) draw_large();
         A = was;
         if (holding.on && held_in > .02f) draw_hold(*it);
     }
