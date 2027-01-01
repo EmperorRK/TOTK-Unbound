@@ -59,8 +59,11 @@ void vk_caps_driver(VkPhysicalDevice p) {
     // RDNA 1 and 2 have a branch of AMD's driver to themselves. It names its compiler in driverInfo: "26.10.1 (AMD
     // proprietary shader compiler)", where the branch for RDNA 3 and 4 says LLPC.
     vk_caps.amd_sc = vk_caps.amd_prop && strstr(facts.driver.driverInfo, "shader compiler");
-    vk_caps.mesa = anv || id == VK_DRIVER_ID_MESA_RADV || id == VK_DRIVER_ID_MESA_NVK;
+    vk_caps.mesa = anv || id == VK_DRIVER_ID_MESA_RADV || id == VK_DRIVER_ID_MESA_NVK || id == VK_DRIVER_ID_MESA_KOSMICKRISP;
     vk_caps.anv_discrete = anv && type == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+    // MoltenVK makes fans into triangles itself, and counts on the pipeline to know: with one made for triangle lists, which
+    // Vulkan allows, it drew half of a fan (1.4.2).
+    vk_caps.fans_apart = id == VK_DRIVER_ID_MOLTENVK;
     vk_caps.intel_igpu_win = id == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS && type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
 }
 

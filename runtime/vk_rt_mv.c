@@ -4,6 +4,7 @@
 #include "vk_rt_mv.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"

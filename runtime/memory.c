@@ -12,6 +12,13 @@
 #include "mem_map.h"
 #include "mem_pages.h"
 #include "platform/platform.h"
+#ifdef __APPLE__
+#include <mach-o/getsect.h>
+#include <mach-o/ldsyms.h>
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#include <mach/vm_statistics.h>
+#endif
 
 // What the kernel calls these in QueryMemory, SetMemoryPermission and SetMemoryAttribute
 enum { FREE = 0, CODE = 3, CODE_DATA = 4, NORMAL = 5, STACK = 0xb, THREAD_LOCAL = 0xc, INACCESSIBLE = 0x10 };
@@ -152,9 +159,100 @@ static void put_range(RtRange r, MemKind kind) { put(r.base, r.base + r.size, ki
 #define HEAP_AT (768 * MIB)
 #define LOW_SIZE (6 * GIB)
 #define HEAP_SIZE (4 * GIB)
+// The alias region has 64 GiB on a Switch and lies below the modules here. macOS keeps everything from 64 GiB up to the modules
+// for itself, so there the region lies above them, as large as the rest of the address space allows, and the stack and heap
+// regions begin inside what the program claims (below).
+#ifdef __APPLE__
+#define LOW_FROM (9 * GIB)
+#define ALIAS_SIZE (56 * GIB)
+#define ALIAS_FROM(low_end) (RT_ADDRESS_LIMIT - 60 * GIB)
+#define ALIAS_END (RT_ADDRESS_LIMIT - 4 * GIB)
+#else
+#define LOW_FROM (4 * GIB)
 #define ALIAS_SIZE (64 * GIB)
+#define ALIAS_FROM(low_end) (low_end)
+#define ALIAS_END MOD_MAIN_BASE
+#endif
 #define POOL_SIZE (3285 * MIB)   // what an application gets on a Switch
 static uint64_t low_size;
+
+#ifdef __APPLE__
+// Before the first line of ours runs, a closed reservation of 24 GiB with malloc's first chunks in it lies at a random place
+// between 448 and 512 GiB, and the system's libraries fill 6 to 63 GiB. The kernel maps the segments of a program before both, and when they span the libraries' place
+// it puts those at 2 TiB. So two empty segments without access lie over the guest's memory; tools/build_kit.py GUEST_SEGMENTS
+// has their addresses. All segments move up together by a random amount (0 to 79 MiB in 50 starts), which leaves a gap below
+// the upper one. Each range is given back right before it is reserved, and the rest stays closed to everybody.
+#ifdef RT_GUEST_SEGMENTS
+__asm__(".zerofill __GUEST_LOW,__guest,_rt_guest_low,0xd80000000,14\n"      // 54 GiB from 8 GiB on
+        ".no_dead_strip _rt_guest_low\n"
+        ".zerofill __GUEST_HIGH,__guest,_rt_guest_high,0x1000000000,14\n"   // 64 GiB from 448 GiB on
+        ".no_dead_strip _rt_guest_high\n");
+#endif
+
+typedef struct { mach_vm_address_t at; mach_vm_size_t size; vm_region_submap_info_data_64_t info; } Mapping;
+
+// The first mapping that ends after m->at. 0: there is none
+static int next_mapping(Mapping *m) {
+    natural_t depth = 0;
+    mach_msg_type_number_t n = VM_REGION_SUBMAP_INFO_COUNT_64;
+    return mach_vm_region_recurse(mach_task_self(), &m->at, &m->size, &depth, (vm_region_recurse_info_t)&m->info, &n) == KERN_SUCCESS;
+}
+
+// Whether it is a part of our segments that was not given back. What is reserved there instead can be opened.
+static int is_claim(const Mapping *m) {
+    static const char *const names[] = {"__GUEST_LOW", "__GUEST_HIGH"};
+    for (int i = 0; i < 2 && m->info.max_protection == VM_PROT_NONE; i++) {
+        unsigned long size = 0;
+        uint64_t base = (uintptr_t)getsegmentdata(&_mh_execute_header, names[i], &size);
+        if (base && m->at >= base && m->at + m->size <= base + size) return 1;
+    }
+    return 0;
+}
+
+// Gives back our claim to a range, unless something else lies there, too. 1 if there was one
+int mem_unclaim(uint64_t base, uint64_t size) {
+    const uint64_t from = base & ~(uint64_t)(vm_page_size - 1), end = align_up(base + size, vm_page_size);
+    int ours = 0;
+    for (Mapping m = {.at = from}; next_mapping(&m) && m.at < end; m.at += m.size, ours = 1)
+        if (!is_claim(&m)) return 0;
+    return ours && mach_vm_deallocate(mach_task_self(), from, end - from) == KERN_SUCCESS;
+}
+
+// Who is in the way, in the log and for the next start, whose log file begins anew
+static void log_holders(uint64_t from, uint64_t end, const char *what) {
+    enum { MOST = 4 };
+    char text[640];
+    int n = snprintf(text, sizeof text, "%s, %#llx to %#llx:", what, (unsigned long long)from, (unsigned long long)end), seen = 0;
+    for (Mapping m = {.at = from}; seen < MOST && next_mapping(&m) && m.at < end; m.at += m.size) {
+        if (is_claim(&m)) continue;
+        for (Mapping next = {.at = m.at + m.size}; next_mapping(&next) && next.at == m.at + m.size && next.at < end &&
+             next.info.user_tag == m.info.user_tag && !is_claim(&next); next.at += next.size) m.size += next.size;   // large ones come in pieces
+        const unsigned tag = m.info.user_tag;
+        const char *who = m.info.is_submap ? "the system's libraries" : tag == VM_MEMORY_STACK ? "a stack" :
+                          tag && tag <= VM_MEMORY_MALLOC_NANO ? "malloc" : tag == VM_MEMORY_APPLICATION_SPECIFIC_1 ? "the guest's memory" :
+                          m.info.max_protection == VM_PROT_NONE ? "a closed reservation, as around malloc's first chunks" : "something else";
+        n += snprintf(text + n, sizeof text - (size_t)n, "%s %#llx to %#llx is %s (tag %u)", seen++ ? "," : "", (unsigned long long)m.at,
+                      (unsigned long long)(m.at + m.size), who, tag);
+    }
+    rt_log("memory: no room for %s%s", text, seen ? "" : " nothing is there now");
+    plat_setenv("TOTK_REEXEC_WHY", text);
+}
+
+static void log_starts(void) {
+    const char *starts = getenv("TOTK_REEXEC"), *why = getenv("TOTK_REEXEC_WHY");
+    if (!starts || !why) return;
+    rt_log("memory: started again %s times, last for want of room for %s", starts, why);
+    plat_setenv("TOTK_REEXEC_WHY", NULL);
+}
+#else
+static int mem_unclaim(uint64_t base, uint64_t size) { return (void)base, (void)size, 0; }
+static void log_holders(uint64_t from, uint64_t end, const char *what) { (void)from, (void)end, (void)what; }
+static void log_starts(void) {}
+#endif
+
+static int take(uint64_t base, uint64_t size, int watch) {
+    return plat_mem_reserve(base, size, watch) || (mem_unclaim(base, size) && plat_mem_reserve(base, size, watch));
+}
 
 // Windows puts libraries, heaps and stacks at random places, new ones at every start
 static void start_again(const char *what) {
@@ -169,13 +267,16 @@ static void start_again(const char *what) {
 }
 
 void mem_reserve_fixed(uint64_t base, uint64_t size, const char *what) {
-    if (!plat_mem_reserve(base, size, 0)) start_again(what);
+    if (take(base, size, 0)) return;
+    log_holders(base, base + size, what);
+    start_again(what);
 }
 
-// The first free range of the size below the modules, at a multiple of step
-static uint64_t reserve_low(uint64_t from, uint64_t size, uint64_t step, const char *what) {
-    for (uint64_t at = align_up(from, step); at + size <= MOD_MAIN_BASE; at += step)
-        if (plat_mem_reserve(at, size, 1)) return at;
+// The first free range of the size between from and end, at a multiple of step
+static uint64_t reserve_between(uint64_t from, uint64_t end, uint64_t size, uint64_t step, const char *what) {
+    for (uint64_t at = align_up(from, step); at + size <= end; at += step)
+        if (take(at, size, 1)) return at;
+    log_holders(from, end, what);
     start_again(what);
     return 0;
 }
@@ -200,8 +301,9 @@ void mem_init(void) {
     uint64_t more_heap = textures + grass + actors + mods;
     low_size = LOW_SIZE + align_up(textures + actors, GIB);   // the rest fits into the 6 GiB
 
-    uint64_t low = reserve_low(4 * GIB, low_size, GIB, "the stack and heap regions");
-    uint64_t alias = reserve_low(low + low_size, ALIAS_SIZE, 4 * GIB, "the alias region");
+    uint64_t low = reserve_between(LOW_FROM, MOD_MAIN_BASE, low_size, GIB, "the stack and heap regions");
+    uint64_t alias = reserve_between(ALIAS_FROM(low + low_size), ALIAS_END, ALIAS_SIZE, 4 * GIB, "the alias region");
+    log_starts();
     layout = (RtGuestLayout){
         .aslr = {low, RT_ADDRESS_LIMIT - low},
         .stack = {low + STACK_AT, 256 * MIB},
@@ -355,6 +457,25 @@ uint32_t mem_set_heap_size(uint64_t size, uint64_t *addr) {
 
 // ---------------------------------------------------------------- MapPhysicalMemory, UnmapPhysicalMemory
 
+#ifdef __APPLE__
+// How far apart the addresses lie that the game uses in the alias region: it decides how small the region could be. Logged
+// when an end moves by 64 MiB or more, and exactly at the end.
+static uint64_t alias_low = UINT64_MAX, alias_high, said_low = UINT64_MAX, said_high;
+static void say_alias_use(void) {
+    if (alias_high)
+        rt_log("memory: alias region used from +%#llx to +%#llx of it (%llu MiB apart)", (unsigned long long)(alias_low - layout.alias.base),
+               (unsigned long long)(alias_high - layout.alias.base), (unsigned long long)((alias_high - alias_low) / MIB));
+}
+static void note_alias_use(uint64_t a, uint64_t n) {   // with map_lock
+    if (!alias_high) atexit(say_alias_use);
+    if (a < alias_low) alias_low = a;
+    if (a + n > alias_high) alias_high = a + n;
+    if (said_low - alias_low < 64 * MIB && alias_high - said_high < 64 * MIB && said_high) return;
+    said_low = alias_low, said_high = alias_high;
+    say_alias_use();
+}
+#endif
+
 // The game's heaps grow by mapping ranges again of which they have a part already. The kernel then maps what is missing and
 // does not touch the rest.
 uint32_t mem_map_physical(uint64_t a, uint64_t n) {
@@ -372,6 +493,9 @@ uint32_t mem_map_physical(uint64_t a, uint64_t n) {
             put(b.at, b.end, (MemKind){NORMAL, READ_WRITE, 0, OF_ALIAS});
         }
         mapped_bytes += missing;
+#ifdef __APPLE__
+        note_alias_use(a, n);
+#endif
         expose_coop_if_needed(used + missing, heap);
     } else {   // the game can deal with it, but it should not happen
         rt_log("memory: MapPhysicalMemory %#llx+%#llx: only %#llx of the pool left", (unsigned long long)a, (unsigned long long)n,

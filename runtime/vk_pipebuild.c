@@ -124,7 +124,8 @@ VkPipeline vkpb_build(const VkpbKey *key, VkPipelineLayout layout, uint32_t rais
         VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT,
         VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT};
     static const VkPrimitiveTopology TOPOLOGY[] = {[VKF_POINTS] = VK_PRIMITIVE_TOPOLOGY_POINT_LIST, [VKF_LINES] = VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
-                                                   [VKF_TRIANGLES] = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, [VKF_PATCHES] = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST};
+                                                   [VKF_TRIANGLES] = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, [VKF_PATCHES] = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST,
+                                                   [VKF_FANS] = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN};
     int whole = key->part == VKPB_WHOLE;
     VkpbKey completed;
     if (whole) completed = *key, complete(&completed, key->fs), key = &completed;

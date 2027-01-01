@@ -26,6 +26,11 @@ void wsys_probe_escape(void);              // Esc pressed
 // 0 when the window system has no such event (then the caller skips that check).
 int wsys_probe_click(int where);
 
+#ifdef __APPLE__
+// main.c, on the program's first thread: runs the program on another thread, ends with its result, and lends this one to the window
+int gfx_window_sdl_main(int (*run)(int argc, char **argv), int argc, char **argv);
+#endif
+
 // ---- what swapchain.c and window_state.c provide the back end
 void gfx_window_mark_dirty(void);          // the window changed size: the next present rebuilds the swapchain
 void gfx_window_focus_changed(int in);     // the window gained (1) or lost (0) the focus

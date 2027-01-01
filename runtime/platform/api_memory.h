@@ -9,7 +9,7 @@ enum { PLAT_PROT_NONE, PLAT_PROT_READ, PLAT_PROT_RW };
 int plat_mem_reserve(uint64_t addr, uint64_t n, int watch);   // 0 also when any of it is taken. watch: for plat_mem_written
 int plat_mem_commit(uint64_t addr, size_t n);                 // new pages are 0, committed ones keep what they hold
 int plat_mem_decommit(uint64_t addr, uint64_t n);             // what they held is gone
-int plat_mem_protect(uint64_t addr, uint64_t n, int prot);    // committed pages only
+int plat_mem_protect(uint64_t addr, uint64_t n, int prot);    // committed pages, or plat_mem_alloc's: there macOS takes all of the 16 KiB around along
 
 // What the page at addr is: a PLAT_PROT_ when it is committed, or one of these. *end is where the pages like it end, or
 // limit when they go on past it.
@@ -19,6 +19,15 @@ int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end);
 // Which pages of a watched range were written since they were last reported with reset set: up to max addresses, rising.
 // Writes by the system on our behalf, such as a file read, count too. UINT64_MAX: nobody watches this range.
 uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset);
+
+#ifdef __APPLE__
+// A page that is watched may be closed there until it is written. A write of the program's own opens it by itself. Before the
+// system or a driver writes on our behalf, or maps the range, this has to.
+void plat_mem_open(uint64_t addr, uint64_t n);
+// The same, and until the call with n = 0 no open page is closed. For giving pages to the GPU: what it writes later is lost,
+// without an error, in the whole range when a single page of it was closed at that moment. Closing them afterwards is harmless.
+void plat_mem_keep_open(uint64_t addr, uint64_t n);
+#endif
 
 void *plat_mem_alloc(size_t n);                               // zeroed pages anywhere that take memory when first written; for good
 void *plat_aligned_alloc(size_t size, size_t align);          // from the heap; for plat_aligned_free
@@ -37,6 +46,16 @@ void plat_mem_fault_reads(int on);   // reads go there too, on Windows; set befo
 // A crash. Whatever happens in this program's own code is reported at once. A driver or library may raise exceptions that
 // it handles itself, so there only what nobody has handled is reported. Windows also reports abort, a wrong argument to
 // the C library and a damaged heap, which end a process without a word otherwise.
+#ifdef __aarch64__
+enum { PLAT_GPRS = 32 };
+#define PLAT_GPR_NAMES \
+    {"x0",  "x1",  "x2",  "x3",  "x4",  "x5",  "x6",  "x7",  "x8",  "x9",  "x10", "x11", "x12", "x13", "x14", "x15", \
+     "x16", "x17", "x18", "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "fp",  "lr",  "sp"}
+#else
+enum { PLAT_GPRS = 16 };
+#define PLAT_GPR_NAMES \
+    {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
+#endif
 typedef struct {
     const char *what;                 // "access violation"
     uint32_t code;                    // the exception's or the signal's number
@@ -52,10 +71,8 @@ typedef struct {
     const char *cxx_type;             // of a C++ exception from a driver: the mangled name of its type, or NULL
     const char *cxx_what;             // its message, or NULL
     int has_regs;                     // whether the next is filled in
-    uint64_t gpr[16];                 // the registers, in the order of PLAT_GPR_NAMES
+    uint64_t gpr[PLAT_GPRS];          // the registers, in the order of PLAT_GPR_NAMES
 } PlatCrash;
-#define PLAT_GPR_NAMES \
-    {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
 void plat_crash_hook(void (*fn)(const PlatCrash *c));   // fn must end the process
 uintptr_t plat_code_start(uintptr_t pc);                // where our function around pc begins; 0: unknown, always on Linux
 

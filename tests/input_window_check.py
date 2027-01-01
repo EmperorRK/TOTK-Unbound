@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import itertools
 import os
 from pathlib import Path
+import platform
 import subprocess
 import tempfile
 
@@ -306,6 +307,13 @@ int main(void) {
     CHECK(ikb_wheel_take() == 1);
     allowed = 0, ask(), point(200, 100), allowed = 1, ask(), move(3, 3);
     CHECK(ikb_pointer(&x, &y) && fabs(x - 0.25) < 1e-6);   // while held, the events have no place
+#ifdef __APPLE__
+    send((SDL_Event){.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_M, .mod = SDL_KMOD_LGUI, .down = true}});
+    CHECK(!ikb_down(KEY_M));                               // Cmd+M
+    press(KEY_W, 1, 0), send((SDL_Event){.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_W, .mod = SDL_KMOD_LGUI, .down = true, .repeat = true}});
+    CHECK(ikb_down(KEY_W));                                // held since before Cmd
+    send((SDL_Event){.key = {.type = SDL_EVENT_KEY_UP, .scancode = SDL_SCANCODE_W, .mod = SDL_KMOD_LGUI}}); CHECK(!ikb_down(KEY_W));
+#endif
 #endif
     f8(1); CHECK(input_flight_key()); f8(0); CHECK(!input_flight_key());
 
@@ -474,7 +482,7 @@ def main():
                 text = text.replace(f'#include "input_{file}.c"', f'#include "{path.as_posix()}"')
             shared = (sources or {}).get('mouse', runtime / 'input_mouse.c')
             main.write_text(text, encoding='utf-8')
-            done = subprocess.run([args.cc, '-std=gnu11', '-O1', '-march=x86-64-v3', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-unused-variable',
+            done = subprocess.run([args.cc, '-std=gnu11', '-O1', '-march=armv8.4-a' if platform.machine() == 'arm64' else '-march=x86-64-v3', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-unused-variable',
                                    '-Wno-unused-parameter', '-Wno-missing-field-initializers', '-Wno-unused-but-set-variable', '-D_GNU_SOURCE',
                                    '-D_CRT_SECURE_NO_WARNINGS', '-D_USE_MATH_DEFINES', '-DWIN32_LEAN_AND_MEAN', '-D_WIN32_WINNT=0x0A00',
                                    '-I', str(runtime), *(['-I', str(args.deps), '-I', str(args.deps / 'vma')] if args.deps else ['-I', str(folder)]), str(main),

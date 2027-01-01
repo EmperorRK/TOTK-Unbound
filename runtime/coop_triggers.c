@@ -49,7 +49,7 @@ static PlatMutex lock = PLAT_MUTEX_INIT;   // groups come and go on the loader's
 static struct { uint64_t group; int tries; } fresh[NEW_MAX];   // not looked at yet
 static uint64_t watched[WATCHED_MAX];                          // those with a signal in the table
 static int fresh_n, watched_n;
-static Signal signal[COUNT ? COUNT : 1];
+static Signal signals[COUNT ? COUNT : 1];
 static uint8_t theirs[COUNT ? COUNT : 1];   // atomic; one bit for each player whose signal is on
 static uint64_t heard[COOP_PLAYERS];          // atomic; when a player last sent one
 static uint32_t *words;                     // two of ours for each signal, where the game can write
@@ -85,7 +85,7 @@ void coop_trg_group(uint64_t group, int alive) {
         for (int i = fresh_n; i--;) if (fresh[i].group == group) fresh[i] = fresh[--fresh_n];
         for (int i = watched_n; i--;) if (watched[i] == group) {
             watched[i] = watched[--watched_n];
-            for (Signal *s = signal; s < signal + COUNT; s++)   // its nodes go now: nothing to put back
+            for (Signal *s = signals; s < signals + COUNT; s++)   // its nodes go now: nothing to put back
                 if (s->group == group) s->group = s->node = 0, s->held = 0, s->on = s->off = (Output){0};
         }
     }
@@ -208,7 +208,7 @@ static void group_pass(uint64_t g, int me, uint64_t now) {
     if (n < 0 || n > (int)(sizeof bound / sizeof *bound) || !coop_get(coop_get64(holder + 0x30), bound, sizeof *bound * (size_t)n)) n = 0;
     for (int i = first_of(hash); i < COUNT && kTriggers[i].group == hash; i++) {
         const Trigger *t = &kTriggers[i];
-        Signal *s = &signal[i];
+        Signal *s = &signals[i];
         if (s->group && s->group != g) continue;   // the same group is in the world twice: the first one counts
         uint64_t node = find_node(bound, n, t);
         if (node != s->node) {
@@ -241,7 +241,7 @@ void coop_trg_tick(void) {
     if ((me < 0 && !busy) || !enabled()) return;
     uint64_t now = plat_now_ms();
     plat_mutex_lock(&lock);
-    for (Signal *s = signal; s < signal + COUNT; s++) if (s->held) hold(s);   // the node may have written since: every frame
+    for (Signal *s = signals; s < signals + COUNT; s++) if (s->held) hold(s);   // the node may have written since: every frame
     if (now >= next) {
         next = now + PASS_MS;
         drop_absent(me, now);

@@ -6,6 +6,7 @@
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
+#include "platform/platform.h"
 #include "nvn_api.h"
 
 VkBufferUsageFlags vk_pool_usage(const VkCtx *c) {
@@ -77,7 +78,7 @@ static int import_as(VkCtx *c, PoolMem *m, uint32_t types, int tell) {
     return 0;
 }
 
-int poolmem_import(VkCtx *c, PoolMem *m, uint64_t addr, uint64_t size) {
+static int import_pages(VkCtx *c, PoolMem *m, uint64_t addr, uint64_t size) {
     uint64_t step = c->min_imported_host_alignment ? c->min_imported_host_alignment : 4096;
     m->lo = addr & -step, m->hi = (addr + size + step - 1) & -step;
     // The step may reach into a piece of the heap the game never touched, and the driver refuses reserved pages
@@ -88,6 +89,17 @@ int poolmem_import(VkCtx *c, PoolMem *m, uint64_t addr, uint64_t size) {
     if (!types || !import_as(c, m, types, 1)) return 0;
     __atomic_store_n(&types_known, types, __ATOMIC_RELAXED);
     return 1;
+}
+
+int poolmem_import(VkCtx *c, PoolMem *m, uint64_t addr, uint64_t size) {
+#ifdef __APPLE__   // the write watch must not close a page meanwhile
+    plat_mem_keep_open(addr, size);
+    int done = import_pages(c, m, addr, size);
+    plat_mem_keep_open(0, 0);
+    return done;
+#else
+    return import_pages(c, m, addr, size);
+#endif
 }
 
 // ---- video memory

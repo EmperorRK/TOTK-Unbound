@@ -14,11 +14,39 @@ static struct { uint64_t sent, taken, in_host, elsewhere, unwanted, failed; } co
 
 // ---------------------------------------------------------------- the stub
 
-// It is entered by a jump, at any instruction. First it leaves room for the address to go back to, and below the stack pointer
+// It is entered by a jump, at any instruction. On x86-64: first it leaves room for the address to go back to, and below the stack pointer
 // what the System V convention lets a function keep there. Nothing may change the flags until they are saved, so the stack
 // pointer moves by lea. All that a C function may change is saved: general registers, vector registers, MXCSR. At the end it
 // jumps through the room it left, which by then is above the stack pointer again; a ret there would confuse the processor's
 // prediction of all returns that follow.
+#ifdef __aarch64__
+// Apple's convention keeps 128 bytes below the stack pointer, and the ordinary one keeps none. An Arm processor jumps to a place
+// that a register holds, and there is none left to hold it once all have their values back: plat_intr_back does the last step.
+#include "platform/plat_asm.h"
+#define SAVED(what, n, m) what " x" #n ", x" #m ", [sp, #16 + 8 * " #n "]\n"
+#define GENERAL(what) \
+    SAVED(what, 2, 3) SAVED(what, 4, 5) SAVED(what, 6, 7) SAVED(what, 8, 9) SAVED(what, 10, 11) SAVED(what, 12, 13) SAVED(what, 14, 15) \
+    SAVED(what, 16, 17) SAVED(what, 18, 19) SAVED(what, 20, 21) SAVED(what, 22, 23) SAVED(what, 24, 25) SAVED(what, 26, 27) SAVED(what, 28, 29)
+#define VECTORS_2(what, n, m) what " q" #n ", q" #m ", [sp, #288 + 16 * " #n "]\n"
+#define VECTORS(what) \
+    VECTORS_2(what, 0, 1) VECTORS_2(what, 2, 3) VECTORS_2(what, 4, 5) VECTORS_2(what, 6, 7) VECTORS_2(what, 8, 9) VECTORS_2(what, 10, 11) \
+    VECTORS_2(what, 12, 13) VECTORS_2(what, 14, 15) VECTORS_2(what, 16, 17) VECTORS_2(what, 18, 19) VECTORS_2(what, 20, 21) \
+    VECTORS_2(what, 22, 23) VECTORS_2(what, 24, 25) VECTORS_2(what, 26, 27) VECTORS_2(what, 28, 29) VECTORS_2(what, 30, 31)
+__asm__(PLAT_ASM_START("kern_ap_stub")
+        "sub sp, sp, #928\n"         // where to go back to, 928, x0 to x30, NZCV, FPCR, FPSR, q0 to q31, the 128 bytes; no flag changes
+        SAVED("stp", 0, 1) GENERAL("stp")
+        "str x30, [sp, #256]\n"
+        "mrs x0, nzcv\nmrs x1, fpcr\nmrs x2, fpsr\n"
+        "str x0, [sp, #264]\nstp x1, x2, [sp, #272]\n" VECTORS("stp")
+        "mov x0, #928\nstr x0, [sp, #8]\n"
+        "msr fpcr, xzr\n"            // C code expects the usual rounding
+        "mov x0, sp\n"
+        "bl " PLAT_ASM_NAME("kern_ap_yield") "\n"
+        "ldr x0, [sp, #264]\nldp x1, x2, [sp, #272]\n"
+        "msr nzcv, x0\nmsr fpcr, x1\nmsr fpsr, x2\n" VECTORS("ldp")
+        "ldr x30, [sp, #256]\n" GENERAL("ldp") SAVED("ldp", 0, 1)
+        "b " PLAT_ASM_NAME("plat_intr_back") "\n" PLAT_ASM_END("kern_ap_stub"));
+#else
 #ifdef _WIN32
 #define ROOM "8"
 #define FIRST_ARGUMENT "%rcx"
@@ -68,6 +96,7 @@ __asm__(".text\n.globl kern_ap_stub\n.p2align 4\n" TYPE
         "popfq\n"
         "leaq " ROOM "(%rsp), %rsp\n"
         "jmpq *-" ROOM "(%rsp)\n" UNWIND(".seh_endproc") SIZE);
+#endif
 void kern_ap_stub(void);
 void kern_ap_yield(uint64_t *back_to);
 

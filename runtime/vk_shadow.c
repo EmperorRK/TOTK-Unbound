@@ -36,6 +36,8 @@ int shadow_setup(int host_import) {
     int chosen = v && *v;
 #ifdef _WIN32
     on = chosen ? strcmp(v, "0") != 0 : plat_is_wine();
+#elif defined(__APPLE__)
+    on = chosen && strcmp(v, "0");   // the GPU shares the memory; and with no write watch every pool would be copied whole, each time
 #else
     on = chosen ? strcmp(v, "0") != 0 : 1;
 #endif

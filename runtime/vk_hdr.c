@@ -38,18 +38,21 @@ static float setting[4];
 static unsigned setting_of = ~0u;   // cfg_version they are from
 static PlatMutex setting_lock = PLAT_MUTEX_INIT;
 
+// Apple's clang takes no float in the __atomic builtins that end in _n
+static void set_float(float *to, float value) { __atomic_store(to, &value, __ATOMIC_RELAXED); }
+
 HdrNits vk_hdr_nits(void) {
     const unsigned now = cfg_version();
     if (__atomic_load_n(&setting_of, __ATOMIC_ACQUIRE) != now) {
         plat_mutex_lock(&setting_lock);
         static const char *const name[] = {"TOTK_HDR_PEAK_NITS", "TOTK_HDR_GAME_NITS", "TOTK_HDR_UI_NITS"};
-        for (int i = 0; i < 3; i++) __atomic_store_n(&setting[i], fmaxf((float)cfg_double(name[i]), 80.0f), __ATOMIC_RELAXED);
-        __atomic_store_n(&setting[3], fminf(fmaxf((float)cfg_double("TOTK_HDR_HUE"), 0.0f), 100.0f) / 100.0f, __ATOMIC_RELAXED);
+        for (int i = 0; i < 3; i++) set_float(&setting[i], fmaxf((float)cfg_double(name[i]), 80.0f));
+        set_float(&setting[3], fminf(fmaxf((float)cfg_double("TOTK_HDR_HUE"), 0.0f), 100.0f) / 100.0f);
         __atomic_store_n(&setting_of, now, __ATOMIC_RELEASE);
         plat_mutex_unlock(&setting_lock);
     }
     float v[4];
-    for (int i = 0; i < 4; i++) v[i] = __atomic_load_n(&setting[i], __ATOMIC_RELAXED);
+    for (int i = 0; i < 4; i++) __atomic_load(&setting[i], &v[i], __ATOMIC_RELAXED);
     return (HdrNits){v[0], v[1], v[2], v[3]};
 }
 

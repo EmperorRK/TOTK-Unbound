@@ -6,13 +6,19 @@
 //   simd_mem.h      loads and stores of structures
 //   simd_fp.h       arithmetic, comparisons and conversions of one precision, included for each
 //   simd_cvt.h      conversions between precisions
+//   simd_fp_arm.h, simd_cvt_arm.h   in place of the two above on an Arm host
 //   simd_crypto.h   CRC32, AES, SHA (simd_lib.c)
 //
 // Results are those of the Arm manual, for NaNs too (which operand comes through, FPCR.DN), denormal numbers (FPCR.FZ) and
 // the rounding modes. FPSR is not kept up: no saturation or exception flags. There is no 16-bit arithmetic, which the Cortex-A57
-// lacks. The host has to flush denormal numbers as FPCR.FZ says and round to nearest: cpu.h rt_fpcr_sync.
+// lacks. The host has to be in the mode that cpu.h rt_fpcr_sync sets.
 #pragma once
+#if defined(__aarch64__)
+#include <arm_acle.h>
+#include <arm_neon.h>
+#else
 #include <immintrin.h>
+#endif
 #include <math.h>
 
 typedef __uint128_t u128;
@@ -130,6 +136,19 @@ CPU_INLINE int fpcr_rounding(const Cpu *c) { return c->fpcr >> FPCR_RMODE_SHIFT 
 #define COLD static __attribute__((noinline, cold, preserve_most))
 #define COLD_ALL static __attribute__((noinline, cold, preserve_all))
 
+#define SIMD_JOIN_(a, b) a##_##b
+#define SIMD_JOIN(a, b) SIMD_JOIN_(a, b)
+
+#if defined(__aarch64__)
+#define FP_BITS 32
+#include "simd_fp_arm.h"
+#undef FP_BITS
+#define FP_BITS 64
+#include "simd_fp_arm.h"
+#undef FP_BITS
+#include "simd_cvt_arm.h"
+#else
+
 // Makes the host round as FPCR says, for one of those cases, and back
 CPU_INLINE unsigned rounding_begin(const Cpu *c) {
     unsigned was = _mm_getcsr();
@@ -139,8 +158,6 @@ CPU_INLINE unsigned rounding_begin(const Cpu *c) {
 }
 CPU_INLINE void rounding_end(unsigned was) { _mm_setcsr(was); }
 
-#define SIMD_JOIN_(a, b) a##_##b
-#define SIMD_JOIN(a, b) SIMD_JOIN_(a, b)
 #define FP_BITS 32
 #include "simd_fp.h"
 #undef FP_BITS
@@ -149,4 +166,5 @@ CPU_INLINE void rounding_end(unsigned was) { _mm_setcsr(was); }
 #undef FP_BITS
 
 #include "simd_cvt.h"
+#endif
 #include "simd_crypto.h"

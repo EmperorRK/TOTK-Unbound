@@ -28,7 +28,14 @@
 #include "platform/platform.h"
 
 #define GiB (1ull << 30)
+#ifdef __APPLE__   // below main there is only what memory.c claims, 8 to 62 GiB, and the heap region is in it
+#define POOL_BYTES (16 * GiB)
+#define RTLD_END (62 * GiB)
+int mem_unclaim(uint64_t base, uint64_t size);   // memory.c
+#else
 #define POOL_BYTES (64 * GiB)
+#define RTLD_END rt_layout[0].base
+#endif
 #define POOL_STEP (4 * GiB)
 #define RTLD_STEP 0x200000ull      // the modules' alignment
 
@@ -336,7 +343,14 @@ int plugin_env_in_layout(void) {
 
 void plugin_env_place_rtld(int early) {
     plugin_env.rtld.size = ldr_nso_size(rt_config()->exefs, "rtld", early);
-    plugin_env.rtld.base = rt_layout[0].base - round_up(plugin_env.rtld.size, RTLD_STEP);
+    plugin_env.rtld.base = RTLD_END - round_up(plugin_env.rtld.size, RTLD_STEP);
+}
+
+static int take(uint64_t base, uint64_t size) {
+#ifdef __APPLE__
+    mem_unclaim(base, size);
+#endif
+    return plat_mem_reserve(base, size, 0);
 }
 
 void plugin_env_open(void) {
@@ -345,12 +359,14 @@ void plugin_env_open(void) {
     // loading window can show it.
     if (!e->rtld.size) {
         plugin_env_place_rtld(0);
-        if (!plat_mem_reserve(e->rtld.base, round_up(e->rtld.size, PLUGIN_PAGE), 0))
+        if (!take(e->rtld.base, round_up(e->rtld.size, PLUGIN_PAGE)))
             rt_fatal("plugin-init: %#llx below main is taken; rtld goes there", ull(e->rtld.base));
     }
+    // Behind the alias region, or behind the heap region where the alias region lies above the modules (memory.c)
     RtRange before = mem_layout()->alias;
+    if (before.base > e->rtld.base) before = mem_layout()->heap;
     uint64_t at = round_up(before.base + before.size, POOL_STEP);
-    while (at + POOL_BYTES <= e->rtld.base && !plat_mem_reserve(at, POOL_BYTES, 0)) at += POOL_STEP;
+    while (at + POOL_BYTES <= e->rtld.base && !take(at, POOL_BYTES)) at += POOL_STEP;
     if (at + POOL_BYTES > e->rtld.base)
         rt_fatal("plugin-init: no free %llu GiB below main for the alias pool", POOL_BYTES / GiB);
     e->pool = (RtRange){at, POOL_BYTES};

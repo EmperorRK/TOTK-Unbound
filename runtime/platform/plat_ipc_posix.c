@@ -1,5 +1,6 @@
-// A connection to another program of this machine on Linux: a socket with a path (platform.h, "local IPC").
-#include "plat_linux.h"
+// A connection to another program of this machine on Linux and macOS: a socket with a path (platform.h, "local IPC").
+#include "plat_posix.h"
+#include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
 #include <stdio.h>
@@ -11,13 +12,28 @@
 // The pointer is the descriptor plus one.
 static int descriptor(const PlatIpc *p) { return (int)(intptr_t)p - 1; }
 
+// Not for the programs we start, and a write to a socket that the other side has closed sends no signal
+#ifdef __APPLE__
+#undef MSG_NOSIGNAL   // macOS 27 has one, the systems before it do not
+#define MSG_NOSIGNAL 0
+static int new_socket(void) {
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return fd;
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &(int){1}, sizeof(int));
+    return fd;
+}
+#else
+static int new_socket(void) { return socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0); }
+#endif
+
 PlatIpc *plat_ipc_connect(const char *name) {
     const char *folders[] = {getenv("DISCORD_IPC_PATH"), getenv("XDG_RUNTIME_DIR"), getenv("TMPDIR"), "/tmp"};
     for (size_t i = 0; i < sizeof folders / sizeof *folders; i++) {
         struct sockaddr_un to = {.sun_family = AF_UNIX};
         if (!folders[i] || !*folders[i]) continue;
         if ((size_t)snprintf(to.sun_path, sizeof to.sun_path, "%s/%s", folders[i], name) >= sizeof to.sun_path) continue;
-        int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        int fd = new_socket();
         if (fd < 0) return NULL;
         if (!connect(fd, (struct sockaddr *)&to, sizeof to)) return (PlatIpc *)(intptr_t)(fd + 1);
         close(fd);   // a failed connect may leave it unusable

@@ -20,6 +20,11 @@ def arguments(doc):
     return parser
 
 
+def for_arm(cc):
+    """Whether cc makes programs for an Arm host."""
+    return subprocess.run([cc, '-dumpmachine'], capture_output=True, text=True, check=True).stdout.startswith(('aarch64', 'arm64'))
+
+
 def build_and_run(cc, ways, sources, args=(), limit=300):
     """ways: {name: flags}; sources: files, or C text. Prints what each program says, and returns how many failed."""
     parent = Path(tempfile.gettempdir())

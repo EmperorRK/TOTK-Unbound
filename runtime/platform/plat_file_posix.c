@@ -1,9 +1,8 @@
-// Files on Linux (plat_file.h, platform.h). A PlatFile or PlatAppend pointer is the descriptor plus one, so 0 stays NULL.
-#include "plat_linux.h"
+// Files on Linux and macOS (plat_file.h, platform.h). A PlatFile or PlatAppend pointer is the descriptor plus one, so 0 stays NULL.
+#include "plat_posix.h"
 #include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <linux/fs.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,12 +10,24 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
-#include <sys/syscall.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <linux/fs.h>
+#include <sys/syscall.h>
+#endif
 
 #include "plat_file.h"
 
+#ifdef __APPLE__
+const int plat_os_folds_case = 1;   // of most volumes
+#define O_DIRECT 0                  // plat_os_open asks for it in another way
+#define MODIFIED st_mtimespec
+#define CHANGED st_ctimespec
+#else
 const int plat_os_folds_case = 0;
+#define MODIFIED st_mtim
+#define CHANGED st_ctim
+#endif
 
 // ---- errors
 static __thread int last_error;   // of this thread's last failed plat_fs_* call
@@ -67,6 +78,9 @@ PlatFile *plat_os_open(const char *path, int how, int *err) {
         fd = -1;
         errno = ENOENT;
     }
+#ifdef __APPLE__
+    if (fd >= 0 && how & OPEN_UNCACHED) fcntl(fd, F_NOCACHE, 1);
+#endif
     if (fd >= 0) return pointer(fd);
     int why = failed_with(errno);
     if (err) *err = why;
@@ -79,16 +93,30 @@ void plat_file_close(PlatFile *f) {
 
 int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
     ssize_t got = RETRY(pread(descriptor(f), buf, n, (off_t)off));
+#ifdef __APPLE__   // the write watch may have closed a page. A long read is never done between two scans, so none closes until it is over
+    if (got < 0 && errno == EFAULT) {
+        plat_mem_keep_open((uintptr_t)buf, n);
+        got = RETRY(pread(descriptor(f), buf, n, (off_t)off));
+        int why = errno;
+        plat_mem_keep_open(0, 0);
+        errno = why;
+    } else if (got > 0) plat_mem_open((uintptr_t)buf, (uint64_t)got);   // past the cache the disk writes by itself, also into a page closed meanwhile
+#endif
     return got >= 0 ? got : errno == EFAULT ? -2 : -1;
 }
 int64_t plat_file_pwrite(PlatFile *f, const void *buf, uint32_t n, uint64_t off) { return RETRY(pwrite(descriptor(f), buf, n, (off_t)off)); }
 int plat_file_set_size(PlatFile *f, uint64_t size) { return done(RETRY(ftruncate(descriptor(f), (off_t)size))); }
-int plat_file_fsync(PlatFile *f) { return !RETRY(fsync(descriptor(f))); }
-int plat_file_sync(FILE *f) { return !fflush(f) && !RETRY(fsync(fileno(f))); }
+#ifdef __APPLE__   // fsync leaves it in the disk's own memory there, which a power cut empties. Not every file system can do more
+static int to_disk(int fd) { return RETRY(fcntl(fd, F_FULLFSYNC)) < 0 ? RETRY(fsync(fd)) : 0; }
+#else
+static int to_disk(int fd) { return RETRY(fsync(fd)); }
+#endif
+int plat_file_fsync(PlatFile *f) { return !to_disk(descriptor(f)); }
+int plat_file_sync(FILE *f) { return !fflush(f) && !to_disk(fileno(f)); }
 
 static PlatFileId id_of(const struct stat *st) {
-    return (PlatFileId){st->st_dev, st->st_ino, (uint64_t)st->st_size, (uint64_t)st->st_mtim.tv_sec * 1000000000u + (uint64_t)st->st_mtim.tv_nsec,
-                        (uint64_t)st->st_ctim.tv_sec * 1000000000u + (uint64_t)st->st_ctim.tv_nsec};
+    return (PlatFileId){(uint64_t)st->st_dev, st->st_ino, (uint64_t)st->st_size, (uint64_t)st->MODIFIED.tv_sec * 1000000000u + (uint64_t)st->MODIFIED.tv_nsec,
+                        (uint64_t)st->CHANGED.tv_sec * 1000000000u + (uint64_t)st->CHANGED.tv_nsec};
 }
 int plat_file_id(PlatFile *f, PlatFileId *out) {
     struct stat st;
@@ -120,7 +148,7 @@ int plat_append_write(PlatAppend *f, const void *data, size_t n) { return RETRY(
 int plat_os_info(const char *path, PlatOsInfo *out) {
     struct stat st;
     if (stat(path, &st)) return 0;
-    *out = (PlatOsInfo){S_ISDIR(st.st_mode), (uint64_t)st.st_size, st.st_mtim.tv_sec};
+    *out = (PlatOsInfo){S_ISDIR(st.st_mode), (uint64_t)st.st_size, st.MODIFIED.tv_sec};
     return 1;
 }
 
@@ -147,7 +175,7 @@ int plat_file_set_readonly(const char *path, int on) {
 void plat_fs_sync_dir(const char *path) {
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) return;
-    RETRY(fsync(fd));
+    to_disk(fd);
     close(fd);
 }
 static void sync_parent(const char *path) {   // where a changed name is recorded
@@ -165,9 +193,14 @@ int plat_os_replace(const char *from, const char *to, int durable) {
 
 // A rename replaces what has the new name unless it is told not to. A file system that cannot be told is asked before,
 // and only a program that takes the name in between could lose by it.
+#ifdef __APPLE__
+static int rename_to_new(const char *from, const char *to) { return renamex_np(from, to, RENAME_EXCL); }
+#else
+static int rename_to_new(const char *from, const char *to) { return (int)syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE); }
+#endif
 int plat_fs_rename(const char *from, const char *to, int durable) {
-    if (syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE)) {
-        if (errno != EINVAL && errno != ENOSYS) return failed_with(errno);
+    if (rename_to_new(from, to)) {
+        if (errno != EINVAL && errno != ENOSYS && errno != ENOTSUP) return failed_with(errno);
         if (plat_fs_kind(to) != PLAT_FS_MISSING) return failed_with(EEXIST);
         if (rename(from, to)) return failed_with(errno);
     }

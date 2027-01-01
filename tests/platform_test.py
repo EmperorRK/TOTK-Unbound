@@ -122,8 +122,8 @@ def main():
                 print(said)
                 bad += 1
         if not args.no_faults:
-            system = 'win' if WIN else 'linux'
-            todo = [(n, f) for n in names for f in platform_faults.spelled(platform_faults.FAULTS[n], system)]
+            system = 'win' if WIN else 'darwin' if sys.platform == 'darwin' else 'linux'
+            todo = [(n, f) for n in names for f in platform_faults.spelled(platform_faults.FAULTS[n], system, platform_layer.ARM)]
             with ThreadPoolExecutor(args.jobs) as pool:
                 for ok, line in pool.map(lambda x: planted(args, top, objects, x[0], *x[1]), enumerate(todo)):
                     print(('ok    ' if ok else 'FAIL  ') + line, flush=True)

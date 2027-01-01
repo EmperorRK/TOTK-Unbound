@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+MAC = sys.platform == 'darwin'
 LIBRARY = 'libtotkrt.a'
 VERSION_HEADER = 'totk_version.h'
 CHECKER = 'replace_check.c'         # of runtime/, for a lift with --replace-check alone (tools/native_build.py)
@@ -24,10 +25,11 @@ OF_A_VERSION = re.compile(r'^\s*#\s*include\s+"(patches|romfs_config)\.h"', re.M
 
 
 def sources(runtime, windows, skip=()):
-    """The C and C++ files of runtime/ for this system: *_win and totk.rc, or *_linux; *_sdl is the window's off Windows."""
+    """The C and C++ files of runtime/ for this system: *_win and totk.rc, or *_linux or *_darwin with *_posix, which is for both;
+    *_sdl is the window's off Windows."""
     places = ('*.c', '*.cpp', '*.rc', 'platform/*.c', 'ui/*.cpp', 'third_party/monocypher/*.c', 'third_party/imgui/*.cpp', 'third_party/imgui/backends/*.cpp',
               *(f'{FFX.as_posix()}/sdk/src/{d}/*.cpp' for d in ('shared', 'backends/vk', 'components/*')))
-    not_ours = ('_sdl', '_linux') if windows else ('_win',)
+    not_ours = ('_sdl', '_posix', '_linux', '_darwin') if windows else ('_win', '_linux' if MAC else '_darwin')
     return sorted(p for place in places for p in runtime.glob(place)
                   if p.name not in skip and not p.stem.endswith(not_ours) and (windows or p.suffix != '.rc'))
 
@@ -65,7 +67,7 @@ class BuildFile:
         self.set('genflags', f'{" ".join(kit.gen)} {own}')
         self.set('rtflags', ' '.join([*kit.rt, own, *(f'-I {kit.arg(d)}' for d in more)]))
         # The map tells where every function went (tools/prof_report.py, totk.sym). -Xlinker: a path may have a comma
-        self.set('ldflags', ' '.join([*kit.link, '-Xlinker', kit.quote(f'--Map={kit.place(out / "totk.map").as_posix()}')]))
+        self.set('ldflags', ' '.join([*kit.link, '-Xlinker', *map(kit.quote, kit.map(kit.place(out / 'totk.map').as_posix()))]))
         self.set('libs', ' '.join(kit.libs))
         self.lines += ['pool gen', f'  depth = {jobs}']
         self.compiler('cc_gen', '$genflags')
@@ -112,7 +114,9 @@ class BuildFile:
             if f.suffix == '.rc':       # nothing tells Ninja what it embeds
                 self.edge(o, 'rc', [f], [*(self.runtime / n for n in ('totk.manifest', 'totk.ico', 'versioninfo.inc')), self.out / VERSION_HEADER])
             else:
-                self.edge(o, 'cc_ffx' if inside.is_relative_to(FFX / 'sdk') else 'cc_rt', [f], [*profile, *also])
+                # Apple's clang takes C++ as C++14 unless told; the others start at 17, which the code needs
+                standard = ['rtflags = $rtflags -std=gnu++17'] if MAC and f.suffix == '.cpp' else []
+                self.edge(o, 'cc_ffx' if inside.is_relative_to(FFX / 'sdk') else 'cc_rt', [f], [*profile, *also], *standard)
             self.objects.setdefault('runtime', []).append(o)
 
     def replacements(self, ours):
@@ -130,7 +134,9 @@ class BuildFile:
         """also: what the link depends on beside the objects."""
         # The whole library: some of our files have a stand-in for what another one does better, and a linker that takes files as
         # it needs them would stop at the stand-in
-        ours = f' -Wl,--whole-archive {self.kit.arg(library)} -Wl,--no-whole-archive' if library else ''
+        ours = ''
+        if library:
+            ours = f' -Xlinker -force_load {self.kit.arg(library)}' if MAC else f' -Wl,--whole-archive {self.kit.arg(library)} -Wl,--no-whole-archive'
         self.rule('link', f'$cc $ldflags @$out.rsp{ours} $libs -o $out', 'LINK $out', 'rspfile = $out.rsp', 'rspfile_content = $in_newline')
         self._target(self.out / ('totk.exe' if self.kit.windows else 'totk'), 'link', [*([library] if library else []), *also])
 

@@ -60,7 +60,7 @@ __attribute__((constructor)) static void on_fault_from_start(void) {
     struct sigaction a = {.sa_sigaction = on_fault, .sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER};
     static const int numbers[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE};
     for (size_t i = 0; i < sizeof numbers / sizeof *numbers; i++) sigaction(numbers[i], &a, NULL);
-    plat_linux_signal_stack();
+    plat_signal_stack();
 }
 
 void plat_mem_fault_hook(int (*fn)(uint64_t addr)) { memory_hook = fn; }

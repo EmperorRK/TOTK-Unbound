@@ -233,6 +233,11 @@ static inline int coop_tcp_info(coop_sock s, CoopTcp *out) {
     DWORD version = 0, got = 0;
     if (WSAIoctl(s, _WSAIORW(IOC_VENDOR, 39), &version, sizeof version, &v, sizeof v, &got, NULL, NULL) || got < sizeof v) return 0;
     *out = (CoopTcp){v.rtt_us / 1000, v.resent / 1024};
+#elif defined(__APPLE__)
+    struct tcp_connection_info v = {0};
+    socklen_t n = sizeof v;
+    if (getsockopt(s, IPPROTO_TCP, TCP_CONNECTION_INFO, &v, &n)) return 0;
+    *out = (CoopTcp){v.tcpi_srtt, (unsigned)(v.tcpi_txretransmitbytes / 1024)};   // the time is in ms here
 #else
     struct tcp_info v = {0};
     socklen_t n = sizeof v;

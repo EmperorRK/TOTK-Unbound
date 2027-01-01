@@ -202,6 +202,9 @@ void input_sdl_idle(void) {
 
 static void on_key(const SDL_KeyboardEvent *e) {
     int key = key_of(e->scancode), first = e->down && !e->repeat;
+#ifdef __APPLE__
+    if (e->down && e->mod & SDL_KMOD_GUI) return;   // Cmd+H, Cmd+M: for the system, not also a press in the game
+#endif
     if (key != KEY_NONE) down[key] = e->down;
     if (e->scancode == SDL_SCANCODE_F8) plat_xchg32(&f8_down, e->down);
     if (e->scancode == SDL_SCANCODE_ESCAPE) {

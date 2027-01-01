@@ -191,6 +191,9 @@ void mem_heap_commit(uint64_t a, uint64_t n) {
 void mem_thaw(uint64_t a, uint64_t n) {
     plat_mutex_lock(&pages_lock);
     thaw_range(a, n, time_mark());
+#ifdef __APPLE__
+    plat_mem_open(a, n);
+#endif
     plat_mutex_unlock(&pages_lock);
     mem_heap_commit(a, n);
 }

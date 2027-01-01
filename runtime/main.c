@@ -4,6 +4,7 @@
 #include "cfg.h"
 #include "cmdline.h"
 #include "crash.h"
+#include "gfx_wsys.h"
 #include "host.h"
 #include "loadwin.h"
 #include "logfile.h"
@@ -51,7 +52,7 @@ static int lock_profile(void) {
     return 0;
 }
 
-int main(int argc, char **argv) {
+static int run(int argc, char **argv) {
     mem_init();                                 // before anything else can land in the game's memory; reads totk.ini
     // First of all which build it is: players send logs without saying
     rt_log("version: SLOPPY ADDITIONS fork %s, game %d.%d.%d", rt_port_version, rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
@@ -86,4 +87,12 @@ int main(int argc, char **argv) {
     if (play) discord_init(), playtime_init();
     rt_boot();
     return 0;
+}
+
+int main(int argc, char **argv) {
+#ifdef __APPLE__
+    return gfx_window_sdl_main(run, argc, argv);   // the system wants the window on the program's first thread
+#else
+    return run(argc, argv);
+#endif
 }

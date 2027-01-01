@@ -12,8 +12,10 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 #include "platform.h"
@@ -43,12 +45,22 @@ static void watchdog(void *arg) {
     }
 }
 
+#ifdef __APPLE__
+enum { PAGE = 16384, GROUP = 6 };   // what its processors guard; test_small is about the smaller ones of the interface
+static uint64_t next_base = 0x7100000000ull;   // the system keeps 64 to 448 GiB for itself
+#else
 enum { PAGE = 4096, GROUP = 6 };
-static uint64_t next_base = 0x2000000000ull;   // each part takes its own range
+static uint64_t next_base = 0x2000000000ull;
+#endif
+// each part takes its own range
 static uint64_t range(uint64_t n, int watch) {
     uint64_t a = next_base;
     next_base += (n + (1ull << 30)) & ~((1ull << 30) - 1);
-    CHECK(plat_mem_reserve(a, n, watch), "no reservation at %#llx", (unsigned long long)a);
+    int got = plat_mem_reserve(a, n, watch);
+#ifdef __APPLE__   // macOS keeps two ranges of 12 GiB at random places from 454 to 512 GiB: the next GiB, then
+    while (!got && next_base < 0x8000000000ull) a = next_base, next_base += (n + (1ull << 30)) & ~((1ull << 30) - 1), got = plat_mem_reserve(a, n, watch);
+#endif
+    CHECK(got, "no reservation at %#llx", (unsigned long long)a);
     return a;
 }
 static volatile uint64_t *cell(uint64_t a) { return (volatile uint64_t *)(uintptr_t)a; }
@@ -80,6 +92,11 @@ static void test_reserve(void) {
     CHECK(m && !m[0] && !m[(1 << 20) - 1], "plat_mem_alloc is not zero");
     if (m) m[12345] = 1;
     CHECK(m && plat_mem_protect((uint64_t)(uintptr_t)m, 1 << 20, PLAT_PROT_READ) && m[12345] == 1, "cannot be sealed");
+    for (int i = 0; m && i < 8; i++) {   // also by its small pages, one of which is opened for a change
+        CHECK(plat_mem_protect((uint64_t)(uintptr_t)m + (uint64_t)i * 4096, 4096, PLAT_PROT_RW), "page %d cannot be opened", i);
+        m[i * 4096 + 7] = 2;
+        CHECK(plat_mem_protect((uint64_t)(uintptr_t)m + (uint64_t)i * 4096, 4096, PLAT_PROT_READ) && m[i * 4096 + 7] == 2, "page %d cannot be closed", i);
+    }
     for (size_t align = 1; align <= 4096; align *= 2) {
         void *p = plat_aligned_alloc(100, align);
         CHECK(p && !((uintptr_t)p % align), "not aligned to %zu", align);
@@ -147,6 +164,44 @@ static int get_error(void) { return (int)GetLastError(); }
 #else
 static void set_error(int e) { errno = e; }
 static int get_error(void) { return errno; }
+#endif
+
+#ifdef __APPLE__
+// ---- pages of 4 KiB where the processor guards 16: what is allowed works, what was dropped is gone, neighbours keep what they hold
+static uint64_t small_at;
+static void small_main(void *arg) {
+    enum { SMALL = 4096, MINE = 64 };
+    uint64_t me = (uint64_t)(intptr_t)arg, s = 55 + me, holds[MINE] = {0}, fill = 0;
+    int is[MINE];
+    for (int i = 0; i < MINE; i++) is[i] = PLAT_MEM_RESERVED;
+    while (!stop) {   // every GROUPth page is this thread's, so each big page has several owners
+        int i = (int)(rnd(&s) % MINE);
+        uint64_t a = small_at + ((uint64_t)i * GROUP + me) * SMALL, v, end;
+        switch (rnd(&s) % 4) {
+        case 0: CHECK(plat_mem_decommit(a, SMALL), "decommit failed"); is[i] = PLAT_MEM_RESERVED, holds[i] = 0; break;
+        case 1: if (is[i] >= 0) { CHECK(plat_mem_protect(a, SMALL, PLAT_PROT_READ), "protect failed"); is[i] = PLAT_PROT_READ; } break;
+        default: CHECK(plat_mem_commit(a, SMALL), "commit failed"); is[i] = PLAT_PROT_RW;
+        }
+        CHECK(plat_mem_state(a, a + SMALL, &end) == is[i] && end == a + SMALL, "state %d", is[i]);
+        if (is[i] >= PLAT_PROT_READ) CHECK(plat_mem_read(a + 64, &v, 8) && v == holds[i], "holds %llx, not %llx", (unsigned long long)v, (unsigned long long)holds[i]);
+        if (is[i] == PLAT_PROT_RW) *cell(a + 64) = holds[i] = ++fill;
+        plat_inc64(&progress);
+    }
+}
+static void test_small(void) {
+    enum { SMALL = 4096 };
+    uint64_t a = range(2 << 20, 0), b = a + (2 << 20) + SMALL;   // small_main reaches 64 * GROUP small pages, 1.5 MiB
+    CHECK(plat_mem_reserve(b, 3 * SMALL, 0) && plat_mem_reserve(b + 3 * SMALL, 5 * SMALL, 0) && !plat_mem_reserve(b + 7 * SMALL, SMALL, 0), "neighbours in a page");
+    CHECK(plat_mem_commit(b, 8 * SMALL), "no commit over two ranges");
+    for (int i = 0; i < 8; i++) *cell(b + (uint64_t)i * SMALL) = (uint64_t)i + 1;
+    CHECK(plat_mem_decommit(b + SMALL, 5 * SMALL) && plat_mem_commit(b, 8 * SMALL), "no decommit");
+    for (int i = 0; i < 8; i++) {
+        uint64_t v = *cell(b + (uint64_t)i * SMALL);
+        CHECK(v == (i >= 1 && i < 6 ? 0 : (uint64_t)i + 1), "page %d holds %llu", i, (unsigned long long)v);
+    }
+    small_at = a;
+    crowd(small_main, GROUP);
+}
 #endif
 
 // ---- the hook: threads count in pages that others keep closing. No count may be lost and no kept error code changed.
@@ -286,6 +341,23 @@ static void test_peek(void) {
 // number. A page ticked off before a scan must have been reported by that scan or one since the noted number. Pages
 // nobody writes must not be in any.
 enum { SEEN = 1024 };
+#ifdef __APPLE__
+// The interface counts in 4 KiB there as well, and one write is reported for all four pages around it: to this test they are one
+static uint64_t written(uint64_t a, uint64_t size, uint64_t *pages, uint64_t max, int reset) {
+    enum { PARTS = PAGE / 4096 };
+    static uint64_t small[(SEEN + 1) * PARTS];
+    uint64_t n = plat_mem_written(a, size, small, max * PARTS, reset);
+    if (n == UINT64_MAX) return n;
+    CHECK(n % PARTS == 0, "a part of a page is reported");
+    for (uint64_t i = 0; i < n; i++) {
+        CHECK(small[i] == small[i - i % PARTS] + i % PARTS * 4096, "a page in pieces");
+        if (i % PARTS == 0) pages[i / PARTS] = small[i];
+    }
+    return n / PARTS;
+}
+#else
+#define written plat_mem_written
+#endif
 static uint64_t seen_at;
 static volatile int32_t ticked[SEEN], scan_number = 1;
 static void seen_main(void *arg) {
@@ -307,7 +379,7 @@ static void seen_main(void *arg) {
         for (int i = 0; i < SEEN; i++) due[i] = plat_xchg32(&ticked[i], 0);
         uint64_t n, max = 1 + rnd(&s) % SEEN, last = 0;
         do {   // a short list ends early; the rest comes with the next call
-            n = plat_mem_written(seen_at, SEEN * PAGE, pages, max, 1);
+            n = written(seen_at, SEEN * PAGE, pages, max, 1);
             if (n == UINT64_MAX) return;
             CHECK(n <= max, "%llu pages in room for %llu", (unsigned long long)n, (unsigned long long)max);
             for (uint64_t i = 0; i < n; i++) {
@@ -322,18 +394,111 @@ static void seen_main(void *arg) {
         plat_inc64(&progress);
     }
 }
+#ifdef __APPLE__
+// A question about some of the small pages in a big one leaves the others to be reported later
+static void test_small_watch(void) {
+    enum { SMALL = 4096 };
+    uint64_t a = range(1 << 20, 1), pages[16];
+    CHECK(plat_mem_commit(a, 1 << 20), "no commit");
+    *cell(a) = 1;
+    CHECK(plat_mem_written(a, SMALL, pages, 16, 1) == 1 && pages[0] == a, "not the page asked about");
+    CHECK(plat_mem_written(a, PAGE, pages, 2, 1) == 2 && pages[0] == a + SMALL && pages[1] == a + 2 * SMALL, "not the next two");
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 1 && pages[0] == a + 3 * SMALL, "not the last one");
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 0, "reported after a reset");
+    *cell(a + 2 * SMALL) = 1;
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4, "a write is reported for its big page");
+    CHECK(plat_mem_decommit(a + SMALL, SMALL) && plat_mem_commit(a + SMALL, SMALL), "no decommit of a small page");
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4, "a page that came back is not reported");
+    plat_mem_open(a, PAGE);   // for the system to write
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4, "what the system may have written is not reported");
+    plat_mem_keep_open(a, PAGE);
+    *cell(a) = 2;
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4 && plat_mem_written(a, PAGE, pages, 16, 1) == 4, "a page kept open was closed");
+    plat_mem_keep_open(0, 0);
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4 && plat_mem_written(a, PAGE, pages, 16, 1) == 0, "pages stay open for good");
+    uint64_t from = 42;
+    CHECK(plat_mem_read((uint64_t)(uintptr_t)&from, (void *)(uintptr_t)a, 8) && *cell(a) == 42, "a guarded copy into a watched page failed");
+    CHECK(plat_mem_written(a, PAGE, pages, 16, 1) == 4, "a guarded copy is not reported");
+    CHECK(plat_mem_decommit(a, PAGE) && plat_mem_commit(a, PAGE) && plat_mem_written(a, PAGE, pages, 16, 1) == 4, "a big page that came back empty is not reported");
+    uint64_t b = range(PAGE, 1);   // pages that join an armed big one
+    CHECK(plat_mem_commit(b, SMALL) && plat_mem_written(b, PAGE, pages, 16, 1) == 1 && plat_mem_written(b, PAGE, pages, 16, 1) == 0, "one small page");
+    CHECK(plat_mem_commit(b + 2 * SMALL, SMALL) && plat_mem_written(b, PAGE, pages, 16, 1) == 1 && pages[0] == b + 2 * SMALL, "a new neighbour is not reported");
+}
+#endif
+#ifdef __APPLE__
+// ---- the system writes for us into pages that a scanner closes all the time. No read may be refused, and a copy that is kept
+// up to date by the scans alone must end up like the memory. "direct" files come from the disk itself, past its cache.
+// A scan is much shorter than a read of 8 MiB from the cache; what comes from the disk lands in between the scans.
+enum { MIRRORED = 8 << 20, LITTLE = 2 << 20 };
+static uint64_t mirror_at;
+static uint8_t *mirror;
+static volatile int32_t mirrored;
+static uint32_t mirror_size;
+static void mirror_main(void *arg) {
+    uint64_t *pages = malloc((MIRRORED / 4096 + 1) * sizeof *pages);
+    while (pages && !stop) {
+        uint64_t n = plat_mem_written(mirror_at, mirror_size, pages, MIRRORED / 4096 + 1, 1);
+        for (uint64_t i = 0; i < n && n != UINT64_MAX; i++) memcpy(mirror + (pages[i] - mirror_at), (void *)(uintptr_t)pages[i], 4096);
+        plat_inc32(&mirrored);
+        if (arg) plat_wait_ns(100000);
+    }
+    free(pages);
+}
+static void test_reads(void) {
+    char name[2][40];
+    PlatFile *f[2];
+    uint8_t *all;
+    mirror_at = range(MIRRORED, 1);
+    mirror = plat_mem_alloc(MIRRORED);
+    CHECK(mirror && plat_mem_commit(mirror_at, MIRRORED) && !posix_memalign((void **)&all, PAGE, MIRRORED), "no memory");
+    for (int direct = 0; direct < 2; direct++) {
+        mirror_size = direct ? LITTLE : MIRRORED;
+        for (int k = 0; k < 2; k++) {
+            memset(all, 'a' + 2 * direct + k, MIRRORED);
+            snprintf(name[k], sizeof name[k], "reads-%u-%d", plat_process_id(), k);
+            int fd = open(name[k], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (direct) fcntl(fd, F_NOCACHE, 1);
+            CHECK(write(fd, all, mirror_size) == (ssize_t)mirror_size && !fsync(fd) && !close(fd), "no file");
+            f[k] = direct ? plat_file_open_unbuffered(name[k]) : plat_file_open(name[k]);
+            unlink(name[k]);
+            CHECK(f[k] != NULL, "not opened");
+        }
+        stop = 0;
+        PlatThread *t = plat_thread_new(mirror_main, direct ? mirror : NULL, "mirror");
+        int refused = 0, lost = 0;
+        for (uint64_t r = 0, end = plat_now_ns() + (uint64_t)(secs * 5e8); r < 16 || plat_now_ns() < end; r++) {
+            if (r & 2) plat_mem_open(mirror_at, mirror_size);   // as the callers do that read into the game's memory
+            refused += plat_file_pread(f[r & 1], (void *)(uintptr_t)mirror_at, mirror_size, 0) != mirror_size;
+            for (int32_t from = plat_add32(&mirrored, 0); plat_add32(&mirrored, 0) < from + 2;) plat_yield();
+            lost += memcmp(mirror, (void *)(uintptr_t)mirror_at, mirror_size) != 0;
+            plat_inc64(&progress);
+        }
+        plat_xchg32(&stop, 1);
+        plat_thread_join(t);
+        CHECK(!refused, "%d reads beside a scan were refused", refused);
+        CHECK(!lost, "%d reads were not reported", lost);
+        for (int k = 0; k < 2; k++) plat_file_close(f[k]);
+    }
+    free(all);
+}
+#endif
 static void test_watch(void) {
     seen_at = range(SEEN * PAGE, 1);
     uint64_t a = seen_at, pages[SEEN];
     CHECK(plat_mem_commit(a, SEEN * PAGE), "no commit");
-    if (plat_mem_written(a, SEEN * PAGE, pages, SEEN, 0) == UINT64_MAX) {
-#ifdef _WIN32
+    if (written(a, SEEN * PAGE, pages, SEEN, 0) == UINT64_MAX) {
+#if defined(_WIN32) || defined(__APPLE__)
         CHECK(0, "writes are not tracked");
 #endif
         printf("           (this system does not track writes)\n");
         return;
     }
-#define WRITTEN(reset) plat_mem_written(a, SEEN * PAGE, pages, SEEN, reset)
+#define WRITTEN(reset) written(a, SEEN * PAGE, pages, SEEN, reset)
+#ifdef __APPLE__
+    CHECK(WRITTEN(1) == SEEN, "a page nobody has asked about counts as written");
+    uint64_t unwatched = range(1 << 16, 0);
+    CHECK(plat_mem_commit(unwatched, PAGE) && written(unwatched, PAGE, pages, SEEN, 0) == UINT64_MAX, "a range is watched unasked");
+#endif
     CHECK(WRITTEN(0) == 0, "fresh pages are called written");
     *cell(a + 3 * PAGE) = 1, *cell(a + 9 * PAGE) = 1;
     CHECK(WRITTEN(0) == 2 && pages[0] == a + 3 * PAGE && pages[1] == a + 9 * PAGE, "not the two pages written");
@@ -375,7 +540,11 @@ static void test_amount(void) {
     plat_mem_room(&commit, &phys);
     plat_mem_start_room(&room, &ram);
     CHECK(total > 256 && used > 0 && used < total && proc > 0 && proc < total, "info %f %f %f", used, total, proc);
+#ifdef __APPLE__
+    CHECK(mine >= 0 && all == -1 && limit == -1, "commit %f %f %f", mine, all, limit);
+#else
     CHECK(mine >= 0 && all > 0 && limit > 256, "commit %f %f %f", mine, all, limit);
+#endif
     CHECK(phys >> 20 <= (uint64_t)total && phys > 1 << 20 && commit > 1 << 20, "room %llu %llu", (unsigned long long)commit, (unsigned long long)phys);
     CHECK((float)(ram >> 20) == total && room > 1 << 20, "start room %llu %llu", (unsigned long long)room, (unsigned long long)ram);
     plat_process_memory(&resident, &before);
@@ -391,7 +560,7 @@ static void tell(const PlatCrash *c) {
     char line[200];   // the stack may be almost used up; plain output, as the game's log does it
     printf("what=%s; access=%d; addr=%#llx; module=%s; regs=%d;", c->what, c->access, (unsigned long long)c->addr,
            !c->module ? "own" : *c->module ? c->module : "none", c->has_regs);
-    printf(" rsp=%d; type=%s; text=%s;", !c->has_regs || c->gpr[4] != 0, c->cxx_type ? c->cxx_type : "-", c->cxx_what ? c->cxx_what : "-");
+    printf(" rsp=%d; type=%s; text=%s;", !c->has_regs || c->gpr[PLAT_GPRS == 32 ? 31 : 4] != 0, c->cxx_type ? c->cxx_type : "-", c->cxx_what ? c->cxx_what : "-");
     int own = 0, named = 1;
     for (int i = 0; i < c->nframes; i++) {
         own += !c->frame_module[i];
@@ -454,6 +623,11 @@ static LONG CALLBACK catch_it(EXCEPTION_POINTERS *e) {   // as a driver that exp
 
 static void give_up(void *arg) { (void)arg; plat_sleep_ms(4000); plat_exit(73); }   // a crash that goes round in circles
 
+#ifdef __aarch64__
+#define ILLEGAL "udf #0"
+#else
+#define ILLEGAL "ud2"
+#endif
 static int child(const char *kind) {
     int volatile zero = 0;
     size_t (*length)(const char *);
@@ -466,7 +640,7 @@ static int child(const char *kind) {
     if (!strcmp(kind, "read")) plat_mem_fault_hook(take_all), zero = *(volatile int *)(uintptr_t)0x123450;
     if (!strcmp(kind, "jump")) ((void (*volatile)(void))(uintptr_t)zero)();
     if (!strcmp(kind, "divide")) zero = 5 / zero;
-    if (!strcmp(kind, "illegal")) __asm__ volatile("ud2");
+    if (!strcmp(kind, "illegal")) __asm__ volatile(ILLEGAL);
     if (!strcmp(kind, "library")) zero = (int)length((const char *)(uintptr_t)0x123450);
     if (!strcmp(kind, "deep")) deep(NULL);
     if (!strcmp(kind, "deep_thread")) plat_thread_join(plat_thread_new_ex(deep, NULL, "deep", 1 << 20));
@@ -486,6 +660,13 @@ static int child(const char *kind) {
         AddVectoredExceptionHandler(0, catch_it);
         if (length((const char *)(uintptr_t)0x123450) == 77) puts("went on");
         return 0;
+    }
+#endif
+#ifdef __APPLE__
+    if (!strcmp(kind, "misaligned")) {   // on a page that the watch calls open: trying again would never end
+        uint64_t a = range(PAGE, 1);
+        plat_mem_commit(a, PAGE);
+        __asm__ volatile("stlr xzr, [%0]" :: "r"(a + 13) : "memory");
     }
 #endif
     printf("still here %d\n", zero);
@@ -514,8 +695,15 @@ static const struct { const char *kind, *want[6]; } cases[] = {
     {"raise", {"what=unhandled exception;", "ownframes=some;"}},
     {"caught", {"went on"}},
 #else
+#ifdef __APPLE__
+    {"write", {"frames=some;", "ownframes=some;", "offsets=1;"}},
+    {"jump", {"ownframes=some;"}},
+    {"misaligned", {"what=misaligned access;", "access=1;", "module=own;"}},
+    {"library", {"what=access violation;", "access=0;", "addr=0x1234", "module=libsystem_platform.dylib;", "ownframes=some;"}},
+#else
     {"divide", {"what=arithmetic exception;", "module=own;"}},
     {"library", {"what=access violation;", "access=0;", "addr=0x1234", "module=libc.so.6;"}},
+#endif
     {"deep", {"what=access violation;", "access=1;", "module=own;"}},
     {"deep_thread", {"what=access violation;", "access=1;", "module=own;"}},
     {"deep_fiber", {"what=access violation;", "access=1;", "module=own;"}},
@@ -557,6 +745,10 @@ static void test_crash(void) {
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } tests[] = {
         {"reserve", test_reserve}, {"amount", test_amount}, {"pages", test_pages}, {"hook", test_hook}, {"drop", test_drop},
+
+#ifdef __APPLE__
+        {"small", test_small}, {"small_watch", test_small_watch}, {"reads", test_reads},
+#endif
         {"peek", test_peek}, {"watch", test_watch}, {"crash", test_crash}};
     self_path = argv[0];
     if (argc == 3 && !strcmp(argv[1], "child")) return child(argv[2]);

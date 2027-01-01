@@ -23,7 +23,12 @@ void vkal_ask(const VkCtx *c, VkalDevice *d) {
     d->core = features.features;
     d->last_vertex = vertex.provokingVertexLast != 0;
     d->inputs = c->has_vertex_input_dynamic_state;
-    d->most_pushed = pushed.maxPushDescriptors;
+    // A Maxwell stage may bind 32 textures with samplers. MoltenVK has Metal's 16 sampler slots a stage for a pushed set and
+    // refuses the pipeline of one with more; other sets it passes in argument buffers, which have room for all.
+    enum { MAXWELL_SAMPLERS = 32 };
+    const uint32_t samplers = properties.properties.limits.maxPerStageDescriptorSamplers;
+    if (!samplers || samplers >= MAXWELL_SAMPLERS) d->most_pushed = pushed.maxPushDescriptors;      // 0: not told
+    else rt_log("vk_pipeline: the driver has %u samplers a stage, too few to push the game's descriptor sets", samplers);
     d->vendor = c->props.vendorID, d->api = c->props.apiVersion;
 }
 

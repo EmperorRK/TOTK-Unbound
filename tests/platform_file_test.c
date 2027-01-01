@@ -25,6 +25,19 @@ static volatile int32_t failures, stop;
     if (!(ok) && plat_inc32(&failures) <= 20) { printf("FAIL %s: ", now_running); printf(__VA_ARGS__); puts(""); fflush(stdout); } \
 } while (0)
 
+// A network drive or a full cache makes everybody who touches a file wait for seconds. That is no hang of the layer.
+static int disk_rests(void) {
+    char name[40];
+    uint64_t t0 = plat_now_ns();
+    snprintf(name, sizeof name, "disk-%u", plat_process_id());
+    FILE *f = fopen(name, "wb");
+    if (f) fputc(1, f), fclose(f);
+    remove(name);
+    double took = (double)(plat_now_ns() - t0) / 1e9;
+    if (took > 0.5) printf("           (the disk stood still for %.1f s and more)\n", took);
+    return took > 0.5;
+}
+
 static void watchdog(void *arg) {
     (void)arg;
     int64_t seen = -1;
@@ -33,7 +46,8 @@ static void watchdog(void *arg) {
         int64_t p = plat_add64(&progress, 0);
         still = p == seen ? still + 1 : 0;
         seen = p;
-        if (still >= 10) {
+        if (still >= 10 && disk_rests()) still = 0;
+        if (still >= 12) {   // also since the disk was seen to work
             printf("HANG %s: no progress for 5 s\n", now_running);
             fflush(stdout);
             plat_exit(3);

@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 from unittest.mock import patch
 
@@ -142,14 +143,17 @@ class KitTest(Folder):
 
 class SourcesTest(Folder):
     def test_by_system(self):
-        self.write({f'r/{n}': '' for n in ('a.c', 'a.h', 'b.cpp', 'w_win.c', 'w_sdl.c', 'l_linux.c', 'totk.rc', 'platform/p_win.c', 'platform/p_linux.c', 'ui/m.cpp',
+        self.write({f'r/{n}': '' for n in ('a.c', 'a.h', 'b.cpp', 'w_win.c', 'w_sdl.c', 'l_linux.c', 'totk.rc', 'platform/p_win.c', 'platform/p_linux.c', 'platform/p_darwin.c', 'platform/p_posix.c', 'ui/m.cpp',
                                            'ui/no.c', 'shaders/no.c', 'third_party/imgui/i.cpp', 'third_party/imgui/backends/x_win.cpp', 'third_party/FidelityFX/sdk/src/shared/s.cpp',
                                            'third_party/FidelityFX/sdk/src/backends/vk/v.cpp', 'third_party/FidelityFX/sdk/src/components/fsr/f.cpp', 'left_out.c')})
         def names(windows):
             return {p.name for p in build_file.sources(self.dir / 'r', windows, ['left_out.c'])}
         both = {'a.c', 'b.cpp', 'm.cpp', 'i.cpp', 's.cpp', 'v.cpp', 'f.cpp'}
         self.assertEqual(names(True), both | {'w_win.c', 'totk.rc', 'p_win.c', 'x_win.cpp'})
-        self.assertEqual(names(False), both | {'w_sdl.c', 'l_linux.c', 'p_linux.c'})
+        with mock.patch.object(build_file, 'MAC', False):
+            self.assertEqual(names(False), both | {'w_sdl.c', 'l_linux.c', 'p_linux.c', 'p_posix.c'})
+        with mock.patch.object(build_file, 'MAC', True):
+            self.assertEqual(names(False), both | {'w_sdl.c', 'p_darwin.c', 'p_posix.c'})
 
     def test_what_an_install_compiles_itself(self):
         self.write({'r/a.c': '#include "patches.h"\n', 'r/b.cpp': '  # include "romfs_config.h" // x\n', 'r/c.c': '// #include "patches.h"\n#include "patches_io.h"\n'})

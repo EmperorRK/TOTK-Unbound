@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import struct
+import sys
 from pathlib import Path
 
 from build_kit import ROOT
@@ -119,6 +120,8 @@ def crash_names(map_file):
     indented by 0 columns for a section of the program, 8 for a part of it from one object, 16 for a symbol in that. The places
     count from the program's start. So do Windows' addresses; those of Linux do from 0, and the program starts with the page
     its first section is on, which has the file's header."""
+    if sys.platform == 'darwin':
+        return crash_names_mac(map_file)
     places, found = {}, []
     with open(map_file, encoding='utf-8', errors='replace') as f:
         numbers = 4 if ' VMA' in f.readline() else 3
@@ -152,6 +155,28 @@ def crash_names(map_file):
     return places, sorted(found)
 
 
+def crash_names_mac(map_file):
+    """The same from the map of macOS' linkers: a numbered list of files, one of sections, and lines of address, size, file and name.
+    The program lies at 4 GiB there."""
+    places, found, lifted, text = {}, [], set(), None
+    with open(map_file, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if m := re.match(r'\[\s*(\d+)\] (.*)', line):
+                if LIFTED.search(m[2]):
+                    lifted.add(m[1])
+            elif m := re.match(r'0x([0-9A-Fa-f]+)\s+0x([0-9A-Fa-f]+)\s+\S+\s+__text\s*$', line):
+                text = text or (int(m[1], 16), int(m[1], 16) + int(m[2], 16))
+            elif (m := re.match(r'0x([0-9A-Fa-f]+)\s+0x([0-9A-Fa-f]+)\s+\[\s*(\d+)\] _(\S.*)', line)) and m[3] not in lifted and text:
+                at, size, name = int(m[1], 16), int(m[2], 16), m[4].rstrip()
+                if not text[0] <= at < text[1]:
+                    continue
+                at -= 1 << 32
+                if name in ('main', 'hostfn_name'):
+                    places.setdefault(name, at)
+                found.append((at, at + size, name if len(name) <= NAME_MOST else f'{name[:NAME_MOST - 3]}...'))
+    return places, sorted(found)
+
+
 def write_crash_names(map_file, to):
     """totk.sym for runtime/crash.c. The first line has two places, by which the game sees that the file is its own. Returns how
     many names it has."""
@@ -174,6 +199,15 @@ def sections(exe):
             count, options = struct.unpack_from('<H12xH', head, pe + 6)
             rows = [struct.unpack_from('<8sI', head, pe + 24 + options + 40 * i) for i in range(count)]
             return {name.rstrip(b'\0').decode(errors='replace'): size for name, size in rows}, struct.unpack_from('<I', head, pe + 24 + 56)[0]
+        if head[:4] == b'\xcf\xfa\xed\xfe':        # Mach-O: its segments, whose first is nothing but an empty space
+            count, at, segments = struct.unpack_from('<I', head, 16)[0], 32, []
+            for _ in range(count):
+                kind, size = struct.unpack_from('<2I', head, at)
+                if kind == 0x19:
+                    segments.append((head[at + 8:at + 24].rstrip(b'\0').decode(), *struct.unpack_from('<2Q', head, at + 24)))
+                at += size
+            segments = [s for s in segments if s[0] != '__PAGEZERO']
+            return {f'.{name}': size for name, _, size in segments}, max(a + n for _, a, n in segments) - min(a for _, a, _ in segments)
         table, = struct.unpack_from('<Q', head, 0x28)
         each, count, names_at = struct.unpack_from('<3H', head, 0x3A)
         data.seek(table)

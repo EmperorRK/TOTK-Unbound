@@ -1,12 +1,19 @@
 // The game's window with SDL3, on hosts without Win32 (the back end gfx_wsys.h describes). SDL allows its video calls on
 // one thread only. That thread starts with the first question about Vulkan's extensions, before there is a window, and
-// runs the event loop from then on. What other threads ask often (sizes, density, whether there is anything to see) is
+// runs the event loop from then on. macOS allows only the program's first thread for it, so there main.c hands that one over
+// at the start (gfx_window_sdl_main) and the rest of the program runs on a second thread. What other threads ask often (sizes, density, whether there is anything to see) is
 // kept in `seen`, read again after every event of the window; the rest is done on the thread itself (on_window).
 //
 // Sizes in gfx_wsys.h are pixels. SDL's window sizes and mouse positions are in units that hold more than one pixel on
 // some displays; input_sdl.c and ui/menu_sdl.cpp convert with gfx_window_sdl_density.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#ifdef __APPLE__
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <unistd.h>
+#endif
+#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
@@ -120,6 +127,36 @@ typedef struct {
     PlatEvent done;
 } Task;
 
+#ifdef __APPLE__
+static struct { int (*run)(int argc, char **argv); int argc; char **argv; PlatEvent video_wanted; } program;
+
+static void end_thread(void *arg) { (void)arg, gfx_window_closed(); }
+#endif
+
+// The player closes the window. On macOS the end saves on a thread of its own: it waits for locks whose holders may wait
+// for this thread (on_window), and without its answers the system calls the program hung.
+static void close_window(void) {
+#ifdef __APPLE__
+    static int closing;
+    if (program.run) {
+        if (closing) return;
+        closing = 1;
+        if (plat_thread_spawn(end_thread, NULL, "end", 0)) return;
+    }
+#endif
+    gfx_window_closed();
+}
+
+// 1 for Cmd+W, a key of the menu that SDL gives the program on macOS. W walks, and a key that is held repeats: a touch of
+// Cmd meanwhile would end the game. Cmd+Q and the red button do end it.
+static int by_cmd_w(void) {
+#ifdef __APPLE__
+    return (SDL_GetModState() & SDL_KMOD_GUI) != 0;
+#else
+    return 0;
+#endif
+}
+
 static void window_event(const SDL_Event *e) {
     const SDL_Keymod with = SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT;
     switch (e->type) {
@@ -128,8 +165,8 @@ static void window_event(const SDL_Event *e) {
         return;
     case SDL_EVENT_WINDOW_FOCUS_GAINED: gfx_window_focus_changed(1); return;
     case SDL_EVENT_WINDOW_FOCUS_LOST: gfx_window_focus_changed(0); return;
-    case SDL_EVENT_QUIT:
-    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: gfx_window_closed(); return;
+    case SDL_EVENT_QUIT: close_window(); return;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: if (!by_cmd_w()) close_window(); return;
     case SDL_EVENT_WINDOW_RESIZED:
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESTORED:
@@ -152,8 +189,16 @@ static void on_event(const SDL_Event *e) {
         t->fn(t->arg);
         plat_event_set(&t->done);
     } else if (e->type == video.close) {
-        gfx_window_closed();
-    } else if (lw_sdl_event(e) || !window) {
+        close_window();
+    } else if (lw_sdl_event(e)) {
+        return;
+    } else if (!window) {
+#ifdef __APPLE__
+        if (e->type == SDL_EVENT_QUIT) {   // Cmd+Q or the Dock while nothing is open: there is nothing to save yet
+            rt_log("gfx: asked to quit before there is a window; exiting");
+            plat_exit(0);
+        }
+#endif
         return;
     } else if (e->type == video.settings) {
         follow_settings();
@@ -167,6 +212,9 @@ static void on_event(const SDL_Event *e) {
 static int start_video(void) {
     SDL_SetHint(SDL_HINT_APP_ID, "totk-recomp");              // the name of the desktop file, for the taskbar's icon
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");       // a gamepad does not keep the screen on
+#ifdef __APPLE__
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");     // or a Cmd+W that by_cmd_w drops comes back as SDL_EVENT_QUIT
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         rt_log("gfx: SDL video init failed (%s)", SDL_GetError());
         return 0;
@@ -196,9 +244,45 @@ static void video_thread(void *arg) {
     }
 }
 
+#ifdef __APPLE__
+static void program_thread(void *arg) {
+    (void)arg;
+    exit(program.run(program.argc, program.argv));
+}
+
+// An application (tools/make_app_macos.py) brings its Vulkan drivers. The loader would add those it finds elsewhere on the
+// machine, another version of the same driver among them.
+static void own_drivers(void) {
+    char said[PATH_MAX], path[PATH_MAX + 40];
+    uint32_t n = sizeof said;
+    if (getenv("VK_DRIVER_FILES") || getenv("VK_ICD_FILENAMES") || _NSGetExecutablePath(said, &n) || !realpath(said, path)) return;
+    char *end = strstr(path, ".app/Contents/MacOS/");
+    if (!end) return;
+    strcpy(end, ".app/Contents/Resources/vulkan/icd.d");
+    if (!access(path, R_OK)) setenv("VK_DRIVER_FILES", path, 1);
+}
+
+int gfx_window_sdl_main(int (*run)(int argc, char **argv), int argc, char **argv) {
+    own_drivers();                  // before there is a second thread that might read the environment
+    program.run = run, program.argc = argc, program.argv = argv;
+    plat_event_init(&program.video_wanted, 1, 0);
+    if (!plat_thread_spawn(program_thread, NULL, "main", 0)) rt_fatal("cannot start the main thread");
+    plat_event_wait(&program.video_wanted);
+    video_thread(NULL);
+    for (;;) plat_sleep_ms(1000);   // without video the program goes on, and ends itself
+}
+#endif
+
 static void begin(void *arg) {
     (void)arg;
     plat_event_init(&video.up, 1, 0);
+#ifdef __APPLE__
+    if (program.run) {
+        plat_event_set(&program.video_wanted);
+        plat_event_wait(&video.up);
+        return;
+    }
+#endif
     if (!plat_thread_spawn(video_thread, NULL, "window", 0)) rt_fatal("gfx: cannot start the window thread");
     plat_event_wait(&video.up);
 }

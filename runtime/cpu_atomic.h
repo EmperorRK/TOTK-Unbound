@@ -13,12 +13,22 @@ CPU_INLINE int excl_claim(Cpu *c, uint64_t a) {
     return 1;
 }
 
+// LDAR and STLR keep their order among each other as well. On an Arm host the sequentially consistent forms are those same two
+// instructions, and clang takes the weaker LDAPR for an acquire. An x86 host needs a fence for that, which the game has done without.
+#if defined(__aarch64__)
+#define LDAR_ORDER __ATOMIC_SEQ_CST
+#define STLR_ORDER __ATOMIC_SEQ_CST
+#else
+#define LDAR_ORDER __ATOMIC_ACQUIRE
+#define STLR_ORDER __ATOMIC_RELEASE
+#endif
+
 #define CPU_ATOMIC(BITS)                                                                                        \
     static inline uint64_t lda##BITS(uint64_t a) {                                                              \
-        return __atomic_load_n((uint##BITS##_t *)(uintptr_t)a, __ATOMIC_ACQUIRE);                               \
+        return __atomic_load_n((uint##BITS##_t *)(uintptr_t)a, LDAR_ORDER);                                     \
     }                                                                                                           \
     static inline void stl##BITS(uint64_t a, uint64_t v) {                                                      \
-        __atomic_store_n((uint##BITS##_t *)(uintptr_t)a, (uint##BITS##_t)v, __ATOMIC_RELEASE);                  \
+        __atomic_store_n((uint##BITS##_t *)(uintptr_t)a, (uint##BITS##_t)v, STLR_ORDER);                        \
     }                                                                                                           \
     static inline uint64_t ldx##BITS(Cpu *c, uint64_t a) {                                                      \
         uint64_t seen = lda##BITS(a);                                                                           \
@@ -54,7 +64,7 @@ CPU_ATOMIC(64)
 
 // The pair of two X registers, one access of 16 bytes (CMPXCHG16B). A pair of W registers goes through ldx64 and stx64.
 static inline __uint128_t ldxp128(Cpu *c, uint64_t a) {
-    __uint128_t seen = __atomic_load_n((__uint128_t *)(uintptr_t)a, __ATOMIC_ACQUIRE);
+    __uint128_t seen = __atomic_load_n((__uint128_t *)(uintptr_t)a, LDAR_ORDER);
     c->excl_addr = a;
     c->excl_val = (uint64_t)seen;
     c->excl_val_hi = (uint64_t)(seen >> 64);

@@ -9,6 +9,7 @@
 // image's slots are pointed at the 1x1 dummy before the image's views are released (vk_exec_image_gone).
 #include "vk_rt_mat.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "host.h"

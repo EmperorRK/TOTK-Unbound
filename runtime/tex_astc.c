@@ -8,10 +8,12 @@
 // block is then: its mode, its weights (from the top end of the block, bits reversed), its end points (from the low end), and
 // a loop over the texels.
 //
-// This file needs nothing of the program but tex.h: the companion's map (installer/companion/map_tiles.py) builds it alone.
+// This file needs nothing of the program but two headers: the companion's map (installer/companion/map_tiles.py) builds it alone.
 #include "tex.h"
 
 #include <string.h>
+
+#include "platform/api_fp.h"   // all of it inline
 
 typedef unsigned __int128 Bits;   // a block or what is left of it; what is read past its end is 0
 typedef int32_t Rgba __attribute__((vector_size(16)));
@@ -152,7 +154,7 @@ static void tables_need(void) {
         __atomic_store_n(&state, READY, __ATOMIC_RELEASE);
         return;
     }
-    while (__atomic_load_n(&state, __ATOMIC_ACQUIRE) != READY) __builtin_ia32_pause();
+    while (__atomic_load_n(&state, __ATOMIC_ACQUIRE) != READY) plat_pause();
 }
 
 // count numbers from the low end of b, as the values they stand for

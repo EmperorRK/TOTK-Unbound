@@ -18,7 +18,7 @@ typedef struct {
 } VkfState;
 void vkf_state(const VkPipeState *s, VkfState *to);
 
-enum { VKF_POINTS, VKF_LINES, VKF_TRIANGLES, VKF_PATCHES };
+enum { VKF_POINTS, VKF_LINES, VKF_TRIANGLES, VKF_PATCHES, VKF_FANS };      // fans: with vk_caps.fans_apart, else triangles
 int vkf_topology_class(int topology);           // the part of a topology that a pipeline fixes
 
 int vkf_two_sources(const VkPipeState *s);      // the fragment shader's output 1 is the second source of target 0's blending

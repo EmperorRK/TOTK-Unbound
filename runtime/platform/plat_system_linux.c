@@ -139,7 +139,7 @@ const char *plat_user_locale(void) { return language(user_locale); }
 // ---- the desktop
 int plat_clipboard_set(const char *utf8) { return SDL_SetClipboardText(utf8); }
 
-static int open_apart(const char *what) { return plat_linux_start_apart("xdg-open", (char *[]){"xdg-open", (char *)what, NULL}, NULL); }
+static int open_apart(const char *what) { return plat_start_apart("xdg-open", (char *[]){"xdg-open", (char *)what, NULL}, NULL); }
 int plat_open_log(const char *path) {
     size_t n = strlen(path);
     return n > 4 && !strcmp(path + n - 4, ".log") && plat_file_exists(path) && open_apart(path);
