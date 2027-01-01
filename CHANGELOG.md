@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Shadows of bracelets, collars and anklets:** with ray tracing and *Detailed character shadows* on, they now start right
+  at the jewellery. Before, the skin beside it stayed lit and the shadow could look like a loose stroke.
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
   lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
   through floors and walls.

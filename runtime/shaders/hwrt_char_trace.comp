@@ -24,7 +24,9 @@
 // shades, and near the terminator hits only start to count at up to 30 cm. A ray that runs over a smooth, rounded surface
 // toward the sun rises above it, so the height at which it meets something tells a neighbour facet (a few millimetres)
 // from a nose. Those hits count in part, more the higher they are, and a wider cone hides the corners of the triangles
-// that throw them (skin_near). Hair keeps the plain rule: its strands lie too close together for this.
+// that throw them (skin_near). What is worn (a bracelet, a collar) is no facet of the limb and counts in full at any
+// height, or the skin beside it stays lit and its shadow begins some way off. Hair keeps the plain rule: its strands
+// lie too close together for this.
 //
 // Occlusion. A character is built from shells a few centimetres apart (hwrt_trace.comp has the story of the black
 // blocks they gave): a hit nearer than 30 cm counts in part, less the nearer it is, so that skin darkens softly where
@@ -153,6 +155,11 @@ const vec3 SKIN[4] = vec3[4](vec3(0.0), vec3(0.003, 0.016, 2.0), vec3(0.002, 0.0
 
 const float SKIN_CONE = 0.05;   // the widest cone on skin (tangent); hwrt_softness passes it from about 45 % on
 
+// Clothing, armour or jewellery, as far as the draw's material told (RT_MAT_META_GEAR)
+bool tri_gear(uint tri) {
+    return (u_draw.d[RT_REC_BASE + ((u_meta.m[tri] >> 8) & (RT_MAT_META_MAX - 1u))].y & 2u) != 0u;
+}
+
 // How much of the light hits nearer than tmax take from one sun ray over skin. rise: the ray's climb over the smooth
 // surface per metre. Every hit is looked at, since a farther one counts more than the first. Hits count in full by tmax,
 // where sun_ray takes over, so the two meet without an edge. A low sun hardly climbs over the skin, so there the height says
@@ -176,6 +183,7 @@ float skin_near(vec3 orig, vec3 dir, vec3 n, float rise, float tmax, vec3 k, boo
         // which would draw a hard edge along a calf: a ray that starts past the terminator comes out of the limb a few
         // centimetres on, and one that starts just before it runs into a bulge that looks the same way as the skin here
         if (dot(face, dir) < 0.0) w = max(w, smoothstep(0.02, 0.05, t) * (1.0 - smoothstep(0.80, 0.95, same)));
+        if (w < 1.0 && tri_gear(tri)) w = 1.0;
         if (w <= dark) continue;
         if (alpha_keeps(tri,
                         rayQueryGetIntersectionBarycentricsEXT(rq, false), cutout, false)) dark = w;

@@ -784,7 +784,10 @@ is too coarse for.
   sun and, where the mode has occlusion, eight for that. Near the terminator the first hit counts from farther out, up
   to 30 cm, or the model's flat triangles would print themselves on its smooth shading; an occluder nearer than 30 cm
   counts in part, down to 30 %, so that stacked layers of cloth, skin and hair darken without going black. Hair takes
-  no ray-traced occlusion.
+  no ray-traced occlusion. On skin a near hit on the body itself counts less the lower it is over the surface. One on a
+  bracelet, a collar or other clothing counts in full, so its shadow starts at its edge: the material layer tells which
+  draws are worn (`vk_matlayer_drew_gear`). An outfit without material marks keeps the thinner rule (`hwrt_ab = nogear`
+  shows it).
   The result **replaces** the game's shadow map on characters. The map holds the body itself in coarse texels, so it is
   asked at a point moved toward the sun until it has left the body: what shades that point is the world, also where
   the camera does not see it. The composite's character draws then read a full-size copy of the lighting target

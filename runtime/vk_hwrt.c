@@ -94,16 +94,16 @@ typedef struct {
 // "nocache" drops the static cells, "nocasters" the cascade capture, "noalpha" the cutout test, "grass" lets ground
 // cover cast again (RT_DRAW_GROUND), "nochars" drops the detailed character shadows, "recapture" starts the capture over
 // at a second G-buffer of a frame, "noambient" leaves the ambient light to the game (rt_ambient), "nolamps" the game's lamps
-// without ray-traced shadows (hwrt_game_lights). Read once; without TOTK_AB every frame is an A frame.
+// without ray-traced shadows (hwrt_game_lights), "nogear" thins the close shadow of what is worn like that of skin itself. Read once; without TOTK_AB every frame is an A frame.
 enum { HWRT_AB_NONE, HWRT_AB_OFF, HWRT_AB_NOCACHE, HWRT_AB_NOCASTERS, HWRT_AB_NOALPHA, HWRT_AB_GRASS, HWRT_AB_NOCHARS,
-       HWRT_AB_RECAPTURE, HWRT_AB_NOAMBIENT, HWRT_AB_NOLAMPS };
+       HWRT_AB_RECAPTURE, HWRT_AB_NOAMBIENT, HWRT_AB_NOLAMPS, HWRT_AB_NOGEAR };
 
 static int hwrt_test(void) {
     static int mode = -1;
     int m = __atomic_load_n(&mode, __ATOMIC_ACQUIRE);
     if (m >= 0) return m;
     static const char *const names[] = {"", "off", "nocache", "nocasters", "noalpha", "grass", "nochars", "recapture",
-                                        "noambient", "nolamps"};
+                                        "noambient", "nolamps", "nogear"};
     const char *v = cfg_get("TOTK_HWRT_AB");
     int want = HWRT_AB_NONE;
     for (int i = 1; v && i < (int)(sizeof names / sizeof *names); i++)
@@ -1315,7 +1315,7 @@ int vk_hwrt_pass_prepare(VkExec *ex) {
 
 void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances, uint32_t vs_ubo_mask,
                         const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid,
-                        int two_sided) {
+                        int two_sided, int gear) {
     if (!ex || !ex->hwrt_pass_cap || !H.ok) return;
     // Camera-pass draws that are no solid surface are not captured (hwrt_begin in vk_exec_draw.c says which and why).
     // The cascade passes hold casters only.
@@ -1380,7 +1380,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
     if (recs) {
         RtDrawMeta *m = recs + (H.frame_draws & (RT_MAT_META_MAX - 1u));
         m->tex_slot = 0xFFFFFFFFu;
-        m->flags = 0;
+        m->flags = gear && !(hwrt_test() == HWRT_AB_NOGEAR && rt_ab()) ? RT_MAT_META_GEAR : 0;
         m->alpha_cut = 0.5f;
         m->pad = 0;
         if (rt && alpha && rt->has_tex) {
@@ -1390,7 +1390,7 @@ void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances
                 if (slot >= 0) {
                     HwrtSnap sn = read_snap();
                     m->tex_slot = (uint32_t)slot;
-                    m->flags = (uint32_t)(sn.alpha_test ? RT_MAT_META_ALPHA : 0u);
+                    m->flags |= sn.alpha_test ? RT_MAT_META_ALPHA : 0u;
                     m->alpha_cut = sn.alpha_cut;
                     if (m->flags & RT_MAT_META_ALPHA) flags |= RT_DRAW_CUTOUT;
                     H.draws_alpha_slot++;
