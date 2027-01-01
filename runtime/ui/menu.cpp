@@ -1254,6 +1254,7 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_RT_AMBIENT", UI_MENU_RT_AMBIENT, 0, 100, UI_MENU_RT_AMBIENT_DESC, 5, "%.0f %%");
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
+            opt_toggle("TOTK_HWRT_GAME_LIGHTS", UI_MENU_RT_GAME_LIGHTS, UI_MENU_RT_GAME_LIGHTS_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
         const char *lvl = vk_hwrt_preset_current();
@@ -3800,6 +3801,7 @@ extern "C" void rt_patch_switch(int set, int on);
 extern "C" int mods_descend_usable(void);
 extern "C" int mods_descend_state(const char **by);
 extern "C" int dream_home_refused(void);   // dream_home.c
+extern "C" int pouch_slots_refused(void);  // pouch_slots.c
 extern "C" int descend_own_on(void);
 
 // A setting alone does not move a patch set: only cheats.c, mods.c and frame_rate.c call rt_patch_switch, because they
@@ -4234,6 +4236,13 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
+    if (pouch_slots_refused()) {
+        opt_disable_next_text("");
+        opt_toggle_text("##pouch_slots_off", menu_text(UI_MENU_POUCH_SLOTS), menu_text(UI_MENU_POUCH_SLOTS_REFUSED), false);
+    } else if (rt_patch_set("pouch_slots") >= 0) {
+        opt_toggle("TOTK_POUCH_SLOTS", UI_MENU_POUCH_SLOTS, UI_MENU_POUCH_SLOTS_DESC);
+    }
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
     if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site
@@ -4364,6 +4373,7 @@ static void tab_qol(float scale) {
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
     opt_toggle("TOTK_SKIP_BLOOD_MOON", UI_MENU_SKIP_BLOOD_MOON, UI_MENU_SKIP_BLOOD_MOON_DESC);
+    opt_slider("TOTK_MAP_FOG", UI_MENU_MAP_FOG, 0, 100, UI_MENU_MAP_FOG_DESC, 5, "%.0f %%");
     // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
     // chest list the row stays greyed and says how to get it.
     if (mods_zgw_on()) {
@@ -4400,6 +4410,8 @@ static void tab_qol(float scale) {
     opt_group(UI_MENU_GRP_QOL_CONVENIENCE);
     if (rt_game_version != 143) opt_disable_next(UI_MENU_NATIVE_UNAVAILABLE_DESC);   // the exitbtn set is 1.4.3 only
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
+    static const UiTextId text_speed[] = {UI_MENU_TEXT_SPEED_GAME, UI_MENU_TEXT_SPEED_2X, UI_MENU_TEXT_SPEED_4X, UI_MENU_TEXT_SPEED_INSTANT};
+    opt_choice("TOTK_TEXT_SPEED", UI_MENU_TEXT_SPEED, text_speed, 4, UI_MENU_TEXT_SPEED_DESC);
 
     opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);

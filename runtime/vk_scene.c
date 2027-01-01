@@ -10,6 +10,7 @@
 #include "vk_particles.h"
 #include "vk_prof.h"
 #include "vk_pad_photo.h"
+#include "vk_map_fog.h"
 #include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
@@ -480,6 +481,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // what that pass wrote. The effects after the composite still run from the pending job.
             if (S.pending && S.sun.image && vk_hwrt_sunlight_wanted() && fill_job(j)) {
                 j->kind = VK_JOB_SCENE_SUN;
+                // The lamps' draws lie behind: they come after the lighting pass
+                j->gamelights = vk_hwrt_game_lights_wanted() ? (uint8_t)vk_gamelights_plan(&j->fr, 1) : 0;
                 return 1;
             }
             return 0;
@@ -498,7 +501,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
-            j->gamelights = (uint8_t)vk_gamelights_plan(&fr);
+            j->gamelights = (uint8_t)vk_gamelights_plan(&fr, 0);
             // This frame's shadow cascades and the environment cube when it is fresh (a cube last rendered more than
             // a few frames ago may be freed by now)
             uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
@@ -839,6 +842,7 @@ void vk_scene_release(void) {
     vk_skycolor_release();
     vk_particles_release();
     vk_rain_lens_release();
+    vk_map_fog_release();
     vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();

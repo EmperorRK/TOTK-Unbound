@@ -268,6 +268,19 @@ class Progress:
             self.index[h] = (name, off)
 
     @property
+    def extra_places(self):
+        """Whether a weapon, bow or shield stands past the game's own places (runtime/pouch_slots.c): the save is only as
+        long as that then, and a console or an emulator would lose those items."""
+        for pouch, places in (('Weapon', 20), ('Bow', 14), ('Shield', 20)):
+            section, off = self.index.get(murmur3(f'Pouch.{pouch}.Content.Name'), (None, 0))
+            if section != 'str64[]':
+                continue
+            start = struct.unpack_from('<I', self.data, off + 4)[0]
+            if start + 4 <= len(self.data) and struct.unpack_from('<I', self.data, start)[0] > places:
+                return True
+        return False
+
+    @property
     def known(self):
         return self.layout is not None
 
@@ -358,7 +371,7 @@ def save_summary(root):
 
 # ---- the backup store (runtime/save_backup.h)
 
-REASONS = ('commit', 'boot', 'manual', 'pre-edit', 'pre-import', 'pre-restore', 'pre-update')
+REASONS = ('commit', 'boot', 'manual', 'pre-edit', 'pre-import', 'pre-restore', 'pre-update', 'pre-slots')
 
 
 def parse_backup_name(name):
