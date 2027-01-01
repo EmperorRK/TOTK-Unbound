@@ -41,7 +41,7 @@ uint64_t mouse_player_actor(void);
 
 // ---- the rest of the port
 static uint64_t now = 1000000000ull, buttons;
-static int version = 1, direct = 1, patched = 1, fov_set, aspect_set, realtime = 1, selecting, raw[2], takes, first_steps, menu_steps;
+static int version = 1, direct = 1, patched = 1, fov_set, aspect_set, realtime = 1, selecting, mirrored, raw[2], takes, first_steps, menu_steps;
 static double hz = 60, sens = 1, aim = 1;
 static float page[32] = {0.5f}, speed[2] = {1, 1}, stick_sens = 1, follow;
 static int asked_turned, asked_game;
@@ -68,6 +68,7 @@ int frame_step_realtime(void) { return realtime; }
 double frame_step_limit_hz(void) { return hz; }
 uint64_t input_buttons_last(void) { return buttons; }
 int input_direct_mouse_selector_active(void) { return selecting; }
+int mirror_world_steers(void) { return mirrored; }
 void input_direct_mouse_sample(int on, int32_t *x, int32_t *y) {
     *x = *y = 0;
     if (on) takes++, *x = raw[0], *y = raw[1], raw[0] = raw[1] = 0;
@@ -327,6 +328,8 @@ static void the_orbit(void) {
     NEAR(p, 30 - 50 * 0.08); NEAR(y, 40 - 100 * 0.08); NEAR(rf(cam + 0x108), 26 - 0.7 * 20); NEAR(rf(cam + 0x120), 32);
     CHECK(asked_turned && !asked_game && rf(cam + 0x15c) == 24);
     orbit_begin(0, 0); p = 30, y = 40; orbit_angles(0, &p, &y); NEAR(y, 40); NEAR(p, 26);   // a step turns it once, the pitch stays
+    mirrored = 1; step(100, 0, 0, 0, 0); orbit_begin(0, 0); p = 30, y = 40; orbit_angles(0, &p, &y); mirrored = 0;
+    NEAR(y, 40 + 100 * 0.08); NEAR(p, 26);   // the mirrored world: the other way round, up and down as before
     for (int i = 0; i < 5; i++) { step(0, 0, 0, 0, 0); orbit_begin(0, 0); p = 5, y = 40; orbit_angles(0, &p, &y); NEAR(p, 26); NEAR(y, 40); CHECK(!asked_turned); }
     step(0, 1, 0, 0, 0); orbit_begin(0, 0); p = 5; orbit_angles(0, &p, &y); NEAR(p, 26.08);   // and goes on from there
     step(0, 2000, 0, 0, 0); orbit_begin(0, 0); p = 5; orbit_angles(0, &p, &y); NEAR(p, 70);

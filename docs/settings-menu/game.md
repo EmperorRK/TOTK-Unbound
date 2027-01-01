@@ -14,6 +14,7 @@
 | ZGW chests on the map | [`map_zgw_chests`](../settings.md#map_zgw_chests) | on/off | 0 | ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows. |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1271) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
+| Mirrored world | [`mirror_world`](../settings.md#mirror_world) | on/off | 0 | Mirrored world: all of Hyrule left for right, with the map, the minimap and the marks over enemies and items. |
 | **Building** | | | | |
 | Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example#L1910) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
 | More dropped items | [`more_dropped_items`](../../totk.ini.example#L1916) | on/off | 0 | More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie there. |
@@ -27,8 +28,8 @@
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
 | Skip the Blood Moon cutscene | [`skip_blood_moon`](../settings.md#skip_blood_moon) | on/off | 0 | Skip the Blood Moon cutscene: its movie ends right after it starts. |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2046) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2055) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2050) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2059) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Teleport
 

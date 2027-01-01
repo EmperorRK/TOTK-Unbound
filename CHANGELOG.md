@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
+  The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
+  follow the picture, and texts stay readable.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).

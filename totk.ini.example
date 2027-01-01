@@ -2020,6 +2020,10 @@
 # enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
 # Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
 # skip_blood_moon = 0
+# Mirrored world: all of Hyrule left for right, with the map, the minimap and the marks over enemies and items. The sticks,
+# the mouse and motion aiming follow the picture; texts and menus stay as they are, and nothing goes into the save. Frame
+# generation pauses while it is on. Off by default; changes while the game runs take effect at once.
+# mirror_world = 0
 # ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has
 # opened, on the layer the map shows. Needs ZGW on and the chest list the companion writes when its Map tab opens with
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.

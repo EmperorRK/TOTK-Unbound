@@ -100,6 +100,7 @@ static const ScopeMeta SCOPE_META[PROF_SCOPE_COUNT] = {
     [PROF_DEPTH_FX]       = {"Colour: Depth Effects",        PROF_GRP_COLOR},
     [PROF_WATERCOLOR]     = {"Colour: Watercolor",           PROF_GRP_COLOR},
     [PROF_SHARPEN]        = {"Colour: Sharpening",           PROF_GRP_COLOR},
+    [PROF_MIRROR]         = {"Colour: Mirrored World",       PROF_GRP_COLOR},
 
     [PROF_SMAA_EDGE]      = {"SMAA: Edge Detection",         PROF_GRP_SMAA},
     [PROF_SMAA_WEIGHT]    = {"SMAA: Blending Weights",       PROF_GRP_SMAA},

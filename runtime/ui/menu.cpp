@@ -4363,6 +4363,7 @@ static void tab_qol(float scale) {
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
+    opt_toggle("TOTK_MIRROR_WORLD", UI_MENU_MIRROR_WORLD, UI_MENU_MIRROR_WORLD_DESC);
     opt_toggle("TOTK_SKIP_BLOOD_MOON", UI_MENU_SKIP_BLOOD_MOON, UI_MENU_SKIP_BLOOD_MOON_DESC);
     // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
     // chest list the row stays greyed and says how to get it.

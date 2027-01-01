@@ -89,6 +89,7 @@ typedef enum {
     PROF_DEPTH_FX,    // depth effects (vk_post.c): the focus and the pass
     PROF_WATERCOLOR,  // watercolor (vk_post.c)
     PROF_SHARPEN,     // sharpening (vk_post.c)
+    PROF_MIRROR,      // the mirrored world (vk_post.c)
     // Pre-HUD SMAA 1x (Milestone 4)
     PROF_SMAA_EDGE,
     PROF_SMAA_WEIGHT,

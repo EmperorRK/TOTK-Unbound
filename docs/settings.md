@@ -176,6 +176,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
+| `mirror_world` (default `0`) | `1`: the whole world is shown left for right, with the map, the minimap and the marks over the world, and the controls match it (QOL tab). [More](#mirror_world) | Off: the game's picture. Nothing is written to the save either way. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
@@ -316,6 +317,14 @@ Measured on 1.2.1 with ZGW and a 4K texture pack, the same four trips with each 
 A Blood Moon plays one of three movies (`Event/Movie/DmT_SY_BloodyMoon*_PreRender.webm`: the first one, the usual one and one with Zelda), 37 or 17 seconds long. `1` tells the game that the movie has ended after its first picture, which is black (`runtime/movie.c` is_cut). The game's event ends with its movie, and the Blood Moon's own sequence goes on as always: it resets the beaten enemies and the world's items, unloads the area and loads it again. That includes the Blood Moon the game makes when memory runs short, which has to come: it gives the memory back. The black screen while the area loads again is part of that and stays.
 
 **Effect of changing it.** Off: the game's cutscene. Live, from the next Blood Moon on.
+
+#### `mirror_world`
+
+`1` turns the finished 3D picture left for right just before the game draws its HUD over it (`runtime/vk_post.c`, `runtime/shaders/mirror.comp`), so texts stay readable. What the HUD shows at a place of the world goes to the mirrored side: life bars and alerts of enemies, speech bubbles, item names, the lock-on and aiming marks and the stamina wheel beside Link. The map and the minimap are mirrored as well, with their icons, cursor, north mark and arrows (`runtime/mirror_hud.c`). The place readout still gives the game's own coordinates.
+
+Both sticks, the mouse and the motion sensor are turned to match (`runtime/mirror_world.c`), except while a menu or a dialogue is open. The D-pad and the other buttons keep their meaning. Signs and writings that are part of the world are mirrored with it. Frame generation pauses while it is on, as it would work from the unmirrored motion.
+
+**Effect of changing it.** Off: the game's own picture. Live.
 
 #### `descend`
 

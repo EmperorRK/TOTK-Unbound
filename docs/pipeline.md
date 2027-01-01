@@ -280,7 +280,7 @@ which draws it is asked at, by the shape of the pass; a row that says nothing is
 | Late stage (`VK_JOB_SCENE_LATE`) | at the first pass of the bloom chain | the finished scene: sky, water, transparents | the rows of `late[]` in `vk_scene.c`: volumetric fog, particles, adaptive exposure, light beams, sun rays, motion blur (with moving objects it asks `vk_dlaa.c` for the frame's motion vectors, which are then made here) |
 | Scaling | where the game scales the scene | | DLSS, FSR and TAA (`upscaler.c`, at the point `vk_dlaa.c` finds) |
 | Tonemap | the game's tonemap draw | | HDR tonemap swap, the colour grade's stand-in |
-| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, sharpening (SDR and HDR; the last two wait for the upscaler's picture when it comes after the tonemap) |
+| Before the HUD | when the tonemap's pass ends | the tonemapped picture | colour grade stage 2 with the film look (SDR only), then the rows of `rows[]` in `vk_post.c`: depth effects, watercolor, sharpening, the mirrored world (SDR and HDR; the last three wait for the upscaler's picture when it comes after the tonemap) |
 | Over the picture | when the tonemap's pass ends, after the grade and `vk_post.c`; over the upscaler's output where that runs later | the graded picture | rain on the lens (`vk_rain_lens.c`) |
 | Purah Pad photo | the shutter's copy of the picture into a 1280x720 RGB10A2 target | the finished picture without the HUD | the filter of `vk_pad_photo.c` in place of the game's one-sample copy |
 | HUD | each HUD draw | | HUD hide |
