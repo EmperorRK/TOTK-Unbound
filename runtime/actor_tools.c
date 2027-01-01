@@ -12,6 +12,9 @@
 //     its own, so what is hidden is hidden anew at every pad read, with what the actor holds.
 //   - Move: the call the free camera's teleport uses (freecam.c warp_move), with the actor's own rotation.
 //   - Delete: BaseProc::requestDelete, as spawner.c. It comes back when the game places it again.
+//   - Health: queued with player_cheats.c, whose site in the update of the actor's own life component makes the change on
+//     that actor's next step. Kill is damage there, so the game itself plays the defeat and leaves the drops. A frozen
+//     actor takes no steps: its life is written here, and a kill lets it go first.
 #include "actor_tools.h"
 
 #include <math.h>
@@ -24,6 +27,7 @@
 #include "host.h"
 #include "layout.h"
 #include "platform/platform.h"
+#include "player_cheats.h"
 
 typedef struct { uint64_t nothing, remove, place; } Game;   // nothing: a function that only returns
 static const Game g121 = {0x26B5C24, 0x83AA68, 0x6BA86C}, g143 = {0x1956D0C, 0x63BAA8, 0x45CE70};
@@ -35,6 +39,7 @@ enum {
     EQUIPMENT_LINKS = 0x20, LINK_SIZE = 0x18, EQUIPMENT_PLACES = 6, PIECE_FUSED = 0xb0,
     MODEL_SHOWN = 0x9c, MODEL_CHANGED = 0xac, MODEL_CHANGED_SHOWN = 0x100000,
     ACTOR_STATE = 0x24, ACTOR_ROT = 0x2c0,
+    PART_LIFE = 0x2f8, LIFE_NOW = 0x1830, LIFE_MAX = 0x1838, LIFE_EXTRA = 0x1840, VALUE = 8,
 };
 
 typedef struct { int what; ActorRef ref; float pos[3]; } Request;
@@ -201,8 +206,33 @@ static void say(const char *did, uint64_t actor, ActorRef r) {
                LD32(actor + 0x28), e.pos[0], e.pos[1], e.pos[2]);
 }
 
+int actor_tools_life(const ActorInfo *e) {
+    if ((e->kind != ACTOR_ENEMY && e->kind != ACTOR_ANIMAL) || e->hp_max <= 0 || e->hp <= 0 || !player_cheats_supported())
+        return ACTOR_LIFE_NONE;
+    if (!strncmp(e->name, "Enemy_Giant_Bone", 16)) return strstr(e->name, "_Eye") ? ACTOR_LIFE_NONE : ACTOR_LIFE_NO_KILL;
+    return player_cheats_staged(e->name) ? ACTOR_LIFE_STAGED : ACTOR_LIFE_CAN;
+}
+
+static int32_t *life_value(uint64_t life, uint64_t at) {
+    uint64_t v = LD64(life + at);
+    return v && mem_guest_readable(v, 0x10) ? (int32_t *)(uintptr_t)(v + VALUE) : NULL;
+}
+
+// The life of an actor that is frozen, so nothing else writes it
+static int set_frozen_life(uint64_t actor, int what, int value) {
+    uint64_t life = actor_part(actor, PART_LIFE);
+    if (!life || !mem_guest_readable(life + LIFE_NOW, 0x18)) return 0;
+    int32_t *now = life_value(life, LIFE_NOW), *max = life_value(life, LIFE_MAX), *extra = life_value(life, LIFE_EXTRA);
+    if (!now || *now <= 0) return 0;
+    int full = max ? *max : *now;
+    if (extra && *extra > 0) value -= *extra;
+    *now = what == ACTOR_DO_HEAL || value > full ? full : value < 1 ? 1 : value;
+    return 1;
+}
+
 static void carry_out(Cpu *c, const Game *g, const Request *q) {
-    static const char *const did[] = {"froze", "thawed", "hid", "showed", "deleted", "moved"};
+    static const char *const did[] = {"froze", "thawed", "hid", "showed", "deleted", "moved",
+                                      "life asked for", "full life asked for", "kill asked for"};
     uint64_t actor = actor_resolve(q->ref);
     int f = at_of(frozen, frozen_n, q->ref), h = at_of(hidden, hidden_n, q->ref);
     if (!actor || links_own(actor)) return;
@@ -234,13 +264,32 @@ static void carry_out(Cpu *c, const Game *g, const Request *q) {
         }
         if (!place(c, g, actor, q->pos)) return;
         break;
+    case ACTOR_DO_LIFE: case ACTOR_DO_HEAL: case ACTOR_DO_KILL: {
+        ActorInfo e;
+        int value = (int)q->pos[0];
+        if (!actors_find(q->ref, &e)) return;
+        const int can = actor_tools_life(&e);
+        if (can != ACTOR_LIFE_CAN && (can != ACTOR_LIFE_NO_KILL || q->what == ACTOR_DO_KILL)) {
+            say("left the health alone of", actor, q->ref);
+            return;
+        }
+        if (f >= 0 && q->what != ACTOR_DO_KILL) {
+            if (!set_frozen_life(actor, q->what, value)) return;
+            break;
+        }
+        if (!player_cheats_actor_life(q->ref, q->what == ACTOR_DO_LIFE ? ACTOR_LIFE_SET :
+                                      q->what == ACTOR_DO_HEAL ? ACTOR_LIFE_FULL : ACTOR_LIFE_KILL, value)) return;
+        if (f >= 0) thaw(actor), frozen[f] = frozen[--frozen_n];
+        break;
+    }
     default: return;
     }
     say(did[q->what], actor, q->ref);
 }
 
-// ---- an input script's line: ACTOR <freeze|thaw|hide|show|delete|move|log> <start of a name> [x y z], for the nearest
-// such actor; move takes metres from where Link is. ACTOR dump <name> logs the numbers around its place, for research.
+// ---- an input script's line: ACTOR <freeze|thaw|hide|show|delete|move|life|heal|kill|log> <start of a name> [x y z], for
+// the nearest such actor; move takes metres from where Link is, life the health to set. ACTOR dump <name> logs the
+// numbers around its place, for research.
 
 int actor_tools_command(const char *line) {
     if (!game() || strlen(line) >= sizeof command) return 0;
@@ -253,14 +302,16 @@ int actor_tools_command(const char *line) {
 
 static void run_command(Cpu *c, const Game *g) {
     static ActorInfo all[8192];
-    static const char *const verbs[] = {"freeze", "thaw", "hide", "show", "delete", "move", "log", "dump"};
+    static const char *const verbs[] = {"freeze", "thaw", "hide", "show", "delete", "move", "life", "heal", "kill", "log", "dump"};
+    enum { VERBS = sizeof verbs / sizeof *verbs, DUMP = VERBS - 1 };
     char verb[16] = "", name[64] = "";
     float d[3] = {0}, link[3] = {0};
+    uint64_t read = actors_list_ns();
     actors_want(ACTORS_LIST);
+    if (!read || plat_now_ns() - read > 500000000ull) return;   // no list, or one from an earlier line: wait for a new one
     int n = actors_list(all, 8192), best = -1, what = -1;
-    if (n < 0) return;   // no list yet: the line waits for it
     int got = sscanf(command, "%15s %63s %f %f %f", verb, name, &d[0], &d[1], &d[2]);
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < VERBS; i++)
         if (!strcmp(verb, verbs[i])) what = i;
     for (int i = 0; i < n; i++)
         if (!strcmp(name, "=") ? all[i].ref.slot == last_ref.slot && all[i].ref.id == last_ref.id :
@@ -273,23 +324,25 @@ static void run_command(Cpu *c, const Game *g) {
     frame_step_player_pos(link);
     uint64_t actor = actor_resolve(e->ref);
     last_ref = e->ref;
-    if (what < 6) {
-        Request q = {what, e->ref, {link[0] + d[0], link[1] + d[1], link[2] + d[2]}};
+    if (what <= ACTOR_DO_KILL) {
+        Request q = {what, e->ref, {d[0], d[1], d[2]}};
+        for (int i = 0; what == ACTOR_DO_MOVE && i < 3; i++) q.pos[i] += link[i];
         carry_out(c, g, &q);
     } else if (actor) {
         rt_log("actors: %s %u:%#x %.1f m, state %u, flags %#x, life %d/%d, at %.2f %.2f %.2f", e->name, e->ref.slot,
                e->ref.id, e->dist, e->state, LD32(actor + 0x28), e->hp, e->hp_max, e->pos[0], e->pos[1], e->pos[2]);
-        for (uint64_t o = 0x280; what == 7 && o < 0x400; o += 0x20) {
+        for (uint64_t o = 0x280; what == DUMP && o < 0x400; o += 0x20) {
             float v[8];
             memcpy(v, (const void *)(uintptr_t)(actor + o), sizeof v);
             rt_log("actors:  +%#llx %g %g %g %g %g %g %g %g", (unsigned long long)o, v[0], v[1], v[2], v[3], v[4], v[5],
                    v[6], v[7]);
         }
-    }
+    } else rt_log("actors: %s %u:%#x is gone", e->name, e->ref.slot, e->ref.id);
 }
 
 void actor_tools_guest(Cpu *c) {
     const Game *g = game();
+    player_cheats_actor_prune();
     if (!g || !(queued || hidden_n || frozen_n || release || command[0]) || !plat_mutex_trylock(&lock)) return;
     int in_world = frame_player_actor() && frame_step_world_us() >= 0;
     if (in_world && command[0]) run_command(c, g);

@@ -21,7 +21,7 @@ picture to open it at full resolution. Hardware and installed files can change w
 
 **[Camera](#camera)** · [Game camera](#game-camera) · [Free camera](#free-camera) · [Camera paths](#camera-paths) · [Photos](#photos) · [Poses](#poses)
 
-**[Mods](#mods)** · [Installed mods](#installed-mods) · [Texture packs](#texture-packs)
+**[Mods](#mods)** · [Installed mods](#installed-mods) · [ZGW patches](#zgw-patches) · [Texture packs](#texture-packs)
 
 **[Companion](#companion)** · [Companion app](#companion-app) · [Live map](#live-map)
 
@@ -377,7 +377,7 @@ Paste a share code (`AUTOBUILD1:...`) or add a `.cai` / `.txt` build file, and t
 
 [![Actors page](images/tabs/actors.png)](images/tabs/actors.png)
 
-Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
+Turn on **Actor watcher** to list everything the game has loaded around Link, with its distance and health. Pick an actor to follow it on the screen, change an enemy's or animal's health, kill it so that it leaves its drops, freeze it, hide it, move it or delete it. Off by default. [Rows and defaults](settings-menu/game.md#actors)
 
 ## Online
 
@@ -610,6 +610,12 @@ Play an animation on Link, hold it on one frame or change its speed. [Rows and d
 [![Installed mods page](images/tabs/installed-mods.png)](images/tabs/installed-mods.png)
 
 Enable or disable a mod, then restart. Higher entries win when two mods replace the same file. **Built-in fixes** lists the port's own patches, and on game 1.4.3 **Flowing garments**. A mod with options shows **Configure options**, and a single choice says *Choose one*. [Mod guide](mods.md) · [ZGW setup](zgw.md#player-guide) [Rows and defaults](settings-menu/mods.md)
+
+### ZGW patches
+
+[![ZGW patches page](images/tabs/zgw-patches.png)](images/tabs/zgw-patches.png)
+
+The port's patches for ZGW, shown when ZGW is installed. **Right arm** gives Zelda her own arm, plain or with rings, tattoos or both; **Off** keeps the arm the game gives her. Restart to apply a change. [ZGW setup](zgw.md#player-guide) · [Rows and defaults](settings-menu/mods.md#zgw-patches)
 
 ### Texture packs
 
