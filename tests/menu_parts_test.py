@@ -20,6 +20,7 @@ TESTS = {
     'choices': [],
     'material_scroll': [],
     'item_search': [],
+    'food_amount': [],
     'gear_row': [],
     'pouch_prompts': ['input_map.c'],
     'perf': [],
