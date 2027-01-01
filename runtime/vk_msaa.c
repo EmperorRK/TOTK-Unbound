@@ -94,7 +94,6 @@ static MsaaSnap read_snap(void) {
 }
 
 int vk_msaa_samples(void) { return read_snap().samples; }
-int vk_msaa_sample_shading(void) { return read_snap().sample_shading; }
 int vk_msaa_wanted(void) { return read_snap().samples > 1; }
 
 // Pending clear tracker keyed by 1x VkImage (captured outside render pass so MSAA targets clear via LOAD_OP_CLEAR).
