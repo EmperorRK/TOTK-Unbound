@@ -3,7 +3,6 @@ and copies of the header with a planted fault, which each have to fail.
 
 Usage: flags_check.py [--no-faults]
 """
-import os
 import shutil
 import subprocess
 import sys
@@ -12,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'diff'))
-from common import MSYS_BIN, compiler  # noqa: E402
+from common import compiler, compiler_env  # noqa: E402
 
 FAULTS = [   # what is broken, text, replacement
     ('HI ignores Z', 'nzcv >> 29 & 3) == 1', 'nzcv >> 29 & 1) == 1'),
@@ -35,9 +34,7 @@ FAULTS = [   # what is broken, text, replacement
 def main():
     work = ROOT / 'build' / 'test' / 'flags'
     work.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
-    if os.name == 'nt' and MSYS_BIN.exists():
-        env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
+    env = compiler_env()
     header = (ROOT / 'runtime' / 'cpu_int.h').read_text('utf-8')
 
     def run(name, opt, change=None):
