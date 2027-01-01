@@ -92,6 +92,21 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Stronger enemies for more players:** the host of an online room can give enemies more health and more damage for each
   extra player (*F1 › Online › Room*, off by default). It also works on dedicated servers. Everyone needs this version to
   play together. Suggested by shadowgoob.
+
+## 2.0.3 — 2027-01-01
+
+In short: A menu page for ZGW's patches, settings for gameplay clips, saved outfits that go on exactly as saved, and fixes for crashes and modded models.
+
+Highlights:
+
+- **ZGW patches page:** all ZGW choices in one place, with Zelda's own right arm plain, with rings, with markings or both; off by default (*F1 › Mods › ZGW patches*).
+- **Gameplay clips:** choose size, frame rate, length, quality and sound; they now start at 720p and 30 fps (*F1 › Camera › Photos*).
+- **Actor watcher:** set an enemy's health, fill it, or defeat the enemy so that it leaves its drops (*F1 › Game › Actors*).
+- **Armor and Inventory+:** saved outfits take off what they leave empty, a button goes back to the previous set, food shows its hearts and stamina, and modded weapons show the right damage.
+- **Co-op (beta):** works beside Master Cycle Zero on game version 1.2.1.
+- **Languages:** on-screen messages follow the menu language, and long ones fit the picture.
+- **Fixes:** a crash while changing armor with contact shadows on, crashes with some modded models, the back tattoo of ZGW's dark skin and a wrong CPU temperature.
+
 - **Saved outfits go on exactly as saved:** an outfit with an empty slot now takes off what Link wears there, with the keys,
   the menu, automatic wearing and the new armor screen. A slot whose piece you no longer own stays as it is.
 - **ZGW patches page:** ZGW's patches and choices now have their own page (*F1 › Mods › ZGW patches*, also opened from
