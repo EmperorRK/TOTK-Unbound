@@ -108,6 +108,7 @@ TESTS = {
     'vk_units_check':           ('.venv', 'cc+deps', ['--cc', '<cc>', '--deps', '<deps>'], 'the window back ends and the small renderer files against a pretended system'),
     'sha256_check':             ('.venv', 'cc', ['--cc', '<cc>'], 'compares runtime/sha256.c with Python, with the SHA instructions and in plain C'),
     'gameplay_tweaks_check':    ('.venv', 'cc', ['--cc', '<cc>', '--mutants'], 'plays the wheel and A / D tweaks against a pretended game'),
+    'deflate_test':             ('system', 'cc', ['--cc', '<cc>'], "packs bytes of every kind and unpacks them with Python's zlib"),
     'cursor_art_test':          ('.venv', 'cc', ['--cc', '<cc>'], 'paints the mouse pointer at every size and looks at it'),
     'pad_remap_test': ('.venv', 'cc', ['--cc', '<cc>'], 'checks shared gamepad bindings and persistence'),
     'frame_rate_check':         ('.venv', 'cc', ['--cc', '<cc>'], 'checks the frame limit, steps, clocks and pictures'),

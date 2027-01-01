@@ -1,50 +1,88 @@
 #pragma once
-// CPU decoders for BC1, BC2 and BC7 (modes 0-7) blocks into 16 RGBA8 texels, following the Khronos Data Format
-// Specification. Used by the inventory icon loader for mod textures that are not ASTC or BC3.
+// CPU decoders for BC1 to BC4 and BC7 (modes 0-7) blocks into 16 texels, following the Khronos Data Format
+// Specification. Used by the inventory icon loader and by the checks of the ASTC decoder's BC3 output.
+//
+// BC1, BC2 and BC3 share the 8 bytes that give the colours: two 5-6-5 ends, then 2 bits a texel. BC3 and BC4 share the 8
+// bytes that give one smooth channel: two ends, then 3 bits a texel.
 #include <stdint.h>
 #include <string.h>
 
-static inline void bc1_decode(const uint8_t b[8], uint8_t t[16][4]) {
-    const unsigned c0 = b[0] | (unsigned)b[1] << 8, c1 = b[2] | (unsigned)b[3] << 8;
-    uint8_t p[4][4];
-    for (int k = 0; k < 2; k++) {
-        const unsigned v = k ? c1 : c0, r = v >> 11, g = v >> 5 & 63, bl = v & 31;
-        p[k][0] = (uint8_t)(r << 3 | r >> 2);
-        p[k][1] = (uint8_t)(g << 2 | g >> 4);
-        p[k][2] = (uint8_t)(bl << 3 | bl >> 2);
-        p[k][3] = 255;
-    }
-    if (c0 > c1) {
-        for (int c = 0; c < 3; c++) {
-            p[2][c] = (uint8_t)((2 * p[0][c] + p[1][c] + 1) / 3);
-            p[3][c] = (uint8_t)((p[0][c] + 2 * p[1][c] + 1) / 3);
+static inline uint64_t bc_bits(const uint8_t *b, int bytes) {
+    uint64_t v = 0;
+    while (bytes--) v = v << 8 | b[bytes];
+    return v;
+}
+
+// The four opaque colours of a colour part, by their 2-bit number: the ends, then a third and two thirds of the way.
+static inline void bc_colors(const uint8_t part[8], uint8_t color[4][4]) {
+    static const struct { uint8_t at, bits; } channel[3] = {{11, 5}, {5, 6}, {0, 5}};
+    for (int c = 0; c < 3; c++) {
+        unsigned end[2];
+        for (int k = 0; k < 2; k++) {
+            const unsigned v = (unsigned)bc_bits(part + 2 * k, 2) >> channel[c].at & ((1u << channel[c].bits) - 1);
+            end[k] = v << (8 - channel[c].bits) | v >> (2 * channel[c].bits - 8);   // the top bits again below
         }
-        p[2][3] = p[3][3] = 255;
-    } else {
-        for (int c = 0; c < 3; c++) p[2][c] = (uint8_t)((p[0][c] + p[1][c]) >> 1), p[3][c] = 0;
-        p[2][3] = 255, p[3][3] = 0;
+        for (unsigned n = 0; n < 4; n++) {
+            const unsigned far = n < 2 ? 3 * n : n - 1;   // thirds of the way to the second end
+            color[n][c] = (uint8_t)(((3 - far) * end[0] + far * end[1] + 1) / 3);
+        }
     }
-    const uint32_t ci = b[4] | (uint32_t)b[5] << 8 | (uint32_t)b[6] << 16 | (uint32_t)b[7] << 24;
-    for (int i = 0; i < 16; i++) memcpy(t[i], p[ci >> (2 * i) & 3], 4);
+    for (int n = 0; n < 4; n++) color[n][3] = 255;
+}
+
+static inline void bc_paint(const uint8_t part[8], uint8_t color[4][4], uint8_t t[16][4]) {
+    const uint32_t which = (uint32_t)bc_bits(part + 4, 4);
+    for (int i = 0; i < 16; i++) memcpy(t[i], color[which >> 2 * i & 3], 4);
+}
+
+static inline void bc1_decode(const uint8_t b[8], uint8_t t[16][4]) {
+    uint8_t color[4][4];
+    bc_colors(b, color);
+    if (bc_bits(b, 2) <= bc_bits(b + 2, 2)) {   // this order of the ends means: one colour between them, and a hole
+        for (int c = 0; c < 3; c++) color[2][c] = (uint8_t)((color[0][c] + color[1][c]) >> 1);
+        memset(color[3], 0, 4);
+    }
+    bc_paint(b, color, t);
 }
 
 static inline void bc2_decode(const uint8_t b[16], uint8_t t[16][4]) {
-    uint8_t p[4][3];
-    for (int k = 0; k < 2; k++) {
-        const unsigned v = b[8 + 2 * k] | (unsigned)b[9 + 2 * k] << 8, r = v >> 11, g = v >> 5 & 63, bl = v & 31;
-        p[k][0] = (uint8_t)(r << 3 | r >> 2);
-        p[k][1] = (uint8_t)(g << 2 | g >> 4);
-        p[k][2] = (uint8_t)(bl << 3 | bl >> 2);
-    }
-    for (int c = 0; c < 3; c++) {
-        p[2][c] = (uint8_t)((2 * p[0][c] + p[1][c] + 1) / 3);
-        p[3][c] = (uint8_t)((p[0][c] + 2 * p[1][c] + 1) / 3);
-    }
-    const uint32_t ci = b[12] | (uint32_t)b[13] << 8 | (uint32_t)b[14] << 16 | (uint32_t)b[15] << 24;
+    uint8_t color[4][4];
+    bc_colors(b + 8, color);
+    bc_paint(b + 8, color, t);
+    const uint64_t alpha = bc_bits(b, 8);
+    for (int i = 0; i < 16; i++) t[i][3] = (uint8_t)((alpha >> 4 * i & 15) * 17);
+}
+
+// One channel. With the larger end first there are six steps between the ends; else four, and the numbers 6 and 7 are 0
+// and 255.
+static inline void bc4_decode(const uint8_t b[8], uint8_t value[16]) {
+    const unsigned parts = b[0] > b[1] ? 7 : 5;
+    const uint64_t which = bc_bits(b + 2, 6);
     for (int i = 0; i < 16; i++) {
-        memcpy(t[i], p[ci >> (2 * i) & 3], 3);
-        const unsigned a4 = b[i >> 1] >> ((i & 1) * 4) & 0xf;
-        t[i][3] = (uint8_t)(a4 << 4 | a4);
+        const unsigned n = which >> 3 * i & 7, far = n == 0 ? 0 : n == 1 ? parts : n - 1;
+        if (n > parts) value[i] = n == 7 ? 255 : 0;
+        else value[i] = (uint8_t)(((parts - far) * b[0] + far * b[1] + parts / 2) / parts);
+    }
+}
+
+static inline void bc3_decode(const uint8_t b[16], uint8_t t[16][4]) {
+    uint8_t color[4][4], alpha[16];
+    bc_colors(b + 8, color);
+    bc_paint(b + 8, color, t);
+    bc4_decode(b, alpha);
+    for (int i = 0; i < 16; i++) t[i][3] = alpha[i];
+}
+
+// For checks of an encoder: the two end colours of a colour part, and how many thirds of the way from the first to the
+// second each texel lies.
+static inline void bc_color_line(const uint8_t part[8], uint8_t end[2][3], int place[16]) {
+    uint8_t color[4][4];
+    bc_colors(part, color);
+    for (int k = 0; k < 2; k++) memcpy(end[k], color[k], 3);
+    const uint32_t which = (uint32_t)bc_bits(part + 4, 4);
+    for (int i = 0; i < 16; i++) {
+        const int n = which >> 2 * i & 3;
+        place[i] = n < 2 ? 3 * n : n - 1;
     }
 }
 

@@ -23,7 +23,6 @@
 #include "tex.h"
 
 _Static_assert(sizeof(((PouchIconAlias *)0)->name) <= ARMOR_ACTOR, "alias name fits ARMOR_ACTOR");
-#include "bc3_decode.h"
 #include "bc_decode.h"
 #include "fs.h"
 #include "gamefile.h"
@@ -81,8 +80,6 @@ static IconFmt nvn_fmt(int f) {
 }
 
 static void decode_block(const IconFmt *f, const uint8_t *block, uint8_t rgba[144][4]) {
-    uint8_t ep[2][3];
-    int pos[16];
     switch (f->kind) {
     case ICON_RGBA8:
         rgba[0][0] = block[0], rgba[0][1] = block[1], rgba[0][2] = block[2], rgba[0][3] = f->alpha_one ? 255 : block[3];
@@ -95,12 +92,11 @@ static void decode_block(const IconFmt *f, const uint8_t *block, uint8_t rgba[14
         if (f->alpha_one) for (int i = 0; i < 16; i++) rgba[i][3] = 255;
         break;
     case ICON_BC2: bc2_decode(block, rgba); break;
-    case ICON_BC3: bc3_decode(block, rgba, ep, pos); break;
+    case ICON_BC3: bc3_decode(block, rgba); break;
     case ICON_BC4: {
-        uint8_t bc[16] = {0};
-        memcpy(bc, block, 8);
-        bc3_decode(bc, rgba, ep, pos);
-        for (int i = 0; i < 16; i++) rgba[i][0] = rgba[i][1] = rgba[i][2] = rgba[i][3], rgba[i][3] = 255;
+        uint8_t gray[16];
+        bc4_decode(block, gray);
+        for (int i = 0; i < 16; i++) memset(rgba[i], gray[i], 3), rgba[i][3] = 255;
         break;
     }
     case ICON_BC7: bc7_decode(block, rgba); break;
@@ -325,12 +321,10 @@ static int decode_sign(const uint8_t *file, size_t n, const uint8_t *h, uint8_t 
         for (uint32_t x = 0; x < blocks; x++) {
             const uint64_t at = data + nvn_bl_offset(x * bytes, y, 0, blocks * bytes, blocks, th, 0);
             if (at > n - bytes) return 0;
-            uint8_t px[16][4], ep[2][3], bc[16] = {0};
-            int pos[16];
+            uint8_t px[16][4], cover[16];
             if (bytes == 8) {
-                memcpy(bc, file + at, 8);
-                bc3_decode(bc, px, ep, pos);
-                for (int i = 0; i < 16; i++) px[i][0] = px[i][1] = px[i][2] = 255;
+                bc4_decode(file + at, cover);
+                for (int i = 0; i < 16; i++) memset(px[i], 255, 3), px[i][3] = cover[i];
             } else if (!astc_decode_block(file + at, 4, 4, false, &px[0][0])) memset(px, 0, sizeof px);
             for (uint32_t r = 0; r < 4; r++)
                 memcpy(out + ((edge + y * 4 + r) * ARMOR_SIGN + edge + x * 4) * 4, px[r * 4], 16);
