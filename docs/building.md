@@ -224,11 +224,13 @@ well: the shadow copies are chosen for the measured cost above, not for a missin
 The Deck's GPU (Van Gogh) has no native ASTC, so its textures go through the compute decoder (`runtime/vk_astc.c`,
 `TOTK_ASTC`) as on desktop AMD GPUs without it; frame times measured there include it.
 
-## macOS (in progress, not playable yet)
+## macOS (in progress)
 
 The game builds and runs as a native arm64 program on Apple Silicon (tried on an M4 Pro with macOS 27). Status: 1.2.1
-starts and runs for minutes at about 27 fps without a crash, but a new game stays at the black loading screen. Setup and the
-Companion do not support macOS, and no save, controller or sound has been tried. Intel Macs are left out.
+plays the opening of a new game up to where the player takes over, at about 25 to 28 fps. The first start of a fresh build
+can stay at the black loading screen after a long stall while pipelines compile; starting again helps. Setup and the
+Companion do not support macOS. Loading an older save, controllers, sound and long sessions have not been tried. Intel
+Macs are left out.
 
 - Needs Apple's Command Line Tools, Python, Ninja, SDL 3, opus, libvpx, zstd, the Vulkan headers and loader, and a Vulkan
   driver on top of Metal: KosmicKrisp (Mesa), which is preferred, or MoltenVK. `--deps <dir>` names the folder that holds the
