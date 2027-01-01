@@ -124,6 +124,8 @@ The latest setup includes the features below. Each dated entry records what chan
   their updates arrive unevenly, so they stutter far less.
 - **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
   (it stopped with "missing or damaged").
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
 
 ## 2.0.3 — 2027-01-01
 

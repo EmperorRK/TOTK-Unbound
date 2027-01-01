@@ -2141,6 +2141,18 @@ site zgw_wheel main 1b1ef1c 3100051f @call:main+472b7a0 3100051f   # cmn w8, #1:
 set map_cursor_speed TOTK_MAP_CURSOR_SPEED_SET 0
 site map_cursor_speed main ec3da0 1e200821 @page:x9 bd410530 1e300800 1e200821   # ldr s16, [page, #0x104]; fmul s0, s0, s16; fmul s1, s1, s0
 
+# Dialogue text speed (TOTK_TEXT_SPEED; runtime/world_tune.c world_tune_live switches both sets live). The text writer
+# (main+0x22a7958) lets a line's letters appear along its width: each step it adds its speed times the step's length to
+# how far it is (+0x54). The first set multiplies that speed by the float at +0x10c of the patch page.
+set text_speed TOTK_TEXT_SPEED_SET 0
+site text_speed main 22a79f0 1e200820 @page:x9 bd410d30 1e300821 1e200820   # fmul s0, s1, s0 -> adrp x9, page; ldr s16, [x9, #0x10c]; fmul s1, s1, s16; fmul s0, s1, s0
+# Instant text: while a page is being written (state 1 of MessageDialogScreen's update, main+0x1afd6d4), B makes the
+# writers show the rest at once and leave out its pauses. With the set on, the page goes that way without the button.
+# The game's own checks stay after it: a page that types at a speed the script needs is still left alone, and nothing
+# turns the page or picks an answer.
+set text_instant TOTK_TEXT_INSTANT_SET 0
+site text_instant main 1afdcd8 34ffe115 d503201f   # cbz w21, #0x1afd8f8 -> nop
+
 # Lens flare strength (TOTK_LENS_FLARE, Graphics; runtime/world_tune.c world_tune_live): the lens flare effect fills one
 # block per flare element each frame (main+0x12fa3b0) and starts its brightness at 1 before the element's own fades
 # multiply it. The set starts it at the float at +0x108 of the patch page instead. Shape, colour and fades stay.
