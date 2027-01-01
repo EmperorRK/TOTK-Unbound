@@ -4,11 +4,13 @@
 #include "cfg.h"
 #include "cmdline.h"
 #include "crash.h"
-#include "gfx_wsys.h"
 #include "host.h"
 #include "loadwin.h"
 #include "logfile.h"
 #include "platform/platform.h"
+#ifdef __APPLE__
+#include "gfx_wsys.h"
+#endif
 
 static RtConfig config;
 const RtConfig *rt_config(void) { return &config; }

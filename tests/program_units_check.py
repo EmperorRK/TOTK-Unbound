@@ -13,12 +13,12 @@ import subprocess
 import sys
 import tempfile
 
+import platform_layer
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'runtime'
 WINDOWS = os.name == 'nt'
-SYSTEM = 'win' if WINDOWS else 'linux'
-PLATFORM = [p.relative_to(RUNTIME).as_posix() for p in sorted((RUNTIME / 'platform').glob('plat_*.c'))
-            if p.stem.rsplit('_', 1)[1] in (SYSTEM, 'file', 'sync', 'thread')]
+PLATFORM = [p.relative_to(RUNTIME).as_posix() for p in platform_layer.sources()]
 LIBS = ['-lole32', '-lshell32', '-luuid', '-lpsapi', '-lbcrypt', '-lwinmm', '-lws2_32'] if WINDOWS else ['-lpthread', '-ldl']
 
 # test: the files with it, the argument lists of its runs, the libraries
