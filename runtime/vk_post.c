@@ -2,8 +2,11 @@
 // one compute pass (vk_cfx.h) and a row of `rows` below, run in that order:
 //   colour kept around the focus, depth fog and their views   depth_fx.comp    TOTK_DEPTH_COLOR*, TOTK_DEPTH_FOG*, TOTK_DEPTH_VIEW
 //   watercolor                                                watercolor.comp  TOTK_WATERCOLOR, TOTK_WATERCOLOR_EDGES
+//   debanding                                                 deband.comp      TOTK_DEBAND
 //   sharpening                                                sharpen.comp     TOTK_SCENE_SHARPEN
 //   the mirrored world, after all that reads the scene's own depth and motion   mirror.comp   TOTK_MIRROR_WORLD
+//   retro screen filters, which stand for the screen itself: after the mirror, or the red and cyan eyes and the
+//   screens' color stripes would change sides               retro_filter.comp   TOTK_RETRO_FILTER, TOTK_RETRO_STRENGTH
 //
 // They run where the game's tonemap pass ends (the row after the colour grade's in vk_pass.c), so a colour set here
 // reaches the screen as it was set: a green screen stays one green. The game's own FXAA comes later and softens the
@@ -12,7 +15,7 @@
 // With DLSS, FSR or TAA three orders occur (vk_dlaa.c). In place (DLAA) the upscaler has run by then. With a smaller
 // scene it runs either before the tonemap, which then draws at the output's size, or after it. In the last case the
 // picture here is still small and jittered: the depth effects run on it, and the upscaler smooths their edges like any
-// other, while the watercolor, the sharpening and the mirror wait for the upscaler's picture (vk_post_upscaled).
+// other, while the rows after them wait for the upscaler's picture (vk_post_upscaled).
 #include "vk_post.h"
 
 #include <math.h>
@@ -20,6 +23,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "deband_spv.h"
 #include "depth_focus_spv.h"
 #include "depth_fx_spv.h"
 #include "host.h"
@@ -27,6 +31,7 @@
 #include "mirror_spv.h"
 #include "mirror_world.h"
 #include "platform/platform.h"
+#include "retro_filter_spv.h"
 #include "sharpen_spv.h"
 #include "vk_cfx.h"
 #include "vk_color_grade.h"
@@ -40,6 +45,9 @@
 typedef struct {
     float sharpen;                                // 0..1
     float paint, paint_edges;                     // radius at 1080 lines; 0..1
+    int deband;                                   // 0 off, 1 low, 2 medium, 3 high
+    int retro;                                    // 0 off, 1 crt, 2 lcd, 3 pixelate, 4 anaglyph
+    float retro_strength;                         // 0..1
     float keep, keep_range, keep_blend, keep_dark;   // 0..1, m, m, 0..1
     float fog, fog_start, fog_end, fog_rgb[3];    // 0..1, m, m, linear
     int fog_cut, fog_focus;                       // the hard cutoff; the start counts from the focus
@@ -55,11 +63,12 @@ static struct {
 } P = {.lock = PLAT_MUTEX_INIT, .seen = ~0u};
 
 static struct {
-    VkCfxPipe focus, depth, paint, sharp, mirror;
+    VkCfxPipe focus, depth, paint, deband, sharp, mirror, retro;
     VkCfxImg img[2];     // the picture between the passes
     VkBuffer focus_buf;  // depth_focus.comp's distance
     VmaAllocation focus_mem;
     uint64_t focus_ns;
+    uint32_t frame_idx;
     int waiting;         // the upscaler comes after this frame's tonemap: the full-size effects are still due
     int logged;
 } G;
@@ -83,6 +92,11 @@ static Snap snap(void) {
         s->sharpen = num("TOTK_SCENE_SHARPEN", 0, 100) / 100.0f;
         s->paint = num("TOTK_WATERCOLOR", 0, 16);
         s->paint_edges = num("TOTK_WATERCOLOR_EDGES", 0, 100) / 100.0f;
+        const char *db = cfg_value("TOTK_DEBAND");
+        s->deband = !strcmp(db, "high") ? 3 : !strcmp(db, "medium") ? 2 : !strcmp(db, "low") ? 1 : 0;
+        const char *rf = cfg_value("TOTK_RETRO_FILTER");
+        s->retro = !strcmp(rf, "crt") ? 1 : !strcmp(rf, "lcd") ? 2 : !strcmp(rf, "pixelate") ? 3 : !strcmp(rf, "anaglyph") ? 4 : 0;
+        s->retro_strength = num("TOTK_RETRO_STRENGTH", 0, 100) / 100.0f;
         s->keep = num("TOTK_DEPTH_COLOR", 0, 100) / 100.0f;
         s->keep_range = num("TOTK_DEPTH_COLOR_RANGE", 0, 500);
         s->keep_blend = num("TOTK_DEPTH_COLOR_BLEND", 0, 500);
@@ -108,7 +122,8 @@ static Snap snap(void) {
 }
 
 static int depth_on(const Snap *s) { return s->keep > 0 || s->fog > 0 || s->view; }
-static int full_on(const Snap *s) { return s->paint > 0 || s->sharpen > 0 || mirror_world_on(); }
+static int retro_on(const Snap *s) { return s->retro > 0 && s->retro_strength > 0; }
+static int full_on(const Snap *s) { return s->paint > 0 || s->deband > 0 || s->sharpen > 0 || mirror_world_on() || retro_on(s); }
 
 int vk_post_depth_wanted(void) {
     Snap s = snap();
@@ -186,6 +201,22 @@ static void paint_pass(Chain *c, const Snap *s) {
     vk_prof_end(c->cb, &span, 1);
 }
 
+static void deband_pass(Chain *c, const Snap *s) {
+    VkPipeline p;
+    if (s->deband <= 0 || !(p = vk_cfx_pipe(&G.deband, deband_spv, sizeof deband_spv, "debanding"))) return;
+    VkProfSpan span = vk_prof_begin(c->cb, PROF_DEBAND);
+    static const float iters[4]  = {0.0f, 1.0f, 2.0f, 3.0f};
+    // How far a sample may be from the pixel and still count as the same gradient: one 8-bit step is about 0.004
+    static const float thresh[4] = {0.0f, 0.005f, 0.007f, 0.010f};
+    static const float range[4]  = {0.0f, 12.0f, 16.0f, 24.0f};
+    static const float grain[4]  = {0.0f, 0.0020f, 0.0030f, 0.0040f};
+    int lv = s->deband > 3 ? 3 : s->deband;
+    float pc[8] = {(float)c->w, (float)c->h, iters[lv], thresh[lv],
+                   range[lv], grain[lv], (float)(G.frame_idx++ & 63u), 0.0f};
+    step(c, p, VK_NULL_HANDLE, VK_NULL_HANDLE, pc, sizeof pc);
+    vk_prof_end(c->cb, &span, 1);
+}
+
 static void sharpen_pass(Chain *c, const Snap *s) {
     VkPipeline p;
     if (s->sharpen <= 0 || !(p = vk_cfx_pipe(&G.sharp, sharpen_spv, sizeof sharpen_spv, "sharpening"))) return;
@@ -205,14 +236,36 @@ static void mirror_pass(Chain *c, const Snap *s) {
     vk_prof_end(c->cb, &span, 1);
 }
 
+static void retro_pass(Chain *c, const Snap *s) {
+    VkPipeline p;
+    if (!retro_on(s) ||
+        !(p = vk_cfx_pipe(&G.retro, retro_filter_spv, sizeof retro_filter_spv, "retro screen filter")))
+        return;
+    VkImageView zv = VK_NULL_HANDLE;
+    float znear = 1.0f, zfar = 25000.0f;
+    if (s->retro == 4) {   // red/cyan 3D anaglyph optionally uses scene linear depth for stereo parallax
+        VkExecTarget z;
+        if (vk_scene_linear_depth(&z, &znear, &zfar))
+            zv = vk_exec_target_view(z.img, VK_FORMAT_R32_SFLOAT, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0);
+    }
+    VkProfSpan span = vk_prof_begin(c->cb, PROF_RETRO);
+    float pc[8] = {(float)c->w, (float)c->h, (float)s->retro, s->retro_strength,
+                   znear, zfar, zv ? 1.0f : 0.0f, mirror_world_on() ? 1.0f : 0.0f};   // the depth is never mirrored
+    // The shader names the depth in every mode, so it is always bound; pc[6] says whether it is one
+    step(c, p, zv ? zv : c->from, VK_NULL_HANDLE, pc, sizeof pc);
+    vk_prof_end(c->cb, &span, 1);
+}
+
 static const struct {
     void (*pass)(Chain *c, const Snap *s);
     int full;   // waits for the picture at the output's size
 } rows[] = {
     {depth_pass, 0},
     {paint_pass, 1},
+    {deband_pass, 1},
     {sharpen_pass, 1},
     {mirror_pass, 1},
+    {retro_pass, 1},
 };
 
 // what: bit 0 the rows that take the picture at any size, bit 1 those that want the output's
@@ -278,7 +331,8 @@ void vk_post_upscaled(VkExec *ex, VkImage img, VkImageView view, uint32_t w, uin
 
 void vk_post_release(void) {
     if (!vk_ctx()) return;
-    vk_cfx_pipe_free(&G.focus), vk_cfx_pipe_free(&G.depth), vk_cfx_pipe_free(&G.paint), vk_cfx_pipe_free(&G.sharp), vk_cfx_pipe_free(&G.mirror);
+    vk_cfx_pipe_free(&G.focus), vk_cfx_pipe_free(&G.depth), vk_cfx_pipe_free(&G.paint),
+        vk_cfx_pipe_free(&G.deband), vk_cfx_pipe_free(&G.sharp), vk_cfx_pipe_free(&G.mirror), vk_cfx_pipe_free(&G.retro);
     vk_cfx_image_free(&G.img[0]), vk_cfx_image_free(&G.img[1]);
     if (G.focus_buf) vmaDestroyBuffer(vk_ctx()->vma, G.focus_buf, G.focus_mem);
     memset(&G, 0, sizeof G);

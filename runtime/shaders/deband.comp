@@ -1,0 +1,73 @@
+#version 450
+// Dedicated multi-iteration stochastic debanding pass (runtime/vk_post.c, TOTK_DEBAND).
+// Smooths 8-bit/10-bit gradient banding in skies, fog and water while preserving crisp edges and detail.
+// Works in both SDR and HDR by folding linear light into perceptual [0..1) space before comparing steps.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(binding = 0) uniform sampler2D src;
+layout(binding = 4, rgba16f) uniform writeonly image2D dst;
+
+layout(push_constant) uniform Params {
+    vec4 size;   // x: width, y: height, z: iterations (1..3), w: threshold (perceptual, 0.005..0.010)
+    vec4 opt;    // x: range (px at 1080p), y: grain (dither amplitude), z: frame_idx, w: unused
+} pc;
+
+float ign(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+vec3 to_perceptual(vec3 c) {
+    vec3 a = max(c, vec3(0.0));
+    return sqrt(a / (1.0 + a));
+}
+
+vec3 from_perceptual(vec3 p) {
+    vec3 q = clamp(p, vec3(0.0), vec3(0.9995));
+    vec3 s = q * q;
+    return s / max(1.0 - s, vec3(1e-4));
+}
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int W = int(pc.size.x), H = int(pc.size.y);
+    if (px.x >= W || px.y >= H) return;
+
+    vec4 orig = texelFetch(src, px, 0);
+    vec3 col = to_perceptual(orig.rgb);
+    vec2 uv = (vec2(px) + 0.5) / pc.size.xy;
+    vec2 inv_sz = 1.0 / pc.size.xy;
+
+    int iters = clamp(int(pc.size.z + 0.5), 1, 3);
+    float base_thresh = pc.size.w;
+    float base_range = pc.opt.x * (pc.size.y / 1080.0);
+    float seed = mod(pc.opt.z, 64.0) * 5.588238;
+
+    for (int i = 1; i <= iters; i++) {
+        float fi = float(i);
+        float h1 = ign(vec2(px) + vec2(seed + fi * 13.7, fi * 29.3));
+        float h2 = ign(vec2(px) + vec2(fi * 41.1, seed + fi * 19.9));
+        float dist = h1 * base_range * fi;
+        float ang = h2 * 6.2831853;
+        vec2 o = vec2(cos(ang), sin(ang)) * dist * inv_sz;
+        vec2 o2 = vec2(-o.y, o.x);
+
+        vec3 s0 = to_perceptual(textureLod(src, clamp(uv + o,  0.0, 1.0), 0.0).rgb);
+        vec3 s1 = to_perceptual(textureLod(src, clamp(uv - o,  0.0, 1.0), 0.0).rgb);
+        vec3 s2 = to_perceptual(textureLod(src, clamp(uv + o2, 0.0, 1.0), 0.0).rgb);
+        vec3 s3 = to_perceptual(textureLod(src, clamp(uv - o2, 0.0, 1.0), 0.0).rgb);
+
+        // Each sample on its own must be close to the pixel. Their average is no test: grass and rock average out to
+        // about the pixel's own color, and would be smoothed away
+        vec3 d = max(max(abs(s0 - col), abs(s1 - col)), max(abs(s2 - col), abs(s3 - col)));
+        float w = 1.0 - smoothstep(base_thresh * 0.6, base_thresh, max(d.r, max(d.g, d.b)));
+        vec3 avg = 0.25 * (s0 + s1 + s2 + s3);
+        col = mix(col, avg, w);
+    }
+
+    // Subtle triangular dither in perceptual space to prevent re-banding
+    float n1 = ign(vec2(px) + vec2(seed));
+    float n2 = ign(vec2(px) + vec2(seed + 17.0));
+    col = clamp(col + (n1 + n2 - 1.0) * pc.opt.y, vec3(0.0), vec3(0.9995));
+
+    imageStore(dst, px, vec4(from_perceptual(col), orig.a));
+}
