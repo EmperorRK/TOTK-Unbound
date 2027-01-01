@@ -22,17 +22,16 @@ Windows is the supported platform. Each release also has an experimental, untest
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## What's in 2.0.2
+## What's in 2.0.3
 
 [Full changelog](CHANGELOG.md) · [Compatibility requests](ROADMAP.md#compatibility-requests)
 
-- **Fireworks for New Year:** place spots that send up shells over Hyrule (*F1 › Graphics › Particles › Placed particles*).
-- **Save profiles:** keep several playthroughs apart, each with its own saves ([how it works](docs/save-profiles.md)).
-- **Co-op on game version 1.2.1 too (beta),** and between Windows and Linux.
-- **More choices:** armor looks, rain and thunder, tap to sprint, two buttons per action, no Blood Moon cutscene and hidden
-  Ultrahand glue (*F1 › Game*, *Controls* and *Cheats*).
-- **Cheaper ray tracing and fixes:** the High level costs less, saves reach their folder again, and Setup makes the co-op
-  files it left out in 2.0.x.
+- **ZGW patches page and gameplay clips:** Zelda's own right arm is a choice (*F1 › Mods › ZGW patches*), and clips have
+  settings for size, frame rate, length and sound (*F1 › Camera › Photos*).
+- **Armor, items and enemies:** saved outfits go on exactly as saved, food shows its hearts and stamina, and the actor
+  watcher sets the health of enemies (*F1 › Game*).
+- **Fixes:** crashes while changing armor and with some modded models, co-op beside Master Cycle Zero on 1.2.1, and
+  on-screen messages in your menu language.
 
 > [!WARNING]
 > **Online co-op is a beta (Windows and Linux; everyone in a room on the same game version, 1.2.1 or 1.4.3). Copy your save first.** What happens in a room stays in your save, and *Shared progress* changes
@@ -46,6 +45,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 <details>
 <summary><b>Earlier releases</b></summary>
 
+- **[2.0.2](CHANGELOG.md#202--2026-12-31)** added fireworks, save profiles, co-op on game version 1.2.1, armor looks and cheaper ray tracing.
 - **[2.0.1](CHANGELOG.md#201--2026-12-29)** recovered misplaced 2.0.0 saves and added gameplay clips, startup progress, item search and menu texts in 12 languages.
 - **[2.0.0](CHANGELOG.md#200--2026-12-27)** renamed the port to **TOTK: Unbound** and introduced online co-op (beta, 1.4.3), redesigned Inventory+ screens, 32 placed lights/spotlights, ray-traced ambient light and the rewritten core.
 
@@ -76,7 +76,7 @@ Windows is the supported platform. Each release also has an experimental, untest
 > **F1 → Graphics → Ray tracing**, choose **Low** and restart. Then switch levels while playing.
 > [Compare the levels](docs/settings-gallery.md#hardware-ray-tracing)
 
-**Settings gallery** · [Released 2.0.2 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.2/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
+**Settings gallery** · [Released 2.0.3 menu](https://github.com/EmperorRK/TOTK-Unbound/blob/v2.0.3/docs/settings-gallery.md) · [Current development menu](docs/settings-gallery.md)
 
 Press **Ctrl+F** to search every page.
 
@@ -197,7 +197,7 @@ your antivirus on.
 
 | | |
 |---|---|
-| **Current release** | [What's in 2.0.2](#whats-in-202) · [Download][latest-release] · [Release history](CHANGELOG.md) |
+| **Current release** | [What's in 2.0.3](#whats-in-203) · [Download][latest-release] · [Release history](CHANGELOG.md) |
 | **Stable** | The port itself and everything listed under [Also included](#also-included). |
 | **Experimental** | The graphics suite: expect visual bugs, and read the [known issues](docs/graphics-suite.md#known-issues) before turning anything on. |
 | **On by default** | The port's fixes, Descend, the higher Ultrahand part limit and muting in the background. First person, flowing garments, DualSense triggers, durability numbers, ray tracing and cheats start off. |
