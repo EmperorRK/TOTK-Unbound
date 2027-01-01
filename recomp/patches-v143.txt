@@ -129,6 +129,12 @@ set hazestep TOTK_HIGHFPS_FIX    1
 site hazestep main 68fdb8 1e202820 d10b4369 bd400122 1f020400   # fadd s0, s1, s0
 #   -> sub x9, x27, #0x2d0; ldr s2, [x9] (r); fmadd s0, s0, s2, s1
 
+# Wandering fish swim after a point that circles. Its step per update used the frame time upside down, so it circled 4 times as fast at
+# 60 fps and 16 times at 120. Divide by the updates per second instead of multiplying.
+set fishwander TOTK_HIGHFPS_FIX    1
+site fishwander main 24a2a4c 1e3108e7 1e271a27   # fmul s7, s7, s17 -> fdiv s7, s17, s7
+site fishwander main 24a30ac 1e230821 1e211861   # fmul s1, s1, s3 -> fdiv s1, s3, s1
+
 # Output resolution (runtime/resolution.c). The window size comes from page +48, the size of the final picture from
 # page +32; the address of the display's settings goes to page +40.
 site output main bdb578 d280f008 @page:x8   # mov x8, #0x780 -> adrp x8, page
