@@ -6,8 +6,10 @@ They need no game files. With --module <file.c> --use <copy.c> a changed copy is
 that a planted fault is caught; --objects <folder> then keeps the other modules compiled between runs. --deps defaults to the compiler's own folders, then to deps/ as the build uses it.
 """
 import argparse
+import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,22 @@ def compiled(base, source, folder):
     return out
 
 
+def started(exe, limit, folder):
+    """The test's result. On Linux and macOS its children end with it when its time is up: a test starts copies of itself, and they
+    cannot once the folder with the program is gone."""
+    if WIN:
+        return subprocess.run([str(exe)], capture_output=True, text=True, timeout=limit, cwd=folder)
+    with subprocess.Popen([str(exe)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=folder,
+                          start_new_session=True) as p:   # a group of its own, to end as one
+        try:
+            out, err = p.communicate(timeout=limit)
+        except BaseException:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGKILL)
+            raise
+    return subprocess.CompletedProcess(p.args, p.returncode, out, err)
+
+
 def run(name, a, folder):
     modules, platform = TESTS[name]
     sources = [a.use if m == a.module else ROOT / 'runtime' / m for m in modules]
@@ -76,7 +94,7 @@ def run(name, a, folder):
     if built.returncode:
         return 2, f'{name}: not built\n{built.stderr[-3000:]}'
     try:
-        r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=a.limit, cwd=folder)
+        r = started(exe, a.limit, folder)
     except subprocess.TimeoutExpired:
         return 1, f'{name}: still running after {a.limit} s'
     return int(r.returncode != 0), (r.stdout + r.stderr + built.stderr).strip() + (f'\n{name}: exit {r.returncode}' if r.returncode else '')

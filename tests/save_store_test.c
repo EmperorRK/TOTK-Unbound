@@ -156,7 +156,10 @@ typedef intptr_t Process;
 #else
 typedef pid_t Process;
 #endif
+// A copy of this program, 0 when it does not start: -1 as a process means every process of the user to kill() and this
+// one to TerminateProcess(), so it may never get that far.
 static Process run(const char *what, const char *profile, int mode, int gen, int at) {
+    int error = 0;
     static PlatMutex one = PLAT_MUTEX_INIT;
     char m[16], g[16], k[16];
     snprintf(m, sizeof m, "%d", mode), snprintf(g, sizeof g, "%d", gen), snprintf(k, sizeof k, "%d", at);
@@ -165,28 +168,32 @@ static Process run(const char *what, const char *profile, int mode, int gen, int
     char exe[1010], prof[1300];
     snprintf(exe, sizeof exe, "\"%s\"", self), snprintf(prof, sizeof prof, "\"%s\"", profile);
     Process p = _spawnl(_P_NOWAIT, self, exe, what, prof, m, g, k, NULL);
+    if (p == -1) p = 0, error = errno;
 #else
-    Process p = -1;
+    Process p = 0;
     char *argv[] = {self, (char *)what, (char *)profile, m, g, k, NULL};
-    posix_spawn(&p, self, NULL, NULL, argv, environ);
+    if ((error = posix_spawn(&p, self, NULL, NULL, argv, environ))) p = 0;
 #endif
     plat_mutex_unlock(&one);
+    CHECK(p > 0, "\"%s\" does not start: %s", what, strerror(error));
     return p;
 }
 static int ended(Process p) {
     int code = -1;
+    if (p <= 0) return code;
 #ifdef _WIN32
     DWORD c;
     WaitForSingleObject((HANDLE)p, INFINITE);
     if (GetExitCodeProcess((HANDLE)p, &c)) code = (int)c;
     CloseHandle((HANDLE)p);
 #else
-    waitpid(p, &code, 0);
+    if (waitpid(p, &code, 0) != p) return -1;
     code = WIFSIGNALED(code) ? KILLED : WEXITSTATUS(code);
 #endif
     return code;
 }
 static void stop(Process p) {
+    if (p <= 0) return;
 #ifdef _WIN32
     TerminateProcess((HANDLE)p, KILLED);
 #else
@@ -394,6 +401,7 @@ static void outside(void *arg) {
     profile_path(p, sizeof p, "outside", n, 0);
     for (int k = 0; k < 14 || (last < 2 && k < 100); k++) {   // a busy computer gets to fewer saves in the time
         Process r = run("on", p, n % MODES, last + 1, 0);
+        if (!r) break;
         plat_sleep_ms(20 + t_rand(&seed) % 700 + (k > 14 ? 100 * (k - 14) : 0));
         stop(r);
         int code = ended(r);
