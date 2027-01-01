@@ -1105,7 +1105,7 @@ void draw(const MenuTarget *t, bool looking) {
     dl = inv_draw_list();
     A = inv_alpha(now);
     refresh_prompts();
-    set_theme();
+    start_page(system);
     game_art::wanted(t, S, all_letters());
     const size_t line = (size_t)CELL * ACROSS;
     pictures = menu_texture(MENU_TEX_ITEMS, t, icons.empty() ? nullptr : icons.data(), (int)line, (int)(icons.size() / 4 / line), new_icons);

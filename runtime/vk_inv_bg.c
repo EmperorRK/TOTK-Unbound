@@ -45,6 +45,32 @@ static struct {
     int has;
 } G = {.lock = PLAT_MUTEX_INIT};
 
+// When the background last went in, and since when a character view has come without it (0: it has not); any thread
+static uint64_t drew_ns, missed_ns, missed_since;
+enum { RECENT_NS = 200000000, GIVE_UP_NS = 500000000 };   // the world's own tonemap still comes while the inventory opens
+
+static int recent(const uint64_t *at, uint64_t now) {
+    const uint64_t t = __atomic_load_n(at, __ATOMIC_RELAXED);
+    return t && (now < t || now - t < RECENT_NS);
+}
+
+static void missed(const VkExecTarget *t) {
+    if (t->height < 400) return;   // a small item preview
+    const uint64_t now = plat_now_ns();
+    if (!recent(&missed_ns, now) || recent(&drew_ns, now)) __atomic_store_n(&missed_since, now, __ATOMIC_RELAXED);
+    __atomic_store_n(&missed_ns, now, __ATOMIC_RELAXED);
+}
+
+int inv_bg_state(void) {
+    static int told;
+    const uint64_t now = plat_now_ns(), since = __atomic_load_n(&missed_since, __ATOMIC_RELAXED);
+    if (recent(&drew_ns, now)) return INV_BG_BEHIND;
+    if (!recent(&missed_ns, now)) return INV_BG_COVER;
+    if (now < since + GIVE_UP_NS) return INV_BG_BEHIND;
+    if (!told) told = 1, rt_log("vk: inventory background: no depth of the character view, the default colors stay");
+    return INV_BG_PLAIN;
+}
+
 void inv_bg_look(unsigned page_rgb, float veil, float fade) {
     plat_mutex_lock(&G.lock);
     G.page = page_rgb, G.veil = veil, G.fade = fade;
@@ -191,13 +217,18 @@ static int wanted(void) {
 int vk_inv_bg_draw(VkExec *ex, VkFxDraw *d) {
     VkExecTarget z;
     if (!d->has_fs || !d->fs || !gfx_shader_is_tonemap(d->fs) || ex->pass_ncolor < 1 || !ex->color[0].img || !wanted()) return 0;
-    return vk_scene_figure_depth(ex->color[0].width, ex->color[0].height, &z) ? VK_FX_DRAW_PASS_END : 0;
+    if (vk_scene_figure_depth(ex->color[0].width, ex->color[0].height, &z)) return VK_FX_DRAW_PASS_END;
+    missed(&ex->color[0]);
+    return 0;
 }
 
 void vk_inv_bg_pass_end(VkExec *ex) {
     const VkExecTarget *t = &ex->color[0];
     VkExecTarget z;
-    if (!t->image || t->level || t->base_layer || t->is3d || t->samples > 1 || !vk_scene_figure_depth(t->width, t->height, &z)) return;
+    if (!t->image || t->level || t->base_layer || t->is3d || t->samples > 1 || !vk_scene_figure_depth(t->width, t->height, &z)) {
+        missed(t);
+        return;
+    }
     const VkImageView zv = vk_exec_target_view(z.img, z.format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT, z.level, z.base_layer, 1, 0);
     VkCtx *c = vk_ctx();
     plat_mutex_lock(&G.lock);
@@ -209,6 +240,7 @@ void vk_inv_bg_pass_end(VkExec *ex) {
     VkImageView tv = VK_NULL_HANDLE;
     if (!p || vkCreateImageView(c->device, &ti, NULL, &tv) != VK_SUCCESS) {
         plat_mutex_unlock(&G.lock);
+        missed(t);
         return;
     }
     vk_exec_barrier(ex);
@@ -248,6 +280,7 @@ void vk_inv_bg_pass_end(VkExec *ex) {
     barrier(cb, t->image, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
             VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_defer_view(tv);
+    __atomic_store_n(&drew_ns, plat_now_ns(), __ATOMIC_RELAXED);
     ex->recorded += 10;
     vk_exec_draw_new_cb(ex);
     if (!G.logged) {

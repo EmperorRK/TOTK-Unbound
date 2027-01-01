@@ -2,6 +2,7 @@
 // totk.exe, drawn full-screen behind the menu window while the menu is open. See menu_bg.cpp.
 #pragma once
 
+#include "imgui.h"
 #include "ui/menu.h"
 
 enum { MENU_BG_MAX_FILES = 64 };
@@ -24,6 +25,8 @@ void menu_bg_release(void);
 // starts or finishes loading the chosen one and hands its pixels to vk_inv_bg.c, which draws it. The error as above.
 void inv_bg_frame(const MenuTarget *t);
 const char *inv_bg_error(void);
+// The same background as vk_inv_bg.c's, over the whole picture, for a screen that nothing stands in front of.
+void inv_bg_cover(ImDrawList *dl, float w, float h, unsigned page, float veil, float fade, float alpha);
 
 // A PNG, JPG, BMP or TGA file's bytes as RGBA8, and the mean of a picture's pixels at another size: free() the result, NULL
 // on failure. Any thread.

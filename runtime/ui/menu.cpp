@@ -3988,9 +3988,13 @@ static pouch_theme::Theme inventory_theme(void) {
     menu_palette_effective(menu);
     return pouch_theme::pick(cfg_value("TOTK_INV_THEME"), cfg_value("TOTK_INV_COLORS"), menu);
 }
-void pouch_draw::set_theme(void) {
+void pouch_draw::start_page(bool alone) {
     theme = inventory_theme();
-    inv_bg_look(theme.page, theme.veil, cfg_int("TOTK_INV_BG_FADE") / 100.f);
+    const float fade = cfg_int("TOTK_INV_BG_FADE") / 100.f;
+    inv_bg_look(theme.page, theme.veil, fade);
+    const int state = alone ? INV_BG_COVER : inv_bg_state();
+    if (state == INV_BG_PLAIN) theme = pouch_theme::DARK;
+    else if (state == INV_BG_COVER) inv_bg_cover(dl, X0 * 2 + 1280 * S, Y0 * 2 + 720 * S, theme.page, theme.veil, fade, A);
 }
 
 static void rows_inventory_look(void) {
@@ -4465,8 +4469,8 @@ static void tab_inventory(float scale) {
     if (rt_patch_set("armor_sets") >= 0) {
         if (inv_cam_available()) opt_toggle("TOTK_ARMOR_PREVIEW", UI_MENU_ARMOR_PREVIEW, UI_MENU_ARMOR_PREVIEW_DESC);
         rows_dye();
-        rows_armor_look();
         rows_inventory_look();
+        rows_armor_look();   // and the next: the Gear page takes the rows from the one to the other (menu_dock.inc)
         rows_armor_browser();
         rows_armor_sets();
     }
