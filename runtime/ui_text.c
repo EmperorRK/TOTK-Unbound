@@ -2917,7 +2917,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
-    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Items you drop stay on the ground until 63 materials, and 63 weapons, bows and shields, lie there. Off is the game's limit of 21 each, where the oldest vanish.",
+    [UI_MENU_QOL_DROPPED_ITEMS_DESC] = "Up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63 pieces of loot "
+                                      "and 31 weapons from enemies. When very many items and enemies are around you, the oldest still vanish. Off is the "
+                                      "game's limits of 21, 21, 20 and 15.",
     [UI_MENU_QOL_FREE_AUTOBUILD] = "Free Autobuild",
     [UI_MENU_QOL_FREE_AUTOBUILD_DESC] = "Autobuild supplies missing parts with zero Zonaite cost, even when you have 0 Zonaite. Off restores normal Zonaite costs. Unrelated purchases are unchanged.",
     [UI_MENU_QOL_AUTOBUILD_LOOK] = "Normal colors on Autobuild parts",
