@@ -137,7 +137,6 @@ static int g_up_logged = -1;
 static int g_debug;                     // TOTK_DESCEND_DEBUG=1: log the faces under and over each new aim            // the game's own answer up logged last               // the verdict logged last
 
 int descend_own_on(void) { return g_on; }
-int descend_aiming_down(void) { return __atomic_load_n(&g_down, __ATOMIC_ACQUIRE); }
 
 static int aiming(uint64_t now) {
     uint64_t t = __atomic_load_n(&g_aim_ns, __ATOMIC_ACQUIRE);
