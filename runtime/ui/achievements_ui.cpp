@@ -59,10 +59,9 @@ static void row(int i) {
     if (s.at) date_of(s.at, value, sizeof value);
     else if (s.held) snprintf(value, sizeof value, "%s", menu_text(UI_MENU_ACH_HELD));
     else snprintf(value, sizeof value, "%d / %d", s.progress, ach_target(i));
-    char desc[1024], reward[400] = "";
+    char reward[400] = "";
     if (cfg_bool("TOTK_ACH_REWARDS")) reward_line(menu_text(UI_MENU_ACH_REWARD), i, reward, sizeof reward);
-    snprintf(desc, sizeof desc, "%s%s%s", menu_text(d.desc), reward[0] ? "\n" : "", reward);
-    opt_text_row(id, menu_text(d.title), value, nullptr, desc, false);
+    opt_text_row(id, menu_text(d.title), value, reward[0] ? reward : nullptr, menu_text(d.desc), false);
 }
 
 void tab_achievements(float scale) {
