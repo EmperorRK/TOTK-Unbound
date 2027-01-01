@@ -56,15 +56,20 @@ bool ach_paused(void);        // a cheat is on, or was a moment ago
 bool ach_cheated(void);       // one was on in this run, with achievements on
 void ach_reset(void);         // locks them all; what the running game has comes back at the next look
 
-typedef enum { ACH_NOTE_UNLOCKED, ACH_NOTE_FOUND, ACH_NOTE_REPORTED } AchNoteKind;
+typedef enum { ACH_NOTE_UNLOCKED, ACH_NOTE_FOUND, ACH_NOTE_REPORTED, ACH_NOTE_REWARD, ACH_NOTE_REWARDS, ACH_NOTE_CHEST } AchNoteKind;
 typedef struct {
     AchNoteKind kind;
-    int n;                    // UNLOCKED: which; FOUND: how many
+    int n;                    // UNLOCKED, REWARD, CHEST: which; FOUND: how many; REWARDS: how many items
+    unsigned items;           // REWARD, CHEST: which of its items, a bit each
     uint8_t *icon;            // ACH_ICON square RGBA, or NULL; whoever takes the note frees it
 } AchNote;
 enum { ACH_ICON = 128 };
 bool ach_note_push(AchNoteKind kind, int n);   // false: the queue is full
+bool ach_note_push_items(AchNoteKind kind, int n, unsigned items);
 bool ach_note_take(AchNote *out);
+
+enum { ACH_ITEMS = 3 };
+const char *const *ach_reward(int i);   // the actors of its reward, up to a NULL (achievements_rewards.c)
 
 void ach_frame(void);         // every present: starts the thread once the setting is on
 
@@ -79,6 +84,9 @@ typedef bool (*AchRead)(char type, uint32_t hash, uint32_t *bits);
 int ach_progress(const AchDef *d, AchRead read);
 bool ach_look(AchRead read, bool cheating, int64_t now);   // true when something is to be saved
 void ach_look_afresh(void);                                // another save was loaded: what it has already is not news
+bool ach_reached(int i);                                   // unlocked, and the running game has reached it too
+void ach_rewards_look(AchRead read);                       // after a look: gives what is due, one item at a time
+void ach_rewards_afresh(void);                             // another save was loaded
 bool ach_file_read(const char *path);
 bool ach_file_write(const char *path);
 

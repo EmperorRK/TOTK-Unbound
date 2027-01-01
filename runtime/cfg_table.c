@@ -179,9 +179,10 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
     {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
-    {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next three
+    {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next four
     {"ACH_SOUND", "1", "0|1", LIVE, "achievements"},
     {"ACH_PAUSE_CHEATS", "1", "0|1", LIVE, "achievements"},
+    {"ACH_REWARDS", "0", "0|1", LIVE, "achievements"},   // achievements_rewards.c
     {"ACH_REPORT", "0", "0|1", LIVE, "achievements"},   // launcher_report.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},

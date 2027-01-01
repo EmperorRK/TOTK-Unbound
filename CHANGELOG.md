@@ -156,6 +156,8 @@ The latest setup includes the features below. Each dated entry records what chan
   and a chime (*F1 › Game › Achievements*, off by default). Each save profile has its own; what your save
   has already reached counts. Nothing unlocks while a cheat is on. They can also be reported to RecompLauncher, off by
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
+- **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
+  without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
