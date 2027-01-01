@@ -68,8 +68,9 @@ def ptbr_pack_path(dest: Path) -> Path:
 MERGEABLE_EXTS = (
     '.pack.zs', '.sarc.zs', '.blarc.zs', '.bfarc.zs', '.byml.zs', '.bgyml.zs', '.msbt.zs', '.bfevfl.zs',
     '.pack', '.sarc', '.blarc', '.bfarc', '.byml', '.bgyml', '.msbt', '.bfevfl',
-    # The tables of every sound and effect (tools/tkmerge/LinkTables.cs)
+    # The tables of every sound and effect, and the player's animation graph and animations (tools/tkmerge/SharedFiles.cs)
     '.bslnk.zs', '.belnk.zs', '.bslnk', '.belnk',
+    'as/player.root.asb.zs', 'model/player_animation.anim.bfres.zs',
 )
 
 # Switch TOTK_LANG (installer/ini.py LANGUAGES) -> TotK Mals locale code (runtime/ui_text.c ui_text_game_langs).
