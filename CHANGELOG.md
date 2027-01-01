@@ -149,6 +149,8 @@ The latest setup includes the features below. Each dated entry records what chan
   black.
 - **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
   in half the time at 60 fps.
+- **The camera in conversations turns at the same speed at any frame rate (1.2.1):** above 30 fps the right stick turned it
+  too fast while someone speaks, twice as fast at 60 fps.
 - **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
   their updates arrive unevenly, so they stutter far less.
 - **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
