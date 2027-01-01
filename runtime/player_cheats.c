@@ -5,6 +5,7 @@
 //                   main+0x4400b0), between the sum of the frame's damage (w9; x19 the component) and its use. The
 //                   durability slider's site is the instruction before it. Hearts are changed here as well: the update
 //                   goes on with the values it finds and stores them in the save's data itself, so nothing races it.
+//                   An online room's stronger enemies (coop_difficulty.c) are made here too.
 //                   The actor watcher's changes to one actor's health are made here too, on that actor's own step.
 //   player_stamina  STAMINA, before the update of Link's stamina (x20), likewise. Its maximum is not in the object: the
 //                   game reads it from the save's data (PlayerStatus.MaxStamina) on each step, so it is set there.
@@ -24,6 +25,8 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_difficulty.h"
+#include "coop_strike.h"
 #include "host.h"
 #include "layout.h"
 #include "platform/platform.h"
@@ -108,7 +111,8 @@ static void switch_sets(void) {
     uint64_t now = plat_now_ms();
     int menu = now - __atomic_load_n(&menu_read, __ATOMIC_RELAXED) < 2000;
     int any = __atomic_load_n(&n_asked, __ATOMIC_ACQUIRE) > 0 || menu || logging();
-    turn(s_life, any || __atomic_load_n(&n_lives, __ATOMIC_ACQUIRE) > 0 || set_.taken != 1 || set_.regen > 0 || now < __atomic_load_n(&enemies_until, __ATOMIC_RELAXED));
+    int stronger = coop_difficulty_health() != 1 || coop_difficulty_damage() != 1;
+    turn(s_life, any || stronger || __atomic_load_n(&n_lives, __ATOMIC_ACQUIRE) > 0 || set_.taken != 1 || set_.regen > 0 || now < __atomic_load_n(&enemies_until, __ATOMIC_RELAXED));
     turn(s_stamina, any);
     turn(s_dealt, dealt != 1);
     turn(s_drop, set_.copies > 0);
@@ -267,11 +271,12 @@ static _Atomic uint64_t last_fight;   // when Link was last hurt or an enemy las
 
 static int32_t link_damage(int32_t sum) {
     static float part;                // under one quarter heart, kept so that small hits at 0.1x add up
-    if (sum <= 0 || set_.taken == 1) return sum;
-    double d = (double)sum * set_.taken + part;
+    float times = set_.taken * (coop_strike_friendly() ? 1 : coop_difficulty_damage());
+    if (sum <= 0 || times == 1) return sum;
+    double d = (double)sum * times + part;
     if (d > LETHAL) d = LETHAL;
     int32_t whole = (int32_t)(d + 1e-4);
-    part = set_.taken > 0 ? (float)(d - whole) : 0;
+    part = times > 0 ? (float)(d - whole) : 0;
     return whole;
 }
 
@@ -364,7 +369,9 @@ static void host_life(Cpu *c) {
         rt_log("player cheats: defeating the enemies around Link");
     }
     if (sum > 0) atomic_store_explicit(&last_fight, now, memory_order_relaxed);
-    if (logging() && sum > 0) rt_log("player cheats: %s takes %d of %d", s, sum, load(value_of(comp, COMP_LIFE)));
+    int32_t hit = sum;
+    if (sum > 0) c->x[9] = (uint32_t)(sum = coop_difficulty_enemy(comp, hit));
+    if (logging() && hit > 0) rt_log("player cheats: %s takes %d of %d (hit for %d)", s, sum, load(value_of(comp, COMP_LIFE)), hit);
     if (now < __atomic_load_n(&enemies_until, __ATOMIC_RELAXED) && is_foe(s) && load(value_of(comp, COMP_LIFE)) > 0) {
         rt_log("player cheats: %s is defeated", s);
         c->x[9] = LETHAL;

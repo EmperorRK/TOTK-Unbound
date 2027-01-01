@@ -22,6 +22,7 @@
 #include "coop_breaks.h"
 #include "coop_chat.h"
 #include "coop_clock.h"
+#include "coop_difficulty.h"
 #include "coop_foes.h"
 #include "coop_game.h"
 #include "coop_link.h"
@@ -36,7 +37,7 @@
 #include "modules.h"
 #include "mods.h"
 
-enum { SEND_MS = 16, SILENT_MS = 15000, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17,
+enum { SEND_MS = 16, SILENT_MS = 15000, RULES_MS = 500, AGAIN_MS = 1000, HANDOVER_MS = 10000, LINES = 1 << 17,
        COOP_WIRE_CAP = COOP_OUTQ_TAKE + ((COOP_OUTQ_TAKE / COOP_CRYPT_CHUNK) + 2) * (COOP_CRYPT_HDR + COOP_CRYPT_TAG) };
 
 static int role;                               // coop_role
@@ -136,12 +137,23 @@ static size_t told_once(char *out, size_t cap, int *beaten, int *broken, int our
 
 static volatile int newcomer[COOP_PLAYERS];
 
+// The rules of the room this game hosts are its settings, also when they change. One that took over goes on with the rules of the
+// room before, until its player changes a setting.
+static void rules_look(int start, int took_over) {
+    static int health, damage;
+    int h = coop_percent_more("TOTK_COOP_ENEMY_HEALTH"), d = coop_percent_more("TOTK_COOP_ENEMY_DAMAGE");
+    int changed = h != health || d != damage;
+    health = h, damage = d;
+    if (start ? !took_over : changed) coop_difficulty_rules(h, d), relay_rules(h, d);
+}
 static void came(int id) {
     coop_link_start(id);
+    coop_difficulty_players(relay_players());
     __atomic_store_n(&newcomer[id], 1, __ATOMIC_RELEASE);
     coop_player_connected(), coop_progress_connected();
 }
 static void went(int id, int remaining) {
+    coop_difficulty_players(remaining + 1);
     coop_forget(id), coop_places_left(id);
     if (!remaining) coop_target_off();
 }
@@ -168,10 +180,11 @@ static void welcome(int id, char *buf, size_t cap) {
 static void send_loop(void *arg) {
     (void)arg;
     static char buf[LINES];
-    uint64_t second = 0;
+    uint64_t second = 0, rules = 0;
     plat_thread_priority(PLAT_PRIO_ABOVE_NORMAL);
     for (;;) {
         uint64_t since = plat_now_ms();
+        if (since - rules >= RULES_MS) rules = since, rules_look(0, 0);
         if (!relay_count()) { plat_sleep_ms(COOP_SEND_MS); continue; }
         for (int id = 1; id < COOP_PLAYERS; id++)
             if (relay_live(id) && __atomic_exchange_n(&newcomer[id], 0, __ATOMIC_ACQ_REL)) welcome(id, buf, sizeof buf - 1);
@@ -189,7 +202,7 @@ static void send_loop(void *arg) {
     }
 }
 static void turn_away(const char *why, const char *more);
-static void host(int port, const char *own_mods, int players, int moons, int rests) {   // until the game ends
+static void host(int port, const char *own_mods, int players, int moons, int rests) {   // until the game ends; players: of the room it takes over, 0 none
     const char *mods = cfg_get("TOTK_COOP_MODS_HASH"), *areas = cfg_get("TOTK_COOP_SOLO_FILE"),
                *password = cfg_get("TOTK_COOP_PASSWORD");
     const char *broker = cfg_get("TOTK_COOP_BROKER"), *code = cfg_get("TOTK_COOP_ROOM_CODE");
@@ -201,6 +214,9 @@ static void host(int port, const char *own_mods, int players, int moons, int res
         turn_away("Enter a broker address and a valid code, or clear the room code.", "");
         return;
     }
+    int enemy_health, enemy_damage;
+    rules_look(1, players > 0);
+    coop_difficulty_now(&enemy_health, &enemy_damage);
     if (!plat_thread_spawn(send_loop, NULL, "coop send", 0)) { rt_log("session: no thread to send from"); return; }
     if (!mods || !*mods) mods = own_mods;
     int most = coop_player_limit(), guests = (most > players ? most : players) - 1;
@@ -209,6 +225,7 @@ static void host(int port, const char *own_mods, int players, int moons, int res
     relay_run(&(RelayOptions){.hooks = {.log = room_log, .joined = came, .left = went, .line = guest_said}, .port = port,
                               .broker = broker, .room_code = code, .local_only = this_pc_only(), .first_id = 1, .players = guests, .hosted = 1,
                               .initial_moons = moons, .initial_rests = rests,
+                              .enemy_health = enemy_health, .enemy_damage = enemy_damage,
                               .most_damage = COOP_LIFE_MOST, .password = password, .mods = mods, .areas = areas && *areas ? areas : "coop-solo-areas.txt"});
     listening = 0;
     rt_log("session: cannot listen on port %d", port);
@@ -339,7 +356,7 @@ static int complete_client_kx(const char *line, const char *tail, size_t tail_le
     coop_derive_session_keys(&keys, shared, up.srv_pk, up.cli_pk, (uint8_t)id);
     coop_wipe(shared, sizeof shared);
 
-    // Send cleartext "~kx x25519:<pub>\n" first via up.part, then activate encryption for "~proto 13 ..." and all following lines.
+    // Send cleartext "~kx x25519:<pub>\n" first via up.part, then activate encryption for "~proto ..." and all following lines.
     char pk_hex[65];
     coop_hex_encode(up.cli_pk, 32, pk_hex);
     up.at = 0;
@@ -379,16 +396,17 @@ static void room_said(const char *line) {   // I, X, c and the world
         else if (!strncmp(line, "X mods", 6)) turn_away("Mods differ. Match the host's enabled mods and load order, then restart.", more);
         else rt_log("session: the room is full");
     } else if (*line == '~') {
-        int bid, bport;
+        int bid, bport, health, damage;
         char baddr[64];
         if (sscanf(line, COOP_WORLD_LINE "%x", &world) == 1) coop_rewards_world(world);
         else if (sscanf(line, COOP_HOST_LINE "%d %63s %d", &bid, baddr, &bport) == 3 && bid > 0 && bid < COOP_PLAYERS && bport > 0 && bport <= 65535) {
             heir.id = bid, heir.port = bport;
             snprintf(heir.address, sizeof heir.address, "%s", baddr);
-        }
+        } else if (sscanf(line, COOP_RULES_LINE "%d %d", &health, &damage) == 2) coop_difficulty_rules(health, damage);
     } else if (sscanf(line, "c %d %d %d %d", &id, &moons, &rests, &players) == 4) {
         int was = leader;
         count = players, leader = id, last.players = players, last.moons = moons, last.rests = rests;
+        coop_difficulty_players(players);
         int now = leads();
         whole_weather |= now;   // said whenever somebody comes or goes
         if (id == was) return;
@@ -562,6 +580,7 @@ static void left(void) {
     coop_wipe(up.udp_tx, sizeof up.udp_tx);
     coop_wipe(up.udp_rx, sizeof up.udp_rx);
     joined = 0, number = leader = -1, count = 0;
+    coop_difficulty_players(0);
     coop_chat_reset();
     coop_clock_follow();
     if (led) coop_weather_role(0);

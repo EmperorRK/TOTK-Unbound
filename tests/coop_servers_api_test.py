@@ -111,7 +111,7 @@ def check_shared_server(app, root):
         assert 'coop_mode = join' in (guest / 'totk.ini').read_text(encoding='utf-8')
         for check, expected in [('00000000', b'X mods'), (active, b'~ready')]:
             with socket.create_connection(('127.0.0.1', 5592), timeout=3) as sock:
-                wire = Wire(sock, f'~proto 13 m={check}'.encode())
+                wire = Wire(sock, f'~proto 14 m={check}'.encode())
                 assert wire.recv(8192).startswith(expected)
         coop_sync.restore_profile(guest)
         assert 'coop_mode = join' not in (guest / 'totk.ini').read_text(encoding='utf-8')

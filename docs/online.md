@@ -171,6 +171,15 @@ F1 → Online → Connection shows for every player what a delay can come from:
 
 A shrine is a map of its own with coordinates near 0,0. While a player is in one, the Party HUD says `in a shrine` in place of the distance, for you too, and the map keeps their dot where they went in, with `(in a shrine)` after the name. Name tags, voice by distance and rescues only work between players in the same place. A ping or waypoint you set in a shrine goes to its entrance; if the game was loaded inside the shrine, the entrance is not known and none is set. Each game says its place in its ground line (`f <player> <ground> <map>`); an older build in a shrine shows as `in another area`.
 
+### Stronger enemies for more players
+
+The host can make enemies grow with the group: F1 → Online → Room → **Enemy health per extra player** and **Enemy damage per extra player** (`coop_enemy_health`, `coop_enemy_damage`), 0 to 200 %, both 0 at first. At 50 %, two players face 1.5 times the health and three players twice. The host's values count for everyone, work at once and follow whoever comes and goes; every player in the room counts, however far away. While they are on, *Enemies now* on the same page shows what they come to. Your own settings only count when you host. If the host leaves and another player's game takes over, the values stay until that player changes them.
+
+- Enemies keep their real health, and hits take less of it. So health bars run down more slowly, and bosses change stage at the same point as always.
+- The damage counts all harm to Link, falls included, but not a duel's blows. It comes on top of *Damage taken* in the Cheats tab.
+- Places where each player is alone (see `coop-solo-areas.txt`) stay as they are.
+- A dedicated server takes `--enemy-health` and `--enemy-damage` ([server/README.md](../server/README.md)).
+
 ### Everyone's ping
 
 F1 → Online → Connection lists every player's connection to the room: round trip, jitter, slow replies (300 ms or more) in the last minute, and what the problem usually means. `coop_ping_hud` shows the ping during play: `always` (default), `problems` (only while something is wrong) or `off`. It adds a row for you and works with the Party HUD off too. Green is good, yellow starts at 150 ms, 40 ms jitter or two slow replies, red at 300 ms, six slow replies or no reply for three seconds. The player hosting the room shows Host.

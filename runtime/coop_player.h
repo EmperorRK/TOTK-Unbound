@@ -86,6 +86,7 @@ int coop_battery_own(float out[2]);   // coop_figures.c: Link's battery as shown
 enum { COOP_NET_NONE, COOP_NET_OFFLINE, COOP_NET_CONNECTING, COOP_NET_ONLINE };
 int coop_net_state(int *players);
 int coop_player_limit(void);   // the setting: how many may play in this game's room, its own player included
+int coop_percent_more(const char *key);   // a setting: percent for each player after the first (coop_difficulty.h)
 int coop_far_areas(void);      // the setting: how many far friends' areas this game keeps loaded (0..COOP_FAR_AREAS)
 int coop_link_status(int id, char *out, size_t cap);
 CoopNet coop_net_own(void);          // coop_link.c: this game's connection to the room

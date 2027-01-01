@@ -20,6 +20,7 @@
 
 #include "cfg.h"
 #include "coop_actors.h"
+#include "coop_difficulty.h"
 #include "coop_game.h"
 #include "coop_ground.h"
 #include "coop_player.h"
@@ -113,7 +114,7 @@ void coop_solo_tick(void) {
         if (me >= 0) coop_actor_each(note_build, NULL);
     }
     any_active = 0;
-    if (me < 0 || !place_n) return;
+    if (me < 0 || !place_n) { coop_difficulty_alone(0); return; }
     uint8_t in[PLACES] = {0};
     for (int id = 0; id < COOP_PLAYERS; id++) {
         int ground = id == me ? coop_ground_own() : coop_ground_of(id);
@@ -126,10 +127,12 @@ void coop_solo_tick(void) {
         for (int i = 0; i < place_n; i++)
             if (holds(&place[i], ground, last[id].pos, inside[i] >> id & 1 ? EDGE : 0)) in[i] |= (uint8_t)(1u << id);
     }
+    int alone = 0;
     for (int i = 0; i < place_n; i++) {
         if (!in[i] != !inside[i]) rt_log("coop: '%s' is %s", place[i].name, in[i] ? "each game's own now: a player is in it" : "shared again");
-        inside[i] = in[i], any_active |= in[i] != 0;
+        inside[i] = in[i], any_active |= in[i] != 0, alone |= in[i] >> me & 1;
     }
+    coop_difficulty_alone(alone);
 }
 
 int coop_solo_at(const float pos[3]) {

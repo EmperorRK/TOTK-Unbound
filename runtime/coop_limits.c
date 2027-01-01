@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_difficulty.h"
 #include "coop_player.h"
 #include "host.h"
 #include "coop_core.h"
@@ -38,6 +39,12 @@ int coop_player_limit(void) {
     const char *v = cfg_get("TOTK_COOP_PLAYER_LIMIT");
     int n = v && *v ? atoi(v) : 4;
     return n < 2 ? 2 : n > COOP_MAX_PLAYERS ? COOP_MAX_PLAYERS : n;
+}
+
+int coop_percent_more(const char *key) {
+    const char *v = cfg_get(key);
+    int n = v ? atoi(v) : 0;
+    return n < 0 ? 0 : n > COOP_DIFFICULTY_MOST ? COOP_DIFFICULTY_MOST : n;
 }
 
 uint64_t res_coop_pool_extra_bytes(void) { return (uint64_t)areas_shared() * AREA_POOL_MIB << 20; }

@@ -21,6 +21,7 @@ The status port (TCP 5579 by default) is public and unencrypted. When the host [
 | `--port N` | the players' port, 5578 (or 5580 with `--broker-server`; also `TOTK_COOP_SERVER_PORT`) |
 | `--players 2-8` | how many players may join, 4 by default (also `TOTK_COOP_PLAYER_LIMIT`) |
 | `--state-dir DIR` | where the world is kept; without it the world ends with the server (also `STATE_DIRECTORY`) |
+| `--enemy-health N`, `--enemy-damage N` | how many percent more health enemies have, and how much more damage players take, for each player after the first: 0 to 200, 0 by default (also `TOTK_COOP_ENEMY_HEALTH`, `TOTK_COOP_ENEMY_DAMAGE`) |
 | `--password PW` | what players must have entered (better as `TOTK_COOP_PASSWORD`, where other users of the computer cannot read it) |
 | `--mods-hash HEX` | the mods players must have; `any`: not checked; otherwise as the first player's (also `TOTK_COOP_MODS_HASH`) |
 | `--broker HOST[:PORT]` | publish this room under a `HYRULE-4829`-style room code on a broker (also `TOTK_COOP_BROKER`) |

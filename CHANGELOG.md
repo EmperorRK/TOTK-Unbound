@@ -89,6 +89,10 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Stronger enemies for more players:** the host of an online room can give enemies more health and more damage for each
+  extra player (*F1 › Online › Room*, off by default). It also works on dedicated servers. Everyone needs this version to
+  play together. Suggested by shadowgoob.
+
 ## 2.0.3 — 2027-01-01
 
 In short: A menu page for ZGW's patches, settings for gameplay clips, saved outfits that go on exactly as saved, and fixes for crashes and modded models.

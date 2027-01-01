@@ -44,6 +44,14 @@ class Game:
             time.sleep(.05)
         raise AssertionError(f'{self.name}: no "{pattern}" in {secs} s\n    ' + '\n    '.join(l for _, l in self.log if 'heard' not in l))
 
+    def tell(self, line): self.p.stdin.write(line + '\n'); self.p.stdin.flush()
+
+    def enemies(self, health, damage):
+        t = time.monotonic(); self.tell('?')
+        self.wait('^enemies: ', 2, t)
+        got = self.since(t, '^enemies: ')[-1]
+        assert got == f'enemies: health x{health:.2f}, damage x{damage:.2f}', f'{self.name}: {got}, not x{health}, x{damage}'
+
     def kill(self): self.p.kill(); self.p.wait()
 
 
@@ -105,6 +113,27 @@ def one_loses_its_connection():
     return [a, b, c], f'{back - lost:.0f} s away'
 
 
+def rules_follow_the_host():
+    """Everyone has the host's rules, at once when they change; whoever takes over keeps them until its player changes a setting."""
+    p, (a, b, c) = room(3)
+    b.tell('200 200'); a.tell('50 20'); time.sleep(1.2)
+    for g in a, b, c: g.enemies(2, 1.4)
+    c.kill(); time.sleep(1)
+    for g in a, b: g.enemies(1.5, 1.2)
+    c = Game('C', f'join:127.0.0.1:{p}'); c.wait('this game is player', 5); time.sleep(.5)
+    for g in a, b, c: g.enemies(2, 1.4)
+    a.kill(); t = time.monotonic(); time.sleep(2)
+    for g in b, c: g.enemies(1, 1)      # nobody to play with
+    end = time.monotonic() + 40
+    while not (heir := next((g for g in (b, c) if g.since(t, 'this game hosts now')), None)): assert time.monotonic() < end; time.sleep(.05)
+    other = c if heir is b else b
+    heir.wait(f'heard E 1 {other.name}', 20, t); time.sleep(.5)
+    for g in b, c: g.enemies(1.5, 1.2)
+    heir.tell('0 100'); time.sleep(1.2)
+    for g in b, c: g.enemies(1, 2)
+    return [a, b, c], ''
+
+
 def one_game_version():
     """A room is for one version of the game, whichever its host has; the other is told why."""
     games = []
@@ -118,7 +147,7 @@ def one_game_version():
 
 
 def main():
-    tests = [f for f in (heir_takes_over, host_starts_again, alone_nobody_takes_over, one_loses_its_connection, one_game_version) if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]]
+    tests = [f for f in (heir_takes_over, host_starts_again, alone_nobody_takes_over, one_loses_its_connection, one_game_version, rules_follow_the_host) if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]]
     bad = 0
     def one(f):
         try: games, note = f(); [g.kill() for g in games]; return f'ok     {f.__name__} {note}'

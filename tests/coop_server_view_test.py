@@ -22,7 +22,7 @@ from coop_wire import Wire
 
 def join(port, password):
     s = socket.create_connection(('127.0.0.1', port), 5)
-    return Wire(s, b'~proto 13 m=00000001', password)
+    return Wire(s, b'~proto 14 m=00000001', password)
 
 
 def main():

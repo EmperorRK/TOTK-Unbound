@@ -6,11 +6,11 @@ A connection is TCP, with [datagrams](#datagrams) beside it where they get throu
 
 ## Coming in
 
-1. The room generates an ephemeral X25519 keypair and sends `I <number> - v13 e=x25519:<64-hex>`: the player's number, protocol version, and ephemeral public key. When all places are taken it says `X full` and ends the connection.
-2. The game verifies `v13` and `e=x25519:...` (if the server is an older unencrypted v12 build, the client stops immediately without sending its password and reports the version mismatch). It generates its own ephemeral X25519 keypair, sends `~kx x25519:<64-hex>` in cleartext, and both sides derive four directional 256-bit keys (`c2s_tcp`, `s2c_tcp`, `c2s_udp`, `s2c_udp`) via HKDF-SHA256 over the shared secret and handshake transcript (`runtime/coop_crypto.c`, backed by Monocypher CC0-1.0).
+1. The room generates an ephemeral X25519 keypair and sends `I <number> - v14 e=x25519:<64-hex>`: the player's number, protocol version, and ephemeral public key. When all places are taken it says `X full` and ends the connection.
+2. The game verifies `v14` and `e=x25519:...` (if the server is an older unencrypted v12 build, the client stops immediately without sending its password and reports the version mismatch). It generates its own ephemeral X25519 keypair, sends `~kx x25519:<64-hex>` in cleartext, and both sides derive four directional 256-bit keys (`c2s_tcp`, `s2c_tcp`, `c2s_udp`, `s2c_udp`) via HKDF-SHA256 over the shared secret and handshake transcript (`runtime/coop_crypto.c`, backed by Monocypher CC0-1.0).
 3. All following TCP traffic is framed as ChaCha20-Poly1305 AEAD records: a 2-byte little-endian plaintext length (`1..16384`, passed as AAD), ciphertext, and 16-byte Poly1305 tag, using a monotonic per-direction 96-bit nonce (`0(4) || seq(8 LE)`). Any failed tag check disconnects the peer immediately. An older unencrypted client that sends cleartext `~proto ...` instead of `~kx ...` receives `X version 13 encrypted` and is disconnected.
-4. Inside the encrypted TCP stream, the game sends `~proto 13 m=<mods> p=<proof>` within five seconds. `mods` is a hash of the enabled mods. When a room password is set, `proof` is a 128-bit transcript-bound HMAC-SHA256 proof derived from `SHA256("totk-coop-pw-v13:" || password)` and the session's X25519 public keys and player number (or `0` when no password is set).
-5. The room refuses (over the encrypted stream) with `X version 13`, `X password` or `X mods <hash it wants>`, or accepts the player by sending `~ready <server-proof>` (mutually proving the room knows the password before the guest transmits chat, voice, or game state). Only then does the player get other players' lines, and they get theirs.
+4. Inside the encrypted TCP stream, the game sends `~proto 14 m=<mods> p=<proof>` within five seconds. `mods` is a hash of the enabled mods. When a room password is set, `proof` is a 128-bit transcript-bound HMAC-SHA256 proof derived from `SHA256("totk-coop-pw-v13:" || password)` and the session's X25519 public keys and player number (or `0` when no password is set).
+5. The room refuses (over the encrypted stream) with `X version 14`, `X password` or `X mods <hash it wants>`, or accepts the player by sending `~ready <server-proof>` (mutually proving the room knows the password before the guest transmits chat, voice, or game state). Only then does the player get other players' lines, and they get theirs.
 
 The room wants the mods it was started with; without any, those of the first player, until everyone has left. `any` turns the check off.
 
@@ -32,6 +32,7 @@ Everyone in a session has the same version (`COOP_PROTO`). Raise it when an olde
 | Line | Says |
 | --- | --- |
 | `c <player> <moons> <rests> <players>` | whose clock and weather count (-1: nobody's), its Blood Moons and rests so far, how many play. After every arrival and departure. |
+| `~rules <health> <damage>` | how many percent more health enemies have, and how much more damage Link takes, for each player after the first: 0 to 200 each. To whoever comes in, and to all when the host changes a setting. A game ignores its own settings while it is a guest, and a guest who opens the next room goes on with these (`runtime/coop_difficulty.c`). |
 | `~world <id>` | a server's world, 8 hex digits, before the world itself. A reset gives a new one. |
 | `~host <player> <address> <port>` | in a player-hosted room: which guest has been there longest, and at what address and port. It opens the next room when the host is gone ([online.md](online.md), "When the host leaves"). |
 | `G?` | a server to its first player: send all your progress. It ends in `G!`. A game with Shared progress off answers `G-`, and the next player is asked. |

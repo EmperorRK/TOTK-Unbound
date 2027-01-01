@@ -3,6 +3,7 @@
 #include "coop_net.h"
 #include "coop_discovery.h"
 #include "coop_broker.h"
+#include "coop_difficulty.h"
 #include "coop_relay.h"
 #include <stdarg.h>
 
@@ -37,6 +38,12 @@ static void on_signal(int number) { (void)number, relay_stop(), coop_broker_stop
 #endif
 
 // For the program that started us: a line "stop" on stdin, or its end, ends the server.
+static int percent(const char *v) {   // -1: not one that a room can have
+    char *end;
+    long n = v && *v ? strtol(v, &end, 10) : 0;
+    return v && *v && (*end || n < 0 || n > COOP_DIFFICULTY_MOST) ? -1 : (int)n;
+}
+
 static COOP_THREAD read_orders(void *unused) {
     (void)unused;
     char line[64];
@@ -49,10 +56,11 @@ int main(int argc, char **argv) {
     const char *port = getenv("TOTK_COOP_SERVER_PORT"), *status = NULL, *control = NULL, *players = getenv("TOTK_COOP_PLAYER_LIMIT");
     const char *state = getenv("STATE_DIRECTORY"), *password = getenv("TOTK_COOP_PASSWORD"), *mods = getenv("TOTK_COOP_MODS_HASH");
     const char *broker = getenv("TOTK_COOP_BROKER"), *code = getenv("TOTK_COOP_ROOM_CODE");
+    const char *health = getenv("TOTK_COOP_ENEMY_HEALTH"), *damage = getenv("TOTK_COOP_ENEMY_DAMAGE");
     int local_only = 0, orders = 0, service = 0, no_relay = 0;
     const struct { const char *name, **value; int *on; } option[] = {
         {"--broker-server", 0, &service}, {"--no-relay", 0, &no_relay}, {"--broker", &broker, 0}, {"--room-code", &code, 0},
-        {"--port", &port, 0}, {"--players", &players, 0}, {"--status-port", &status, 0}, {"--control-port", &control, 0}, {"--state-dir", &state, 0},
+        {"--port", &port, 0}, {"--players", &players, 0}, {"--enemy-health", &health, 0}, {"--enemy-damage", &damage, 0}, {"--status-port", &status, 0}, {"--control-port", &control, 0}, {"--state-dir", &state, 0},
         {"--password", &password, 0}, {"--mods-hash", &mods, 0}, {"--local-only", 0, &local_only}, {"--stdin-control", 0, &orders}};
     enum { OPTIONS = sizeof option / sizeof *option };
     for (int i = 1; i < argc; i++) {
@@ -64,6 +72,7 @@ int main(int argc, char **argv) {
         else {
             fprintf(stderr, "usage: totk-coop-server [--port N] [--players 2-8] [--status-port N] [--control-port N] [--state-dir DIR] [--password PW]\n"
                             "                        [--mods-hash HEX|any] [--local-only] [--stdin-control] [--version]\n"
+                            "                        [--enemy-health 0-200] [--enemy-damage 0-200]\n"
                             "                        [--broker HOST[:PORT] [--room-code CODE] | --broker-server [--no-relay]]\n");
             return 2;
         }
@@ -83,6 +92,8 @@ int main(int argc, char **argv) {
     int most = players && *players ? atoi(players) : PLAYERS;
     if (most < 2 || most > PLAYERS_MOST) { fprintf(stderr, "--players is a number from 2 to %d\n", PLAYERS_MOST); return 2; }
 
+    int more_health = percent(health), more_damage = percent(damage);
+    if (more_health < 0 || more_damage < 0) { fprintf(stderr, "--enemy-health and --enemy-damage are percent, from 0 to %d\n", COOP_DIFFICULTY_MOST); return 2; }
     // Companion supplies both from the same profile. The public status line must stay a single bounded record.
     const char *list = getenv("TOTK_COOP_MOD_LIST");
     const char *base64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
@@ -113,7 +124,7 @@ int main(int argc, char **argv) {
         mods && *mods ? mods : "as the first player's");
     if (!*folder) say("coop server: no --state-dir: the world ends with the server");
     int ok = relay_run(&(RelayOptions){.hooks = {.log = say}, .port = p, .local_only = local_only, .first_id = 1, .players = most,
-                                       .broker = broker, .room_code = code, .most_damage = MOST_DAMAGE, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
+                                       .broker = broker, .room_code = code, .most_damage = MOST_DAMAGE, .enemy_health = more_health, .enemy_damage = more_damage, .password = password, .mods = mods, .areas = *folder ? areas : NULL,
                                        .state_dir = *folder ? folder : NULL, .status_port = s, .control_port = c, .mod_list = list});
     say(ok ? "coop server: stopped" : "coop server: cannot listen on port %d", p);
     ended = 1;

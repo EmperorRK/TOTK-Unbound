@@ -227,12 +227,18 @@ def _start(app, query, body):
         port, players = int(body.get('port', 5578)), int(body.get('players', 4))
     except (TypeError, ValueError):
         return 400, {'error': 'Port and player limit must be numbers.'}
+    try:
+        stronger = [int(body.get(key) or 0) for key in ('enemy_health', 'enemy_damage')]
+    except (TypeError, ValueError):
+        return 400, {'error': 'Enemy health and damage must be numbers.'}
     password = str(body.get('password', ''))
     mods_hash = str(body.get('mods_hash', '')).strip()[:16]
     if port < 1 or port > 65533:   # the status and control ports are the next two
         return 400, {'error': 'Port must be between 1 and 65533.'}
     if players < 2 or players > 8:
         return 400, {'error': 'Player limit must be between 2 and 8.'}
+    if not all(0 <= percent <= 200 for percent in stronger):
+        return 400, {'error': 'Enemy health and damage must be between 0 and 200 %.'}
     state_dir = Path(install) / 'coop-server-world'
     state_dir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -253,6 +259,8 @@ def _start(app, query, body):
         str(exe),
         '--port', str(port),
         '--players', str(players),
+        '--enemy-health', str(stronger[0]),
+        '--enemy-damage', str(stronger[1]),
         '--state-dir', str(state_dir),
         '--stdin-control',
     ]

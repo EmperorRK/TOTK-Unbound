@@ -108,6 +108,8 @@ const CfgMeta cfg_rows[] = {
     {"COOP_ROOM_CODE", "", NULL, RESTART, NULL},   // Requested code for a host, lookup for a guest
     {"COOP_HOST", "127.0.0.1", NULL, RESTART, NULL},   // Online tab: server/host IPv4 or hostname
     {"COOP_PLAYER_LIMIT", "4", "2..8", RESTART, NULL},   // Online tab: a hosting game's room, its own player included
+    {"COOP_ENEMY_HEALTH", "0", "0..200", LIVE, NULL},   // Online tab: percent for each player after the first, when this game hosts (coop_difficulty.c)
+    {"COOP_ENEMY_DAMAGE", "0", "0..200", LIVE, NULL},
     {"COOP_FAR_AREAS", "3", "0..3", RESTART, NULL},   // Online tab: far friends' areas kept loaded on this PC (0 saves RAM and stutters)
     {"COOP_PORT", "5578", "1..65535", RESTART, NULL},   // Online tab: TCP port
     {"COOP_NAME_COLOR", "auto", NULL, LIVE, NULL},

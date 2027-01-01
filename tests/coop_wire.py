@@ -1,4 +1,4 @@
-"""Independent co-op v13 client for server and link tests. Requires Python cryptography."""
+"""Independent co-op v14 client for server and link tests. Requires Python cryptography."""
 import hashlib
 import hmac
 import struct
@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 
 class Wire:
-    def __init__(self, sock, hello=b'~proto 13 m=73bcb694', password=b''):
+    def __init__(self, sock, hello=b'~proto 14 m=73bcb694', password=b''):
         self.sock, self.buf, self.sent, self.received = sock, bytearray(), 0, 0
         greeting = b''
         while not greeting.endswith(b'\n'):
@@ -19,7 +19,7 @@ class Wire:
                 raise ConnectionError('missing greeting')
             greeting += b
         self.id = int(greeting.split()[1])
-        assert greeting.startswith(b'I %d - v13 e=x25519:' % self.id)
+        assert greeting.startswith(b'I %d - v14 e=x25519:' % self.id)
         server = bytes.fromhex(greeting.split(b':')[1].decode())
         sk = X25519PrivateKey.generate()
         client = sk.public_key().public_bytes_raw()

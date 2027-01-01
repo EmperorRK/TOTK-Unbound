@@ -236,6 +236,18 @@ static void announce_reference(void) {
     LOCKED(int n = snprintf(line, sizeof line, "c %d %d %d %d\n", room.ref, room.moons, room.rests, here_count() + room.o.hosted);
            put_all(line, (size_t)n, -1, 0));
 }
+static void put_rules(Seat *s) {   // room_lock held; NULL: to all
+    char line[48];
+    size_t n = (size_t)snprintf(line, sizeof line, COOP_RULES_LINE "%d %d\n", room.o.enemy_health, room.o.enemy_damage);
+    if (s) put(s, line, n);
+    else put_all(line, n, -1, 0);
+}
+void relay_rules(int health, int damage) {
+    LOCKED(if (health != room.o.enemy_health || damage != room.o.enemy_damage) {
+        room.o.enemy_health = health, room.o.enemy_damage = damage;
+        put_rules(NULL);
+    });
+}
 static void announce_backup(void) {   // in a player-hosted room, tell guests who opens the next room if this host disappears
     if (!room.o.hosted || (room.o.broker && *room.o.broker)) return;
     char line[96];
@@ -463,6 +475,7 @@ static int introduce(Seat *s, char *line) {
                choose_reference());
         if (room.ref != ref_was) news("coop: player %d is the first: its clock and weather count for everyone", room.ref);
         if (room.o.hooks.joined) room.o.hooks.joined(s->id);
+        LOCKED(put_rules(s));
         announce_reference();
         announce_backup();
         world_joined(s);

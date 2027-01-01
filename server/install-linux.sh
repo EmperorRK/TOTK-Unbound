@@ -5,6 +5,7 @@
 #
 # Usage (from repository root):
 #   sudo bash server/install-linux.sh [--port 5578] [--players 4] [--password SECRET] [--mods-hash HEX|any]
+#                                     [--enemy-health 0-200] [--enemy-damage 0-200]
 set -euo pipefail
 
 # Run again (an update), it keeps the settings that are not given anew.
@@ -13,16 +14,20 @@ kept() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" "$ENV_FILE" 2>/dev/n
 PORT="$(kept TOTK_COOP_SERVER_PORT)"; PORT="${PORT:-5578}"
 PLAYERS="$(kept TOTK_COOP_PLAYER_LIMIT)"; PLAYERS="${PLAYERS:-4}"
 PASSWORD="$(kept TOTK_COOP_PASSWORD)"
+ENEMY_HEALTH="$(kept TOTK_COOP_ENEMY_HEALTH)"
+ENEMY_DAMAGE="$(kept TOTK_COOP_ENEMY_DAMAGE)"
 MODS_HASH="$(kept TOTK_COOP_MODS_HASH)"
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --port) PORT="$2"; shift 2 ;;
         --players) PLAYERS="$2"; shift 2 ;;
+        --enemy-health) ENEMY_HEALTH="$2"; shift 2 ;;
+        --enemy-damage) ENEMY_DAMAGE="$2"; shift 2 ;;
         --password) PASSWORD="$2"; shift 2 ;;
         --mods-hash) MODS_HASH="$2"; shift 2 ;;
         -h|--help)
-            sed -n '2,8p' "$0"
+            sed -n '2,9p' "$0"
             exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -68,6 +73,8 @@ cat > "$ENV_FILE" <<EOF
 TOTK_COOP_SERVER_PORT=$PORT
 TOTK_COOP_PLAYER_LIMIT=$PLAYERS
 TOTK_COOP_PASSWORD="$PASSWORD"
+TOTK_COOP_ENEMY_HEALTH=$ENEMY_HEALTH
+TOTK_COOP_ENEMY_DAMAGE=$ENEMY_DAMAGE
 TOTK_COOP_MODS_HASH=$MODS_HASH
 EOF
 chown root:totk-coop "$ENV_FILE"
