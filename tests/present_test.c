@@ -309,6 +309,7 @@ static int crop_on;
 int screenshot_crop(int w, int h, int o[4]) { if (!crop_on) return 0; o[0] = w / 4, o[1] = 0, o[2] = w / 2, o[3] = h; return 1; }
 int outfit_card_rect(int w, int h, int o[4]) { o[0] = w / 3, o[1] = 0, o[2] = w / 3, o[3] = h; return 1; }
 int problem_rec_due(uint64_t t) { (void)t; return video_due; }
+void problem_rec_size(int *w, int *h) { *w = 854, *h = 480; }   // the cap of a 480p clip
 typedef struct { int n, w, h, pic, flags, x; } File;           // x: the first column, of 256
 static File player, hooked, report, carded;
 static void took(File *f, const uint8_t *px, int w, int h) { for (int i = 0; i < w * h; i++) CHECK(px[4 * i] == px[0] && px[4 * i + 1] == px[1] && px[4 * i + 2] == (uint8_t)(px[2] + i % w) && px[4 * i + 3] == 255); f->n++, f->w = w, f->h = h, f->pic = px[0], f->flags = px[1], f->x = px[2]; }
