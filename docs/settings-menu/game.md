@@ -11,6 +11,7 @@
 | **Travel** | | | | |
 | Quick fast travel | [`quick_travel`](../settings.md#quick_travel) | on/off | 0 | Quick fast travel: the animations before and after a fast travel's load play about five times shorter, so Link leaves and arrives in about a second each instead of about five. |
 | Travel to map stamps | [`map_travel`](../settings.md#map_travel) | on/off | 0 | Travel to map stamps: on the map, hold the left stick click (Left Ctrl) and press A on a stamp or pin to fast-travel there with the game's own warp; Link is set down on the ground below it (a sky island's top, the surface or the Depths floor, by the stamp's map layer). |
+| Fog of war on the map | [`map_fog`](../settings.md#map_fog) | slider | 0 | Fog of war on the map: the parts of the Purah Pad's map you have never been near are shaded, also where a Skyview Tower has already revealed them; going there clears them. |
 | ZGW chests on the map | [`map_zgw_chests`](../settings.md#map_zgw_chests) | on/off | 0 | ZGW chests on the map: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows. |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example#L1271) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
@@ -27,8 +28,8 @@
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | **Less clutter** | | | | |
 | Skip the Blood Moon cutscene | [`skip_blood_moon`](../settings.md#skip_blood_moon) | on/off | 0 | Skip the Blood Moon cutscene: its movie ends right after it starts. |
-| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2052) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
-| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2061) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
+| Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example#L2057) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
+| Quest hint in speech bubbles | [`hide_dialogue_hint`](../../totk.ini.example#L2066) | on/off | 0 | Hide the red quest icon and its shadow in NPC speech bubbles. |
 
 ## Teleport
 
