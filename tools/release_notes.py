@@ -97,7 +97,7 @@ def main(argv):
         parts.append('## Highlights\n\n' + '\n'.join(items))
     parts.append(f'Every change, with details: [the full {version} entry in CHANGELOG.md]({link}).')
     body = '\n\n'.join(parts)
-    # The footer names the one download and the two ways to update; README.md "Updating" has the same steps in full.
+    # The footer names the one download and the two ways to update; docs/install.md "Updating" has the same steps in full.
     # installer/updatecheck.py release_changes cuts the in-game notes at this heading, so a new name goes there too.
     print(f'# {version}\n\n{body}\n\n'
           f'## Install or update\n\n'
@@ -105,13 +105,13 @@ def main(argv):
           f'- **From the game (already playing):** *F1 › General › Updates* (from 1.9.0 on *F1 › System › General*) downloads only the files that changed '
           f'and installs them; *What\'s new* there lists the changes of every release you skipped.\n'
           f'- **With the download:** unpack it into a new folder, run its `TotK-Setup.exe` '
-          f'([README]({REPO}#installing)) and pick your existing install folder to update it, or a new one.\n\n'
+          f'([steps]({REPO}#installing)) and pick your existing install folder to update it, or a new one.\n\n'
           f'On 1.3.7 or earlier the in-game update asks for the full setup: use the download once. '
-          f'Saves, settings and mods are kept ([updating]({REPO}#updating)). '
+          f'Saves, settings and mods are kept ([updating]({REPO}/blob/main/docs/install.md#updating)). '
           f'All releases: [CHANGELOG.md]({REPO}/blob/main/CHANGELOG.md).\n\n'
-          f'**Linux (experimental, untested):** `TOTK-Unbound-{version}-linux-x86_64.AppImage`. In-game updates, '
+          f'**Linux (experimental, less tested than Windows):** `TOTK-Unbound-{version}-linux-x86_64.AppImage`. In-game updates, '
           f'FSR 4, the DLSS download and AMD GPU readings do not work there; to update, run the new AppImage on your '
-          f'install folder. Details and requirements: [Linux (experimental)]({REPO}#linux-experimental).')
+          f'install folder. Details and requirements: [Linux (experimental)]({REPO}/blob/main/docs/install.md#linux-experimental).')
     return 0
 
 
