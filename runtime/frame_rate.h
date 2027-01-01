@@ -11,8 +11,11 @@ void frame_descend_message(const char *text, size_t n);   // guest OutputDebugSt
 int frame_descend_active(void);           // the short interval after confirming a drop
 void frame_limit_look(void);               // applies changed settings; the presenting thread
 double frame_speed(void);                  // how fast the game's time goes: 1, or less or more in slow motion (TOTK_FREECAM_TIME_SCALE)
+void frame_rate_panic_toggle(void);        // 30 fps until the next call, for physics that need it (hotkey); any thread
+int frame_rate_panic_active(void);         // 1 while the temporary 30 fps panic cap is active
 
-enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 240 };   // frame_step.c has the reason for the high one
+enum { FRAME_LIMIT_LOW = 30, FRAME_LIMIT_HIGH = 360 };   // what the setting takes
+enum { FRAME_STEP_MOST_HZ = 240 };   // the most steps per second the game survives; frame_step.c has the reason
 
 // ---- the step and the clocks
 void frame_step_init(void);                // after rt_patches_init and before the game starts

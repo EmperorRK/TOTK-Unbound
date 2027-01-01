@@ -875,7 +875,8 @@ bool opt_pick_text(const char *id, const char *label, const char *const *names, 
     }
     if (n <= 0) return false;
     if (*cur < 0 || *cur >= n) *cur = 0;
-    RowDisplay disp = {names[*cur], false, n > 1, note};
+    // A pick is not a stored value, so a row with a setting's name has no default to differ from
+    RowDisplay disp = {names[*cur], cfg_meta(id) != nullptr, n > 1, note};
     int act = draw_option_row(id, label, desc, disp, false);
     if (act == ROW_ACT_PRESS) open_choice_drawer(id, nullptr, names, n, *cur, true);
     if ((act == ROW_ACT_PREV && *cur > 0) || (act == ROW_ACT_NEXT && *cur + 1 < n)) *cur += act;

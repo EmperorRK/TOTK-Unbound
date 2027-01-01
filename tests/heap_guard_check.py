@@ -22,6 +22,7 @@ def main():
         subprocess.run([str(exe), 'off'], check=True, timeout=30, env={**env, 'TOTK_TEX_HEAP_GUARD': '0'})
         subprocess.run([str(exe), 'off'], check=True, timeout=30,
                        env={**env, 'TOTK_TEST_MEM_ROOM': '200000,65536'})   # a pretended large PC: nothing cut
+        subprocess.run([str(exe), 'low'], check=True, timeout=30, env={**env, 'TOTK_LOW_RAM': '1'})
     print('heap guard: passed')
 
 

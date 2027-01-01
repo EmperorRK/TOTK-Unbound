@@ -128,6 +128,10 @@ The latest setup includes the features below. Each dated entry records what chan
   their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Faster updates:** Setup compiles with more of your processor when memory is short: it set aside about three times what
+  a compile job needs. ZGW's skin textures are also kept through an update unless they come out different, where any change
+  to that tool made Setup write all of them again, and cleaning the skin colors takes less time. The textures are written
+  once more on the first update to this version.
 - **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
   do at 30 fps.
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
@@ -152,6 +156,17 @@ The latest setup includes the features below. Each dated entry records what chan
   use three colors of your own. A picture from the `backgrounds` folder can stand behind Link and the items
   (*F1 › Game › Inventory › Look of the inventory screens*, `inv_theme`, `inv_colors`, `inv_bg`, `inv_bg_fade`). Suggested by
   apharisc.
+- **Graphics presets:** one choice from *Potato* (for weak PCs) through *Original* and *High* to *Savage*, and one for PC
+  handhelds (*F1 › Graphics*). The menu lists what a preset would change and asks before it applies it, and *Your own
+  settings* brings back what you had before the first one, also after a restart. DLSS stays on where it works. **Use less
+  RAM** beside it saves about 0.8 GB of video memory, which is the PC's own memory on integrated graphics.
+- **New picture options,** all off by default (*F1 › Graphics*): distant objects that fade in over about a second instead
+  of popping in, ambient occlusion at half resolution for a little over half of its cost, debanding for skies and fog,
+  color-vision filters for protanopia, deuteranopia and tritanopia over the scene and the game's HUD, and screen filters:
+  CRT, handheld LCD, pixelate and red/cyan 3D.
+- **Frame rate limits of 240, 360 and uncapped.** The game itself runs at 240 frames a second at most, because its physics
+  crash above that; frame generation can show up to twice as many. A key or button of your choice holds the game at 30 fps
+  and gives the old limit back at the second press (`fps_panic_key` and `fps_panic_pad`, none by default).
 - **Setup and the game from a terminal:** `python -m installer.cli` installs, checks and starts the game, changes settings and
   backs up saves; the AppImage takes `--cli`. Setup can keep the game data on another drive (`--data-dir`).
 - **Add to Steam and launch options:** the Companion's *Start settings* page puts the game into Steam's library and keeps your own
