@@ -4,9 +4,9 @@
 # '#' and ';' start a comment; [sections] only group lines.
 
 [frame rate]
-# Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the
-# window's monitor, at most 240). A higher rate gives 240: above it the game's physics runs out of memory. Above 60
-# is experimental and needs realtime = 1. Changes while the game runs take effect at once.
+# Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, 240, 360, any integer from 30 to 360, display (the refresh
+# rate of the window's monitor, at most 360), or uncapped (as many as the game can take). Above 60 is experimental and needs
+# realtime = 1; the game goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once.
 # With mailbox or fifo presentation (vk_present, the default) a frame reaches the screen at a vertical blank, so a limit
 # that does not divide the monitor's refresh rate keeps each frame on screen for a different number of refreshes. On a
 # 320 Hz monitor 80, 64, 40 and 32 divide it and 90 does not: 90 fps alternates 3 and 4 refreshes per frame, which reads
@@ -15,6 +15,10 @@
 # at the cost of tearing. A monitor running with variable refresh (FreeSync, G-Sync) follows the frames instead, so
 # there any limit inside its range is even.
 # fps_limit = 60
+# 30 FPS panic cap hotkey and gamepad combo: temporarily caps the frame rate to 30 fps for finicky physics moments and
+# restores the previous cap on a second press. Unbound by default (F5 is taken by dof_measure_key). Live.
+# fps_panic_key = none
+# fps_panic_pad = none
 # Experimental: in Immediate mode, wait for the GPU blit before queuing the present. Read at start.
 # present_ready = 0
 # Older key, read only while fps_limit is unset: fps60 = 0 means a limit of 30.
@@ -32,6 +36,9 @@
 # start over until stopped. The flight itself starts from the menu.
 # bench_flight = all
 # bench_loop = 0
+# While a benchmark runs: bench_hide = 1 shows a progress bar in place of the game, bench_mute = 1 leaves out the sound.
+# bench_hide = 0
+# bench_mute = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -266,6 +273,12 @@
 # legion_go or claw. On a detected handheld, keys this file does not set default to that device's tested resolution,
 # aspect ratio, upscaler and frame-rate preset. Read at start.
 # device_profile = auto
+# The graphics preset that was applied last in the menu (F1, Graphics, Screen): potato, low, original, high, savage,
+# handheld, or custom for none. A note only: writing a name here applies nothing, the settings themselves count.
+# gfx_preset = custom
+# Use less RAM mode: 1 saves about 0.8 GB of video memory (the PC's own memory on integrated GPUs) by packing decoded ASTC
+# textures as BC3, avoiding shadow storage copies, and capping optional extra texture heap growth. Read at start.
+# low_ram = 0
 # Presentation mode: mailbox (default when the driver offers it, vsync otherwise), fifo (vsync), adaptive (vsync that
 # tears the late frame instead of waiting a whole refresh - FIFO_RELAXED, the usual choice with a FreeSync/G-Sync display)
 # or immediate (no vsync at all).
@@ -451,6 +464,10 @@
 # color_game_grade = 1               # 1 = apply the game's built-in saturation grade, 0 = bypass
 # color_output_depth = auto          # auto (10-bit SDR when available), 8bit, 10bit
 # color_dither = ordered             # off, ordered, triangular
+# Colour-vision (colour-blindness) Daltonization filter applied to the 3D scene and game HUD in both SDR and HDR with
+# zero extra pass cost (leaves the F1 menu and Purah Pad photos untouched). Live.
+# colorblind_mode = off              # off, protanopia, deuteranopia, tritanopia
+# colorblind_strength = 100          # 10 to 100 %
 # color_sdr_exposure = 0             # -2.0 to 2.0 EV (scene-linear)
 # color_sdr_scene_temp = 0           # -50 to 50 (scene-linear white balance)
 # color_sdr_scene_tint = 0           # -50 to 50 (scene-linear green/magenta tint)
@@ -566,6 +583,10 @@
 # the actor heap grows by 32 MiB (subtle/balanced) or 64 MiB (extended). Game versions 1.1.0, 1.2.1 and 1.4.3.
 # Read at start.
 # draw_distance = off
+# Smooth distance fade-in (Image quality page, live): 1 smoothly fades newly appearing distant static scenery objects in
+# over about 1 second instead of popping in abruptly. Useful with higher draw_distance settings.
+# distance_fade = 0
+# distance_fade_debug = 0            # 1 = highlight fading distant objects in green
 # Steady resolution under load: 1 keeps the game's list of dynamic resolution steps empty, so the scene stays at 100 % as
 # with dynamic_res = 0 (set steady, after the emulator mod "Disable LOD Quality Reduction"); 0 (the default) fills it.
 # Model and texture detail do not change. Leave it off on weak PCs. 1.1.0, 1.2.1 and 1.4.3. Read at start.
@@ -651,6 +672,7 @@
 # eye_light_debug = 0                # 1 = the eye pixels in magenta, 2 = each eye's centre and size as found
 # Full-resolution XeGTAO Screen-Space Ambient Occlusion (Screen tab, live):
 # gtao_quality = off                 # off, low, medium, high, ultra
+# gtao_half_res = 0                  # 1 = trace XeGTAO at half resolution with depth-aware bilateral upsample (a little over half the GPU time)
 # gtao_strength = 100                # 0 to 200 %
 # gtao_radius = 1.5                  # 0.2 to 4.0 m
 # gtao_debug = 0                     # 1 = render denoised AO factor in greyscale
@@ -755,6 +777,13 @@
 # setting says how hard the strokes' edges are, in percent.
 # watercolor = 0
 # watercolor_edges = 50
+# Dedicated multi-iteration debanding pass (Effects page, live): smooths colour banding in skies, fog and gradients
+# while preserving crisp edges. Works in both SDR and HDR.
+# deband = off                       # off, low, medium, high
+# Optional retro screen filters (Effects page, live): crt (scanlines and phosphor mask), lcd (handheld LCD subpixel
+# grid), pixelate (crisp mosaic blocks), or anaglyph (red/cyan 3D stereo using scene depth).
+# retro_filter = off                 # off, crt, lcd, pixelate, anaglyph
+# retro_strength = 100               # 0 to 100 %
 # Depth effects (Effects page, live). Colour is kept within depth_color_range metres of the focus and greyed out by
 # depth_color percent past it, over depth_color_blend metres, and darkened by depth_color_darken percent. The focus is
 # the depth of field's (dof_focus_mode, dof_focus_dist), also while that is off.
@@ -826,6 +855,12 @@
 # clear weather only, and 0 leaves that alone. Up to 100 they also show under a cloudy sky; 100 to 150 makes them darker
 # and wider in every weather. Live.
 # cloud_shadows = 0
+
+# Game lamps (Sky and weather): the light the game's own lamps, torches, fires and Zonai lights cast, with or without ray
+# tracing. The flames keep their look. One set for all of them, because the game's data does not say which kind a light is. Live.
+# lamp_strength = 100                # percent of the game's own brightness, 0 to 300
+# lamp_tint = 0                      # how strongly they take the hue below, percent; 0 keeps each light's own color
+# lamp_hue = 210                     # 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta
 
 # Sky color and environment color (Sky and weather). sky_ changes the sky, the haze over far land and the fog's colors;
 # env_ the light on the land and everything on it, sunlight and shade alike, but no lamps or fires. Brightness (0 to
@@ -910,6 +945,11 @@
 # every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
 # in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
 # hwrt_lights = 1
+# Hardware RT shadows for the game's own lamps, torches, fires and Zonai lights: 1 sends one ray from each surface
+# point to the lamps that light it, the twelve nearest the camera at most, and takes away the light that something
+# blocks. Without it the game lights through floors and walls. Their glints go with the light. Needs hwrt on, any
+# mode. Live.
+# hwrt_game_lights = 0
 #
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
 # centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
@@ -1554,6 +1594,23 @@
 # refused. Default: 0. Live.
 # autobuild_any_parts = 0
 
+[achievements]
+# Achievements (1 = on): 53 goals of the story, the shrines, exploration, combat and collecting, read from the running game on
+# versions 1.2.1 and 1.4.3. Each one shows a pop-up when it unlocks. They are kept in achievements.txt in the
+# folder of the save profile, for all its saves together. The list with your progress: F1 > Game > Achievements. All five change while the game runs.
+# achievements = 0
+# A short chime with each pop-up (0 = off).
+# ach_sound = 1
+# Nothing unlocks while a cheat is on (0 = cheats do not matter). What is reached meanwhile stays locked until it is reached
+# again without cheats.
+# ach_pause_cheats = 1
+# Amiibo items as rewards for 35 of them (1 = on): outfits, weapons and paraglider fabrics, each once per playthrough. No amiibo
+# is needed. Without room in the inventory the item comes in a chest in front of Link.
+# ach_rewards = 0
+# Tell RecompLauncher which achievements are unlocked (1 = on), when it started the game. Only over a pipe on this PC, and only
+# after a notice on screen; the launcher may send them to its website.
+# ach_report = 0
+
 # Gameplay Tweaks: independent live switches.
 [gameplay tweaks]
 # gameplay_tweaks_enabled = 0
@@ -1762,6 +1819,9 @@
 # the start-up stage, its progress and the time left; Details shows the log) and closes the console Windows opened for
 # it. 1: the console stays and no loading window opens. Read at start. Default: 0.
 # console = 0
+# 1: the key left of 1 opens the developer console over the game, for commands such as "tp", "time" and "set"
+# (docs/controls.md). Starting totk with -dev does the same for one time. Takes effect at once. Default: 0.
+# dev_console = 0
 # Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. The menu's
 # Performance log sets perf (frame timings). Default: none.
 # trace = perf
@@ -1909,11 +1969,12 @@
 # Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). In the game the cap is five separate
 # gates, not one number. On by default; off is vanilla, where a 22nd part is refused. Builds past ~40 untested.
 # ultrahand_parts = 1
-# More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie
-# there. Off by default; off is the game's limit of 21 each, where the oldest vanish. Enemies' drops keep the game's
-# limits, and items still go when you travel or leave them far behind. Game versions 1.2.1 and 1.4.3. Changes while the
-# game runs take effect at once; turned off, what lies over the limit vanishes the next time an item is dropped or
-# picked up.
+# More dropped items: up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63
+# pieces of loot and 31 weapons from enemies. Off by default; off is the game's limits of 21, 21, 20 and 15, where the
+# oldest vanish. The limits fall back to the game's while very many items and enemies are around you, because a full
+# game starts an emergency Blood Moon. Items still go when you travel or leave them far behind. Game versions 1.2.1 and
+# 1.4.3. Changes while the game runs take effect at once; turned off, what lies over the limit vanishes the next time an
+# item is dropped or picked up.
 # more_dropped_items = 0
 # Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. Off
 # restores normal Zonaite costs. Unrelated purchases are unchanged. Game versions 1.2.1 and 1.4.3. Changes while
@@ -1987,6 +2048,15 @@
 # holding. A wears or uses an item, R3 goes to the game's own grid and back. The Inventory+ page lists the armor by
 # series. Game versions 1.2.1 and 1.4.3. Applies immediately. Default: 0.
 # armor_browser = 0
+# The colors of the new inventory screens: default (the game's cream on dark green), light (dark text on near white), menu
+# (follows menu_theme, your own menu_colors included) or custom, which takes three #RRGGBB colors from inv_colors: background,
+# text, accent. Applies at once.
+# inv_theme = default
+# inv_colors = f4f4f0,20302f,935800
+# A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds
+# folder next to totk.exe, or off. inv_bg_fade is how far it fades into the theme's background color, in percent (0 to 90).
+# inv_bg = off
+# inv_bg_fade = 60
 # Try on armour: on the armour tab the inventory's Link shows the piece under the cursor of the game's grid before
 # it is equipped (armor_browser does so by itself). ZL pins the piece, so it stays on while others are tried; held, it unpins
 # all. ZR equips all pinned pieces; held, with armor_sets on, it saves them as the first empty set instead. Moving on or

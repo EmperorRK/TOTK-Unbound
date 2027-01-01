@@ -22,7 +22,7 @@ int  vk_hwrt_wanted(void);                        // 1 when HWRT is enabled and 
 int  vk_hwrt_pass_prepare(VkExec *ex);            // before vkCmdBeginRendering: clears XFB ring on frame start, arms pass
 void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances, uint32_t vs_ubo_mask,
                         const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid,
-                        int two_sided);           // right before vkCmdDraw*
+                        int two_sided, int gear); // right before vkCmdDraw*
 void vk_hwrt_draw_end(VkExec *ex);                // right after vkCmdDraw* (never active during BindPipeline!)
 void vk_hwrt_pass_end(VkExec *ex);                // before vkCmdEndRendering: clears pass capture flag
 void vk_hwrt_world_frame_end(void);   // at the tonemap of a frame that drew the world
@@ -41,6 +41,9 @@ void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);
 // For the placed lights' pass (vk_wlight.c): the channel (0..3) that holds the ray-traced visibility of the light with
 // this serial in this frame's trace, with the half-size RGBA8 image and its size; -1 when the trace did not take it.
 int  vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t *hh);
+// The game's own lamps get ray-traced shadows (hwrt_game_lights): their blocks are wanted (vk_gamelights.c)
+int  vk_hwrt_test_lamp_colors_off(void);
+int  vk_hwrt_game_lights_wanted(void);
 // Detailed character shadows (hwrt_chars): the draw hook that gives the composite's character draws the full-size sun
 // visibility, and the image behind VK_MATL_SUN_ID (0: none). With rt_ambient the hook gives those draws their ambient
 // light from the probes too, the image behind VK_MATL_AMB_ID.

@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'diff'))
-from common import MSYS_BIN, compiler  # noqa: E402
+from common import compiler, compiler_env  # noqa: E402
 
 
 def main():
@@ -26,9 +26,7 @@ def main():
     work = ROOT / 'build' / 'test' / 'house_flow'
     work.mkdir(parents=True, exist_ok=True)
     exe = work / ('house_flow_check.exe' if os.name == 'nt' else 'house_flow_check')
-    env = dict(os.environ)
-    if os.name == 'nt' and MSYS_BIN.exists():
-        env['PATH'] = str(MSYS_BIN) + os.pathsep + env.get('PATH', '')
+    env = compiler_env()
     subprocess.check_call([a.cc or compiler(), '-O1', '-g', '-Wall', '-Wextra',
                            *(['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if a.sanitize else []), '-I', str(ROOT / 'runtime'),
                            str(ROOT / 'tests' / 'house_flow_check.c'), str(ROOT / 'runtime' / 'house_flow.c'),

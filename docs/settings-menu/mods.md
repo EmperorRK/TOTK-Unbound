@@ -11,7 +11,7 @@
 | **Installed mods** | | | | |
 | Mods list at start | [`mods_overlay`](../../totk.ini.example) | on/off | 1 | 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the Mods tab says why). |
 | **Built-in fixes** (closed until opened) | | | | |
-| Game speed follows the clock | [`realtime`](../../totk.ini.example) | on/off | 1 | Real-time frame step: game speed follows the clock instead of the frame count. |
+| Game speed follows the clock | [`realtime`](../../totk.ini.example) | on/off | 1; the game goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once. | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, 240, 360, any integer from 30 to 360, display (the refresh rate of the window's monitor, at most 360), or uncapped (as many as the game can take). |
 | Flowing garments | [`garment_motion`](../settings.md#clothing) | on/off | 0 | Flowing garments (game 1.4.3). |
 | Loose cloth | [`cloth_loose`](../settings.md#clothing) | slider | 0 | Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the Switch 2 version. |
 | High frame rate fixes | [`highfps_fix`](../../totk.ini.example) | on/off | 1 | Fix high-fps physics bounce. |

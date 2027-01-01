@@ -9,6 +9,7 @@
 #include "cfg_ini.h"
 #include "cfg_own.h"
 #include "fs.h"
+#include "gfx_presets.h"
 #include "host.h"
 #include "platform/platform.h"
 
@@ -447,6 +448,91 @@ static void table(void) {
     CHECK(!cfg_meta_at(-1) && !cfg_meta_at(cfg_row_count), "the table's ends");
 }
 
+// ---- graphics presets (gfx_presets.c)
+static int missing[5];   // why an upscaler cannot run on the made-up PC
+int vk_upscaler_missing(int engine) { return missing[engine]; }
+
+static void restart(void) {   // what the next start of the game reads
+    CHECK(cfg_load("./totk.ini") == 1, "the presets saved no totk.ini");
+}
+static char shown[4096];
+static const char *preview(const char *name) { return gfx_preset_preview(name, shown, sizeof shown) ? shown : "no such preset"; }
+
+static void presets(void) {
+    static const char *const names[] = {"potato", "low", "original", "high", "savage", "handheld"};
+    static const char mine[] = "output_res = 3440x1440\nscene_upscaler = dlss\ndlss = dlaa\nshadow_res = 2048\n"
+                               "smaa = \"a, b=50%\"\nvolume = 35\n";
+    missing[UPSCALER_DLSS] = 0, missing[UPSCALER_FSR4] = UPSCALER_MISSING_GPU;
+    CHECK(plat_file_write("totk.ini", mine, sizeof mine - 1), "cannot write totk.ini");
+    restart();
+
+    // looking changes nothing
+    IS(gfx_preset_current(), "custom");
+    unsigned v = cfg_version();
+    for (int i = 0; i < 6; i++) CHECK(*preview(names[i]), "%s would change nothing", names[i]);
+    CHECK(strstr(preview("potato"), "output_res = 1280x720 (3440x1440)") && !strstr(shown, "scene_upscaler"), "the preview: %s", shown);
+    IS(preview("own"), "no such preset");
+    CHECK(!gfx_preset_apply("own") && !gfx_preset_apply("none") && !gfx_preset_apply(NULL) && !gfx_preset_has_own(), "nothing to apply");
+    CHECK(cfg_version() == v, "looking at presets changed settings");
+
+    // one after the other, with a start in between: what came first is what is kept
+    for (int i = 0; i < 6; i++) {
+        CHECK(gfx_preset_apply(names[i]), "%s was not saved", names[i]);
+        IS(gfx_preset_current(), names[i]);
+        IS(cfg_stored("TOTK_SCENE_UPSCALER"), strcmp(names[i], "original") ? "dlss" : "off");
+        IS(preview(names[i]), "");
+        restart();
+        IS(gfx_preset_current(), names[i]);
+        CHECK(gfx_preset_has_own(), "the own settings are gone after %s", names[i]);
+    }
+    cfg_set("TOTK_SHADOW_RES", "4096");   // a preset the player changed is not what was there before the first one
+    CHECK(gfx_preset_apply("high"), "high");
+    CHECK(strstr(preview("own"), "shadow_res = 2048 (1024)") && strstr(shown, "aniso = game (16)") && strstr(shown, "smaa = a, b=50% (off)"),
+          "the way back: %s", shown);
+    CHECK(gfx_preset_apply("own") && !gfx_preset_has_own(), "the way back");
+    for (int after = 0; after < 2; after++) {
+        IS(cfg_get("TOTK_OUTPUT_RES"), "3440x1440");
+        IS(cfg_get("TOTK_SCENE_UPSCALER"), "dlss");
+        IS(cfg_get("TOTK_DLSS"), "dlaa");
+        IS(cfg_get("TOTK_SHADOW_RES"), "2048");
+        IS(cfg_get("TOTK_SMAA"), "a, b=50%");
+        IS(cfg_get("TOTK_ANISO"), NULL);   // it was not set
+        IS(cfg_get("TOTK_FPS_LIMIT"), NULL);
+        IS(cfg_get("TOTK_VOLUME"), "35");
+        IS(cfg_get("TOTK_GFX_PRESET"), NULL);
+        IS(cfg_get("TOTK_GFX_PRESET_OWN"), NULL);
+        IS(gfx_preset_current(), "custom");
+        restart();
+    }
+
+    // other graphics cards
+    missing[UPSCALER_DLSS] = UPSCALER_MISSING_DLL;
+    CHECK(gfx_preset_apply("high"), "high");
+    IS(cfg_stored("TOTK_SCENE_UPSCALER"), "fsr3");
+    CHECK(gfx_preset_apply("savage"), "savage");
+    IS(cfg_stored("TOTK_SCENE_UPSCALER"), "off");
+    cfg_set("TOTK_SCENE_UPSCALER", "fsr4");
+    CHECK(gfx_preset_apply("low"), "low");
+    IS(cfg_stored("TOTK_SCENE_UPSCALER"), "fsr3");   // FSR 4 cannot run
+    cfg_set("TOTK_SCENE_UPSCALER", "fsr4"), missing[UPSCALER_FSR4] = 0;
+    CHECK(gfx_preset_apply("high"), "high");
+    IS(cfg_stored("TOTK_SCENE_UPSCALER"), "fsr4");
+    IS(gfx_preset_current(), "high");
+
+    // what the environment decides is neither kept nor written, and does not hide which preset is in use
+    CHECK(gfx_preset_apply("own"), "own");
+    plat_setenv("TOTK_ANISO", "2");
+    CHECK(!strstr(preview("potato"), "aniso"), "the preview: %s", shown);
+    CHECK(gfx_preset_apply("potato"), "potato");
+    CHECK(!strstr(cfg_stored("TOTK_GFX_PRESET_OWN"), "ANISO"), "kept: %s", cfg_stored("TOTK_GFX_PRESET_OWN"));
+    IS(gfx_preset_current(), "potato");
+    plat_setenv("TOTK_ANISO", NULL);
+    IS(cfg_get("TOTK_ANISO"), NULL);
+    CHECK(gfx_preset_apply("own"), "own");
+    remove("totk.ini");
+    load("");
+}
+
 // ---- machines. The profile is found once in a run, so each of these is a run of its own: settings_test <scene>
 typedef struct { const char *scene, *bios[4], *ini; int w, h, prompts; const char *profile, *output, *fps; unsigned size; const char *label; } Machine;
 static const Machine machines[] = {
@@ -483,6 +569,13 @@ static void machine(const Machine *m) {
     CHECK(!cfg_is_set("TOTK_FPS_LIMIT"), "a machine's default is no setting of the player's");
     CHECK(cfg_recommended_preset(NULL, 0, 0, label, sizeof label, 0) == 1, "the label alone");
     IS(label, m->label);
+
+    // the way back from a graphics preset names the machine's own default for a setting that was not set
+    char want[96];
+    snprintf(want, sizeof want, "output_res = %s (3840x2160)", cfg_stored("TOTK_OUTPUT_RES"));
+    CHECK(gfx_preset_apply("savage") && strstr(preview("own"), want), "%s is not in: %s", want, shown);
+    CHECK(gfx_preset_apply("own"), "own");
+    IS(cfg_get("TOTK_OUTPUT_RES"), m->output);
 }
 
 static void recommended(void) {
@@ -586,7 +679,7 @@ int main(int argc, char **argv) {
     const char *scene = argc > 1 ? argv[1] : "";
     if (!*scene) {
         plat_setenv("TOTK_DEVICE_PROFILE", "auto");
-        reading(), saving(), reset_all(), random_files(), order(), covers(), old_names(), table(), shapes(), threads();
+        reading(), saving(), reset_all(), random_files(), order(), covers(), old_names(), table(), shapes(), presets(), threads();
         plat_setenv("TOTK_DEVICE_PROFILE", NULL);
         recommended();
     }

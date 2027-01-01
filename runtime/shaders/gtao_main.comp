@@ -12,9 +12,9 @@ layout(binding = 3) uniform sampler2D u_normal;            // G-buffer slot 3: t
 
 layout(push_constant) uniform GtaoParams {
     vec4 proj;   // x: px, y: py, z: zfar, w: radius_m (world metres, 0.2..3.0)
-    vec4 size;   // x: width, y: height, z: inv_w, w: inv_h
+    vec4 size;   // x: ao_width, y: ao_height, z: inv_ao_w, w: inv_ao_h
     vec4 cfg;    // x: slices (2..4), y: steps_per_side (2..5), z: falloff_mul, w: 1 with u_normal bound
-    vec4 depth;  // x: the camera's near plane (m), see lin_z
+    vec4 depth;  // x: near plane (m), y: half_res (0/1), z: full_w, w: full_h
 } pc;
 
 // The view depth (m) of a linear depth value. The game stores (depth - near) / (far - near), 0 at the near plane (1 m
@@ -33,10 +33,20 @@ vec3 view_pos(vec2 uv, float z) {
     return vec3(ndc.x * z / pc.proj.x, -ndc.y * z / pc.proj.y, -z);
 }
 
+// The full-size pixel a pixel of the AO picture stands for, and the place of its center: depth, normal and position
+// all belong to that one pixel
+ivec2 full_px(ivec2 q) {
+    int step = pc.depth.y > 0.5 ? 2 : 1;
+    ivec2 fsz = ivec2(pc.depth.zw);
+    return clamp(q * step, ivec2(0), fsz - 1);
+}
+
+vec2 uv_of(ivec2 q) { return (vec2(full_px(q)) + 0.5) / pc.depth.zw; }
+
 vec3 pos_at(ivec2 q) {
     q = clamp(q, ivec2(0), ivec2(pc.size.xy) - 1);
-    float d = texelFetch(u_depth, q, 0).x;
-    return view_pos((vec2(q) + 0.5) * pc.size.zw, max(lin_z(d), 0.05));
+    float d = texelFetch(u_depth, full_px(q), 0).x;
+    return view_pos(uv_of(q), max(lin_z(d), 0.05));
 }
 
 // Edge-aware geometric normal from linear depth (identical convention to contact_shadow.comp)
@@ -81,7 +91,8 @@ void main() {
     int W = int(pc.size.x), H = int(pc.size.y);
     if (px.x >= W || px.y >= H) return;
 
-    float d0 = texelFetch(u_depth, px, 0).x;
+    ivec2 fpx = full_px(px);
+    float d0 = texelFetch(u_depth, fpx, 0).x;
     if (d0 <= 0.0 || d0 >= 0.999) {
         imageStore(u_ao, px, vec4(1.0, d0, 0.0, 0.0));
         return;
@@ -95,7 +106,7 @@ void main() {
         return;
     }
 
-    vec2 uv = (vec2(px) + 0.5) * pc.size.zw;
+    vec2 uv = uv_of(px);
     vec3 P = view_pos(uv, z);
     vec3 V = normalize(-P);
     vec3 N = normal_at(px, P);
@@ -105,7 +116,7 @@ void main() {
     // the depth buffer's own surface and flat ground darkens.
     bool shading_n = false;
     if (pc.cfg.w > 0.5) {
-        vec3 g = gbuf_normal(texelFetch(u_normal, px, 0));
+        vec3 g = gbuf_normal(texelFetch(u_normal, fpx, 0));
         if (dot(g, V) > 0.0 && dot(g, N) > 0.5) N = g, shading_n = true;
     }
 
@@ -160,7 +171,8 @@ void main() {
             vec2 duv = omega * r_px * pc.size.zw;
 
             // Sample full-res depth for near taps, Hi-Z mip 0..2 for wide taps
-            float lod = r_px > 10.0 ? clamp(log2(r_px) - 3.0, 0.0, 2.0) : -1.0;
+            float r_full = pc.depth.y > 0.5 ? 2.0 * r_px : r_px;
+            float lod = r_full > 10.0 ? clamp(log2(r_full) - 3.0, 0.0, 2.0) : -1.0;
 
             for (int side = 0; side < 2; side++) {
                 float sgn = side == 0 ? 1.0 : -1.0;

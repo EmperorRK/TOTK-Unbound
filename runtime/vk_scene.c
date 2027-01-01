@@ -2,6 +2,7 @@
 #include "vk_cfx.h"
 #include "vk_scene.h"
 #include "vk_color_grade.h"
+#include "vk_distfade.h"
 #include "vk_dof.h"
 #include "vk_eyelight.h"
 #include "vk_gtao.h"
@@ -11,6 +12,7 @@
 #include "vk_prof.h"
 #include "vk_pad_photo.h"
 #include "vk_map_fog.h"
+#include "vk_inv_bg.h"
 #include "vk_rain_lens.h"
 #include "vk_ssrt.h"
 
@@ -31,6 +33,7 @@
 #include "vk_exposure.h"
 #include "vk_mblur.h"
 #include "scene_motion.h"
+#include "true_pause.h"
 #include "vk_post.h"
 #include "vk_shafts.h"
 #include "vk_water.h"
@@ -66,6 +69,7 @@ static struct {
     VkExecTarget interior;             // VkExecJob.interior of this frame
     int vols;                          // the light volumes after this frame's lighting pass have begun
     int lit;                           // a lighting pass ran and its composite has not started yet
+    uint64_t sky_kept;                 // the last frame sky_cube was fresh, or held by a pause that began while it was
     uint64_t sky_frame;                // the frame (gfx_counters.frames) sky_cube was last rendered in
     VkExecTarget shadow;               // the shadow cascades' depth array, and the frame it was last rendered in
     uint64_t shadow_frame;
@@ -80,6 +84,7 @@ static struct {
     uint64_t reproj_frame;   // the frame (gfx_counters.frames) it belongs to
     int reproj_near;         // 1: the camera of the scene before was close to this one's (no cut, no warp)
     int after_tonemap;
+    int world_this_frame;  // a shadow cascade past the first since the last present: a menu's character view has one shadow map alone
     int gbuf_this_frame;   // a G-buffer pass since the last present (vk_scene_plan): the world was drawn
     uint32_t tm_w, tm_h;
 
@@ -151,7 +156,28 @@ int vk_scene_linear_depth(VkExecTarget *depth, float *znear, float *zfar) {
     return 1;
 }
 
-void vk_scene_present(void) { __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE); }
+void vk_scene_present(void) {
+    __atomic_store_n(&S.gbuf_this_frame, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&S.world_this_frame, 0, __ATOMIC_RELEASE);
+}
+
+// The depth of a menu's character view, as its tonemap to w x h draws: the inventory's Link or item, over the world the menu
+// froze. 0 in a frame that draws the world. Its G-buffer does not tell the two apart (1.4.3 gives its inventory the linear
+// depth and the eight-slot pass too); its shadows do.
+int vk_scene_figure_depth(uint32_t w, uint32_t h, VkExecTarget *depth) {
+    if (!vk_scene_world_tonemap(w, h) || __atomic_load_n(&S.world_this_frame, __ATOMIC_ACQUIRE) || !S.hw_depth.tex) return 0;
+    *depth = S.hw_depth;
+    if (!(depth->img = vk_texture_get(depth->tex)) || depth->width != w || depth->height != h) return 0;
+    depth->image = depth->img->image;
+    return 1;
+}
+
+// Why vk_scene_figure_depth said no, for the log
+void vk_scene_figure_why(uint32_t w, uint32_t h, char *out, size_t n) {
+    snprintf(out, n, "tonemap %ux%u, scene %ux%u, depth %ux%u format %d, G-buffer this frame %d, world this frame %d", w, h,
+             S.scene.width, S.scene.height, S.hw_depth.width, S.hw_depth.height, (int)S.hw_depth.format,
+             __atomic_load_n(&S.gbuf_this_frame, __ATOMIC_ACQUIRE), __atomic_load_n(&S.world_this_frame, __ATOMIC_ACQUIRE));
+}
 
 // The tonemap mark's draw hook (vk_pass.c): the game's tonemap draw ends the scene (vk_scene_mark_tonemap_done).
 int vk_scene_tonemap_draw(VkExec *ex, VkFxDraw *d) {
@@ -349,6 +375,22 @@ VkScenePassKind vk_scene_classify_pass(const VkExec *ex) {
 
 static int fill_job(VkExecJob *j);
 
+// The game's environment cube for a job. The game renders it again every few frames while the world moves and not at all in
+// a pause, in which the free camera can still fly. One last rendered more than a few frames ago may be freed by now (a
+// loading screen), so in a pause it is held only while its texture still names the image seen before the pause.
+static void give_cube(VkExecJob *j, uint64_t now, int hold) {
+    if (!S.sky_cube.img) return;
+    if (now - S.sky_frame <= 3) {
+        j->sky_cube = S.sky_cube;
+        S.sky_kept = now;
+    } else if (now - S.sky_kept <= 3 && true_pause_active()) {
+        const VkTexImage *cube = vk_texture_get(S.sky_cube.tex);
+        if (!cube || cube->image != S.sky_cube.image) return;
+        S.sky_kept = now;
+        if (hold) j->sky_held = S.sky_cube, j->sky_held.img = cube;
+    }
+}
+
 int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (pass) {
         VkPassGbuf g;
@@ -410,6 +452,7 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             return 0;
         }
         if (is_shadow_cascade(ex)) {   // four passes a frame, a layer of one image each
+            if (ex->depth.base_layer) __atomic_store_n(&S.world_this_frame, 1, __ATOMIC_RELEASE);
             S.shadow = ex->depth;
             S.shadow_frame = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
         }
@@ -481,6 +524,8 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             // what that pass wrote. The effects after the composite still run from the pending job.
             if (S.pending && S.sun.image && vk_hwrt_sunlight_wanted() && fill_job(j)) {
                 j->kind = VK_JOB_SCENE_SUN;
+                // The lamps' draws lie behind: they come after the lighting pass
+                j->gamelights = vk_hwrt_game_lights_wanted() ? (uint8_t)vk_gamelights_plan(&j->fr, 1) : 0;
                 return 1;
             }
             return 0;
@@ -499,12 +544,11 @@ int vk_scene_plan(const VkExec *ex, int pass, VkExecJob *j) {
             j->scene = S.scene;
             j->depth = S.depth;
             j->obj_id = S.obj_id;
-            j->gamelights = (uint8_t)vk_gamelights_plan(&fr);
-            // This frame's shadow cascades and the environment cube when it is fresh (a cube last rendered more than
-            // a few frames ago may be freed by now)
+            j->gamelights = (uint8_t)vk_gamelights_plan(&fr, 0);
+            // This frame's shadow cascades and the environment cube
             uint64_t now = __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED);
             if (S.shadow.img && S.shadow_frame == now) j->shadow = S.shadow;
-            if (S.sky_cube.img && now - S.sky_frame <= 3) j->sky_cube = S.sky_cube;
+            give_cube(j, now, vk_vfog_wanted());
             // The motion blur's line: this scene's reprojection, when the scene before it was seen from nearby
             if (S.reproj_near && S.reproj_frame == __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED)) {
                 memcpy(j->reproj, S.reproj, sizeof j->reproj);
@@ -588,9 +632,7 @@ static int fill_job(VkExecJob *j) {
     j->albedo = S.albedo;
     j->normal = S.normal;
     j->obj_id = S.obj_id;
-    // A cube last rendered more than a few frames ago may be freed by now (a loading screen): none then
-    if (S.sky_cube.img && __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED) - S.sky_frame <= 3)
-        j->sky_cube = S.sky_cube;
+    give_cube(j, __atomic_load_n(&gfx_counters.frames, __ATOMIC_RELAXED), vk_wet_wanted());
     memcpy(j->view, S.cam.view, sizeof j->view);
     j->pc[0] = px;      j->pc[1] = py;      j->pc[2] = zfar;   j->pc[3] = 0.0f;
     j->pc[4] = sv[0];   j->pc[5] = sv[1];   j->pc[6] = sv[2];  j->pc[7] = 0.0f;
@@ -698,6 +740,7 @@ static const struct {
     {"eye light", vk_eyelight_exec, vk_eyelight_wanted, 0},            // characters' catchlights and iris floor
     {"screen-space reflections", vk_ssrt_exec, vk_ssrt_wanted, 1},     // Hi-Z SSR and SSGI
     {"wet surfaces", vk_wet_exec, vk_wet_wanted, 0},                   // rain on ground, stone and grass, puddles
+    {"distance fade-in", vk_distfade_exec, vk_distfade_wanted, 0},     // smooth fade-in for newly appearing distant scenery
     {"depth of field", vk_dof_exec, vk_dof_wanted, 0},                 // photo-mode bokeh
 };
 
@@ -841,9 +884,11 @@ void vk_scene_release(void) {
     vk_particles_release();
     vk_rain_lens_release();
     vk_map_fog_release();
+    vk_inv_bg_release();
     vk_pad_photo_release();
     vk_wlight_release();
     vk_eyelight_release();
+    vk_distfade_release();
     vk_dof_release();
     VkCtx *c = vk_ctx();
     if (!c || !S.tried) return;

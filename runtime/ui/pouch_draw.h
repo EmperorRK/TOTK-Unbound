@@ -9,6 +9,7 @@
 #include "imgui.h"
 #include "ui/game_art.h"
 #include "ui/pouch_prompts.h"
+#include "ui/pouch_theme.h"
 
 extern "C" {
 #include "cfg.h"
@@ -44,7 +45,12 @@ inline float inv_alpha(uint64_t now) {
     inv_seen_ns = now;
     return fminf(1.f, (now - inv_open_ns) / 55e6f);
 }
-enum : unsigned { INK = 0xF6EFD9, DIM = 0xCDD2C6, LOW = 0x94A5A3, GOLD = 0xF4B740, GREEN = 0x86DDB6, LESS = 0xFFB09A, NIGHT = 0x0D1A19 };
+// The theme's colors (inv_theme), named after what they are in the default one; set before a screen is drawn (start_page).
+inline pouch_theme::Theme theme = pouch_theme::DARK;
+inline unsigned &INK = theme.ink, &DIM = theme.dim, &LOW = theme.low, &GOLD = theme.accent, &GREEN = theme.more, &LESS = theme.less, &NIGHT = theme.page;
+// Takes the theme, and draws the background where nothing else does: on a tab without Link or an item (alone), and until they
+// are there. In ui/menu.cpp, which has the settings menu's palette.
+void start_page(bool alone);
 
 inline ImU32 color(unsigned rgb, float a = 1) {
     return IM_COL32(rgb >> 16, rgb >> 8 & 255, rgb & 255, (int)(255 * std::clamp(a * A, 0.f, 1.f)));
@@ -65,7 +71,7 @@ inline void sign(game_art::Sign which, float x, float y, float size, unsigned rg
     const ImVec2 p = at(x, y);
     game_art::sign(dl, which, p.x, p.y, size * S, color(rgb, a));
 }
-// Thin corner brackets around a selected item in a grid; dark behind so they stay legible over bright art.
+// Thin corner brackets around a selected item in a grid; the page's color behind so they stay legible over any art.
 inline void brackets(float x, float y, float rx, float ry, float arm = 10) {
     for (int sx = -1; sx <= 1; sx += 2)
         for (int sy = -1; sy <= 1; sy += 2) {
@@ -145,7 +151,7 @@ inline void shade(void) {
 
 inline float mix(float a, float b, float k) { return a + (b - a) * k; }
 
-// The arrow beside Link that flips; dark behind it, so it also shows in front of fair hair and gold.
+// The arrow beside Link that flips; the page's color behind it, so it also shows in front of fair hair and gold.
 inline void arrow(float x, float y, int side, float a) {
     if (a <= .01f) return;
     const ImVec2 tip[3] = {at(x - side * 7, y - 15), at(x + side * 7, y), at(x - side * 7, y + 15)};

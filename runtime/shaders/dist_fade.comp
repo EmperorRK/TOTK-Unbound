@@ -1,0 +1,119 @@
+#version 450
+// Smooth Distance Fade-In (runtime/vk_distfade.c, TOTK_DISTANCE_FADE).
+// When distant static scenery objects cross the draw-distance boundary and appear for the first time,
+// smoothly fades them in over ~1 second from the previous frame's background instead of popping in.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(binding = 0, r11f_g11f_b10f) uniform image2D u_scene;      // current lit HDR scene (blended in place)
+layout(binding = 1) uniform sampler2D u_depth;                    // current full-res R32F linear depth
+layout(binding = 2) uniform sampler2D u_obj_id;                   // G-buffer slot 0: object classes (skip chars/water)
+layout(binding = 3) uniform sampler2D u_prev_depth;               // previous frame R32F linear depth
+layout(binding = 4) uniform sampler2D u_prev_scene;               // previous frame lit scene (RGBA16F)
+layout(binding = 5) uniform sampler2D u_prev_state;               // previous fade state: rgb = bg_col, a = fade [0..1]
+layout(binding = 6, rgba16f) uniform writeonly image2D u_cur_state; // new fade state written for next frame
+layout(binding = 7, r32f) uniform writeonly image2D u_cur_depth;    // current depth copy for next frame
+layout(binding = 8, rgba16f) uniform writeonly image2D u_cur_scene; // pre-fade scene copy for next frame
+
+layout(push_constant) uniform Params {
+    vec4 reproj[4];  // rows: this frame's view space -> previous frame's clip space (from VkExecJob.reproj)
+    vec4 proj;       // x: px, y: py, z: znear, w: zfar
+    vec4 size;       // x: width, y: height, z: inv_w, w: inv_h
+    vec4 cfg;        // x: fade_step (dt / duration), y: min_dist_m, z: valid_prev (0/1), w: flags (bit 0 obj_id, bit 1 debug)
+} pc;
+
+float lin_z(float d) { return d * (pc.proj.w - pc.proj.z) + pc.proj.z; }
+
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int W = int(pc.size.x), H = int(pc.size.y);
+    if (px.x >= W || px.y >= H) return;
+
+    float d_cur = texelFetch(u_depth, px, 0).x;
+    vec3 col_cur = imageLoad(u_scene, px).rgb;
+
+    // Always snapshot raw depth & scene for the next frame
+    imageStore(u_cur_depth, px, vec4(d_cur, 0.0, 0.0, 0.0));
+    imageStore(u_cur_scene, px, vec4(col_cur, 1.0));
+
+    // Skip sky, invalid history, or camera cuts
+    if (pc.cfg.z < 0.5 || d_cur <= 0.0 || d_cur >= 0.999) {
+        imageStore(u_cur_state, px, vec4(col_cur, 1.0));
+        return;
+    }
+
+    float z_cur = lin_z(d_cur);
+    if (z_cur < pc.cfg.y || z_cur > 2500.0) {
+        imageStore(u_cur_state, px, vec4(col_cur, 1.0));
+        return;
+    }
+
+    int flags = int(pc.cfg.w + 0.5);
+    bool has_obj_id = (flags & 1) != 0;
+    bool debug_view = (flags & 2) != 0;
+
+    // Exclude characters (green 125 or 253) and sea water (red 51)
+    if (has_obj_id) {
+        vec4 cls = texelFetch(u_obj_id, px, 0);
+        int r = int(cls.r * 255.0 + 0.5);
+        int g = int(cls.g * 255.0 + 0.5);
+        if (g == 125 || g == 253 || r == 51) {
+            imageStore(u_cur_state, px, vec4(col_cur, 1.0));
+            return;
+        }
+    }
+
+    // Reproject view-space position into previous frame UV (matches ssrt_temporal.comp convention)
+    vec2 uv = (vec2(px) + 0.5) * pc.size.zw;
+    vec2 ndc = uv * 2.0 - 1.0;
+    vec4 v = vec4(ndc.x * z_cur / pc.proj.x, -ndc.y * z_cur / pc.proj.y, -z_cur, 1.0);
+    vec4 c = vec4(dot(pc.reproj[0], v), dot(pc.reproj[1], v), dot(pc.reproj[2], v), dot(pc.reproj[3], v));
+    if (c.w <= 0.05) {
+        imageStore(u_cur_state, px, vec4(col_cur, 1.0));
+        return;
+    }
+    vec2 prev_uv = vec2(0.5 + 0.5 * c.x / c.w, 0.5 - 0.5 * c.y / c.w);
+    if (prev_uv.x <= 0.01 || prev_uv.x >= 0.99 || prev_uv.y <= 0.01 || prev_uv.y >= 0.99) {
+        imageStore(u_cur_state, px, vec4(col_cur, 1.0));
+        return;
+    }
+
+    // The nearest thing around this spot in the previous frame. Two pixels to each side, so that the camera's jitter, a
+    // tree in the wind or ground seen at a flat angle is not taken for something new
+    ivec2 ppx = clamp(ivec2(prev_uv * pc.size.xy), ivec2(2), ivec2(W - 3, H - 3));
+    float d_prev_min = 1.0;
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            float dp = texelFetch(u_prev_depth, ppx + ivec2(dx, dy), 0).x;
+            if (dp > 0.0) d_prev_min = min(d_prev_min, dp);
+        }
+    }
+    float z_prev_min = lin_z(d_prev_min);
+    vec4 prev_st = textureLod(u_prev_state, prev_uv, 0.0);
+    float fade = prev_st.a;
+    vec3 bg_col = prev_st.rgb;
+
+    // New: all of that was farther away than this pixel is now. The margin is small, as most things that pop in, such as
+    // a tree on a slope, have ground only a few metres behind them
+    float pop_thresh = c.w * 1.02 + 1.0;
+    if (z_prev_min > pop_thresh && fade >= 0.99) {
+        fade = 0.0;
+        bg_col = textureLod(u_prev_scene, prev_uv, 0.0).rgb;
+    } else if (fade < 1.0) {
+        // Continue fading in smoothly over ~1 second; abort if occluded by something much nearer
+        float d_prev_c = texelFetch(u_prev_depth, ppx, 0).x;
+        float z_prev_c = lin_z(d_prev_c);
+        if (abs(c.w - z_prev_c) > c.w * 0.25 + 12.0 && z_prev_c < c.w) {
+            fade = 1.0;
+        } else {
+            fade = min(1.0, fade + pc.cfg.x);
+        }
+    }
+
+    imageStore(u_cur_state, px, vec4(bg_col, fade));
+
+    if (fade < 0.999) {
+        float t = smoothstep(0.0, 1.0, fade);
+        vec3 out_c = debug_view ? mix(vec3(0.1, 0.9, 0.3), col_cur, t) : mix(bg_col, col_cur, t);
+        imageStore(u_scene, px, vec4(max(out_c, vec3(0.0)), 1.0));
+    }
+}

@@ -8,6 +8,8 @@
 
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
+| Graphics preset | [`gfx_preset`](../../totk.ini.example) | choice | custom | The graphics preset that was applied last in the menu (F1, Graphics, Screen): potato, low, original, high, savage, handheld, or custom for none. | GPU cost: depends on the chosen quality tier — Potato through Savage plus PC Handheld. |
+| Use less RAM | [`low_ram`](../../totk.ini.example) | on/off | 0 | Use less RAM mode: 1 saves about 0.8 GB of video memory (the PC's own memory on integrated GPUs) by packing decoded ASTC textures as BC3, avoiding shadow storage copies, and capping optional extra texture heap growth. | GPU cost: none (saves ~0.8 GB of video memory, the PC's own memory on iGPUs, via BC3 texture packing and tighter heap limits). |
 | **Window** | | | | | |
 | Window mode | [`fullscreen`](../../totk.ini.example) | choice | 0 | Window client area in screen pixels (640x360 to 7680x4320), and fullscreen: 0 a window, 1 borderless over the screen (quick Alt+Tab), exclusive the game takes the screen for itself and gives it back on Alt+Tab; where the driver refuses that, the window stays borderless. | GPU cost: none — change to switch between a window, borderless and exclusive fullscreen. |
 | Monitors to fill | [`borderless_monitors`](../../totk.ini.example) | choice | one | the game runs take effect at once. | GPU cost: none by itself (the picture is scaled to the window); a game resolution of the wide shape costs what its pixels cost. |
@@ -32,7 +34,7 @@
 
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
-| Frame rate limit | [`fps_limit`](../../totk.ini.example) | choice | 60 | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, any integer from 30 to 240, or display (the refresh rate of the window's monitor, at most 240). | GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power. |
+| Frame rate limit | [`fps_limit`](../../totk.ini.example) | choice | 60 | With mailbox or fifo presentation (vk_present, the default) a frame reaches the screen at a vertical blank, so a limit that does not divide the monitor's refresh rate keeps each frame on screen for a different number of refreshes. | GPU cost: scales with the rate (each frame costs the same GPU time, so 120 FPS needs twice the GPU time of 60) — lower it to save power. |
 | Frame generation | [`frame_gen`](../settings.md#frame_gen) | choice | off | Frame generation: off, or fsr3 (AMD FSR 3 frame interpolation). | GPU cost: low (one generated picture per drawn pair; the game runs at half the limit) — for 120 Hz displays with headroom. |
 | Frame queue | [`frame_queue`](../../totk.ini.example) | on/off | 0 | Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long still makes its turn. | GPU cost: none (overlaps CPU and GPU work; up to one frame more input delay) — on when frames drop at the limit. |
 | Low Latency | [`reflex`](../settings.md#reflex) | choice | off | Low latency: off, auto, on or boost. | GPU cost: near-zero (Boost raises GPU clocks slightly) — use Auto/On to cut input lag when GPU-bound. |
@@ -45,6 +47,8 @@
 | **Benchmark** | | | | | |
 | Flight over | [`bench_flight`](../settings.md#profiling-and-measurement) | choice | all | Benchmark flight (Frame rate page): the place to fly over, all, kakariko, lookout-landing or faron-forest, and 1 to start over until stopped. | GPU cost: none while it is not running. |
 | Repeat the flight | [`bench_loop`](../settings.md#profiling-and-measurement) | on/off | 0 | Benchmark flight (Frame rate page): the place to fly over, all, kakariko, lookout-landing or faron-forest, and 1 to start over until stopped. | GPU cost: none while it is not running. |
+| Hide the picture | [`bench_hide`](../settings.md#profiling-and-measurement) | on/off | 0 | While a benchmark runs: bench_hide = 1 shows a progress bar in place of the game, bench_mute = 1 leaves out the sound. | GPU cost: none while it is not running. |
+| Mute during a benchmark | [`bench_mute`](../settings.md#profiling-and-measurement) | on/off | 0 | While a benchmark runs: bench_hide = 1 shows a progress bar in place of the game, bench_mute = 1 leaves out the sound. | GPU cost: none while it is not running. |
 
 ## Image quality
 
@@ -69,6 +73,7 @@
 | **Textures and distance** | | | | | |
 | Texture filtering | [`aniso`](../../totk.ini.example) | choice | game | Anisotropic filtering of surface textures: game (the level the game asks for, as on the Switch) or 2, 4, 8, 16. | GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs. |
 | Draw distance | [`draw_distance`](../settings.md#graphics-experiments) | choice | off | Draw distance for static scenery (terrain props, trees, rocks, ruins, caves): scales the display and load radii (1.20x, 1.35x, 1.50x) and widens the LOD middle band (50 -> 60, 70, 80 m). | GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas. |
+| Smooth distance fade-in | [`distance_fade`](../../totk.ini.example) | on/off | 0 | Smooth distance fade-in (Image quality page, live): 1 smoothly fades newly appearing distant static scenery objects in over about 1 second instead of popping in abruptly. | GPU cost: tiny (<0.1 ms on an RTX 4090 at 1440p) — smoothly fades newly appearing distant scenery in over ~1 second. |
 | Grass range | [`grass_range`](../../totk.ini.example) | choice | 100 | How far around the camera grass grows, in percent of the game's (its near grass map covers 62.5 m), 50 to 400. | GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs. |
 | Texture LOD bias | [`lod_bias`](../../totk.ini.example) | choice | 0 | Global texture LOD bias added to every sampler: -1 sharpens .. | GPU cost: low (slightly more texture bandwidth at negative bias) — use negative values for sharper textures, 0 if shimmering. |
 | Console mode | [`operation_mode`](../../totk.ini.example) | choice | docked | System mode reported to the game: docked or handheld. | GPU cost: none from the port — the game chooses its own docked or handheld detail from this setting. |
@@ -95,6 +100,7 @@
 | Contact shadows | [`contact_shadows`](../../totk.ini.example) | slider | 0 | Screen-space contact shadows, strength in percent (0 = off): after the game lights its scene, each pixel traces a short way toward the sun through the depth buffer and darkens where something close blocks it, adding the small shadows at feet, under stones and in grass that the shadow maps miss. | GPU cost: low to moderate (~0.3-0.8 ms at 4K) — adds fine foot/grass shadows; keep Off on low-power GPUs. |
 | **Depth and bounce** | | | | | |
 | Ambient occlusion | [`gtao_quality`](../../totk.ini.example) | choice | off | off, low, medium, high, ultra | GPU cost: ~1.0 ms at 4K full-res (RTX 4090) — leave Off on handhelds; Medium/High adds depth in corners and foliage. |
+| ↳ Half-resolution XeGTAO | [`gtao_half_res`](../../totk.ini.example) | on/off | 0 | 1 = trace XeGTAO at half resolution with depth-aware bilateral upsample (a little over half the GPU time) | GPU cost: cuts XeGTAO GPU time to a little over half with a nearly identical look. |
 | ↳ Strength | [`gtao_strength`](../../totk.ini.example) | slider | 100 | 0 to 200 % | GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled. |
 | ↳ Reach | [`gtao_radius`](../../totk.ini.example) | slider | 1.5 | 0.2 to 4.0 m | GPU cost: none (tunes the active XeGTAO pass) — adjust strength or radius to taste once XeGTAO is enabled. |
 | Game's own ambient occlusion | [`game_ao`](../../totk.ini.example) | slider | 100 | The game's own ambient occlusion, percent of it kept (Lighting tab, live): the game works it out at quarter size, and at high resolutions it can leave dark edges and flicker on far buildings. | GPU cost: none at 0 % or 100 % (one half-size copy and draw at 1-99 %) — characters keep their self-shadows; lower it if far buildings show dark edges or flicker; XeGTAO can take its place. |
@@ -141,6 +147,7 @@
 | Ray-traced ambient light | [`rt_ambient`](../../totk.ini.example) | slider | 0 | Hardware RT ambient light: the light probes of rtgi take the place of the game's ambient light instead of adding to it. | GPU cost: next to nothing on top of Bounce light; with that off, its ~0.3 ms (RTX 4090) and 46 MB of VRAM, plus the static cells' cost. |
 | Detailed character shadows | [`hwrt_chars`](../../totk.ini.example) | on/off | 0 | Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. | GPU cost: ~1.4 ms with a character filling the picture, ~0.2 to 0.6 ms at the usual distance (4K, RTX 4090), plus 95 MB of VRAM. |
 | Placed light shadows | [`hwrt_lights`](../../totk.ini.example) | on/off | 1 | Hardware RT shadows for placed lights (world_lights above): 1 (default) sends one ray from each surface point to every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches, in the picture or not. | GPU cost: none until a light is placed, then light (one ray per pixel for each placed light). |
+| Lamp and fire shadows | [`hwrt_game_lights`](../../totk.ini.example) | on/off | 0 | Hardware RT shadows for the game's own lamps, torches, fires and Zonai lights: 1 sends one ray from each surface point to the lamps that light it, the twelve nearest the camera at most, and takes away the light that something blocks. | GPU cost: none where no lamp is near, then up to ~0.2 ms (Lookout Landing at night, 4K, RTX 4090). |
 | RT world static cache | [`rt_static_cache`](../../totk.ini.example) | on/off | 0 | 1=ray tracing remembers the solid scenery the camera has looked at (twelve 64 m | GPU cost: light (0.1 to 0.5 ms on RTX 4090, up to 0.9 ms while moving) plus 140 MB of VRAM — Off by default; outdoors the difference is too small to see. |
 
 ## Sky and weather
@@ -180,6 +187,10 @@
 | Lamps in the fog | [`vfog_lamps`](../../totk.ini.example) | slider | 100 | how strongly the game's own torches, lanterns and fires glow in it, percent, 0 to 300 | GPU cost: low — grows with the lamps near the camera, 12 at most. |
 | Fog tint | [`vfog_tint`](../../totk.ini.example) | slider | 0 | how strongly it takes the hue below, percent | GPU cost: none on top of the fog itself. |
 | Fog tint: hue | [`vfog_hue`](../../totk.ini.example) | slider | 210 | 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta | GPU cost: none on top of the fog itself. |
+| **Game lamps** | | | | | |
+| Lamp strength | [`lamp_strength`](../../totk.ini.example) | slider | 100 | Game lamps (Sky and weather): the light the game's own lamps, torches, fires and Zonai lights cast, with or without ray tracing. | GPU cost: none. Changes the color in the existing light draws. |
+| Lamp tint | [`lamp_tint`](../../totk.ini.example) | slider | 0 | how strongly they take the hue below, percent; 0 keeps each light's own color | GPU cost: none. Changes the color in the existing light draws. |
+| Lamp tint: hue | [`lamp_hue`](../../totk.ini.example) | slider | 210 | 0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta | GPU cost: none. Changes the color in the existing light draws. |
 | **Sky color** | | | | | |
 | Sky brightness | [`sky_brightness`](../../totk.ini.example) | slider | 100 | Sky color and environment color (Sky and weather). | GPU cost: tiny — recolors one or a few small pictures a frame. |
 | Sky saturation | [`sky_saturation`](../../totk.ini.example) | slider | 100 | Sky color and environment color (Sky and weather). | GPU cost: tiny — recolors one or a few small pictures a frame. |
@@ -233,9 +244,13 @@
 | Lens flare strength | [`lens_flare`](../../totk.ini.example) | slider | 100 | Lens flare strength in percent of the game's own (0 to 300), while hide_lens_flare is 0. | GPU cost: none (the same draws, brighter or fainter). |
 | Motion blur | [`motion_blur`](../../totk.ini.example) | slider | 0 | Camera motion blur, in percent of the way the picture moved between two frames (0 = off, 50 = a film camera's half-open shutter): the world blurs along the camera's movement in turns and fast runs. | GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution. |
 | ↳ Blur moving objects | [`motion_blur_objects`](../../totk.ini.example) | on/off | 0 | 1 = motion_blur also blurs what moves by itself, along its own path: enemies, Link's arms, a rolling boulder. | GPU cost: small (about 0.6 ms at 4K) — less with DLSS, FSR or TAA on, which need the same motion anyway. |
+| Debanding | [`deband`](../../totk.ini.example) | choice | off | Dedicated multi-iteration debanding pass (Effects page, live): smooths colour banding in skies, fog and gradients while preserving crisp edges. | GPU cost: moderate (up to 1.2 ms at high on an RTX 4090 at 1440p; fewer samples on low and medium) — smooths sky and fog banding before sharpening. |
 | Vignette | [`color_vignette`](../../totk.ini.example) | slider | 0 | 0 to 100 %: darker corners, as through a lens (SDR only) | GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU. |
 | Film grain | [`color_grain`](../../totk.ini.example) | slider | 0 | 0 to 100 %: moving film grain (SDR only) | GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU. |
 | Chromatic aberration | [`color_chromatic`](../../totk.ini.example) | slider | 0 | 0 to 100 %: colour fringes toward the corners (SDR only) | GPU cost: tiny (a few more lines in the existing color pass) — safe on any GPU. |
+| **Retro screen filters** | | | | | |
+| Screen filter | [`retro_filter`](../../totk.ini.example) | choice | off | Optional retro screen filters (Effects page, live): crt (scanlines and phosphor mask), lcd (handheld LCD subpixel grid), pixelate (crisp mosaic blocks), or anaglyph (red/cyan 3D stereo using scene depth). | GPU cost: tiny (~0.06 ms for CRT on an RTX 4090 at 1440p) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter. |
+| ↳ Filter strength | [`retro_strength`](../../totk.ini.example) | slider | 100 | 0 to 100 % | GPU cost: tiny (~0.06 ms for CRT on an RTX 4090 at 1440p) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter. |
 | **Paint** | | | | | |
 | Watercolor | [`watercolor`](../../totk.ini.example) | slider | 0 | Watercolor look (Effects page, live): the brush size in pixels of a 1080-line picture, 0 = off, up to 16. | GPU cost: high (about 4.3 ms at 4K, 1 ms at 1080p) — one pass at the output resolution, about the same for every brush size. |
 | ↳ Edge sharpness | [`watercolor_edges`](../../totk.ini.example) | slider | 50 | Watercolor look (Effects page, live): the brush size in pixels of a 1080-line picture, 0 = off, up to 16. | GPU cost: none on top of Watercolor. |
@@ -335,6 +350,9 @@
 | Auto white balance | [`color_auto_white`](../../totk.ini.example) | slider | 0 | 0 to 100 %: makes the brightest colour neutral (white balance) | GPU cost: tiny (one small measuring pass of ~9,000 samples a frame) — safe on any GPU. |
 | Auto midtones | [`color_auto_mid`](../../totk.ini.example) | slider | 0 | 0 to 100 %: removes the colour cast left in the midtones | GPU cost: tiny (one small measuring pass of ~9,000 samples a frame) — safe on any GPU. |
 | Adapt time | [`color_auto_time`](../../totk.ini.example) | slider | 0.5 | 0.1 to 5 s: how long the correction takes to follow a change of scene | GPU cost: tiny (one small measuring pass of ~9,000 samples a frame) — safe on any GPU. |
+| **Colour-vision filter** | | | | | |
+| Colour-vision mode | [`colorblind_mode`](../../totk.ini.example) | choice | off | Colour-vision (colour-blindness) Daltonization filter applied to the 3D scene and game HUD in both SDR and HDR with zero extra pass cost (leaves the F1 menu and Purah Pad photos untouched). | GPU cost: free (folded into the existing SDR/HDR present encode pass). |
+| ↳ Colour-vision strength | [`colorblind_strength`](../../totk.ini.example) | slider | 100 | 10 to 100 % | GPU cost: free (folded into the existing SDR/HDR present encode pass). |
 | **Output** (closed until opened) | | | | | |
 | SDR output depth | [`color_output_depth`](../../totk.ini.example) | choice | auto | auto (10-bit SDR when available), 8bit, 10bit | GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding. |
 | Output dither | [`color_dither`](../../totk.ini.example) | choice | ordered | off, ordered, triangular | GPU cost: none (10-bit output and dithering are virtually free) — keep Auto/Ordered to reduce sky banding. |

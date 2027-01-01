@@ -26,13 +26,14 @@ void rt_fatal(const char *f, ...) { CHECK(0, "fatal: %s", f); }
 
 // ---- the rest of the port
 static const char *s_mode, *s_bc, *s_band = "1", *s_time;
+static int low_ram;
 const char *cfg_get(const char *n) { return !strcmp(n, "TOTK_ASTC") ? s_mode : !strcmp(n, "TOTK_ASTC_BC") ? s_bc : !strcmp(n, "TOTK_ASTC_BAND") ? s_band : !strcmp(n, "TOTK_ASTC_TIME") ? s_time : (CHECK(0, "asked for %s", n), ""); }
 const char *cfg_value(const char *n) {
     CHECK(strcmp(n, "TOTK_ASTC_TIME"), "TOTK_ASTC_TIME has no default");
     const char *v = cfg_get(n);
     return v && *v ? v : !strcmp(n, "TOTK_ASTC") ? "auto" : !strcmp(n, "TOTK_ASTC_BAND") ? "1" : "";
 }
-int cfg_bool(const char *n) { return strcmp(cfg_value(n), "0") != 0; }
+int cfg_bool(const char *n) { return !strcmp(n, "TOTK_LOW_RAM") ? low_ram : strcmp(cfg_value(n), "0") != 0; }
 static int locks, uma, time_ok = 1, valid_bits = 40, fail, step, objects;   // fail: the how-manieth creation fails
 void plat_mutex_lock(PlatMutex *m) { (void)m, CHECK(!locks++, "a lock inside a lock"); }
 void plat_mutex_unlock(PlatMutex *m) { (void)m, locks--; }
@@ -324,7 +325,7 @@ static void device(int n) {
     ctx.device = (VkDevice)(uintptr_t)(0x100 + n), ctx.gfx_family = 1;
     ctx.props.limits.timestampPeriod = 1000, ctx.props.limits.minStorageBufferOffsetAlignment = 16u << rnd(5);
     ctx.mem_props.memoryHeapCount = 2, ctx.mem_props.memoryHeaps[0] = (VkMemoryHeap){64ull << 30, 0}, ctx.mem_props.memoryHeaps[1] = (VkMemoryHeap){(uint64_t)16 << 30, VK_MEMORY_HEAP_DEVICE_LOCAL_BIT};
-    bc_can = astc_can = ~0u, uma = 0, fail = 0, step = 0, no_push = 0, s_mode = s_bc = NULL, s_band = "1", scratch_fails = 0;
+    bc_can = astc_can = ~0u, uma = 0, fail = 0, step = 0, no_push = 0, low_ram = 0, s_mode = s_bc = NULL, s_band = "1", scratch_fails = 0;
 }
 
 static const uint8_t sizes[14][2] = {{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {8, 5}, {8, 6}, {8, 8}, {10, 5}, {10, 6}, {10, 8}, {10, 10}, {12, 10}, {12, 12}};
@@ -431,9 +432,10 @@ static void cases(void) {
         astc_can = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
         CHECK(!vk_astc_native(VK_FORMAT_ASTC_8x8_UNORM_BLOCK), "a format it only samples");
     }
-    static const struct { const char *said; uint64_t mib; int uma, can, bc; } bcs[] = {{NULL, 4096, 0, 1, 1}, {NULL, 5119, 0, 1, 1}, {NULL, 5120, 0, 1, 0}, {"", 16384, 1, 1, 1}, {"0", 4096, 1, 1, 0}, {"1", 16384, 0, 1, 1}, {"1", 16384, 0, 0, 0}};
-    for (int i = 0; i < 7; i++) {
-        device(20 + i), s_bc = bcs[i].said, uma = bcs[i].uma, ctx.mem_props.memoryHeaps[1].size = bcs[i].mib << 20;
+    static const struct { const char *said; uint64_t mib; int uma, can, bc, low; } bcs[] = {{NULL, 4096, 0, 1, 1}, {NULL, 5119, 0, 1, 1}, {NULL, 5120, 0, 1, 0}, {"", 16384, 1, 1, 1}, {"0", 4096, 1, 1, 0}, {"1", 16384, 0, 1, 1}, {"1", 16384, 0, 0, 0},
+                                                                                   {NULL, 16384, 0, 1, 1, 1}, {"0", 16384, 0, 1, 0, 1}, {NULL, 16384, 0, 0, 0, 1}};
+    for (int i = 0; i < 10; i++) {
+        device(20 + i), s_bc = bcs[i].said, low_ram = bcs[i].low, uma = bcs[i].uma, ctx.mem_props.memoryHeaps[1].size = bcs[i].mib << 20;
         if (!bcs[i].can) bc_can = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
         CHECK(vk_astc_bc() == bcs[i].bc && vk_astc_gpu(), "BC3 case %d", i);
     }

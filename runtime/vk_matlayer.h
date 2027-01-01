@@ -81,6 +81,7 @@ typedef struct VkFxDraw VkFxDraw;
 int vk_matlayer_on(void);
 // The draw hook (vk_pass.c vk_fx_hooks): swaps the fragment shader of a listed G-buffer draw for its marking copy.
 int vk_matlayer_draw(VkExec *ex, VkFxDraw *d);
+int vk_matlayer_drew_gear(void);   // the draw this thread's last call of vk_matlayer_draw looked at is clothing, armour or jewellery
 void vk_matlayer_scan_draw(VkExec *ex, const GfxShader *fs);
 // The mark of the texture with this content id; 0 when it is not on the list.
 uint8_t vk_matlayer_mark(uint64_t content_id);

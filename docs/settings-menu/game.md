@@ -17,7 +17,7 @@
 | Walking speed | [`walk_scale`](../../totk.ini.example) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | **Building** | | | | |
 | Unlimited Ultrahand parts | [`ultrahand_parts`](../../totk.ini.example) | on/off | 1 | Ultrahand part unlimited: keeps taking parts past 21 (the cap is 128). |
-| More dropped items | [`more_dropped_items`](../../totk.ini.example) | on/off | 0 | More dropped items: what you drop stays on the ground until 63 materials, and 63 weapons, bows and shields, lie there. |
+| More dropped items | [`more_dropped_items`](../../totk.ini.example) | on/off | 0 | More dropped items: up to 63 materials and 63 weapons, bows and shields you dropped stay on the ground, and up to 63 pieces of loot and 31 weapons from enemies. |
 | Free Autobuild | [`free_autobuild`](../../totk.ini.example) | on/off | 0 | Free Autobuild: supplies missing blueprint parts with zero Zonaite cost, even when you have 0 Zonaite. |
 | Normal colors on Autobuild parts | [`autobuild_normal_look`](../../totk.ini.example) | on/off | 0 | Normal colors on Autobuild parts: parts Autobuild makes from Zonaite show their own colors instead of green; the glue between them stays green. |
 | Hide Ultrahand glue | [`glue_hide`](../../totk.ini.example) | on/off | 0 | Hide Ultrahand glue: the green glue between the parts of a build is not drawn; the parts hold and come apart as before. |
@@ -72,11 +72,19 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Body armor height | [`inv_cam_body_height`](../../totk.ini.example) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | Leg armor zoom | [`inv_cam_legs_zoom`](../../totk.ini.example) | slider | 100 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
 | Leg armor height | [`inv_cam_legs_height`](../../totk.ini.example) | slider | 0 | Armour shots: zoom in percent (50 to 200, higher is closer) and how far above or below the middle of the piece the camera points, in centimetres (-40 to 40), for head, body and leg armour. |
+| **Look of the inventory screens** | | | | |
+| Inventory theme | [`inv_theme`](../settings.md#gameplay-and-inventory) | choice | default | The colors of the new inventory screens: default (the game's cream on dark green), light (dark text on near white), menu (follows menu_theme, your own menu_colors included) or custom, which takes three #RRGGBB colors from inv_colors: background, text, accent. |
+| Background image | [`inv_bg`](../settings.md#gameplay-and-inventory) | choice | off | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
+| ↳ Fade the picture | [`inv_bg_fade`](../settings.md#gameplay-and-inventory) | slider | 60 | A picture of your own behind Link and the items on those screens: the name of a PNG, JPG, BMP or TGA file in the backgrounds folder next to totk.exe, or off. |
 | **Find armor** | | | | |
 | New inventory screens | [`armor_browser`](../settings.md#gameplay-and-inventory) | on/off | 0 | The new inventory screens: turns the Armor tab into a fitting room where Link stands in the middle and wears what you flip to (piece by piece or as whole outfits, with a search for names and effects), and gives weapons, bows, shields, materials, food, Zonai devices, key items and System matching full-screen layouts with 3D item previews and in-place holding. |
 | Allow removing armor | [`armor_delete`](../settings.md#gameplay-and-inventory) | on/off | 0 | Removing armor: each piece in the menu's armor list (armor_browser) gets a Remove choice, which takes this one copy out of the inventory for good after a second press. |
 
 ## Outfits
+
+_This page's rows are actions or are built at run time, so there are no ini keys to list._
+
+## Achievements
 
 _This page's rows are actions or are built at run time, so there are no ini keys to list._
 

@@ -659,7 +659,7 @@ static void hwrt_begin(VkExec *ex, int prim, uint32_t count, uint32_t inst) {
     // camera inside, the game draws the cave with other shaders, and those are captured.
     int solid = st->ds.dt && st->ds.dw && !rt.hole;
     vk_hwrt_draw_begin(ex, prim, count, inst, hwrt_vs_ubo_mask(vs), &rt, av, alpha_state, solid,
-                       st->poly.cull == NVN_FACE_NONE);
+                       st->poly.cull == NVN_FACE_NONE, ex->hwrt_pass_cap == 1 && vk_matlayer_drew_gear());
 }
 
 // The gloss key's frame (vk_itempick.h): a noted draw is recorded once more in front of itself, cut down to the pixel in

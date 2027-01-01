@@ -57,6 +57,20 @@ static const char kGfxCostAniso[] =
     "GPU cost: tiny (<0.2 ms even at 16x on modern GPUs) — set 16x on desktop GPUs; lower only on very weak integrated GPUs.";
 static const char kGfxCostDrawDistance[] =
     "GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas.";
+static const char kGfxCostDistanceFade[] =
+    "GPU cost: tiny (<0.1 ms on an RTX 4090 at 1440p) — smoothly fades newly appearing distant scenery in over ~1 second.";
+static const char kGfxCostGfxPreset[] =
+    "GPU cost: depends on the chosen quality tier — Potato through Savage plus PC Handheld.";
+static const char kGfxCostLowRam[] =
+    "GPU cost: none (saves ~0.8 GB of video memory, the PC's own memory on iGPUs, via BC3 texture packing and tighter heap limits).";
+static const char kGfxCostGtaoHalfRes[] =
+    "GPU cost: cuts XeGTAO GPU time to a little over half with a nearly identical look.";
+static const char kGfxCostColorblind[] =
+    "GPU cost: free (folded into the existing SDR/HDR present encode pass).";
+static const char kGfxCostDeband[] =
+    "GPU cost: moderate (up to 1.2 ms at high on an RTX 4090 at 1440p; fewer samples on low and medium) — smooths sky and fog banding before sharpening.";
+static const char kGfxCostRetro[] =
+    "GPU cost: tiny (~0.06 ms for CRT on an RTX 4090 at 1440p) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter.";
 static const char kGfxCostGrassRange[] =
     "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
 static const char kGfxCostLodBias[] =
@@ -147,6 +161,7 @@ static const char kGfxCostMotionBlur[] =
     "GPU cost: tiny (~0.07 ms on a fast GPU) — two passes at the game's resolution.";
 static const char kGfxCostCloudShadows[] =
     "GPU cost: none to tiny — the game already draws its lighting through the cloud map.";
+static const char kGfxCostLampColor[] = "GPU cost: none. Changes the color in the existing light draws.";
 static const char kGfxCostSkyColor[] =
     "GPU cost: tiny — recolors one or a few small pictures a frame.";
 static const char kGfxCostVfog[] =
@@ -177,6 +192,8 @@ static const char kGfxCostRtChars[] =
     "GPU cost: ~1.4 ms with a character filling the picture, ~0.2 to 0.6 ms at the usual distance (4K, RTX 4090), plus 95 MB of VRAM.";
 static const char kGfxCostRtLights[] =
     "GPU cost: none until a light is placed, then light (one ray per pixel for each placed light).";
+static const char kGfxCostRtGameLights[] =
+    "GPU cost: none where no lamp is near, then up to ~0.2 ms (Lookout Landing at night, 4K, RTX 4090).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
 static const char kGfxCostRtStaticCache[] =
@@ -238,6 +255,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##prof_csv", kGfxCostAction},
     {"##bench_run", kGfxCostAction},
     {"##device_preset", kGfxCostAction},
+    {"##gfx_preset_apply", kGfxCostAction},
     {"TOTK_OUTPUT_RES", kGfxCostOutputRes},
     {"##output_res_typed", kGfxCostOutputRes},
     {"##shape_prepare", kGfxCostAction},
@@ -253,6 +271,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_GRASS_RANGE", kGfxCostGrassRange},
     {"TOTK_LOD_BIAS", kGfxCostLodBias},
     {"TOTK_DRAW_DISTANCE", kGfxCostDrawDistance},
+    {"TOTK_DISTANCE_FADE", kGfxCostDistanceFade},
+    {"TOTK_GFX_PRESET", kGfxCostGfxPreset},
+    {"TOTK_LOW_RAM", kGfxCostLowRam},
     {"TOTK_LOD_STEADY", kGfxCostLodSteady},
     {"TOTK_SCENE_UPSCALER", kGfxCostSceneUpscaler},
     {"TOTK_DLSS", kGfxCostDlssMode},
@@ -272,6 +293,8 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##bench_flight", kGfxCostBench},
     {"TOTK_BENCH_FLIGHT", kGfxCostBench},
     {"TOTK_BENCH_LOOP", kGfxCostBench},
+    {"TOTK_BENCH_HIDE", kGfxCostBench},
+    {"TOTK_BENCH_MUTE", kGfxCostBench},
     {"TOTK_MENU_FPS", kGfxCostSceneFps},
     {"TOTK_CUTSCENE_FPS", kGfxCostSceneFps},
     {"TOTK_OPERATION_MODE", kGfxCostOperationMode},
@@ -283,6 +306,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_PCSS", kGfxCostPcss},
     {"TOTK_CONTACT_SHADOWS", kGfxCostContactShadows},
     {"TOTK_GTAO_QUALITY", kGfxCostGtaoQuality},
+    {"TOTK_GTAO_HALF_RES", kGfxCostGtaoHalfRes},
     {"TOTK_GTAO_STRENGTH", kGfxCostGtaoParam},
     {"TOTK_GTAO_RADIUS", kGfxCostGtaoParam},
     {"TOTK_GAME_AO", kGfxCostGameAo},
@@ -312,6 +336,11 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##depth_fog_green", kGfxCostAction},
     {"TOTK_WATERCOLOR", kGfxCostWatercolor},
     {"TOTK_WATERCOLOR_EDGES", kGfxCostWatercolorParam},
+    {"TOTK_DEBAND", kGfxCostDeband},
+    {"TOTK_RETRO_FILTER", kGfxCostRetro},
+    {"TOTK_RETRO_STRENGTH", kGfxCostRetro},
+    {"TOTK_COLORBLIND_MODE", kGfxCostColorblind},
+    {"TOTK_COLORBLIND_STRENGTH", kGfxCostColorblind},
     {"TOTK_SCENE_SHARPEN", kGfxCostSharpen},
     {"TOTK_HIDE_LENS_FLARE", kGfxCostLensFlare},
     {"TOTK_LENS_FLARE", kGfxCostLensFlareStrength},
@@ -367,6 +396,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"##emitter_clear", kGfxCostAction},
     {"TOTK_FOG", kGfxCostFog},
     {"TOTK_CLOUD_SHADOWS", kGfxCostCloudShadows},
+    {"TOTK_LAMP_STRENGTH", kGfxCostLampColor},
+    {"TOTK_LAMP_TINT", kGfxCostLampColor},
+    {"TOTK_LAMP_HUE", kGfxCostLampColor},
     {"TOTK_SKY_BRIGHTNESS", kGfxCostSkyColor},
     {"TOTK_SKY_SATURATION", kGfxCostSkyColor},
     {"TOTK_SKY_TINT", kGfxCostSkyColor},
@@ -407,6 +439,7 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_RT_AMBIENT", kGfxCostRtAmbient},
     {"TOTK_HWRT_CHARS", kGfxCostRtChars},
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
+    {"TOTK_HWRT_GAME_LIGHTS", kGfxCostRtGameLights},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
     {"TOTK_EYE_LIGHT", kGfxCostEyeLight},
