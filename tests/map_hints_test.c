@@ -16,7 +16,7 @@ static const char *hints = "off";
 const char *cfg_value(const char *k) { (void)k; return hints; }
 int cfg_bool(const char *k) { (void)k; return 1; }
 static int readable;
-static uint32_t screen[0x400 / 4];   // the map's own object
+static uint32_t screen[0x1000 / 4];   // the map's own object
 int mem_guest_readable(uint64_t a, size_t n) { (void)n; return readable || a - (uint64_t)(uintptr_t)screen < sizeof screen; }
 void rt_log(const char *fmt, ...) { (void)fmt; }
 static int map_open;
@@ -133,7 +133,6 @@ int main(void) {
     const uint64_t down = 1ull << B_DOWN, other = 1ull << B_A;
     assert(map_hints_buttons(down | other, 1000) == (down | other));
     assert(map_hints_buttons(0, 1010) == 0);
-    screen[MAP_STATE / 4] = MAP_STATE_PLAIN;
     hints = "exact", map_open = 1, now_ns += 1000000000ull;
     map_hints_guest(NULL);
     // A short press: held back, then given for a moment after the button is let go. Other buttons are never touched.
@@ -158,19 +157,25 @@ int main(void) {
     assert(map_hints_buttons(down, 4400) == down && !map_hints_live());
     assert(map_hints_buttons(0, 4500) == 0);
     // Hero's Path, the stamp list and the sensor's list keep their D-pad; back on the plain map the hints work again.
-    static const struct { uint32_t state; uint64_t focus; } busy[] = {{0, 0}, {12, 0x2000}, {MAP_STATE_PLAIN, 0x2000}};
+    static const struct { uint32_t path, under_cursor; uint64_t focus; } busy[] = {{1, 0, 0}, {0, 12, 0x2000}, {0, 1, 0x2000}};
     for (int i = 0; i < 3; i++) {
         uint64_t t = 5000 + 1000 * (uint64_t)i;
-        screen[MAP_STATE / 4] = busy[i].state, focus = busy[i].focus, now_ns += 1000000000ull;
+        screen[0xBF4 / 4] = busy[i].path, screen[0x308 / 4] = busy[i].under_cursor, focus = busy[i].focus, now_ns += 1000000000ull;
         map_hints_guest(NULL);
         assert(map_hints_buttons(down, t) == down);
         assert(map_hints_buttons(down, t + 400) == down && !map_hints_live());
         assert(map_hints_buttons(0, t + 500) == 0);
     }
-    screen[MAP_STATE / 4] = MAP_STATE_PLAIN, focus = 0, now_ns += 1000000000ull;
-    map_hints_guest(NULL);
-    assert(map_hints_buttons(down, 9000) == 0);
-    assert(map_hints_buttons(down, 9300) == 0 && map_hints_live());
+    focus = 0;
+    // ... whatever is under the cursor, which the player moves: nothing, Link, a stamp.
+    for (uint32_t i = 0, under[] = {0, 1, 12}; i < 3; i++) {
+        uint64_t t = 9000 + 1000 * (uint64_t)i;
+        screen[0x308 / 4] = under[i], now_ns += 1000000000ull;
+        map_hints_guest(NULL);
+        assert(map_hints_buttons(down, t) == 0);
+        assert(map_hints_buttons(down, t + 300) == 0 && map_hints_live());
+        assert(map_hints_buttons(0, t + 400) == 0);
+    }
 
     puts("map_hints_test: all checks passed");
     return 0;

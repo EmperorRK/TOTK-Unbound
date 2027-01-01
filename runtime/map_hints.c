@@ -3,8 +3,10 @@
 // Reads build-cache/map-hints.txt next to totk.exe (written by installer/companion/api_map.py write_game_hints from
 // the player's own RomFS). No game data lives in the repository.
 //
-// Whether the map is open and what it shows: runtime/map_view.c. One more field of its screen, on 1.2.1 and 1.4.3:
-//   +0x308 u32  1 on the plain map; 0 in Hero's Path and while a list closes, 12 in the stamp list
+// Whether the map is open and what it shows: runtime/map_view.c. One more field of its screen:
+//   +0xBF0 (1.4.3: +0xC80) u64  the points of Hero's Path: memory it has from its opening to the end of its closing, else
+//   0. The code that draws the line reads it, and a log of the open screen on 1.2.1 agreed. (+0x308 is no such sign: it
+//   says what is under the cursor, 0 for nothing, 1 for Link and 12 for a stamp.)
 //
 // GameData completion checks (1.2.1 and 1.4.3, same as runtime/map_chests.c and runtime/armor_sets.c):
 //   - rule 'G': 64-bit actor hash in GameDataMgr's sorted key table (+0xC58 count, +0xC60 ptr, +12 used byte)
@@ -28,9 +30,6 @@
 #include "map_view.h"
 #include "mirror_world.h"
 #include "platform/platform.h"
-
-#define MAP_STATE 0x308
-#define MAP_STATE_PLAIN 1
 
 #define GMD_KEYS_COUNT 0xC58
 #define GMD_KEYS 0xC60
@@ -67,7 +66,8 @@ typedef struct {
 
 static const struct Game {
     uint64_t gmd_slot;
-} g121 = {0x462E3D8}, g143 = {0x395DFF0};
+    uint32_t path_points;   // in the map's screen
+} g121 = {0x462E3D8, 0xBF0}, g143 = {0x395DFF0, 0xC80};
 
 static const struct Game *game(void) {
     return rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : NULL;
@@ -313,15 +313,16 @@ static void refresh_states(void) {
         rt_log("map hints: %d of %d places found, %d regions open, %d flags unknown to the game", found, total, open, missing), logged = found;
 }
 
-// Whether one of the map's own lists or views has the D-pad. Hero's Path and the stamp list change the screen's state;
-// the sensor's list leaves it and takes the focus, which the plain map never has.
+// Whether one of the map's own lists or views has the D-pad. Its lists (stamps, the sensor's targets, travel) take the
+// focus, which the plain map never has; Hero's Path does not, but has its points.
 static int map_busy(uint64_t scr) {
-    uint32_t state = 0;
-    if (!mem_guest_readable(scr + MAP_STATE, 4)) return 1;
-    memcpy(&state, (const void *)(uintptr_t)(scr + MAP_STATE), 4);
+    const struct Game *g = game();
+    uint64_t points = 0;
+    if (!g || !mem_guest_readable(scr + g->path_points, 8)) return 1;
+    memcpy(&points, (const void *)(uintptr_t)(scr + g->path_points), 8);
     char name[48];
     uint64_t node = 0;
-    return state != MAP_STATE_PLAIN || (menu_ui_focus(name, sizeof name, &node) && node);
+    return points || (menu_ui_focus(name, sizeof name, &node) && node);
 }
 
 void map_hints_guest(Cpu *c) {
