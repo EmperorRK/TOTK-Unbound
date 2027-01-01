@@ -396,14 +396,14 @@ void emote_wheel(Paper p) {
 
 // Test switch TOTK_COOP_SHOT=<folder>: pictures of the window with what is drawn here, which the game's own ones lack.
 void test_picture(const char **shot) {
-    static int frames[2];
+    static int frames[3];
     static char path[512];
     const char *folder = cfg_get("TOTK_COOP_SHOT");
     if (!folder || !*folder || (!now.labels && !now.players)) return;
-    bool map = now.labels > 0;
-    int n = ++frames[map], every = map ? 120 : 600;
+    const int what = now.labels > 0 ? 1 : now.lost >= 1 ? 2 : 0;   // the map, YOU LOST, the players' names
+    int n = ++frames[what], every = what ? 120 : 600;
     if (n % every != every / 2) return;
-    snprintf(path, sizeof path, "%s/%s-%d.png", folder, map ? "map" : "tags", n);
+    snprintf(path, sizeof path, "%s/%s-%d.png", folder, what == 1 ? "map" : what ? "lost" : "tags", n);
     *shot = path;
 }
 
