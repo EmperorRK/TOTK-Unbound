@@ -58,19 +58,19 @@ static const char kGfxCostAniso[] =
 static const char kGfxCostDrawDistance[] =
     "GPU and CPU cost: low to moderate (more scenery stays drawn; 32-64 MiB more actor heap) — lower first in dense areas.";
 static const char kGfxCostDistanceFade[] =
-    "GPU cost: low (~0.2-0.4 ms at 1080p) — smoothly fades newly appearing distant scenery in over ~1 second.";
+    "GPU cost: tiny (<0.1 ms on an RTX 4090 at 1440p) — smoothly fades newly appearing distant scenery in over ~1 second.";
 static const char kGfxCostGfxPreset[] =
     "GPU cost: depends on the chosen quality tier — Potato through Savage plus PC Handheld.";
 static const char kGfxCostLowRam[] =
-    "GPU cost: none (saves ~1 GB of RAM on 8 GB PCs and iGPUs via BC3 texture packing and tighter heap limits).";
+    "GPU cost: none (saves ~0.8 GB of video memory, the PC's own memory on iGPUs, via BC3 texture packing and tighter heap limits).";
 static const char kGfxCostGtaoHalfRes[] =
-    "GPU cost: cuts XeGTAO GPU time to roughly one third with a nearly identical look.";
+    "GPU cost: cuts XeGTAO GPU time to a little over half with a nearly identical look.";
 static const char kGfxCostColorblind[] =
     "GPU cost: free (folded into the existing SDR/HDR present encode pass).";
 static const char kGfxCostDeband[] =
-    "GPU cost: low (~0.1-0.3 ms) — smooths sky and fog banding before sharpening.";
+    "GPU cost: moderate (up to 1.2 ms at high on an RTX 4090 at 1440p; fewer samples on low and medium) — smooths sky and fog banding before sharpening.";
 static const char kGfxCostRetro[] =
-    "GPU cost: low (~0.1-0.3 ms) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter.";
+    "GPU cost: tiny (~0.06 ms for CRT on an RTX 4090 at 1440p) — optional CRT, handheld LCD, pixelate, or 3D anaglyph post filter.";
 static const char kGfxCostGrassRange[] =
     "GPU cost: moderate to high (CPU+GPU foliage draw grows with distance) — keep 1x on handhelds, raise 1.5x-2x on fast PCs.";
 static const char kGfxCostLodBias[] =

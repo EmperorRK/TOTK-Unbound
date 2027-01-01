@@ -85,7 +85,9 @@ view and keeps the original sampler. The same blue also strengthens the ambient 
 (lighting target 2 above): with the darkness gone, a yellow shade stayed in shrine corners until `vk_skycolor.c`
 changed that row of the environment block as well. At 100% the hook schedules no work. XeGTAO runs separately.
 At high quality and 2133x1199 it takes 0.31 ms (trace 0.22, denoise 0.10); with `TOTK_GTAO_HALF_RES=1` 0.18 ms (trace 0.06,
-denoise with the upsample 0.12), measured on 1.2.1 with nothing else running.
+denoise with the upsample 0.12), measured on 1.2.1 with nothing else running. In the same scene, with the output at
+2560x1440: the distance fade (`vk_distfade.c`) 0.07 ms, debanding at high 1.2 ms (12 scattered samples a pixel; it runs
+first after the tonemap, so its timer may also hold the wait for the draws before it) and the CRT filter 0.06 ms. RTX 4090.
 
 Water is in the G-buffer as a flat mirror and the game shades it again in pass 8: keep an effect of the scene stage off
 the water classes.
