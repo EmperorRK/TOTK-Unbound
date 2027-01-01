@@ -19,6 +19,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [TotK Companion](#totk-companion) | Companion page or applications menu | both | open on demand |
 | [Online co-op (beta)](online.md): two to four players, up to eight | Online › Room | both, the same in a room | off |
 | [Inventory+](inventory-plus.md): new inventory screens with search | Game › Inventory | both | off |
+| [Achievements](achievements.md): 53 goals with a pop-up when you reach one | Game › Achievements | both | off |
 | [Back up, restore, import and export saves](companion.md#saves) | Companion → Saves | both | close game to edit |
 | [Edit hearts, stamina, battery, item counts, durability and horse names](companion.md#edit-a-save) | Companion → Saves → Edit… | both | backup before writing |
 | [Install and reorder mods](companion.md#mods) | Companion → Mods | both | changes at next start |
