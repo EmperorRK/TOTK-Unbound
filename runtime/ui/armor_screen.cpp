@@ -1029,6 +1029,7 @@ void draw(const MenuTarget *t, bool looking) {
     dl = inv_draw_list();
     A = inv_alpha(now);
     refresh_prompts();
+    start_page(false);
     game_art::wanted(t, S, all_letters());
     pictures = menu_texture(MENU_TEX_ARMOR, t, stock.icons.empty() ? nullptr : stock.icons.data(), stock.across * stock.cell,
                             stock.icons.empty() ? 0 : (int)(stock.icons.size() / 4 / (stock.across * stock.cell)), new_icons);

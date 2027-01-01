@@ -450,11 +450,15 @@ game's code.
 
 The port ships Ultimate Ascend built in as Descend (the `descend` setting, [settings.md](settings.md#descend)), so it
 needs no mod. Installed as a mod as well, the mod's own copy runs while it is on and the built-in one stays off. The
-same happens when any enabled mod patches or hooks one of Descend's 48 patched instructions. This can happen with
-Master Cycle Zero on 1.2.1. On 1.4.3, Descend reserves separate space for its private state.
-The game can run only one version of each instruction, and Descend needs all of its hooks. The
+same happens when any enabled mod patches one of Descend's 48 patched instructions with a patch file, or hooks one
+with a hook that never goes on to the game's code: Descend needs all of its instructions. The
 Quality of Life tab then shows Descend greyed out as "Off" with the mod's name, and `totk.log` says
 `mods: <mod> replaces the built-in Descend; it stays off`.
+
+A code plugin's hook that keeps a way back to the game's code runs together with Descend: the mod's hook comes first,
+and its call of the original goes through Descend. Older versions of Master Cycle Zero for 1.2.1 hook Descend's input
+poll this way. The rebuild decides it per hook (`tools/exefs_plugins.py`, `goes_on`) and prints `above descend` for
+such a plugin.
 
 ## Code plugins (exefs subsdk)
 

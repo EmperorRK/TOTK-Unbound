@@ -98,7 +98,8 @@ class Version:
     plain           f_<entry>, what a call reaches.
     orig            fo_<entry>, without the patch on the first word: what the replace hook of a plugin calls as the original
                     (recomp/patches.py `orig`). On the console the hook's trampoline runs the overwritten first word and
-                    goes on behind it, in the function as all plugins left it, so the other sites stay.
+                    goes on behind it, in the function as all plugins left it, so the other sites stay. So do the first
+                    word's patches of `under` sets, which the hook was put over.
     code(k)         fw<k>_<entry>, with the words that the init of plugin set k wrote into the function (`code`). plain
                     goes there while the set is on. A site of another set stays, also on a word that k wrote, which then
                     counts as the module's own: of two ordered sets the site's pick byte chooses, k among them
@@ -107,7 +108,7 @@ class Version:
     replaced        fr_<entry>, the lifted body of a function our own C can replace (`replace`)."""
     tag: str = ''               # f<tag>_<entry>
     k: int | None = None        # the set whose words it has
-    first: bool = True          # it has the patch on the first word
+    first: bool = True          # it has all patches on the first word, not only those of `under` sets
     watch: bool = True          # and the entry watch
 
     def name(self, entry):
@@ -191,6 +192,7 @@ class Emitter:
     patched: {address: [(set, [word])]}, its patched sites (this and the next ones: recomp/patches.py Table)
     picks: {address: (number of the pick byte, {ordered set: value})} of the sites several ordered sets have
     codes: {address: [(set, word)]}
+    under: {address: [set]}, the sets whose alternative there also runs where a hook goes on to the original
     spins: {address of the branch back of a loop that waits: its head}
     hooks: the functions with an entry watch, None for all of them; fn_enter_all: all, whatever hooks says; hooks_off: a
         function without one says so (FN_ENTER_OFF)
@@ -204,10 +206,11 @@ class Emitter:
 
     def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None,
                  v_locals=vlocals.LOCALS, v_trust=False, hooks=None, fn_enter_all=False, picks=None, origs=None,
-                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None, hooks_off=False):
+                 codes=None, tramps=None, plt_direct=False, plt=None, replaced=None, hooks_off=False, under=None):
         self.mod, self.starts = mod, starts
         self.patched, self.picks, self.codes, self.spins = patched or {}, picks or {}, codes or {}, spins or {}
         self.origs, self.tramps, self.replaced, self.plt = origs or set(), tramps or {}, replaced or {}, plt or {}
+        self.under = under or {}
         self.hooks, self.hooks_off = None if fn_enter_all else hooks, hooks_off
         self.reg_locals, self.kept = reg_locals, regs.CALLEE_SAVED if callee_saved else frozenset()
         self.v_locals, self.v_trust = v_locals, v_trust
@@ -282,15 +285,17 @@ class Emitter:
 # ---------------------------------------------------------------- a function
 
 class _Function:
-    """One version of one function while its C is made. Instructions go by their index i, the end by n. sites: {i: the
-    alternatives} of the patched ones; tables: {i: the targets} of each br with a jump table, None if nobody found them."""
+    """One version of one function while its C is made. Instructions go by their index i, the end by n. choices: {i:
+    [(set, [word])]} of the patched ones in the order they are tested; sites: {i: their instructions}; tables: {i: the
+    targets} of each br with a jump table, None if nobody found them."""
 
     def __init__(self, emitter, entry, end, version):
         self.e, self.entry, self.end, self.version = emitter, entry, end, version
         self.stats, self.n = emitter.stats, (end - entry) // 4
         self.mod = emitter.mod if version.k is None else emitter.overlay(version.k)
         self.insns = [self.mod.lift(a) for a in range(entry, end, 4)]
-        self.sites = self._sites()
+        self.choices = self._choices()
+        self.sites = {i: alternatives(choices, self._at(i)) for i, choices in self.choices.items()}
         if version.k is not None:
             self.stats['code_copies'] += 1
             self._name_constant_targets()
@@ -315,16 +320,17 @@ class _Function:
 
     # ---- what the function consists of
 
-    def _sites(self):
-        e, sites = self.e, {}
+    def _choices(self):
+        e, found = self.e, {}
         for a in e.sites[bisect.bisect_left(e.sites, self.entry):bisect.bisect_left(e.sites, self.end)]:
             i = self._index(a)
-            if i == 0 and not self.version.first:
-                continue
+            under = e.under.get(a, ())
+            choices = [c for c in e.patched[a] if c[0] not in under] if i or self.version.first else []
+            choices += [c for c in e.patched[a] if c[0] in under]
             own = any(k == self.version.k for k, _ in e.codes.get(a, ()))
-            if not (own and self.insns[i].kind not in PATCHABLE):
-                sites[i] = alternatives(e.patched[a], a)
-        return sites
+            if choices and not (own and self.insns[i].kind not in PATCHABLE):
+                found[i] = choices
+        return found
 
     def _name_constant_targets(self):
         """Makes a b or bl of each br and blr of a plugin's words whose register those words set to a constant
@@ -522,7 +528,8 @@ class _Function:
 
     def _site(self, i, insn):
         """A patched instruction: the alternative of the first set that is on, else the instruction itself. If several of
-        the sets are ordered, the site's pick byte says which of those it is."""
+        the sets are ordered, the site's pick byte says which of those it is. An inline hook that goes on to the original
+        goes on to the alternative of an `under` set while that is on."""
         if insn.kind not in PATCHABLE:
             raise patches.PatchError(f'{self._at(i):#x}: patched instruction is a {insn.kind}')
         self.stats['patched_sites'] += 1
@@ -530,11 +537,19 @@ class _Function:
         byte, values = self.e.picks.get(self._at(i), (None, {}))
         if values:
             self.e.uses.add('picks')
-        out = ''
-        for (k, _), words in zip(self.e.patched[self._at(i)], self.sites[i]):
+        under, original = self.e.under.get(self._at(i), ()), self.mod.word(self._at(i))
+        rest = f'{{ {self._insn(i, insn)} }}'     # what comes after the alternatives so far: from the last to the first
+        beneath = None                            # the same behind those of the `under` sets
+        for (k, raw), words in reversed(list(zip(self.choices[i], self.sites[i]))):
             on = f'rt_patch_pick[{byte}] == {values[k]}' if k in values else f'rt_patch_on[{k}]'
-            out += f'if ({on}) {{ {" ".join(self._insn(i, word) for word in words)} }} else '
-        return f'{out}{{ {self._insn(i, insn)} }}'
+            code = [self._insn(i, word) for word in words]
+            if k in under:
+                beneath = rest = f'if ({on}) {{ {" ".join(code)} }} else {rest}'
+                continue
+            if beneath and words[0].kind == 'hook' and raw[-1] == original:
+                code[-1] = beneath
+            rest = f'if ({on}) {{ {" ".join(code)} }} else {rest}'
+        return rest
 
     def _run_out(self):
         """The C at the end of a function whose last instruction does not leave it."""
