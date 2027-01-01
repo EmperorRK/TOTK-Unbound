@@ -1151,6 +1151,12 @@ static void tab_lighting(float scale) {
         opt_slider("TOTK_VFOG_HUE", UI_MENU_VFOG_HUE, 0, 360, UI_MENU_VFOG_HUE_DESC, 10, "%.0f");
     }
 
+    opt_group(UI_MENU_GRP_LAMPS);
+    opt_slider("TOTK_LAMP_STRENGTH", UI_MENU_LAMP_STRENGTH, 0, 300, UI_MENU_LAMP_STRENGTH_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_LAMP_TINT", UI_MENU_LAMP_TINT, 0, 100, UI_MENU_LAMP_TINT_DESC, 5, "%.0f %%");
+    if (cfg_double("TOTK_LAMP_TINT") > 0)
+        opt_slider("TOTK_LAMP_HUE", UI_MENU_LAMP_HUE, 0, 360, UI_MENU_SKY_HUE_DESC, 10, "%.0f");
+
     // vk_skycolor.c: the sky and its haze
     opt_group(UI_MENU_GRP_SKYCOLOR);
     opt_slider("TOTK_SKY_BRIGHTNESS", UI_MENU_SKY_BRIGHT, 0, 400, UI_MENU_SKY_BRIGHT_DESC, 5, "%.0f %%");

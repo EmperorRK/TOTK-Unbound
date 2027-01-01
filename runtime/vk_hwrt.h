@@ -43,6 +43,7 @@ void vk_hwrt_sunlight(VkExec *ex, const VkExecJob *j);
 // this serial in this frame's trace, with the half-size RGBA8 image and its size; -1 when the trace did not take it.
 int  vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_t *hh);
 // The game's own lamps get ray-traced shadows (hwrt_game_lights): their blocks are wanted (vk_gamelights.c)
+int  vk_hwrt_test_lamp_colors_off(void);
 int  vk_hwrt_game_lights_wanted(void);
 // Detailed character shadows (hwrt_chars): the draw hook that gives the composite's character draws the full-size sun
 // visibility, and the image behind VK_MATL_SUN_ID (0: none). With rt_ambient the hook gives those draws their ambient
