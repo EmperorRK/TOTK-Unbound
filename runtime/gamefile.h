@@ -90,6 +90,23 @@ static inline int byml_at(const Byml *b, uint32_t off, uint32_t i, uint8_t *type
     return 1;
 }
 
+// The row of a game list (RSDB/*.rstbl.byml) with that __RowId, by which the rows are sorted: its dictionary, 0 none.
+static inline uint32_t byml_row(const Byml *b, const char *id) {
+    uint8_t t;
+    uint32_t row;
+    if (b->p[b->root] != BY_ARRAY) return 0;
+    for (uint32_t lo = 0, hi = byml_u24(b, b->p + b->root + 1); lo < hi;) {
+        const uint32_t mid = (lo + hi) / 2;
+        const char *is = byml_at(b, b->root, mid, &t, &row) && t == BY_DICT ? byml_str(b, row, "__RowId") : NULL;
+        const int way = is ? strcmp(is, id) : 0;
+        if (!is) return 0;
+        if (!way) return row;
+        if (way < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    return 0;
+}
+
 // ---- MSBT: the labels and texts of one message file (UTF-16 little endian)
 
 // The text of entry index of TXT2 at txt (its size n), tags dropped, as UTF-8.

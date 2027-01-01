@@ -1491,12 +1491,13 @@
 # removes the patch). Read by the setup; switch the patch off and
 # on in the Mods tab.
 # zgw_clean_skin = 1
-# With ZGW among the mods, on: the setup gives ZGW's Zelda her own right arm in place of the Zonai arm, made from your
-# own ZGW files as the mod patch mod-patches/zgw-arm: her left arm mirrored, with ZGW's nails, and skin and nail colors
-# that follow ZGW's dyes. It loads with cel shading on and off. rings: the same arm with the Zonai rings kept on her
-# fingers; tattoos: with ZGW's markings kept on it; rings+tattoos: both. off: ZGW's Zonai arm, as the game gives it (the
-# setup then removes the patch). A changed value makes the patch again at the next setup run. If the setup does not
-# know your ZGW version, its log says so and ZGW keeps its own arm. Read by the setup. Default: off.
+# With ZGW among the mods the setup always makes Zelda's own right arm, in four mod patches that the menu offers as the
+# Right arm choice on Mods > ZGW patches, all off: mod-patches/zgw-arm (her left arm mirrored, with ZGW's nails and dye colors), zgw-arm-rings (the Zonai
+# rings kept on her fingers), zgw-arm-tattoos (ZGW's markings kept on it) and zgw-arm-rings-tattoos (both). This setting
+# is only for installs from before: on, rings, tattoos or rings+tattoos makes that patch switched on by default and
+# lowest of the four, so a choice made in the menu wins over it and choosing Off there sticks. off: all
+# four stay off by default. If the setup does not know your ZGW version, its log says so and no arm rows are made. Read
+# by the setup. Default: off.
 # zgw_arm = off
 # ZGW's treasure chests that turn out to be monsters: normal (as in ZGW), fewer (about half are taken out), more (some
 # plain crates and barrels in the same areas become mimics too; real chests are never touched) or off (none). The Mods tab shows it
