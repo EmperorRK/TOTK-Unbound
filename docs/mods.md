@@ -242,16 +242,22 @@ ZGW's Zelda wears the Zonai arm of the game. With ZGW installed, the setup also 
 on your PC from your own ZGW files (the models and textures are the ZGW team's work; nothing from ZGW is downloaded or
 shipped): the left arm mirrored onto the right side, the shoulder and elbow joined without a seam, ZGW's nails on the
 right hand, and the hand's skin and nails following ZGW's skin and nail dyes as the body does. It comes in four mod
-patches, each a row under ZGW in the Mods tab and all off, so the arm stays as the game and ZGW give it until you switch
-one on: *Zelda's own right arm* (`mod-patches/zgw-arm`), *with the Zonai rings* (`zgw-arm-rings`), *with ZGW's
-markings* (`zgw-arm-tattoos`) and *with rings and markings* (`zgw-arm-rings-tattoos`). A switch takes effect at the next
-start. They load with cel shading on and off, and form one group: with two switched on, the later one in that list is used
-whole, so their files never mix. Together they take about 3.2 MB and about 12 s of the setup run, made again
+patches: the plain arm (`mod-patches/zgw-arm`), with the Zonai rings (`zgw-arm-rings`), with ZGW's markings
+(`zgw-arm-tattoos`) and with both (`zgw-arm-rings-tattoos`). In the menu they are one choice, *Right arm* on the ZGW
+patches page (*F1 › Mods › ZGW patches*, also opened from the row under ZGW in the mods list): Off, the default, keeps
+the arm as the game and ZGW give it; Plain, With rings, With markings or Rings and markings switch that patch on and the
+others off. A change takes effect at the next start. They load with cel shading on and off, and form one group: should
+two be switched on (by hand in `totk.ini`), the later one in that list is used whole, so their files never mix. Together they take about 3.2 MB and about 12 s of the setup run, made again
 when ZGW's files change. The arm's nail normal map wins over the one in `zgw-clean-skin`.
+
+The same page holds ZGW's other patches and choices, in groups: poses and expressions (the pose wheel, poses and
+expressions in photos, idle poses), gear and hood (automatic gear and hood, people noticing the New Clothes), and world
+and look (the Zora waterfall, the Zelda patch for cel shading off, the chest mimics). Patches the setup makes for other
+mods, such as the 4K pack's ground fix, stay under those mods in the list.
 
 A `zgw_arm` line in `totk.ini` from before (`on`, `rings`, `tattoos`, `rings+tattoos`) keeps that arm on after the
 update: its patch is made switched on and lowest in the group, so a choice switched on in the Mods tab wins over it, and
-switching it off there sticks. New installs need no setting.
+choosing Off there sticks. New installs need no setting.
 
 If the setup does not know your ZGW version, its log and window say that the arm was not made; ZGW then works as
 before with its Zonai arm, and the setup tries again when ZGW or the setting changes.

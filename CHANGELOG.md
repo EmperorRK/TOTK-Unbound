@@ -89,9 +89,13 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
-- **Zelda's own right arm in the Mods tab:** with ZGW installed, Setup now always makes the arm, plain, with the Zonai
-  rings, with ZGW's markings, or with both, as four rows under ZGW, all off; switch one on and restart. Before, the
-  arm needed a `zgw_arm` line in `totk.ini` and had no row. An install with that line keeps its arm on.
+- **ZGW patches page:** ZGW's patches and choices now have their own page (*F1 › Mods › ZGW patches*, also opened from
+  ZGW's row in the mods list), grouped into Zelda's right arm, poses and expressions, gear and hood, and world and look.
+  Patches for other mods stay in the list.
+- **Zelda's own right arm in the menu:** with ZGW installed, Setup now always makes the arm, and the ZGW patches page
+  has one choice for it: Off (the default), Plain, With rings, With markings, or Rings and markings; restart after a
+  change. Before, the arm needed a `zgw_arm` line in `totk.ini` and had no row. An install with that line keeps its
+  arm on.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
 - Models added by mods now get enough memory for their materials. A small model with several materials could crash the

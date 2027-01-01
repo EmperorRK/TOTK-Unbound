@@ -1475,11 +1475,11 @@
 # removes the patch). Read by the setup; switch the patch off and
 # on in the Mods tab.
 # zgw_clean_skin = 1
-# With ZGW among the mods the setup always makes Zelda's own right arm, in four mod patches that the Mods tab lists under
-# ZGW, all off: mod-patches/zgw-arm (her left arm mirrored, with ZGW's nails and dye colors), zgw-arm-rings (the Zonai
+# With ZGW among the mods the setup always makes Zelda's own right arm, in four mod patches that the menu offers as the
+# Right arm choice on Mods > ZGW patches, all off: mod-patches/zgw-arm (her left arm mirrored, with ZGW's nails and dye colors), zgw-arm-rings (the Zonai
 # rings kept on her fingers), zgw-arm-tattoos (ZGW's markings kept on it) and zgw-arm-rings-tattoos (both). This setting
 # is only for installs from before: on, rings, tattoos or rings+tattoos makes that patch switched on by default and
-# lowest of the four, so a choice switched on in the Mods tab wins over it and switching it off there sticks. off: all
+# lowest of the four, so a choice made in the menu wins over it and choosing Off there sticks. off: all
 # four stay off by default. If the setup does not know your ZGW version, its log says so and no arm rows are made. Read
 # by the setup. Default: off.
 # zgw_arm = off
