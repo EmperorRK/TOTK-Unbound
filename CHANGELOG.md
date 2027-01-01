@@ -89,6 +89,8 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
+  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
 - **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
   lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
   through floors and walls.
@@ -180,8 +182,6 @@ Highlights:
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
-- Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
-  Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
 - **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
   output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
   the game had already freed. Reported by .motenai.

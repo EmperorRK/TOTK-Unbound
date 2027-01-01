@@ -698,7 +698,7 @@ With Descend enabled, aim Ascend. Press the control assigned to **Left stick cli
 (default L3 or Left Ctrl). With a valid downward destination, press A to travel.
 
 If Link crouches instead, search `logs/totk.log` for `replaces the built-in Descend`. A mod that replaces the
-same code takes priority at startup, and the Quality of life switch cannot override it. Up to version 2.0.2 an older
+same code takes priority at startup, and the Quality of life switch cannot override it. Up to version 2.0.3 an older
 Master Cycle Zero did this too ([issue #53](https://github.com/EmperorRK/TOTK-Unbound/issues/53)); since then Descend
 stays on beside it.
 
