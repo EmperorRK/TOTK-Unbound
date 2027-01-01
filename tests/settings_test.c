@@ -346,8 +346,12 @@ static void order(void) {
     cfg_set("TOTK_INVENTORY_PLUS", "1");
     IS(cfg_value("TOTK_ARMOR_SETS"), "1");
 
-    load("scene_upscaler = fsr4\ndlaa = 1\n");
-    IS(cfg_scene_upscaler(), "fsr4");
+    for (int i = 0; i < 5; i++) {
+        const char *const engine = (const char *const[]){"dlss", "fsr3", "fsr4", "xess", "taa"}[i];
+        char line[64];
+        snprintf(line, sizeof line, "scene_upscaler = %s\ndlaa = 1\n", engine), load(line);
+        IS(cfg_scene_upscaler(), engine);
+    }
     load("dlaa = 1\n");
     IS(cfg_scene_upscaler(), "dlss");
     load("scene_upscaler = junk\ndlaa = 1\n");

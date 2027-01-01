@@ -325,7 +325,9 @@ void vk_dlaa_instance_exts(const char **o, uint32_t *n, uint32_t max) {
     if (ngx & 2) while (*n < max) o[(*n)++] = strdup((char[]){'x', (char)('0' + *n), 0});   // as many as fit
 #endif
 }
-void vk_dlaa_device_exts(const VkExtensionProperties *have, uint32_t nhave, const char **o, uint32_t *n, uint32_t max) {
+void vk_xess_device_features(VkInstance i, VkPhysicalDevice p, void *f) { CHECK(i && p && f, "XeSS features"); }
+void vk_xess_release(void) {}
+void vk_dlaa_device_exts(VkInstance inst, VkPhysicalDevice phys, const VkExtensionProperties *have, uint32_t nhave, const char **o, uint32_t *n, uint32_t max) {
     static const int asks[] = {PUSH, MATRIX, FLOAT8, NVX, BUDGET};
     for (int i = 0; i < 5; i++) {
 #ifdef DEVICE_SRC

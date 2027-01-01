@@ -9,7 +9,8 @@ typedef struct {
     VkImage image;      // in VK_IMAGE_LAYOUT_GENERAL, its writes submitted
     VkFormat format;
     int w, h, cropped, crop[4];
-    VkImage generated;  // frame generation's picture between the last frame and this one, or VK_NULL_HANDLE
+    VkImage generated[3];  // frame generation's pictures between the last frame and this one, oldest first
+    int generated_count;   // 0 to 3
     VkFormat generated_format;
     uint64_t frame;     // the game's count
     uint64_t slot;      // when to show it (kern_now_ns); 0: at once

@@ -1,5 +1,5 @@
-// Frame generation: a frame between the last one and this one, made by AMD's FSR 3 (third_party/FidelityFX) and shown before
-// this one. A plain C interface in front of a C++ library.
+// Frame generation: a frame between the last one and this one, shown before this one. AMD's FSR 3 makes it
+// (third_party/FidelityFX), or NVIDIA's DLSS (ngx.h), which can also make two or three. A plain C interface in front of C++.
 //
 // Three calls a frame, into the replay's command buffers, no pass open and what they read written (vk_dlaa.c finds the
 // places): vk_fg_prepare at the end of the scene, vk_fg_hudless before the first draw of the HUD, vk_fg_generate once the
@@ -14,9 +14,13 @@ extern "C" {
 #endif
 
 // ---- the setting (frame_gen; live)
-typedef enum { VK_FG_OFF, VK_FG_FSR3 } VkFgEngine;
+typedef enum { VK_FG_OFF, VK_FG_FSR3, VK_FG_DLSS } VkFgEngine;
 VkFgEngine vk_fg_engine(void);    // any thread
-int vk_fg_active(void);           // it is set and has not failed; any thread
+int vk_fg_dlss_missing(void);     // for the menu, as vk_upscaler_missing: 0 when DLSS can be picked
+int vk_fg_dlss_most(void);        // the most pictures it shows for one of the game's: 2 until the driver was asked
+int vk_fg_wants_dlss(void);       // it was DLSS at the start; the device and the driver are asked for it only then
+int vk_fg_mult(void);             // pictures shown for each of the game's: 1 to 4, no more than the GPU can do; any thread
+int vk_fg_active(void);           // it is set, can run here and has not failed; any thread
 int vk_fg_wanted(void);           // and the coming frame is to have one in between
 void vk_fg_menu(int open);        // the game's thread: the map, a menu or a fade is open, so there is nothing to make
 void vk_fg_release(void);         // the device is about to go
@@ -24,12 +28,14 @@ void vk_fg_release(void);         // the device is about to go
 // ---- the frame
 typedef struct {
     VkImage depth, mv;            // the scene's D32F depth and R16G16F motion (SceneSize.motion), w x h, level 0, layer 0
+    VkImageView depth_view, mv_view;
     uint32_t w, h, ow, oh;        // the scene; the window's texture
     float jx, jy;                 // the scene's shift in its pixels, which the depth has and the motion has not
     // the camera, of vk_fg_camera
     float near_m, far_m, fov_y;   // metres; radians from top to bottom
     int inverted, infinite;       // the near plane has depth 1; far_m stands for no end
     float pos[3], up[3], right[3], fwd[3];
+    float vp[16], proj[16];       // view-projection and projection, row after row; not shifted
     int reset;                    // the last frame showed something else
 } VkFgScene;
 // Fills in the camera from rows 0 .. 10 of the game's camera block (cam_jitter.h). minus_w: clip space goes from -w, as NVN can be
@@ -45,9 +51,8 @@ int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage w
 void vk_fg_frame(void);           // the frame is over
 
 // ---- the present (vk_backend.c), after vk_fg_frame
-// The frame between the last one and `presented`, in GENERAL and as large; none: VK_NULL_HANDLE. It stays as it is until the
-// replay of the frame after the next.
-VkImage vk_fg_present_gen(VkImage presented, VkFormat *fmt);
+// The frames between the last one and `presented`, oldest first, in GENERAL and as large: how many, 0 to 3
+int vk_fg_present_gens(VkImage presented, VkImage out[3], VkFormat *fmt);
 // TOTK_FG_TEST=1 shows the frames in between alone, =2 the pictures before the HUD: 1, and the picture to show
 int vk_fg_present_swap(VkImage *img, VkFormat *fmt);
 

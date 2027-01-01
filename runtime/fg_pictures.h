@@ -7,18 +7,22 @@
 extern "C" {
 #endif
 
+enum { FG_MAX_GEN = 3 };   // up to 3 generated frames per real frame (2x, 3x, 4x MFG)
+
 // The formats are such that the values are the window texture's bytes, or on an HDR display the game's float picture.
 typedef struct {
-    VkImage before_hud, made;
+    VkImage before_hud, made[FG_MAX_GEN];
+    VkImageView before_view, made_view[FG_MAX_GEN];
     VkFormat before_format, made_format;
     uint32_t w, h;
+    int count;   // 1..FG_MAX_GEN
 } FgPictures;
 
-// Copies the picture before the HUD (level, layer of src) into p->before_hud. p->made is to be filled by the caller. No pass
-// open, src's writes done. 0: not possible, said why; it will not be the next time either.
-int fg_pictures_take(VkCommandBuffer cb, VkImage src, VkFormat format, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int hdr, FgPictures *p);
-// The finished HDR picture as AMD's code can read it: win itself, or a copy in p->before_format.
-VkImage fg_pictures_finished(VkCommandBuffer cb, const FgPictures *p, VkImage win, VkFormat format);
+// Copies the picture before the HUD (level, layer of src) into p->before_hud. p->made[0..count-1] are to be filled by
+// the caller. No pass open, src's writes done. 0: not possible, said why; it will not be the next time either.
+int fg_pictures_take(VkCommandBuffer cb, VkImage src, VkFormat format, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int hdr, int count, FgPictures *p);
+// The finished HDR picture as frame generation can read it: win itself, or a copy in p->before_format.
+VkImage fg_pictures_finished(VkCommandBuffer cb, const FgPictures *p, VkImage win, VkFormat format, VkImageView *view_out);
 void fg_pictures_turn(void);      // the frame is over, the other two are next
 void fg_pictures_release(void);   // the device is idle
 

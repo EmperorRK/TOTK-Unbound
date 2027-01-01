@@ -10,7 +10,8 @@
 #include "vk_transient.h"
 
 _Static_assert(offsetof(SupBlock, view_inverse) == 144 && offsetof(SupBlock, render_scale) == 192 && offsetof(SupBlock, point_size) == 1392 &&
-               offsetof(SupBlock, pcss) == 1408 && offsetof(SupBlock, hdr) == 1472 && sizeof(SupBlock) == 1552, "the translator's offsets");
+               offsetof(SupBlock, pcss) == 1408 && offsetof(SupBlock, hdr) == 1472 && offsetof(SupBlock, hdr_reno) == 1552 &&
+               sizeof(SupBlock) == 1616, "the translator's offsets");
 
 // What a block is made of; the HDR and colour values are taken along whenever it is made, at least once a command buffer.
 typedef struct { float width, height, point, softness, depth[4], scale[4]; } Inputs;
@@ -149,7 +150,7 @@ static void fill(SupBlock *b, const Inputs *in) {
     };
     for (int i = 0; i < 73; i++) b->render_scale[i][0] = 1;
     memcpy(b->cascade_depth, in->depth, sizeof in->depth), memcpy(b->cascade_scale, in->scale, sizeof in->scale);
-    if (vk_hdr_wanted()) vk_hdr_support(b->hdr);
+    if (vk_hdr_wanted()) vk_hdr_support(b->hdr), vk_hdr_reno_support(b->hdr_reno);
     vk_color_support(b->grade);
 }
 

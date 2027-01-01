@@ -16,10 +16,14 @@
 #include "ffx_fsr3upscaler_vk.h"
 #include "ffx_shaders_vk.h"
 #include "fg_pictures.h"
+#include "fg_pq.h"
 extern "C" {
 #include "cfg.h"
 #include "fg_times.h"
 #include "host.h"
+#include "ngx.h"
+#include "resolution.h"
+#include "upscaler.h"
 #include "vk_cfx.h"
 #include "vk_rec.h"
 }
@@ -40,12 +44,13 @@ static void expect(int line, const char *want) {
 #define EXPECT(want) expect(__LINE__, want)
 #define CB ((VkCommandBuffer)(uintptr_t)1)
 #define I(n) ((VkImage)(uintptr_t)(n))
+#define V(n) ((VkImageView)(uintptr_t)(n))
 #define NUMBER(x) ((int)(uintptr_t)(x))
 
 // ---- the runtime
 static unsigned version = 1;
 static const char *gen = "fsr3";
-static int hdr, debug, test_mode, view, halves = 3, idle, locked, stuck, waits, used;
+static int debug, test_mode, view, halves = 3, idle, locked, stuck, waits, used;
 static float light = 5;
 static uint64_t clock_ns = 5000000000, gpu_at, waited_for;
 extern "C" {
@@ -58,7 +63,6 @@ int rt_knob(const char *n, const char *d) {
 }
 static VkCtx ctx;
 VkCtx *vk_ctx(void) { return &ctx; }
-int vk_hdr_wanted(void) { return hdr; }
 void vk_hdr_support(float o[4]) { o[0] = light, o[1] = 2; }
 uint64_t kern_now_ns(void) { return clock_ns; }
 void rec_drain(void) { did("drain "); }
@@ -82,17 +86,35 @@ static int logs[2];
 void fg_times_log(int whole) { logs[whole]++; }
 void fg_times_release(void) { did("times-gone "); }
 static int no_picture, side, shots, float_copy;
-int fg_pictures_take(VkCommandBuffer, VkImage src, VkFormat f, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int is_hdr, FgPictures *p) {
+int fg_pictures_take(VkCommandBuffer, VkImage src, VkFormat f, uint32_t level, uint32_t layer, uint32_t w, uint32_t h, int is_hdr, int count, FgPictures *p) {
     did("take%d.%u.%u ", NUMBER(src), level, layer);
     if (no_picture) return 0;
-    p->before_hud = I(200 + side), p->made = I(300 + side), p->w = w, p->h = h;
+    p->before_hud = I(200 + side), p->before_view = V(1200 + side), p->w = w, p->h = h, p->count = count;
+    for (int k = 0; k < count; k++) p->made[k] = I(300 + 10 * k + side), p->made_view[k] = V(1300 + 10 * k + side);
     p->before_format = !is_hdr ? VK_FORMAT_R8G8B8A8_UNORM : float_copy ? VK_FORMAT_R16G16B16A16_SFLOAT : f;
     p->made_format = is_hdr ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
     return 1;
 }
-VkImage fg_pictures_finished(VkCommandBuffer, const FgPictures *, VkImage win, VkFormat) { return float_copy ? (did("again "), I(400)) : win; }
+VkImage fg_pictures_finished(VkCommandBuffer, const FgPictures *, VkImage win, VkFormat, VkImageView *v) { if (v) *v = float_copy ? V(1400) : VK_NULL_HANDLE; return float_copy ? (did("again "), I(400)) : win; }
 void fg_pictures_turn(void) { side ^= 1; }
 void fg_pictures_release(void) { did("pictures-gone "); }
+// ---- ngx.c and fg_pq.c
+static int nvidia, most = 2, refuses, no_camera, no_codes, views;
+static NgxDlssgFrame asked;
+int ngx_dlssg_available(void) { return nvidia; }
+int ngx_dlssg_max_mult(void) { return most; }
+int ngx_dlssg_dispatch(VkCommandBuffer, const NgxDlssgFrame *f) { return asked = *f, did("nvidia%d ", f->count), refuses ? -1 : !no_camera; }
+void ngx_dlssg_release(void) { did("nvidia-gone "); }
+int fg_pq_encode(VkCommandBuffer, VkImageView finished, VkImageView before, uint32_t w, uint32_t h, int count, FgPq *o) {
+    CHECK(w == 1920 && h == 1080), did("codes%d.%d ", NUMBER(finished), NUMBER(before));
+    o->finished = {I(500), V(1500)}, o->before_hud = {I(501), V(1501)};
+    for (int k = 0; k < count; k++) o->made[k] = {I(510 + k), V(1510 + k)};
+    return !no_codes;
+}
+void fg_pq_decode(VkCommandBuffer, const VkImageView *made, int count) { for (int k = 0; k < count; k++) did("light%d ", NUMBER(made[k])); }
+void fg_pq_release(void) { did("codes-gone "); }
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateImageView(VkDevice, const VkImageViewCreateInfo *i, const VkAllocationCallbacks *, VkImageView *v) { return views++, *v = V(1000 + NUMBER(i->image)), VK_SUCCESS; }
+void vk_defer_view(VkImageView v) { CHECK(NUMBER(v) == 1030 || NUMBER(v) == 1020), views--; }
 void fg_pictures_shoot(VkCommandBuffer, uint64_t, uint64_t, const FgPictures *, VkImage, VkFormat) { shots++; }
 }
 
@@ -167,9 +189,11 @@ static VkFgScene scene(void) {
     VkFgScene s = {};
     s.depth = I(10), s.mv = I(11), s.w = is_frame.w, s.h = is_frame.h, s.ow = is_frame.ow, s.oh = is_frame.oh, s.jx = 0.25f, s.jy = -0.5f;
     s.near_m = 0.1f, s.far_m = 5000, s.fov_y = 0.9f, s.inverted = is_frame.inverted, s.infinite = is_frame.infinite, s.reset = is_frame.reset;
+    for (int i = 0; i < 16; i++) s.vp[i] = (float)(is_frame.n + 1 + (uint64_t)i), s.proj[i] = 101 + (float)i;
     for (int i = 0; i < 3; i++) s.pos[i] = 1 + (float)i, s.up[i] = 11 + (float)i, s.right[i] = 21 + (float)i, s.fwd[i] = 31 + (float)i;
     return s;
 }
+static VkImage in_between(VkImage presented, VkFormat *f) { VkImage of[3] = {}; return vk_fg_present_gens(presented, of, f) ? of[0] : VK_NULL_HANDLE; }
 static VkFormat hdr_picture = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
 static int frame(void) {                // 1: with one in between
     const VkFgScene s = scene();
@@ -211,9 +235,9 @@ static void usual(void) {
     CHECK(NUMBER(prepared.dilatedDepth.resource) / 1000 == 3 && NUMBER(prepared.dilatedMotionVectors.resource) / 1000 == 4 && NUMBER(prepared.reconstructedPrevDepth.resource) / 1000 == 5);
     // The present
     VkFormat f = VK_FORMAT_UNDEFINED;
-    CHECK(!vk_fg_present_gen(I(30), &f));          // not before the frame is over
+    CHECK(!in_between(I(30), &f));          // not before the frame is over
     vk_fg_frame();
-    CHECK(!vk_fg_present_gen(I(31), &f) && vk_fg_present_gen(I(30), &f) == I(300) && f == VK_FORMAT_R8G8B8A8_UNORM);
+    CHECK(!in_between(I(31), &f) && in_between(I(30), &f) == I(300) && f == VK_FORMAT_R8G8B8A8_UNORM);
     VkImage i = I(30);
     CHECK(!vk_fg_present_swap(&i, &f) && i == I(30));
     // The second frame has a past, and the other of each pair
@@ -221,7 +245,7 @@ static void usual(void) {
     clock_ns += 15000000;
     is_frame.n = 1, CHECK(frame());
     CHECK(!interpolated.reset && !flown.reset && interpolated.frameTimeDelta == 35 && interpolated.frameID == 2 && prepared.dilatedDepth.resource != z && prepared.dilatedMotionVectors.resource != m && prepared.reconstructedPrevDepth.resource != p);
-    CHECK(is(flown.color, 201, VK_FORMAT_R8G8B8A8_UNORM, 1920, 1080, 0) && vk_fg_present_gen(I(30), &f) == I(301));
+    CHECK(is(flown.color, 201, VK_FORMAT_R8G8B8A8_UNORM, 1920, 1080, 0) && in_between(I(30), &f) == I(301));
     frame();
     CHECK(prepared.dilatedDepth.resource == z && prepared.dilatedMotionVectors.resource == m && prepared.reconstructedPrevDepth.resource == p && prepared.frameTimeDelta == 20);
     // A scene of another size, a cut, a pause
@@ -231,7 +255,7 @@ static void usual(void) {
     clock_ns += 79000000, CHECK(frame() && interpolated.frameTimeDelta == 99);
     // Frames that miss a step: none in between, and the next starts afresh
     for (int skip = 1; skip <= 4; skip *= 2) {
-        is_frame.skip = skip, CHECK(!frame() && !vk_fg_present_gen(I(30), &f)), is_frame.skip = 0;
+        is_frame.skip = skip, CHECK(!frame() && !in_between(I(30), &f)), is_frame.skip = 0;
         CHECK(frame() && interpolated.reset && frame() && !interpolated.reset);
     }
     // A window texture that is not as expected
@@ -262,21 +286,69 @@ static void usual(void) {
     CHECK(logs[0] == 2 && !logs[1]);
     CHECK(!waits);
     QUIET(), idle = 0, vk_fg_release();
-    EXPECT("idle pictures-gone times-gone ");
-    CHECK(!live && logs[1] == 1 && !vk_fg_present_gen(I(30), &f));
+    EXPECT("idle nvidia-gone codes-gone pictures-gone times-gone ");
+    CHECK(!live && logs[1] == 1 && !in_between(I(30), &f));
     CHECK(frame() && interpolated.reset && is(interpolated.currentBackBuffer, 30, VK_FORMAT_B8G8R8A8_UNORM, 2560, 1440, 0));   // and it can come again
 }
 
-static void setting(void) {
-    vk_fg_menu(1), CHECK(!vk_fg_wanted() && vk_fg_active()), vk_fg_menu(0), CHECK(vk_fg_wanted());
-    hdr = 1, CHECK(!vk_fg_wanted() && vk_fg_active()), hdr = 0;
-    gen = "off", CHECK(vk_fg_engine() == VK_FG_FSR3);      // the setting is asked for once a version
-    version++, CHECK(vk_fg_engine() == VK_FG_OFF && !vk_fg_active() && !vk_fg_wanted());
-    lines = 0, gen = "dlss", version++, CHECK(vk_fg_engine() == VK_FG_OFF && !lines);
-    gen = "fsr3", version++, CHECK(vk_fg_engine() == VK_FG_FSR3 && vk_fg_wanted() && lines == 1);
+static int dlssg_file = 1, ngx_was_asked;
+int res_dlssg_dll(void) { return dlssg_file; }
+int ngx_asked(void) { return ngx_was_asked; }
+
+static void missing(void) {              // before the driver is asked the GPU's maker decides
+    CHECK(!vk_fg_wants_dlss());
+    dlssg_file = 0, CHECK(vk_fg_dlss_missing() == UPSCALER_MISSING_DLL), dlssg_file = 1;
+    vk_ctx()->props.vendorID = 0x1002, CHECK(vk_fg_dlss_missing() == UPSCALER_MISSING_GPU);
+    vk_ctx()->props.vendorID = 0x10de, CHECK(!vk_fg_dlss_missing());
+    ngx_was_asked = 1, CHECK(!vk_fg_dlss_missing());   // for the upscaler only
 }
 
-static void hdr_path(void) {            // which nothing asks for yet (vk_fg_wanted)
+static void setting(void) {
+    missing();
+    vk_fg_menu(1), CHECK(!vk_fg_wanted() && vk_fg_active()), vk_fg_menu(0), CHECK(vk_fg_wanted());
+    gen = "off", CHECK(vk_fg_engine() == VK_FG_FSR3);      // the setting is asked for once a version
+    version++, CHECK(vk_fg_engine() == VK_FG_OFF && !vk_fg_active() && !vk_fg_wanted());
+    lines = 0, gen = "nonsense", version++, CHECK(vk_fg_engine() == VK_FG_OFF && vk_fg_mult() == 1 && lines == 1);
+    gen = "fsr3", version++, CHECK(vk_fg_engine() == VK_FG_FSR3 && vk_fg_wanted() && vk_fg_mult() == 2 && lines == 2);
+    // DLSS: only what the start asked the driver for, and no more pictures than the GPU makes
+    CHECK(!vk_fg_wants_dlss());
+    gen = "dlss", version++, CHECK(vk_fg_engine() == VK_FG_DLSS && !vk_fg_active() && !vk_fg_wanted() && strstr(logged[3], "next start") && lines == 4 && !frame());
+    nvidia = 1, CHECK(vk_fg_wanted() && vk_fg_mult() == 2);
+    gen = "dlss_3x", version++, CHECK(vk_fg_engine() == VK_FG_DLSS && vk_fg_mult() == 2), most = 4, CHECK(vk_fg_mult() == 3);
+    gen = "dlss_4x", version++, CHECK(vk_fg_mult() == 4), most = 3, CHECK(vk_fg_mult() == 3);
+}
+
+static void by_dlss(void) {
+    gen = "dlss", nvidia = 1, most = 4, CHECK(vk_fg_wants_dlss() && vk_fg_dlss_missing()), ngx_was_asked = 1, CHECK(!vk_fg_dlss_missing());
+    nvidia = 0, CHECK(vk_fg_dlss_missing() == UPSCALER_MISSING_GPU), nvidia = 1;
+    VkFormat f = VK_FORMAT_UNDEFINED;
+    VkImage of[3] = {};
+    CHECK(frame() && asked.reset && !live && !views);
+    EXPECT("4 take20.1.2 5 6 | drain nvidia1 | 7 ");
+    CHECK(asked.color.image == I(30) && asked.color.view == V(1030) && asked.color.format == VK_FORMAT_R8G8B8A8_UNORM && asked.hudless.image == I(200) && asked.hudless.view == V(1200) && !asked.hdr);
+    CHECK(asked.out[0].image == I(300) && asked.out[0].view == V(1300) && asked.depth.image == I(10) && asked.motion.image == I(11) && asked.w == 1920 && asked.rh == 900 && asked.inverted);
+    CHECK(asked.cam_pos[1] == 2 && asked.cam_fwd[2] == 33 && asked.vp[0] == 1 && asked.proj[0] == 101);
+    CHECK(vk_fg_present_gens(I(30), of, &f) == 1 && of[0] == I(300) && f == VK_FORMAT_R8G8B8A8_UNORM);
+    CHECK(frame() && !asked.reset && asked.vp[0] == 2 && asked.prev_vp[0] == 1 && asked.prev_vp[15] == 16);   // the last frame's camera
+    is_frame.w = 1280, CHECK(frame() && asked.reset && frame() && !asked.reset);
+    gen = "dlss_4x", version++, QUIET(), CHECK(frame() && asked.count == 3 && vk_fg_present_gens(I(30), of, &f) == 3 && NUMBER(of[2]) == 320 + !side);
+    is_frame.win = VK_FORMAT_B8G8R8A8_SRGB, CHECK(!frame() && vk_fg_active()), is_frame.win = VK_FORMAT_R8G8B8A8_SRGB, CHECK(frame() && asked.reset);
+    // HDR goes through the display's codes, there and back
+    is_frame.hdr = 1, gen = "dlss_3x", version++, side = 0, QUIET(), CHECK(frame());
+    EXPECT("4 take20.1.2 5 codes1030.1200 6 | drain nvidia2 | light1300 light1310 7 ");
+    CHECK(asked.hdr && asked.color.image == I(500) && asked.hudless.view == V(1501) && asked.out[1].image == I(511) && asked.out[1].format == VK_FORMAT_A2B10G10R10_UNORM_PACK32);
+    CHECK(vk_fg_present_gens(I(30), of, &f) == 2 && of[1] == I(310) && f == VK_FORMAT_R16G16B16A16_SFLOAT);
+    float_copy = 1, QUIET(), CHECK(frame() && strstr(done, "again codes1400") && !views);
+    // the other engine starts from nothing, and this one after it
+    is_frame.hdr = float_copy = 0, gen = "fsr3", version++, CHECK(frame() && interpolated.reset && frame() && !interpolated.reset);
+    gen = "dlss", version++, CHECK(frame() && asked.reset && frame() && !asked.reset);
+    no_camera = 1, CHECK(!frame() && vk_fg_active()), no_camera = 0, CHECK(frame() && asked.reset && frame() && !asked.reset);
+    refuses = 1, CHECK(!frame() && !vk_fg_active() && !vk_fg_wanted()), refuses = 0, QUIET(), CHECK(!frame()), EXPECT("");
+    gen = "fsr3", version++, CHECK(vk_fg_active() && frame());                       // whose failure is not the other's
+    idle = 1, vk_fg_release(), CHECK(!live && !views);
+}
+
+static void hdr_path(void) {
     is_frame.hdr = 1;
     CHECK(!frame() && frame() && interpolated.backBufferTransferFunction == FFX_BACKBUFFER_TRANSFER_FUNCTION_SCRGB && flown.backbufferTransferFunction == FFX_BACKBUFFER_TRANSFER_FUNCTION_SCRGB);
     CHECK(interpolated.minMaxLuminance[1] == 1000 && flown.minMaxLuminance.x == 0 && flown.minMaxLuminance.y == 1000 && frames_is.previousInterpolationSourceFormat == frames_is.backBufferFormat && frames_is.backBufferFormat == (FfxSurfaceFormat)VK_FORMAT_B10G11R11_UFLOAT_PACK32);
@@ -289,7 +361,7 @@ static void shown_alone(int mode) {
     test_mode = mode;
     VkFormat f = VK_FORMAT_UNDEFINED;
     VkImage i = I(30);
-    CHECK(!vk_fg_present_swap(&i, &f) && frame() && !vk_fg_present_gen(I(30), &f) && vk_fg_present_swap(&i, &f) && i == I(mode == 1 ? 300 : 200) && f == VK_FORMAT_R8G8B8A8_UNORM);
+    CHECK(!vk_fg_present_swap(&i, &f) && frame() && !in_between(I(30), &f) && vk_fg_present_swap(&i, &f) && i == I(mode == 1 ? 300 : 200) && f == VK_FORMAT_R8G8B8A8_UNORM);
     is_frame.hdr = 1, CHECK(!frame() && frame() && vk_fg_present_swap(&i, &f) && f == (mode == 1 ? VK_FORMAT_R16G16B16A16_SFLOAT : hdr_picture));
 }
 
@@ -392,6 +464,7 @@ int main(int argc, char **argv) {
     if (!*a) usual();
     else if (!strcmp(a, "setting")) setting();
     else if (!strcmp(a, "hdr")) hdr_path();
+    else if (!strcmp(a, "dlss")) by_dlss();
     else if (!strcmp(a, "test")) shown_alone(atoi(b));
     else if (!strcmp(a, "debug")) {
         debug = view = 1;

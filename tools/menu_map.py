@@ -52,7 +52,7 @@ HAND_MADE_NAMES = {
     'row_window_size': 'Window size', 'row_output_res': 'Output resolution', 'row_gpu': 'Graphics card',
     'row_render_scale': 'Render scale', 'row_hud_width': 'HUD width', 'row_present_mode': 'Presentation',
     'row_resolution': 'Resolution', 'row_shadow_res': 'Shadow resolution', 'row_monitor': 'Monitor',
-    'row_scene_upscaler': '3D scene upscaler',
+    'row_scene_upscaler': '3D scene upscaler', 'row_frame_gen': 'Frame generation',
 }
 GFX_COSTS = ROOT / 'runtime/ui/gfx_costs.h'
 

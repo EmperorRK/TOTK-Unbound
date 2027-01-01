@@ -33,7 +33,7 @@ static int full, pair, focused = 1, minimized, take_works = 1, os_exclusive, win
 static unsigned messages;
 const char *cfg_value(const char *k) { return strcmp(k, "TOTK_VK_PRESENT") ? strcmp(k, "TOTK_COLOR_OUTPUT_DEPTH") ? "?" : depth_set : mode_set; }
 int gfx_cfg_fullscreen(void) { return full; }
-VkFgEngine vk_fg_engine(void) { return pair ? VK_FG_FSR3 : VK_FG_OFF; }
+int vk_fg_mult(void) { return pair ? 2 : 1; }
 int gfx_window_focused(void) { return focused; }
 unsigned gfx_window_focus_messages(void) { return messages; }
 void wsys_client_size(int *w, int *h) { *w = win_w, *h = win_h; }

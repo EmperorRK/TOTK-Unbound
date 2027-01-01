@@ -105,7 +105,7 @@ def run(options, folder, write, state=None):
     language = options.lang or (None if (folder / 'totk-install.json').is_file()
                                 else buildparts.setting(folder / 'totk.ini', 'lang') or window.default_language())
     setup = Quiet(state or paths.state_dir().parent / 'setup-command', folder, language,
-                  [name for name in ('dlss', 'fsr') if getattr(options, name) and sys.platform == 'win32'])
+                  [name for name in ('dlss', 'fsr', 'xess') if getattr(options, name, False) and sys.platform == 'win32'])
     if getattr(options, 'jobs', None):
         setup.jobs = options.jobs
     setup.firmware = options.firmware
@@ -145,8 +145,9 @@ def main(argv=None):
     ap.add_argument('--keys', help='prod.keys')
     ap.add_argument('--firmware', help="the console's firmware folder, for Chinese and Korean text")
     ap.add_argument('--lang', help='the game language, for example en-US or ja')
-    ap.add_argument('--dlss', action='store_true', help='download NVIDIA DLSS')
+    ap.add_argument('--dlss', action='store_true', help='download NVIDIA DLSS and DLSS Frame Generation')
     ap.add_argument('--fsr', action='store_true', help='download AMD FSR 4')
+    ap.add_argument('--xess', action='store_true', help='download Intel XeSS')
     ap.add_argument('--jobs', type=int, help='CPU threads to use when building (default: leaves 1-2 free on >4 threads)')
     options = ap.parse_args(argv)
     if options.jobs is not None and options.jobs < 1:

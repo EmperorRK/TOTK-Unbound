@@ -34,8 +34,8 @@ static bool start(const MenuTarget &t) {
     info.QueueFamily = t.queue_family;
     info.DescriptorPoolSize = 16;   // the glyphs, the menu's background picture and room for more
     // One set of vertex buffers per recording, used in turn. A picture may record twice (menu_overlay_photo_draw) and
-    // two pictures may be under way on the GPU (gfx_present.c), so the fifth recording is the first that may reuse one.
-    info.ImageCount = 4;
+    // four pictures may be under way on the GPU (gfx_present.c), so the ninth recording is the first that may reuse one.
+    info.ImageCount = 8;
     info.MinImageCount = 2;
     info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     info.UseDynamicRendering = true;

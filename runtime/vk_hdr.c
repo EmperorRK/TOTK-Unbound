@@ -13,6 +13,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cfg.h"
 #include "gfx.h"
@@ -56,6 +57,103 @@ HdrNits vk_hdr_nits(void) {
 void vk_hdr_support(float out[4]) {   // 1.0 in the picture is the HUD's white, as the HUD is drawn over it with values up to 1
     const HdrNits n = vk_hdr_nits();
     out[0] = n.game / n.ui, out[1] = fmaxf(n.peak / n.game, 1.0f), out[2] = n.hue, out[3] = 0;
+}
+
+static float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+// The RenoDX tone mapping's numbers as the shader takes them, kept like the ones above.
+static float reno_cache[16];
+static unsigned reno_of = ~0u;
+static PlatMutex reno_lock = PLAT_MUTEX_INIT;
+
+void vk_hdr_reno_support(float out[16]) {
+    const unsigned now = cfg_version();
+    if (__atomic_load_n(&reno_of, __ATOMIC_ACQUIRE) != now) {
+        plat_mutex_lock(&reno_lock);
+        const char *tm = cfg_value("TOTK_HDR_TONEMAPPER");
+        const char *gm = cfg_value("TOTK_HDR_GAMMA");
+        const char *cl = cfg_value("TOTK_HDR_CLAMP");
+        const float exp_p = clampf((float)cfg_double("TOTK_HDR_EXPOSURE"), 50.0f, 200.0f);
+        const float hl_p = clampf((float)cfg_double("TOTK_HDR_HIGHLIGHTS"), 0.0f, 100.0f);
+        const float sh_p = clampf((float)cfg_double("TOTK_HDR_SHADOWS"), 0.0f, 100.0f);
+        const float ct_p = clampf((float)cfg_double("TOTK_HDR_CONTRAST"), 0.0f, 100.0f);
+        const float sa_p = clampf((float)cfg_double("TOTK_HDR_SATURATION"), 0.0f, 100.0f);
+        const float hs_p = clampf((float)cfg_double("TOTK_HDR_HIGHLIGHT_SATURATION"), 0.0f, 100.0f);
+        const float fl_p = clampf((float)cfg_double("TOTK_HDR_FLARE"), 0.0f, 100.0f);
+        const float bl_p = clampf((float)cfg_double("TOTK_HDR_BLOWOUT"), 0.0f, 100.0f);
+        const float sb_p = clampf((float)cfg_double("TOTK_HDR_SDR_BLEND"), 0.0f, 60.0f);
+        const float vs_p = clampf((float)cfg_double("TOTK_HDR_VANILLA_SATURATION"), 0.0f, 100.0f);
+        const float bm_p = clampf((float)cfg_double("TOTK_HDR_BLOOM"), 0.0f, 200.0f);
+        const float v[16] = {
+            !strcmp(tm, "renodx") ? 1.0f : 0.0f,
+            exp_p / 100.0f,
+            hl_p / 50.0f,
+            sh_p / 50.0f,
+            ct_p / 50.0f,
+            sa_p / 50.0f,
+            (50.0f - hs_p) / 50.0f,
+            0.10f * powf(fl_p / 50.0f, 10.0f),
+            !strcmp(gm, "2.4") ? 2.0f : !strcmp(gm, "2.2") ? 1.0f : 0.0f,
+            bl_p / 100.0f,
+            sb_p / 100.0f,
+            vs_p / 100.0f,
+            bm_p / 100.0f,
+            !strcmp(cl, "bt2020") ? 1.0f : 0.0f,
+            0.0f,
+            0.0f,
+        };
+        for (int i = 0; i < 16; i++) __atomic_store_n(&reno_cache[i], v[i], __ATOMIC_RELAXED);
+        __atomic_store_n(&reno_of, now, __ATOMIC_RELEASE);
+        plat_mutex_unlock(&reno_lock);
+    }
+    for (int i = 0; i < 16; i++) out[i] = __atomic_load_n(&reno_cache[i], __ATOMIC_RELAXED);
+}
+
+// ---- the looks: what these settings hold, in this order, with a blank between two
+static const char *const in_look[] = {
+    "TOTK_HDR_HUE", "TOTK_HDR_EXPOSURE", "TOTK_HDR_HIGHLIGHTS", "TOTK_HDR_SHADOWS", "TOTK_HDR_CONTRAST", "TOTK_HDR_SATURATION",
+    "TOTK_HDR_HIGHLIGHT_SATURATION", "TOTK_HDR_BLOWOUT", "TOTK_HDR_FLARE", "TOTK_HDR_GAMMA", "TOTK_HDR_SDR_BLEND",
+    "TOTK_HDR_VANILLA_SATURATION", "TOTK_HDR_BLOOM", "TOTK_HDR_CLAMP"};
+enum { IN_LOOK = sizeof in_look / sizeof *in_look };
+typedef struct { char v[IN_LOOK][16]; } HdrLook;
+static const char *const places[HDR_LOOKS] = {"TOTK_HDR_LOOK1", "TOTK_HDR_LOOK2", "TOTK_HDR_LOOK3"};
+static int last_place;
+
+static HdrLook look_in(int place) {
+    HdrLook l;
+    const char *s = cfg_value(places[place]);
+    int n = 0;
+    for (int got; n < IN_LOOK && sscanf(s, "%15s%n", l.v[n], &got) == 1; s += got) n++;
+    if (n < IN_LOOK || s[strspn(s, " ")])
+        for (int i = 0; i < IN_LOOK; i++) snprintf(l.v[i], sizeof l.v[i], "%s", cfg_meta(in_look[i])->def);
+    return l;
+}
+
+int vk_hdr_look_last(void) { return last_place; }
+
+int vk_hdr_look_now(void) {
+    for (int k = 0; k < HDR_LOOKS; k++) {
+        const int place = (last_place + k) % HDR_LOOKS;   // two may hold the same
+        const HdrLook l = look_in(place);
+        int i = 0;
+        while (i < IN_LOOK && !strcmp(cfg_value(in_look[i]), l.v[i])) i++;
+        if (i == IN_LOOK) return place;
+    }
+    return -1;
+}
+
+void vk_hdr_look_use(int place) {
+    const HdrLook l = look_in(last_place = place);
+    for (int i = 0; i < IN_LOOK; i++) cfg_set(in_look[i], l.v[i]);
+    rt_log("hdr: look %d", place + 1);
+}
+
+void vk_hdr_look_save(int place) {
+    char all[IN_LOOK * 16];
+    size_t n = 0;
+    for (int i = 0; i < IN_LOOK; i++) n += (size_t)snprintf(all + n, sizeof all - n, "%s%.15s", i ? " " : "", cfg_value(in_look[i]));
+    cfg_set(places[last_place = place], all);
+    rt_log("hdr: look %d is now %s", place + 1, all);
 }
 
 // ---- the display

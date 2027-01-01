@@ -14,9 +14,9 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static PlatCond moved = PLAT_COND_INIT;
 static uint64_t given, taken, queued;
 static Picture next;
-static int32_t pairs;   // the last picture came with a generated one
+static int32_t generated;   // pictures that came with the last one
 
-int gfx_frame_gen_live(void) { return __atomic_load_n(&pairs, __ATOMIC_RELAXED); }
+int gfx_frame_gen_live(void) { return __atomic_load_n(&generated, __ATOMIC_RELAXED); }
 
 static void count(uint64_t *n) {
     plat_mutex_lock(&lock);
@@ -39,32 +39,34 @@ static void wait_until(uint64_t at) {
         else plat_yield();
 }
 
-// Shows a generated picture and the game's. The display shows a picture when the GPU has drawn it, and both come off the
-// GPU together: only a wait for the GPU before each puts the time between them on the screen.
-static void show_pair(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done) {
+// Shows the generated pictures (made: 1 to 3) and then the game's. The display shows a picture when the GPU has drawn it,
+// and all of them come off the GPU together: only a wait for the GPU before each puts the time between them on the screen.
+static void show_batch(PairPace *pace, uint64_t slot, uint64_t frame_done, uint64_t all_done, int made) {
     uint64_t t0 = kern_now_ns();
     drawn(frame_done);
     uint64_t waited = kern_now_ns() - t0;
     wait_until(slot);
-    uint64_t now = kern_now_ns(), second = pair_second_at(pace, now);
-    shown_picture(SHOWN_GENERATED, now);
+    uint64_t first = kern_now_ns(), now = first, apart = pair_apart(pace, first, made + 1), due = first;
+    shown_picture(SHOWN_GENERATED, first);
     vk_present_flip();
     drawn(all_done);
-    wait_until(second);
-    now = kern_now_ns();
-    shown_picture(SHOWN_SECOND, now);
-    vk_present_flip();
-    shown_pair_waited((double)waited / 1e6, second && now > second ? (double)(now - second) / 1e6 : 0);
+    for (int i = 1; i <= made; i++) {
+        wait_until(due = first + apart * (uint64_t)i);
+        now = kern_now_ns();
+        shown_picture(i < made ? SHOWN_GENERATED : SHOWN_SECOND, now);
+        vk_present_flip();
+    }
+    shown_pair_waited((double)waited / 1e6, apart && now > due ? (double)(now - due) / 1e6 : 0);
 }
 
 static void show(const Picture *p, PairPace *pace, int wait_ready) {
     const int *crop = p->cropped ? p->crop : NULL;
     if (flight_on) vk_thumbs_frame(p->frame);
     vk_reflex_present_frame(p->id), vk_reflex_submit_frame(p->id);   // the blit and the value after it are the frame's
-    // The newest submission is the frame's last, its generated picture included: others wait until `queued` counts it.
-    uint64_t frame_done = p->generated ? vk_sync_issued() : 0;
-    int pair = p->generated && vk_present_blit_pair(p->generated, p->generated_format, p->image, p->format, p->w, p->h, crop);
-    if (!p->generated) vk_present_blit(p->image, VK_IMAGE_LAYOUT_GENERAL, p->format, p->w, p->h, crop);
+    // The newest submission is the frame's last, its generated pictures included: others wait until `queued` counts it.
+    uint64_t frame_done = p->generated_count ? vk_sync_issued() : 0;
+    int batch = p->generated_count ? vk_present_blit_batch(p->generated, p->generated_count, p->generated_format, p->image, p->format, p->w, p->h, crop) : 0;
+    if (!p->generated_count) vk_present_blit(p->image, VK_IMAGE_LAYOUT_GENERAL, p->format, p->w, p->h, crop);
     uint64_t done = vk_sync_submit(NULL, 0);   // a value of the blit's own: what it reads is freed after it
     if (p->value && done != p->value)
         rt_fatal("vk: the present of frame %llu signalled %llu, queued as %llu", (unsigned long long)p->frame,
@@ -76,8 +78,8 @@ static void show(const Picture *p, PairPace *pace, int wait_ready) {
     }
     count(&queued);
     uint64_t t0 = kern_now_ns(), ready = t0;
-    if (pair) {
-        show_pair(pace, p->slot, frame_done, done);
+    if (batch) {
+        show_batch(pace, p->slot, frame_done, done, batch);
     } else {
         pace->last = 0;   // the next pair is no neighbour of the one before
         // With FIFO and mailbox the window system waits for the blit. A late frame keeps its slot, so the next is on time.
@@ -108,7 +110,7 @@ static void present_thread(void *arg) {
 
 void vkp_show(const Picture *p) {
     static int started;
-    __atomic_store_n(&pairs, p->generated != VK_NULL_HANDLE, __ATOMIC_RELAXED);
+    __atomic_store_n(&generated, p->generated_count, __ATOMIC_RELAXED);
     plat_mutex_lock(&lock);
     if (!started && !plat_thread_spawn(present_thread, NULL, "vk present", 0)) rt_fatal("vk: cannot start the present thread");
     started = 1;

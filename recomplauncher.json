@@ -140,12 +140,13 @@
     },
     {
       "id": "scene_upscaler", "label": "Upscaler",
-      "help": "DLSS needs an NVIDIA RTX card, FSR 4 a Radeon card that supports it (both downloaded by the setup). FSR 3 runs on any card.",
+      "help": "DLSS needs an NVIDIA RTX card, FSR 4 a Radeon card that supports it (both downloaded by the setup). XeSS needs libxess.dll. FSR 3 runs on any card.",
       "choices": [
         { "label": "Off", "set": { "display/scene_upscaler": "off" } },
         { "label": "NVIDIA DLSS", "set": { "display/scene_upscaler": "dlss" } },
         { "label": "AMD FSR 3", "set": { "display/scene_upscaler": "fsr3" } },
-        { "label": "AMD FSR 4", "set": { "display/scene_upscaler": "fsr4" } }
+        { "label": "AMD FSR 4", "set": { "display/scene_upscaler": "fsr4" } },
+        { "label": "Intel XeSS", "set": { "display/scene_upscaler": "xess" } }
       ],
       "defaults": { "display/scene_upscaler": "off" }
     },

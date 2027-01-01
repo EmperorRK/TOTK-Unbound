@@ -96,6 +96,8 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui/menu.h"
 #include "ui_text.h"
+#include "vk_fg.h"
+#include "vk_hdr.h"
 #include "vk_itemtype.h"
 #include "vk_itempick.h"
 #include "vk_matlayer.h"
@@ -804,8 +806,7 @@ static void tab_performance(float scale) {
     opt_begin("##performance", scale);
     opt_group(UI_MENU_GRP_FRAMERATE);
     row_fps_limit();
-    static const UiTextId frame_gen[] = {UI_MENU_FRAME_GEN_OFF, UI_MENU_FRAME_GEN_FSR3};
-    opt_choice("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, frame_gen, 2, UI_MENU_FRAME_GEN_DESC);
+    row_frame_gen();
     opt_toggle("TOTK_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
     static const UiTextId reflex[] = {UI_MENU_REFLEX_OFF, UI_MENU_REFLEX_AUTO, UI_MENU_REFLEX_ON, UI_MENU_REFLEX_BOOST};
     opt_choice("TOTK_REFLEX", UI_MENU_REFLEX, reflex, 4, UI_MENU_REFLEX_DESC);
@@ -1592,6 +1593,42 @@ static void next_free_name(const char *pattern, const char *names, size_t name_s
 #include "ui/look_tab.inc"
 #include "ui/shader_tab.inc"
 
+// The RenoDX tone mapping (shaders/hdr_tonemap.frag) and the three looks its settings can be put into (vk_hdr.c)
+static void rows_hdr_tonemapper(void) {
+    static const UiTextId mapper[] = {UI_MENU_HDR_TONEMAPPER_GAME, UI_MENU_HDR_TONEMAPPER_RENODX};
+    opt_choice("TOTK_HDR_TONEMAPPER", UI_MENU_HDR_TONEMAPPER, mapper, 2, UI_MENU_HDR_TONEMAPPER_DESC);
+    if (strcmp(cfg_value("TOTK_HDR_TONEMAPPER"), "renodx")) return;
+
+    char look[HDR_LOOKS][64];
+    const char *names[HDR_LOOKS + 1];
+    for (int i = 0; i < HDR_LOOKS; i++) names[i] = look[i], snprintf(look[i], sizeof look[i], menu_text(UI_MENU_HDR_LOOK_N), i + 1);
+    names[HDR_LOOKS] = menu_text(UI_MENU_CG_PRESET_CUSTOM);
+    int now = vk_hdr_look_now();
+    const int was = now = now < 0 ? HDR_LOOKS : now;
+    const bool picked = opt_pick_text("##hdr_look", menu_text(UI_MENU_HDR_LOOK), names, was == HDR_LOOKS ? HDR_LOOKS + 1 : HDR_LOOKS,
+                                      &now, menu_text(UI_MENU_HDR_LOOK_DESC));
+    if ((picked || now != was) && now < HDR_LOOKS) vk_hdr_look_use(now), opt_save_soon();
+    if (opt_button("##hdr_look_save", UI_MENU_HDR_LOOK_SAVE, UI_MENU_HDR_LOOK_SAVE_DESC, look[vk_hdr_look_last()]))
+        vk_hdr_look_save(vk_hdr_look_last()), opt_save_soon();
+
+    opt_slider("TOTK_HDR_EXPOSURE", UI_MENU_DOCK_ROW_EXPOSURE, 50, 200, UI_MENU_HDR_GRADE_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_HDR_HIGHLIGHTS", UI_MENU_CG_HIGHLIGHTS, 0, 100, UI_MENU_HDR_GRADE_DESC, 2, "%.0f");
+    opt_slider("TOTK_HDR_SHADOWS", UI_MENU_CG_SHADOWS, 0, 100, UI_MENU_HDR_GRADE_DESC, 2, "%.0f");
+    opt_slider("TOTK_HDR_CONTRAST", UI_MENU_COLOR_CONTRAST, 0, 100, UI_MENU_HDR_GRADE_DESC, 2, "%.0f");
+    opt_slider("TOTK_HDR_SATURATION", UI_MENU_COLOR_SATURATION, 0, 100, UI_MENU_HDR_GRADE_DESC, 2, "%.0f");
+    opt_slider("TOTK_HDR_HIGHLIGHT_SATURATION", UI_MENU_HDR_HL_SAT, 0, 100, UI_MENU_HDR_HL_SAT_DESC, 2, "%.0f");
+    opt_slider("TOTK_HDR_BLOWOUT", UI_MENU_HDR_BLOWOUT, 0, 100, UI_MENU_HDR_BLOWOUT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_HDR_FLARE", UI_MENU_HDR_FLARE, 0, 100, UI_MENU_HDR_FLARE_DESC, 2, "%.0f");
+    static const char *const gammas[] = {"off", "2.2", "2.4"};
+    const char *gamma_names[] = {menu_text(UI_MENU_OFF), "2.2", "2.4"};
+    opt_choice_list("TOTK_HDR_GAMMA", UI_MENU_COLOR_GAMMA, gammas, gamma_names, 3, UI_MENU_HDR_GAMMA_DESC);
+    opt_slider("TOTK_HDR_SDR_BLEND", UI_MENU_HDR_SDR_BLEND, 0, 60, UI_MENU_HDR_SDR_BLEND_DESC, 1, "%.0f %%");
+    opt_slider("TOTK_HDR_VANILLA_SATURATION", UI_MENU_HDR_GAME_SAT, 0, 100, UI_MENU_HDR_GAME_SAT_DESC, 5, "%.0f %%");
+    opt_slider("TOTK_HDR_BLOOM", UI_MENU_CG_BLOOM, 0, 200, UI_MENU_HDR_BLOOM_DESC, 5, "%.0f %%");
+    static const char *const ranges[] = {"bt709", "bt2020"}, *const range_names[] = {"Rec. 709", "Rec. 2020"};
+    opt_choice_list("TOTK_HDR_CLAMP", UI_MENU_HDR_CLAMP, ranges, range_names, 2, UI_MENU_HDR_CLAMP_DESC);
+}
+
 static void tab_color(float scale) {
     opt_begin("##color", scale);
     bool hdr = vk_hdr_wanted() != 0;
@@ -1606,6 +1643,7 @@ static void tab_color(float scale) {
         opt_slider("TOTK_HDR_GAME_NITS", UI_MENU_HDR_GAME, 80, 500, UI_MENU_HDR_GAME_DESC, 5, "%.0f");
         opt_slider("TOTK_HDR_UI_NITS", UI_MENU_HDR_UI, 80, 500, UI_MENU_HDR_UI_DESC, 5, "%.0f");
         opt_slider("TOTK_HDR_HUE", UI_MENU_HDR_HUE, 0, 100, UI_MENU_HDR_HUE_DESC, 5, "%.0f %%");
+        rows_hdr_tonemapper();
     }
 
     // 8.1 Header / Status

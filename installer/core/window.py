@@ -51,7 +51,8 @@ def parts_for(setup):
         parts.append(part(kit, version, setup.language, *place, *extra))
     if setup.language in fontparts.NEED or setup.firmware:
         parts.append(fontparts.Fonts(setup.firmware, setup.found.get('keys')))
-    parts += [part() for name, part in (('dlss', finishparts.Dlss), ('fsr', finishparts.Fsr)) if setup.extras.get(name)]
+    parts += [part() for name, part in (('dlss', finishparts.Dlss), ('fsr', finishparts.Fsr), ('xess', finishparts.Xess))
+              if setup.extras.get(name)]
     return [*parts, finishparts.Verify(find.expected(version)['romfs']),
             finishparts.Finish(kit, version, setup.language, setup.found)]
 
@@ -298,7 +299,7 @@ class Rebuild(Setup):
         if self.found:
             self.language = self.found['language']
         self.extras = {name: all((Path(folder) / file).is_file() for file in part.outputs)
-                       for name, part in (('dlss', finishparts.Dlss()), ('fsr', finishparts.Fsr()))}
+                       for name, part in (('dlss', finishparts.Dlss()), ('fsr', finishparts.Fsr()), ('xess', finishparts.Xess()))}
 
     def settle(self):
         pass            # it is told which game, and starts by itself
@@ -422,7 +423,7 @@ def held(program):
         return True
 
 
-EXTRAS = ('dlss', 'fsr', 'shortcut')
+EXTRAS = ('dlss', 'fsr', 'xess', 'shortcut')
 
 
 def default_extras():
@@ -437,6 +438,8 @@ def default_extras():
             out['dlss'] = True
         if 'AMD' in names or 'RADEON' in names:
             out['fsr'] = True
+        if 'INTEL' in names or 'ARC' in names:
+            out['xess'] = True
     return out
 
 

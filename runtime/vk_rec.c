@@ -57,6 +57,7 @@ static int recording(void) {
 
 void rec_drain(void) { cq_drain(&calls); }
 int rec_owns(VkCommandBuffer cb) { return cb && cb == __atomic_load_n(&S.part, __ATOMIC_RELAXED); }
+int rec_on_recorder(void) { return is_recorder; }
 
 static void *aside(void) {
     rec_drain();
@@ -72,6 +73,24 @@ static inline void *room(VkCommandBuffer cb, CqPlay play, size_t bytes) {
 }
 
 static void done(void) { cq_done(&calls); }
+
+typedef struct { void (*fn)(void *); } Custom;   // its argument follows
+
+static void play_custom(void *args) {
+    Custom *a = args;
+    a->fn((uint8_t *)a + WORDS(sizeof *a));
+}
+
+void rec_custom(VkCommandBuffer cb, void (*fn)(void *), const void *arg, size_t bytes) {
+    Custom *a = room(cb, play_custom, WORDS(sizeof *a) + WORDS(bytes));
+    if (!a) {
+        fn((void *)arg);
+        return;
+    }
+    a->fn = fn;
+    MX_CPY((uint8_t *)a + WORDS(sizeof *a), arg, bytes);
+    done();
+}
 
 typedef struct { VkCommandBuffer cb; int crumb; uint64_t n; } Mark;
 

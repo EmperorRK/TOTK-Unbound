@@ -185,11 +185,15 @@ void vk_reflex_submit_frame(uint64_t id) { submit_id = id; }
 static void no_blit_missing(void) { CHECK(GET(blitted) == GET(resolved)); }   // before anything a blit's image must outlive
 
 #define IMAGE(id) ((VkImage)(uintptr_t)(0x100000 + (id)))
+#define FLOAT(id) ((VkImage)(uintptr_t)(0x200000 + (id)))
+static int shows_float(int id) { return id % 3 != 0; }   // the window shows the float picture its texture was made from
+static int made_for_float(int id) { return id % 2; }     // HDR: so do the pictures in between; else they are for the texture
 #define GENERATED(n) ((VkImage)(uintptr_t)(0x9000000 + (n)))
 static void blit(VkImage src, VkFormat fmt, int w, int h, const int crop[4]) {
     CHECK(blitted < GET(resolved) && !blit_open);
     const Shown *s = &shown[blitted];
-    CHECK(src == IMAGE(s->w.id) && fmt == (VkFormat)(s->w.id % 50 + 1) && w == s->w.id + 7 && h == s->w.id + 3);
+    const int is_float = shows_float(s->w.id) && (!s->generated || made_for_float(s->w.id));
+    CHECK(src == (is_float ? FLOAT(s->w.id) : IMAGE(s->w.id)) && fmt == (is_float ? VK_FORMAT_R32G32B32A32_SFLOAT : (VkFormat)(s->w.id % 50 + 1)) && w == s->w.id + 7 && h == s->w.id + 3);
     CHECK((crop != NULL) == s->w.cropped && (!crop || !memcmp(crop, s->w.crop, sizeof s->w.crop)));
     CHECK(present_id == s->w.frame_id && submit_id == s->w.frame_id);
     blit_open = 1;
@@ -200,8 +204,8 @@ void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat fmt, int w, int
     blit(src, fmt, w, h, crop);
 }
 static int pair_refused;   // the window takes no two pictures
-int vk_present_blit_pair(VkImage gen, VkFormat gen_fmt, VkImage src, VkFormat fmt, int w, int h, const int crop[4]) {
-    CHECK(shown[blitted].generated && gen == GENERATED(shown[blitted].frame) && gen_fmt == VK_FORMAT_R16G16B16A16_SFLOAT);
+int vk_present_blit_batch(const VkImage *gens, int n, VkFormat gen_fmt, VkImage src, VkFormat fmt, int w, int h, const int crop[4]) {
+    CHECK(shown[blitted].generated && n == 1 && gens[0] == GENERATED(shown[blitted].frame) && gen_fmt == VK_FORMAT_R16G16B16A16_SFLOAT);
     blit(src, fmt, w, h, crop);
     return !pair_refused;
 }
@@ -268,14 +272,23 @@ const VkTexImage *vk_texture_get(const tex_t *t) {
     return window_now = w->skipped == 1 ? NULL : &image[w->id % 256];
 }
 static int hdr_asked;
-void vk_hdr_present_source(const VkTexImage *win, VkImage *im, VkFormat *f) { CHECK(win == window_now && *im == win->image && *f == win->format); hdr_asked = 1; }
+void vk_hdr_present_source(const VkTexImage *win, VkImage *im, VkFormat *f) {
+    CHECK(win == window_now && *im == win->image && *f == win->format);
+    const int id = (int)win->width - 7;
+    if (shows_float(id)) *im = FLOAT(id), *f = VK_FORMAT_R32G32B32A32_SFLOAT;
+    hdr_asked = 1;
+}
 int vk_fg_present_swap(VkImage *im, VkFormat *f) { CHECK(hdr_asked && *im && *f), hdr_asked = 0, swaps++; return 0; }
 int vk_fg_active(void) { return fg_on; }
-VkImage vk_fg_present_gen(VkImage p, VkFormat *f) {
-    CHECK(p == window_now->image);
-    if (!fg_on || gfx_counters.frames % 9 == 4) return VK_NULL_HANDLE;
+int vk_fg_present_gens(VkImage p, VkImage out[3], VkFormat *f) {
+    const int id = (int)window_now->width - 7;
+    CHECK(p == window_now->image || p == FLOAT(id));
+    if (shows_float(id) && made_for_float(id) && p != FLOAT(id)) return 0;
+    if (!(shows_float(id) && made_for_float(id)) && p != window_now->image) return 0;
+    if (!fg_on || gfx_counters.frames % 9 == 4) return 0;
     *f = VK_FORMAT_R16G16B16A16_SFLOAT;
-    return GENERATED(gfx_counters.frames);
+    out[0] = GENERATED(gfx_counters.frames);
+    return 1;
 }
 uint64_t vk_upload_flush(int wait) {   // the last thing before the picture is given on
     const Want *w = take(E_PRESENT);

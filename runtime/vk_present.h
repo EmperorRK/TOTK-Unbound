@@ -12,9 +12,9 @@ void vk_present_image(VkImage src, VkImageLayout layout, VkFormat format, int w,
 // In two steps: the blit goes to the GPU, and the flip shows it. A blit that was not shown yet is shown at the next.
 void vk_present_blit(VkImage src, VkImageLayout layout, VkFormat format, int w, int h, const int crop[4]);
 void vk_present_flip(void);
-// With a picture of frame generation in front: both are blitted, and each flip shows one. gen has src's size and is in
-// GENERAL, RGBA8 or, for HDR, RGBA16F. 0: only src was, for one flip.
-int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]);
+// With 1 to 3 pictures of frame generation in front: all are blitted, and each flip shows one. gens have src's size and
+// are in GENERAL, RGBA8 or, for HDR, RGBA16F. Returns how many of them were blitted; 0: only src was, for one flip.
+int vk_present_blit_batch(const VkImage *gens, int n_gens, VkFormat gen_format, VkImage src, VkFormat format, int w, int h, const int crop[4]);
 void vk_present_drain(void);            // until every present asked for so far is on the queue (vk_presenter.c)
 int vk_present_is_immediate(void);      // it may tear: the swapchain's mode, not the setting (swapchain.c)
 int vk_present_reads(VkImage image, uint64_t *frame);   // 1: the blit of this frame may still read it. Takes no lock
@@ -53,6 +53,7 @@ void vk_hdr_set_active(int on);         // whether the swapchain is
 int vk_hdr_active(void);
 void vk_hdr_metadata(VkSwapchainKHR swapchain, int is_new);
 void vk_hdr_support(float out[4]);      // what shaders/hdr_tonemap.frag needs, for the support buffer
+void vk_hdr_reno_support(float out[16]); // RenoDX / PsychoV parameters for shaders/hdr_tonemap.frag
 // The game draws its picture into a float target and copies that to the window's 8-bit texture. The float one, in place of
 // win: when a present takes it, and, on the replay's thread, after the draws up to now (1: there is one).
 struct VkTexImage;

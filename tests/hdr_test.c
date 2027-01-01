@@ -19,6 +19,7 @@
 #include "vk.h"
 #include "vk_color_grade.h"
 #include "vk_exec.h"
+#include "vk_hdr.h"
 #ifdef HDR_SRC   // another file in place of runtime/vk_hdr*.c
 #include HDR_SRC
 #endif
@@ -57,8 +58,34 @@ double cfg_double(const char *n) {
     if (!strcmp(n, "TOTK_HDR_PEAK_NITS")) return peak;
     if (!strcmp(n, "TOTK_HDR_GAME_NITS")) return game;
     if (!strcmp(n, "TOTK_HDR_UI_NITS")) return ui;
-    CHECK(!strcmp(n, "TOTK_HDR_HUE"), "asked for %s", n);
-    return hue;
+    if (!strcmp(n, "TOTK_HDR_HUE")) return hue;
+    return atof(cfg_value(n));
+}
+// The other settings by name, as cfg_table.c has them; the display's and the hue are the variables above.
+static struct { const char *name; char is[128]; } sets[] = {
+    {"TOTK_HDR_TONEMAPPER", "vanilla"}, {"TOTK_HDR_EXPOSURE", "100"}, {"TOTK_HDR_HIGHLIGHTS", "50"}, {"TOTK_HDR_SHADOWS", "50"},
+    {"TOTK_HDR_CONTRAST", "50"}, {"TOTK_HDR_SATURATION", "50"}, {"TOTK_HDR_HIGHLIGHT_SATURATION", "50"}, {"TOTK_HDR_FLARE", "0"},
+    {"TOTK_HDR_GAMMA", "off"}, {"TOTK_HDR_BLOWOUT", "65"}, {"TOTK_HDR_SDR_BLEND", "18"}, {"TOTK_HDR_VANILLA_SATURATION", "100"},
+    {"TOTK_HDR_BLOOM", "100"}, {"TOTK_HDR_CLAMP", "bt709"}, {"TOTK_HDR_LOOK1", ""}, {"TOTK_HDR_LOOK2", ""}, {"TOTK_HDR_LOOK3", ""}};
+static char hue_is[16];
+static char *setting_of(const char *n) {
+    for (size_t i = 0; i < sizeof sets / sizeof *sets; i++) if (!strcmp(sets[i].name, n)) return sets[i].is;
+    return CHECK(0, "asked for %s", n), NULL;
+}
+const char *cfg_value(const char *n) { return strcmp(n, "TOTK_HDR_HUE") ? setting_of(n) : (snprintf(hue_is, sizeof hue_is, "%g", hue), hue_is); }
+const CfgMeta *cfg_meta(const char *n) {
+    static CfgMeta m;
+    static char first[17][16];
+    static int kept;
+    for (int i = 0; i < 14 && !kept; i++) snprintf(first[i], 16, "%s", (const char *const[]){"vanilla", "100", "50", "50", "50", "50", "50", "0", "off", "65", "18", "100", "100", "bt709"}[i]);
+    kept = 1, m.def = strcmp(n, "TOTK_HDR_HUE") ? first[(setting_of(n) - sets[0].is) / (ptrdiff_t)sizeof *sets] : "70";
+    return &m;
+}
+void cfg_set(const char *n, const char *v) {
+    version++, set_version++;
+    double *const d = !strcmp(n, "TOTK_HDR_PEAK_NITS") ? &peak : !strcmp(n, "TOTK_HDR_GAME_NITS") ? &game : !strcmp(n, "TOTK_HDR_UI_NITS") ? &ui : !strcmp(n, "TOTK_HDR_HUE") ? &hue : NULL;
+    if (d) *d = atof(v);
+    else snprintf(setting_of(n), 128, "%s", v);
 }
 void plat_mutex_lock(PlatMutex *m) { (void)m, CHECK(!locks++, "a lock inside a lock"); }
 void plat_mutex_unlock(PlatMutex *m) { (void)m, locks--; }
@@ -97,6 +124,30 @@ static void settings(void) {
     hue = 50, vk_hdr_support(s);
     CHECK(s[2] == 0, "read again though nothing changed");
     peak = 1000, game = 200, ui = 100, hue = 70, version++;
+}
+static void renodx(void) {
+    float v[16];
+    vk_hdr_reno_support(v);
+    CHECK(!v[0] && v[1] == 1 && v[2] == 1 && v[3] == 1 && v[4] == 1 && v[5] == 1 && !v[6] && !v[7] && !v[8] && v[9] == 0.65f && v[11] == 1 && v[12] == 1 && !v[13], "the defaults change nothing");
+    cfg_set("TOTK_HDR_TONEMAPPER", "renodx"), cfg_set("TOTK_HDR_EXPOSURE", "900"), cfg_set("TOTK_HDR_HIGHLIGHTS", "75"), cfg_set("TOTK_HDR_SHADOWS", "-4");
+    cfg_set("TOTK_HDR_GAMMA", "2.4"), cfg_set("TOTK_HDR_CLAMP", "bt2020"), cfg_set("TOTK_HDR_FLARE", "50"), cfg_set("TOTK_HDR_HIGHLIGHT_SATURATION", "0"), cfg_set("TOTK_HDR_SDR_BLEND", "99");
+    vk_hdr_reno_support(v);
+    CHECK(v[0] == 1 && v[1] == 2 && v[2] == 1.5f && !v[3] && v[6] == 1 && fabsf(v[7] - 0.1f) < 1e-6f && v[8] == 2 && v[10] == 0.6f && v[13] == 1, "their limits: %g %g %g %g", v[1], v[2], v[7], v[10]);
+    // the looks: an empty place holds the defaults, and the display's own values and the tone mapping itself stay
+    CHECK(vk_hdr_look_now() == -1 && !vk_hdr_look_last(), "none yet");
+    vk_hdr_look_use(1);
+    CHECK(vk_hdr_look_now() == 1 && vk_hdr_look_last() == 1 && !strcmp(cfg_value("TOTK_HDR_EXPOSURE"), "100") && !strcmp(cfg_value("TOTK_HDR_TONEMAPPER"), "renodx") && peak == 1000 && game == 200 && ui == 100, "an empty place");
+    cfg_set("TOTK_HDR_CONTRAST", "61"), cfg_set("TOTK_HDR_GAMMA", "2.2");
+    CHECK(vk_hdr_look_now() == -1, "changed by hand");
+    vk_hdr_look_save(2);
+    CHECK(vk_hdr_look_now() == 2 && vk_hdr_look_last() == 2 && !strcmp(cfg_value("TOTK_HDR_LOOK3"), "70 100 50 50 61 50 50 65 0 2.2 18 100 100 bt709"), "saved: %s", cfg_value("TOTK_HDR_LOOK3"));
+    vk_hdr_look_use(0), CHECK(!strcmp(cfg_value("TOTK_HDR_CONTRAST"), "50") && vk_hdr_look_now() == 0, "another");
+    vk_hdr_look_use(2), CHECK(!strcmp(cfg_value("TOTK_HDR_CONTRAST"), "61") && !strcmp(cfg_value("TOTK_HDR_GAMMA"), "2.2"), "and back");
+    for (int i = 0; i < 3; i++) {
+        cfg_set("TOTK_HDR_LOOK1", (const char *const[]){"1 2 nonsense", "70 100 50 50 61 50 50 65 0 2.2 18 100 100 bt709 9", "a-word-longer-than-any 100 50 50 61 50 50 65 0 2.2 18 100 100 bt709"}[i]);
+        vk_hdr_look_use(0), CHECK(!strcmp(cfg_value("TOTK_HDR_CONTRAST"), "50"), "a broken line %d is an empty place", i);
+    }
+    cfg_set("TOTK_HDR_TONEMAPPER", "vanilla"), hue = 70, version++;
 }
 static void formats(void) {
     enum { PQ = VK_COLOR_SPACE_HDR10_ST2084_EXT, HI = VK_FORMAT_A2R10G10B10_UNORM_PACK32, LO = VK_FORMAT_A2B10G10R10_UNORM_PACK32 };
@@ -495,7 +546,7 @@ int main(int n, char **v) {
         return 0;
     }
     CHECK(vk_hdr_wanted(), "on");
-    settings(), formats(), metadata(), swaps(), clamps(), pictures(), passes(), pixels(20000);
+    settings(), renodx(), formats(), metadata(), swaps(), clamps(), pictures(), passes(), pixels(20000);
     vk_hdr_off();
     CHECK(!vk_hdr_wanted(), "turned off by a probe");
 }

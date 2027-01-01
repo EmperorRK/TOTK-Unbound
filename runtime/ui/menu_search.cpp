@@ -152,11 +152,11 @@ int search_score(const char *query, const char *label, const char *aliases, cons
 const char *search_aliases(const char *key) {
     static const struct { const char *key, *words; } kAliases[] = {
         {"TOTK_FPS_LIMIT", "fps frame cap fps cap framerate frame rate unlock 30 60 120 144 limit"},
-        {"TOTK_FRAME_GEN", "frame generation fg fsr3 frames interpolation"},
+        {"TOTK_FRAME_GEN", "frame generation fg fsr3 dlss mfg multi 2x 3x 4x frames interpolation"},
         {"TOTK_FRAME_QUEUE", "input lag latency"},
         {"TOTK_REFLEX", "latency input lag nvidia"},
         {"TOTK_VK_PRESENT", "vsync v-sync tearing mailbox present mode adaptive immediate"},
-        {"TOTK_SCENE_UPSCALER", "dlss fsr fsr3 fsr4 dlaa upscaling upscaler ai nvidia amd"},
+        {"TOTK_SCENE_UPSCALER", "dlss fsr fsr3 fsr4 xess dlaa upscaling upscaler ai nvidia amd intel arc"},
         {"TOTK_DLSS", "dlss quality balanced performance dlaa mode"},
         {"TOTK_RENDER_SCALE", "resolution scale internal resolution supersampling render resolution"},
         {"TOTK_DYNAMIC_RES", "dynamic resolution drs"},
@@ -165,6 +165,7 @@ const char *search_aliases(const char *key) {
         {"TOTK_FULLSCREEN", "fullscreen windowed borderless exclusive full screen"},
         {"TOTK_BORDERLESS_MONITORS", "multi monitor multiple monitors screens span surround eyefinity triple"},
         {"TOTK_HDR", "hdr hdr10 high dynamic range brightness nits"},
+        {"TOTK_HDR_TONEMAPPER", "hdr tone mapper tonemapping renodx psychov look"},
         {"TOTK_COLOR_PRESET", "color profile grading colour preset saved punchy lulu nostalgic daydream"},
         {"TOTK_PERF_OVERLAY", "fps counter overlay stats performance f10 frametime"},
         {"TOTK_ANISO", "anisotropic af texture filtering"},

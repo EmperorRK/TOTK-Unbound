@@ -28,7 +28,8 @@ static std::vector<DockPage> kDock = {
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_TAB_SCREEN, {
         {UI_MENU_GRP_WINDOW, "FULLSCREEN BORDERLESS_MONITORS BORDERLESS_AREA WINDOW_SIZE ##window_size_typed VK_PRESENT GPU_INDEX", false},
         {UI_MENU_DOCK_GRP_PICTURE, "OUTPUT_RES ##output_res_typed ##shape_prepare ASPECT MOVIE_ASPECT UPSCALER SHARPNESS", false},
-        {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE", false}}},
+        {UI_MENU_HDR_GROUP, "HDR HDR_PEAK_NITS HDR_GAME_NITS HDR_UI_NITS HDR_HUE HDR_TONEMAPPER ##hdr_look ##hdr_look_save "
+                            "HDR_EXPOSURE HDR_HIGHLIGHTS HDR_SHADOWS HDR_CONTRAST HDR_SATURATION HDR_HIGHLIGHT_SATURATION HDR_BLOWOUT HDR_FLARE HDR_GAMMA HDR_SDR_BLEND HDR_VANILLA_SATURATION HDR_BLOOM HDR_CLAMP", false}}},
     {UI_MENU_GROUP_GRAPHICS, UI_MENU_GRP_FRAMERATE, {
         {kNoText, "FPS_LIMIT ##fps_limit_exact FRAME_GEN FRAME_QUEUE REFLEX MENU_FPS CUTSCENE_FPS BG_FPS", false},
         {UI_MENU_DOCK_GRP_ON_SCREEN_COUNTER, "PERF_OVERLAY PROFILER_VIEW ##prof_pin ##prof_csv", false},
@@ -259,6 +260,12 @@ static const struct { const char *key; UiTextId name; bool hides; } kDockNames[]
 // A setting that does something only while another one is on: it stands under that one, indented, and only then.
 static const struct { const char *key, *parent; } kDockNeeds[] = {
     {"HDR_PEAK_NITS", "HDR"}, {"HDR_GAME_NITS", "HDR"}, {"HDR_UI_NITS", "HDR"}, {"HDR_HUE", "HDR"},
+    {"HDR_TONEMAPPER", "HDR"}, {"##hdr_look", "HDR_TONEMAPPER"}, {"##hdr_look_save", "HDR_TONEMAPPER"},
+    {"HDR_EXPOSURE", "HDR_TONEMAPPER"}, {"HDR_HIGHLIGHTS", "HDR_TONEMAPPER"}, {"HDR_SHADOWS", "HDR_TONEMAPPER"},
+    {"HDR_CONTRAST", "HDR_TONEMAPPER"}, {"HDR_SATURATION", "HDR_TONEMAPPER"}, {"HDR_HIGHLIGHT_SATURATION",
+    "HDR_TONEMAPPER"}, {"HDR_BLOWOUT", "HDR_TONEMAPPER"}, {"HDR_FLARE", "HDR_TONEMAPPER"}, {"HDR_GAMMA",
+    "HDR_TONEMAPPER"}, {"HDR_SDR_BLEND", "HDR_TONEMAPPER"}, {"HDR_VANILLA_SATURATION", "HDR_TONEMAPPER"},
+    {"HDR_BLOOM", "HDR_TONEMAPPER"}, {"HDR_CLAMP", "HDR_TONEMAPPER"},
     {"PROFILER_VIEW", "PERF_OVERLAY"}, {"ENEMY_HEALTH_RANGE", "ENEMY_HEALTH"}, {"DLSS", "SCENE_UPSCALER"}, {"DLSS_PRESET", "SCENE_UPSCALER"},
     {"DLSS_CHAR_MASK", "SCENE_UPSCALER"}, {"FSR_SHARPNESS", "SCENE_UPSCALER"}, {"MSAA_SHADING", "MSAA"},
     {"GTAO_STRENGTH", "GTAO_QUALITY"}, {"GTAO_RADIUS", "GTAO_QUALITY"}, {"SSGI_BOUNCE", "SSGI_QUALITY"},
@@ -357,7 +364,7 @@ static bool dock_changed(const std::string &key) {
 
 static bool dock_on_value(const std::string &key) {
     const char *v = cfg_meta(key.c_str()) ? cfg_value(key.c_str()) : "";
-    return *v && strcmp(v, "0") && strcasecmp(v, "off") && strcasecmp(v, "none");
+    return *v && strcmp(v, "0") && strcasecmp(v, "off") && strcasecmp(v, "none") && strcasecmp(v, "vanilla");
 }
 
 static bool dock_shows(const DockRow &r) {

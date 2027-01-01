@@ -168,8 +168,9 @@ class Download(Part):
 
 class Dlss(Download):
     name = 'dlss'
-    site = 'https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.1/lib/Windows_x86_64/rel/'
-    files = (('nvngx_dlss.dll', 58956912, '3975567b8943c53acce397f2b72380092f84f162d00b0d2c7d08a1025c563983'),)
+    site = 'https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/'
+    files = (('nvngx_dlss.dll', 58956912, 'd00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e'),
+             ('nvngx_dlssg.dll', 7506544, '8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7'))
 
 
 class Fsr(Download):
@@ -177,6 +178,12 @@ class Fsr(Download):
     site = ('https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/')
     files = (('amd_fidelityfx_loader_vk.dll', 39184, '38a56a01fb3565c0757d9f5c1e4e69de4b65e5f2e5769b323b200dc1f142bab9'),
              ('amd_fidelityfx_upscaler_vk.dll', 36135696, '4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7'))
+
+
+class Xess(Download):
+    name = 'xess'
+    site = 'https://raw.githubusercontent.com/intel/xess/v3.0.2/bin/'
+    files = (('libxess.dll', 77795704, '251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7'),)
 
 
 class Verify(Part):
@@ -203,7 +210,8 @@ class Verify(Part):
 class Finish(_Build):
     """totk-install.json and build-cache/rebuild.txt, the last files: with them the folder is an install."""
     name, needs = 'finish', ('compile', 'patches', 'verify')
-    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'mods', 'zgw', 'zgw_arm', 'ground')
+    after = ('kit', 'prompts', 'shapes', 'shaders', 'looks', 'settings', 'dlss', 'fsr', 'xess', 'mods', 'zgw',
+             'zgw_arm', 'ground')
     outputs = ('totk-install.json', 'build-cache/rebuild.txt', 'profile')
 
     def __init__(self, kit, version, language, source):

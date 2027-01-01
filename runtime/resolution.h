@@ -19,8 +19,10 @@ void res_fov_live(void);                                // TOTK_FOV and TOTK_DYN
 void res_dynres_live(void);
 int res_dlss_mode(const char *mode);                    // TOTK_DLSS while the game runs
 float res_dlss_lod_bias(void);                          // sharper textures for a scene that is scaled up; 0 or less
-int res_dlss_dll(void);                                 // the libraries are there: DLSS, and AMD's two for FSR 4
+int res_dlss_dll(void);                                 // the libraries are there: DLSS, DLSS-FG, AMD's two for FSR 4, Intel XeSS
+int res_dlssg_dll(void);
 int res_ffx_dlls(void);
+int res_xess_dll(void);
 void res_fn_hit(uint64_t function, uint64_t x0);        // the renderer's own object, seen at the start (guest_calls.c)
 
 // ---- heaps. The game fixes their sizes in a table (HeapDef), which rom_made.c serves with larger ones. "kib" is what a heap gets,

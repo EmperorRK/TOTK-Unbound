@@ -29,6 +29,9 @@ int rec_end_cb(VkCommandBuffer cb, int crumb, uint64_t n);
 VkResult rec_submit(const VkSubmitInfo2 *si);
 void rec_drain(void);              // the submitting thread: returns once the recorder has made every call so far
 int rec_owns(VkCommandBuffer cb);  // cb's calls are queued: a call that goes past the wrappers needs rec_drain first
+int rec_on_recorder(void);         // 1 on the recorder thread itself
+// Runs fn(copy_of_arg) on the recorder thread in cb's order when cb is owned by the recorder, else immediately.
+void rec_custom(VkCommandBuffer cb, void (*fn)(void *), const void *arg, size_t bytes);
 // Any thread but the recorder, before it takes the queue lock: returns once every submission handed to the recorder so
 // far is on the queue. So the order on the queue stays the order of the calls (gfx_present.c vk_queue_lock).
 void rec_queue_wait(void);

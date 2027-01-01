@@ -19,6 +19,7 @@ typedef struct {
     float cascade_depth[4], cascade_scale[4];   // soft sun shadows: each cascade against the second
     float hdr[4];                   // shaders/hdr_tonemap.frag
     float grade[16];                // vk_color_grade.c
+    float hdr_reno[16];             // shaders/hdr_tonemap.frag (RenoDX / PsychoV)
 } SupBlock;
 
 typedef struct VkSupport VkSupport;     // one recording context's

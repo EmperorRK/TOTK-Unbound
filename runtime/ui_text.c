@@ -831,6 +831,37 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                               "203; choose more if your room is bright.",
     [UI_MENU_HDR_UI] = "HUD and menu brightness",
     [UI_MENU_HDR_UI_DESC] = "Nits of the HUD's and this menu's white.",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_FRAME_GEN_DLSS] = "NVIDIA DLSS 2x",
+    [UI_MENU_FRAME_GEN_DLSS_3X] = "NVIDIA DLSS 3x", [UI_MENU_FRAME_GEN_DLSS_4X] = "NVIDIA DLSS 4x", [UI_MENU_HDR_TONEMAPPER_RENODX] = "RenoDX",
+    [UI_MENU_SCENE_UPSCALER_NO_XESS_GPU] = "XeSS: not offered for this GPU",
+    [UI_MENU_SCENE_UPSCALER_NO_XESS_DLL] = "XeSS: " XESS_FILE " is missing",
+    [UI_MENU_SCENE_UPSCALER_NO_XESS_OS] = "XeSS: Windows only",
+    [UI_MENU_FRAME_GEN_NO_DLSS_GPU] = "DLSS: needs an NVIDIA RTX 40 GPU or newer",
+    [UI_MENU_FRAME_GEN_NO_DLSS_DLL] = "DLSS: " DLSSG_FILE " is missing",
+    [UI_MENU_FRAME_GEN_DLSS_RESTART] = "DLSS frame generation starts after a restart",
+    [UI_MENU_HDR_TONEMAPPER] = "HDR tone mapping",
+    [UI_MENU_HDR_TONEMAPPER_GAME] = "Game",
+    [UI_MENU_HDR_TONEMAPPER_DESC] = "How the scene's brightness becomes the picture. Game: the game's own curve, continued above white. RenoDX: the tone mapping of the RenoDX mods, with the settings below. Works right away.",
+    [UI_MENU_HDR_GRADE_DESC] = "A part of the RenoDX tone mapping. At its default it changes nothing. Works right away.",
+    [UI_MENU_HDR_HL_SAT] = "Highlight saturation",
+    [UI_MENU_HDR_HL_SAT_DESC] = "How colorful very bright spots are. At 50 nothing changes, below it they fade toward white, above it they gain color.",
+    [UI_MENU_HDR_FLARE] = "Flare",
+    [UI_MENU_HDR_FLARE_DESC] = "Makes the darkest parts of the picture deeper. 0 changes nothing.",
+    [UI_MENU_HDR_GAMMA_DESC] = "Shows the scene the way a TV with this gamma shows the game: darker shadows than the sRGB curve. The HUD stays as it is.",
+    [UI_MENU_HDR_BLOWOUT] = "Highlight fade to white",
+    [UI_MENU_HDR_BLOWOUT_DESC] = "How much very bright colors (fire, lava) lose their color, as they do in the game's normal SDR picture. 0 keeps their full color.",
+    [UI_MENU_HDR_SDR_BLEND] = "Start of the HDR range",
+    [UI_MENU_HDR_SDR_BLEND_DESC] = "Up to this brightness the picture follows the game's own curve; above it highlights open up. Lower values brighten more of the picture.",
+    [UI_MENU_HDR_GAME_SAT] = "Game's own color grading",
+    [UI_MENU_HDR_GAME_SAT_DESC] = "How much of the game's own change of saturation is applied. 100 % is the game's.",
+    [UI_MENU_HDR_BLOOM_DESC] = "The strength of the glow around bright spots while RenoDX does the tone mapping. 100 % is the game's.",
+    [UI_MENU_HDR_CLAMP] = "Color range",
+    [UI_MENU_HDR_CLAMP_DESC] = "Rec. 709 keeps the colors of a normal display. Rec. 2020 also lets through the stronger ones the grading makes, if your display can show them.",
+    [UI_MENU_HDR_LOOK] = "HDR look",
+    [UI_MENU_HDR_LOOK_DESC] = "Three places for the settings of the RenoDX tone mapping. Choosing one uses it right away, so two looks can be compared in the game. An empty place holds the defaults.",
+    [UI_MENU_HDR_LOOK_N] = "Look %d",
+    [UI_MENU_HDR_LOOK_SAVE] = "Save HDR look",
+    [UI_MENU_HDR_LOOK_SAVE_DESC] = "Puts the settings as they are now into the place chosen last.",
     [UI_MENU_HDR_HUE] = "Highlight hue correction",
     [UI_MENU_HDR_HUE_DESC] = "Very bright colors (fire, sparks) fade to white as they do in the game's normal SDR "
                              "picture, so they fit the light around them. At 0 they keep their full color.",
@@ -925,20 +956,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_REFLEX_ON] = "On",
     [UI_MENU_REFLEX_BOOST] = "On + Boost",
     [UI_MENU_SCENE_UPSCALER] = "3D scene upscaler",
-    [UI_MENU_SCENE_UPSCALER_DESC] = "Uses earlier frames to give the 3D scene smoother edges and less shimmer. In the "
-                                    "modes below Native the scene is also drawn smaller and enlarged, which saves "
-                                    "GPU time. NVIDIA DLSS: for NVIDIA RTX GPUs, with "
+    [UI_MENU_SCENE_UPSCALER_DESC] = "Uses earlier frames to give the 3D scene smoother edges and less shimmer. In the modes below Native the scene is also drawn smaller and enlarged, which saves GPU time. NVIDIA DLSS: for NVIDIA RTX GPUs, with "
                                     DLSS_FILE
                                     " in the folder of "
                                     EXE_FILE
-                                    ". AMD FSR 3.1: for every GPU. AMD FSR 4: on Windows, for the Radeon GPUs AMD "
-                                    "supports, with "
+                                    ". AMD FSR 3.1: for every GPU. AMD FSR 4: on Windows, for the Radeon GPUs AMD supports, with "
                                     FFX_FILES
                                     " in the folder of "
                                     EXE_FILE
-                                    ". Off: the game's own scaling and FXAA. The HUD stays as it is, and the upscaler "
-                                    "and sharpness above still bring the picture to the window's size. Used after a "
-                                    "restart.",
+                                    ". Off: the game's own scaling and FXAA. The HUD stays as it is, and the upscaler and sharpness above still bring the picture to the window's size. Used after a restart. Intel XeSS: on Windows, for most newer GPUs, with " XESS_FILE " in the folder of " EXE_FILE ".",
     [UI_MENU_SCENE_UPSCALER_OFF] = "Off", [UI_MENU_SCENE_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_SCENE_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: not offered for this GPU",
@@ -1165,10 +1191,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "limit far fewer frames are dropped, and your input can arrive up to one frame "
                                  "later. Works right away.",
     [UI_MENU_FRAME_GEN] = "Frame generation", [UI_MENU_FRAME_GEN_OFF] = "Off", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
-    [UI_MENU_FRAME_GEN_DESC] = "Puts a computed picture between every two of the game's own. The screen shows twice "
-                               "as many, while the game itself runs at half the frame limit and reacts about half a "
-                               "frame later. Meant for displays with 120 Hz or more. Cannot be combined with DLSS or "
-                               "HDR. Works right away.",
+    [UI_MENU_FRAME_GEN_DESC] = "Puts a computed picture between every two of the game's own. The screen shows twice as many, while the game itself runs at half the frame limit and reacts about half a frame later. Meant for displays with 120 Hz or more. NVIDIA DLSS does the same on RTX 40 and newer GPUs, with " DLSSG_FILE " in the folder of " EXE_FILE ", and on RTX 50 also with two or three pictures (3x, 4x). FSR 3 works right away, DLSS the first time after a restart.",
     [UI_MENU_REALTIME] = "Game speed follows the clock",
     [UI_MENU_REALTIME_DESC] = "The game follows the clock: when a frame takes long, the game does not go into slow "
                               "motion.",

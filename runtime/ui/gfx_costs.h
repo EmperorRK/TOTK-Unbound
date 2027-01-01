@@ -509,6 +509,22 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HDR_GAME_NITS", kGfxCostHdr},
     {"TOTK_HDR_UI_NITS", kGfxCostHdr},
     {"TOTK_HDR_HUE", kGfxCostHdr},
+    {"TOTK_HDR_TONEMAPPER", kGfxCostHdr},
+    {"TOTK_HDR_EXPOSURE", kGfxCostHdr},
+    {"TOTK_HDR_HIGHLIGHTS", kGfxCostHdr},
+    {"TOTK_HDR_SHADOWS", kGfxCostHdr},
+    {"TOTK_HDR_CONTRAST", kGfxCostHdr},
+    {"TOTK_HDR_SATURATION", kGfxCostHdr},
+    {"TOTK_HDR_HIGHLIGHT_SATURATION", kGfxCostHdr},
+    {"TOTK_HDR_BLOWOUT", kGfxCostHdr},
+    {"TOTK_HDR_FLARE", kGfxCostHdr},
+    {"TOTK_HDR_GAMMA", kGfxCostHdr},
+    {"TOTK_HDR_SDR_BLEND", kGfxCostHdr},
+    {"TOTK_HDR_VANILLA_SATURATION", kGfxCostHdr},
+    {"TOTK_HDR_BLOOM", kGfxCostHdr},
+    {"TOTK_HDR_CLAMP", kGfxCostHdr},
+    {"##hdr_look", kGfxCostAction},
+    {"##hdr_look_save", kGfxCostAction},
 };
 
 static inline const char *gfx_cost_note(const char *key) {

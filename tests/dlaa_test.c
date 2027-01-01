@@ -38,7 +38,7 @@ static int id(VkImage i) { return (int)(uintptr_t)i; }
 GfxStats gfx_counters;
 VkBindEpoch vk_bind_epoch;
 static unsigned version = 3, out[2] = {1920, 1080}, scene[2] = {1280, 720};
-static int effects_after, mv_debug, blur, fg_wanted, fg_engine = VK_FG_FSR3, fg_active, hdr, engine = UPSCALER_FSR3, can_run = 1, on = 1, objects = 1;
+static int effects_after, mv_debug, blur, fg_wanted, fg_active, hdr, engine = UPSCALER_FSR3, can_run = 1, on = 1, objects = 1;
 unsigned cfg_version(void) { return version; }
 int cfg_bool(const char *n) { return CHECK(!strcmp(n, "TOTK_DLAA_EFFECTS_AFTER")), effects_after; }
 int rt_knob(const char *n, const char *d) { (void)d; return CHECK(!strcmp(n, "DLAA_MVDEBUG")), mv_debug; }
@@ -96,6 +96,10 @@ uint64_t cam_block(void) { return block; }
 const float *cam_block_depth_range(void) { static const float r[2] = {0, 1}; return r; }
 void cam_shift(float p[2]) { p[0] = 0.25f, p[1] = 0.5f; }
 void cam_shift_due(float p[2]) { p[0] = 0.125f, p[1] = 0.375f; }
+static int in_blocks;
+int cam_in_blocks(void) { return in_blocks; }
+int cam_block_shift(uint64_t b, float clip[2]) { return CHECK(b == block), clip[0] = 0.5f, clip[1] = 0.25f, 1; }
+void cam_rows_plain(const float *b, const float clip[2], float rows[16]) { CHECK(b && clip[0] == 0.5f && clip[1] == 0.25f); for (int i = 0; i < 16; i++) rows[i] = 40 + (float)i; }
 void cam_scene_draw(const VkExec *ex) { (void)ex, did("draw "); }
 void cam_shift_viewport(const VkExec *ex, VkViewport *v) { (void)ex, v->x++; }
 void cam_scene_depth(VkImage d) { did("depth%d ", id(d)); }
@@ -146,11 +150,11 @@ const char *vk_ffx_version(void) { return "FSR 4.1.2"; }
 // ---- vk_fg.cpp
 static int cut, prepared = 1, menu = -1;
 static VkFgScene gave;
-VkFgEngine vk_fg_engine(void) { return (VkFgEngine)fg_engine; }
 int vk_fg_active(void) { return fg_active; }
 int vk_fg_wanted(void) { return fg_wanted; }
 void vk_fg_menu(int o) { menu = o; }
 int vk_fg_camera(const float *r, int m, const float dr[2], VkFgScene *s) { return CHECK(r && !m && dr[1] == 1), s->near_m = 7, cut; }
+const char *vk_xess_version(void) { return "XeSS 3.0.2"; }
 int vk_fg_prepare(VkCommandBuffer cb, const VkFgScene *s) { (void)cb; return gave = *s, did("prepare%s ", s->reset ? "!" : ""), prepared; }
 int vk_fg_hudless(VkCommandBuffer cb, VkImage s, VkFormat f, uint32_t l, uint32_t a, uint32_t w, uint32_t h, int d) { (void)cb, (void)f, (void)l, (void)a, (void)w, (void)h; return did("hudless%d%s ", id(s), d ? "hdr" : ""), 1; }
 int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage w, VkFormat f, uint32_t x, uint32_t y) { (void)cb, (void)f, (void)x, (void)y; return CHECK(fence == 99 && frame == gfx_counters.frames + 1), did("generate%d ", id(w)), 1; }
@@ -327,9 +331,11 @@ static void presents(void) {
     on = 0, present(), CHECK(!scene_use.late_effects && !follows), clean(), present(), EXPECT("fg next day frame0 ");
     fg_wanted = 1, blur = 1, present(), EXPECT("fg forget restart anew "), clean(), fg_wanted = 0, present(), EXPECT("fg forget restart anew "), blur = 0;
     blur = 1, present(), clean(), on = 1, present(), EXPECT("fg forget restart anew "), on = 0, present(), EXPECT("fg forget restart anew "), blur = 0;
-    // DLSS and frame generation
-    engine = UPSCALER_DLSS, on = 1, fg_wanted = 1, clean(), present(), CHECK(scene_use.upscaled && !scene_use.generated && strstr(said, "no frame generation while DLSS")), said[0] = 0;
-    present(), CHECK(!said[0]), on = 0, present(), CHECK(scene_use.generated);
+    // DLSS and frame generation go together. A shift in the game's camera blocks does not reach the generator
+    engine = UPSCALER_DLSS, on = 1, fg_wanted = 1, clean(), present(), CHECK(scene_use.upscaled && scene_use.generated);
+    in_blocks = 1, run(SCENE_SCALED), CHECK(gave.vp[0] == 40 && gave.vp[7] == 47 && gave.vp[8] == 0 && gave.proj[0] == 48 && gave.proj[7] == 55), in_blocks = 0, present();
+    engine = UPSCALER_XESS, on = 0, present(), on = 1, clean(), present(), CHECK(strstr(said, "XeSS 3.0.2 on"));
+    engine = UPSCALER_DLSS, on = 0, present();
     engine = UPSCALER_FSR4, on = 1, fg_wanted = 0, clean(), present(), CHECK(strstr(said, "FSR 4.1.2 on"));
     can_run = 0, present(), CHECK(!scene_use.upscaled), can_run = 1, present(), CHECK(scene_use.upscaled);
     engine = UPSCALER_FSR3, clean();

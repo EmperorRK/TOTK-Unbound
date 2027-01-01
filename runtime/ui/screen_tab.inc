@@ -122,21 +122,25 @@ static void row_hud_width(void) {
     opt_choice_list("TOTK_HUD_WIDTH", UI_MENU_HUD_WIDTH, list.values(), list.names(), list.count(), UI_MENU_HUD_WIDTH_DESC);
 }
 
-// Why this PC cannot use an engine. FSR 4 comes with a library of its own; the others share their wording.
+// Why this PC cannot use an engine. Only DLSS, FSR 4 and XeSS ever miss anything: their makers' libraries, or the GPU.
 static UiTextId upscaler_reason(int engine, int missing) {
     const bool file = missing == UPSCALER_MISSING_DLL;
+    if (engine == UPSCALER_XESS)
+        return missing == UPSCALER_MISSING_OS ? UI_MENU_SCENE_UPSCALER_NO_XESS_OS
+               : file                         ? UI_MENU_SCENE_UPSCALER_NO_XESS_DLL
+                                              : UI_MENU_SCENE_UPSCALER_NO_XESS_GPU;
     if (engine != UPSCALER_FSR4) return file ? UI_MENU_SCENE_UPSCALER_NO_DLSS_DLL : UI_MENU_SCENE_UPSCALER_NO_DLSS_GPU;
     if (missing == UPSCALER_MISSING_OS) return UI_MENU_SCENE_UPSCALER_NO_FSR4_OS;
     return file ? UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL : UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU;
 }
 
 // What enlarges the 3D scene (vk_dlaa.c). One that this PC cannot run is not offered, unless totk.ini names it, and the
-// note says why it is not. That FSR 4 is for Windows only is said just to who asked for it. Returns the name in effect.
+// note says why it is not. That FSR 4 and XeSS are for Windows only is said just to who asked for them. Returns the name in effect.
 static const char *row_scene_upscaler(void) {
     static const struct { const char *name; int engine; UiTextId shown; } engines[] = {
         {"off", UPSCALER_OFF, UI_MENU_SCENE_UPSCALER_OFF},    {"dlss", UPSCALER_DLSS, UI_MENU_SCENE_UPSCALER_DLSS},
         {"fsr3", UPSCALER_FSR3, UI_MENU_SCENE_UPSCALER_FSR3}, {"fsr4", UPSCALER_FSR4, UI_MENU_SCENE_UPSCALER_FSR4},
-        {"taa", UPSCALER_TAA, UI_MENU_SCENE_UPSCALER_TAA},
+        {"xess", UPSCALER_XESS, UI_MENU_SCENE_UPSCALER_XESS}, {"taa", UPSCALER_TAA, UI_MENU_SCENE_UPSCALER_TAA},
     };
     const std::string set = cfg_scene_upscaler();
     std::string why_not;
@@ -152,6 +156,25 @@ static const char *row_scene_upscaler(void) {
     opt_choice_list("TOTK_SCENE_UPSCALER", UI_MENU_SCENE_UPSCALER, list.values(), list.names(), list.count(),
                     UI_MENU_SCENE_UPSCALER_DESC, list.find(set), why_not.empty() ? nullptr : why_not.c_str());
     return cfg_scene_upscaler();   // the row may just have changed it
+}
+
+// What puts pictures between the game's (vk_fg.cpp). DLSS only where it can run, and three or four pictures only where the
+// GPU makes them, which is known once DLSS was picked at a start; what totk.ini names is always in the list.
+static void row_frame_gen(void) {
+    static const struct { const char *name; int each; UiTextId shown; } by_dlss[] = {
+        {"dlss", 2, UI_MENU_FRAME_GEN_DLSS}, {"dlss_3x", 3, UI_MENU_FRAME_GEN_DLSS_3X}, {"dlss_4x", 4, UI_MENU_FRAME_GEN_DLSS_4X}};
+    const std::string set = cfg_value("TOTK_FRAME_GEN");
+    const int missing = vk_fg_dlss_missing();
+    Choices list;
+    list.add("off", menu_text(UI_MENU_FRAME_GEN_OFF));
+    list.add("fsr3", menu_text(UI_MENU_FRAME_GEN_FSR3));
+    for (const auto &d : by_dlss)
+        if (set == d.name || (!missing && d.each <= vk_fg_dlss_most())) list.add(d.name, menu_text(d.shown));
+    const char *note = missing == UPSCALER_MISSING_DLL ? menu_text(UI_MENU_FRAME_GEN_NO_DLSS_DLL)
+                       : missing                       ? menu_text(UI_MENU_FRAME_GEN_NO_DLSS_GPU)
+                       : vk_fg_engine() == VK_FG_DLSS && !vk_fg_wants_dlss() ? menu_text(UI_MENU_FRAME_GEN_DLSS_RESTART)
+                                                                             : nullptr;
+    opt_choice_list("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, list.values(), list.names(), list.count(), UI_MENU_FRAME_GEN_DESC, -1, note);
 }
 
 static void row_render_scale(void) {

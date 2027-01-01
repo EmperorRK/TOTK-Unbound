@@ -25,7 +25,7 @@ int gfx_window_focused(void);
 double gfx_window_refresh_hz(void);            // of the monitor the window is on, 0 unknown
 int gfx_picture_rect(float out[4]);            // where the last picture is in the window: x, y, w, h as parts of 1; 0: none yet
 uint64_t gfx_presents_shown(void);             // pictures shown so far, those of frame generation too
-int gfx_frame_gen_live(void);                  // vk_presenter.c: the last frame had a generated picture before it
+int gfx_frame_gen_live(void);                  // vk_presenter.c: how many generated pictures came with the last frame
 void gfx_present_hold(int on);                 // 1: the window keeps its picture (quick load)
 // The console's 60 Hz clock, which the game paces itself by.
 void gfx_vsync_start(void);                    // again: nothing; binding starts it too

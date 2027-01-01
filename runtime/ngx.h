@@ -34,3 +34,21 @@ typedef struct {
     int reset;                            // a new scene: no history
 } NgxDlssFrame;
 unsigned ngx_dlss_run(VkCommandBuffer cb, NgxDlss *d, const NgxDlssFrame *f);   // 0, or the error
+
+// ---- DLSS Frame Generation (nvngx_dlssg.dll, 2x on RTX 40+, 3x/4x Multi Frame Generation on RTX 50)
+int ngx_dlssg_available(void);       // 1 when nvngx_dlssg.dll + driver support DLSS-FG
+int ngx_dlssg_max_mult(void);        // 2 on RTX 40, up to 4 on RTX 50 (MultiFrameCountMax + 1)
+void ngx_dlssg_release(void);        // device idle
+
+typedef struct {
+    NgxImage color, hudless, depth, motion;   // color/hudless at output w x h; depth/motion at render rw x rh
+    NgxImage out[3];                          // 1..3 generated frames at w x h (GENERAL, storage)
+    int count;                                // 1 for 2x, 2 for 3x, 3 for 4x
+    uint32_t w, h, rw, rh;
+    int hdr, reset;
+    float vp[16], prev_vp[16], proj[16];      // row-major 4x4 camera matrices
+    float cam_pos[3], cam_up[3], cam_right[3], cam_fwd[3];
+    float near_m, far_m, fov_y;
+    int inverted;                    // the near plane has depth 1
+} NgxDlssgFrame;
+int ngx_dlssg_dispatch(VkCommandBuffer cb, const NgxDlssgFrame *f);   // 1: recorded; 0: this frame has no camera; -1: failed for good

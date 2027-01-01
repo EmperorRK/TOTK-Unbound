@@ -1,5 +1,5 @@
 // runtime/ngx.c with a pretended driver library, whose parameter object is laid out as this system's compiler does it.
-// Runs: none (a driver that works), or the name of what is wrong with it.
+// Runs: none (a driver that works), "frames" (it also has frame generation), or the name of what is wrong with it.
 // Compile with a runtime file's flags: clang <flags> tests/ngx_test.c runtime/ngx.c -o t
 #include "ngx.h"
 #include "host.h"
@@ -21,7 +21,7 @@ static VkCtx ctx;
 VkCtx *vk_ctx(void) { return &ctx; }
 
 // ---- the parameter object
-typedef struct { const void *const *methods; struct { char name[64], type; union { int i; unsigned u; float f; double d; void *p; uint64_t l; } v; } at[64]; int n; } Object;
+typedef struct { const void *const *methods; struct { char name[64], type; union { int i; unsigned u; float f; double d; void *p; uint64_t l; } v; } at[128]; int n; } Object;
 static int put(Object *o, const char *name, char type) {
     int i = 0;
     while (i < o->n && strcmp(o->at[i].name, name)) i++;
@@ -44,6 +44,12 @@ static Object objects[8];
 static int live, made_objects;
 
 // ---- the library
+static int waits, drains, barriers;
+void vk_queue_lock(void) {}
+void vk_queue_unlock(void) {}
+VKAPI_ATTR VkResult VKAPI_CALL vkDeviceWaitIdle(VkDevice d) { CHECK(d == ctx.device); waits++; return VK_SUCCESS; }
+void rec_drain(void) { drains++; }
+void rc_vkCmdPipelineBarrier2(VkCommandBuffer cb, const VkDependencyInfo *i) { CHECK(cb == (VkCommandBuffer)9 && i->memoryBarrierCount == 1); barriers++; }
 static int inits, makes, runs, frees, failing;
 static Object seen;                          // the parameters of the last call
 static int init(unsigned long long app, const wchar_t *folder, VkInstance i, VkPhysicalDevice p, VkDevice d, PFN_vkGetInstanceProcAddr gi, PFN_vkGetDeviceProcAddr gd, int v, const void *more) {
@@ -65,24 +71,35 @@ static int capabilities(Object **o) {
     static Object can = {.methods = table};
     if (is("capabilities")) return (int)0xBAD00001u;
     s_i(&can, "SuperSampling.Available", !is("dlss")), s_i(&can, "SuperSampling.NeedsUpdatedDriver", is("driver"));
+    if (is("frames")) s_i(&can, "FrameGeneration.Available", 1), s_u(&can, "DLSSG.MultiFrameCountMax", 3);
     return *o = &can, 1;
 }
 static int make(VkCommandBuffer cb, int feature, Object *o, NgxDlss **out) {
-    CHECK(cb == (VkCommandBuffer)7 && feature == 1);
+    CHECK(feature == 11 ? cb == (VkCommandBuffer)9 && is("frames") : cb == (VkCommandBuffer)7 && feature == 1);
     seen = *o, makes++;
     if (failing) return (int)0xBAD0000Au;
     return *out = (NgxDlss *)(uintptr_t)(100 + makes), 1;
 }
 typedef struct { union { struct { VkImageView view; VkImage image; VkImageSubresourceRange range; VkFormat format; unsigned w, h; } image; } of; int is_buffer; bool written; } Resource;
-static struct { char name[64]; Resource r; } given[8];
+static struct { char name[64]; Resource r; } given[16];
+static float to_prev[16], to_clip[16];
+static unsigned order[4];
 static int n_given;
 static int run(VkCommandBuffer cb, const NgxDlss *d, const Object *o, void *progress) {
-    CHECK(cb == (VkCommandBuffer)8 && d == (NgxDlss *)101 && !progress);
+    CHECK(cb == (VkCommandBuffer)(uintptr_t)(is("frames") ? 9 : 8) && !progress);
+    CHECK(d == (NgxDlss *)(uintptr_t)(is("frames") ? 100 + makes : 101));
     seen = *o, runs++, n_given = 0;
+    if (is("frames")) {                      // the matrices are no resources
+        const int p = find(o, "DLSSG.ClipToPrevClip", 'p'), v = find(o, "DLSSG.CameraViewToClip", 'p'), k = find(o, "DLSSG.MultiFrameIndex", 'u');
+        CHECK(p >= 0 && v >= 0 && k >= 0);
+        memcpy(to_prev, o->at[p].v.p, 64), memcpy(to_clip, o->at[v].v.p, 64), order[runs & 3] = o->at[k].v.u;
+        for (int i = 0; i < seen.n; i++) if (strstr(seen.at[i].name, "Clip") || strstr(seen.at[i].name, "ToCameraView")) seen.at[i].v.p = NULL;
+        o = &seen;
+    }
     for (int i = 0; i < o->n; i++) if (o->at[i].type == 'p' && o->at[i].v.p) snprintf(given[n_given].name, 64, "%s", o->at[i].name), given[n_given++].r = *(Resource *)o->at[i].v.p;
     return failing ? (int)0xBAD0000Bu : 1;
 }
-static int release(NgxDlss *d) { CHECK(d == (NgxDlss *)101); return frees++, 1; }
+static int release(NgxDlss *d) { CHECK(is("frames") || d == (NgxDlss *)101); return frees++, 1; }
 
 int plat_ngx_core_path(char *out, size_t cap) { return is("path") ? 0 : snprintf(out, cap, "core"); }
 void *plat_lib_open(const char *path) { CHECK(!strcmp(path, "core")); return is("open") ? NULL : (void *)1; }
@@ -112,6 +129,57 @@ static void image(const char *name, unsigned img, unsigned view, VkFormat f, uns
 }
 #define IMG(i, v, f) {(VkImage)(uintptr_t)(i), (VkImageView)(uintptr_t)(v), f}
 
+static int near(float a, float b) { return a - b < 1e-4f && b - a < 1e-4f; }
+static void frames(void) {
+    CHECK(ngx_dlssg_available() && ngx_dlssg_max_mult() == 4 && strstr(said, "up to 4x"));
+    // The camera of this frame looks along z from the origin; the last one stood one to the left
+    const float proj[16] = {1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, -2, 0, 0, 1, 0}, before[16] = {1, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, -2, 0, 0, 1, 0};
+    NgxDlssgFrame f = {.color = IMG(1, 11, VK_FORMAT_R8G8B8A8_UNORM), .hudless = IMG(2, 12, VK_FORMAT_R8G8B8A8_UNORM), .depth = IMG(3, 13, VK_FORMAT_D32_SFLOAT), .motion = IMG(4, 14, VK_FORMAT_R16G16_SFLOAT),
+                       .out = {IMG(5, 15, VK_FORMAT_R8G8B8A8_UNORM), IMG(6, 16, VK_FORMAT_R8G8B8A8_UNORM), IMG(7, 17, VK_FORMAT_R8G8B8A8_UNORM)},
+                       .count = 1, .w = 2560, .h = 1440, .rw = 1280, .rh = 720, .near_m = 0.5f, .far_m = 900, .fov_y = 0.75f, .cam_pos = {1, 2, 3}, .cam_fwd = {0, 0, 1}, .inverted = 1};
+    memcpy(f.vp, proj, 64), memcpy(f.proj, proj, 64), memcpy(f.prev_vp, before, 64);
+    const VkCommandBuffer cb = (VkCommandBuffer)9;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && runs == 1 && !barriers && !waits);
+    CHECK(U("DLSSG.BackbufferFormat") == VK_FORMAT_R8G8B8A8_UNORM && U("DLSSG.Width") == 2560 && U("DLSSG.Height") == 1440);
+    CHECK(U("DLSSG.Reset") == 1 && U("DLSSG.MultiFrameCount") == 1 && U("DLSSG.MultiFrameIndex") == 1 && U("DLSSG.DepthInverted") == 1 && !U("DLSSG.ColorBuffersHDR") && U("DLSSG.CameraMotionIncluded") == 1);
+    CHECK(F("DLSSG.MvecScaleX") == 1 && F("DLSSG.JitterOffsetX") == 0 && F("DLSSG.CameraNear") == 0.5f && F("DLSSG.CameraPosY") == 2 && F("DLSSG.CameraFwdZ") == 1 && !U("DLSSG.OutputRealSubrectHeight"));
+    image("DLSSG.Backbuffer", 1, 11, VK_FORMAT_R8G8B8A8_UNORM, 2560, 1440, VK_IMAGE_ASPECT_COLOR_BIT, false);
+    image("DLSSG.HUDLess", 2, 12, VK_FORMAT_R8G8B8A8_UNORM, 2560, 1440, VK_IMAGE_ASPECT_COLOR_BIT, false);
+    image("DLSSG.Depth", 3, 13, VK_FORMAT_D32_SFLOAT, 1280, 720, VK_IMAGE_ASPECT_DEPTH_BIT, false);
+    image("DLSSG.MVecs", 4, 14, VK_FORMAT_R16G16_SFLOAT, 1280, 720, VK_IMAGE_ASPECT_COLOR_BIT, false);
+    image("DLSSG.OutputInterpolated", 5, 15, VK_FORMAT_R8G8B8A8_UNORM, 2560, 1440, VK_IMAGE_ASPECT_COLOR_BIT, true);
+    // Points as rows on the left, depth from 0 to 1, up stays up: (3, 1, 4) is at clip (3, 2, 2, 4), so depth is 3 of 4
+    const float at[4] = {3, 1, 4, 1};
+    float clip[4] = {0}, last[4] = {0};
+    for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) clip[c] += at[k] * to_clip[k * 4 + c];
+    CHECK(near(clip[0], 3) && near(clip[1], 2) && near(clip[2], 3) && near(clip[3], 4));
+    for (int c = 0; c < 4; c++) for (int k = 0; k < 4; k++) last[c] += clip[k] * to_prev[k * 4 + c];
+    CHECK(near(last[0], 4) && near(last[1], 2) && near(last[2], 3) && near(last[3], 4));
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && !U("DLSSG.Reset"));
+    f.count = 3, runs = 0;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 1 && runs == 3 && order[1] == 1 && order[2] == 2 && order[3] == 3 && barriers == 2 && drains == 2 && U("DLSSG.Reset") == 1);
+    image("DLSSG.OutputInterpolated", 7, 17, VK_FORMAT_R8G8B8A8_UNORM, 2560, 1440, VK_IMAGE_ASPECT_COLOR_BIT, true);
+    f.color.format = VK_FORMAT_A2B10G10R10_UNORM_PACK32, f.hdr = 1;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && makes == 2 && waits == 1 && frees == 1 && U("DLSSG.ColorBuffersHDR") == 1 && U("DLSSG.BackbufferFormat") == VK_FORMAT_A2B10G10R10_UNORM_PACK32);
+    memset(f.proj, 0, 64), runs = 0;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 0 && !runs);   // no camera: only that frame is without
+    memcpy(f.proj, proj, 64);
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1);
+    memset(f.prev_vp, 0, 64), f.reset = 1;         // the first frame: nothing before it, so it counts as its own last one
+    CHECK(ngx_dlssg_dispatch(cb, &f) == 1 && U("DLSSG.Reset") == 1);
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) CHECK(near(to_prev[r * 4 + c], r == c));
+    memcpy(f.prev_vp, before, 64), f.reset = 0;
+    f.count = 4;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
+    f.count = 1, failing = 1;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
+    failing = 0;
+    CHECK(ngx_dlssg_dispatch(cb, &f) == -1);
+    ngx_dlssg_release();
+    CHECK(frees == 2 && !live);
+    puts("ngx: frame generation passed");
+}
+
 int main(int argc, char **argv) {
     if (argc > 1) wrong = argv[1];
 #ifdef _WIN32
@@ -131,7 +199,7 @@ int main(int argc, char **argv) {
     const VkExtensionProperties have[] = {{"VK_X"}, {"VK_C"}, {"VK_E"}};
     ngx_device_exts(have, 3, ext, &n, 3);          // room for one of the two it has
     CHECK(n == (lists ? 3u : 1u) && (!lists || !strcmp(ext[2], "VK_C")) && !!strstr(said, "VK_D") == lists);
-    const int works = loads && (!*wrong || is("driver") || is("extensions") || undestroyed);
+    const int works = loads && (!*wrong || is("frames") || is("driver") || is("extensions") || undestroyed);
     CHECK(ngx_start() == works && ngx_ready() == works && live == undestroyed);
     if (!works) {
         CHECK(strstr(said, "no DLSS") || strstr(said, "NOT available") || is("params"));
@@ -139,6 +207,9 @@ int main(int argc, char **argv) {
         return 0;
     }
     CHECK(!!strstr(said, "update") == is("driver") && inits == 1);
+
+    if (is("frames")) return frames(), 0;
+    CHECK(!ngx_dlssg_available() && ngx_dlssg_max_mult() == 2 && ngx_dlssg_dispatch((VkCommandBuffer)9, &(NgxDlssgFrame){.count = 1}) == -1);
 
     // the modes by their shares: 1440p from 1707, 1485, 1280 and 853
     CHECK(ngx_dlss_mode(2560, 2560) == 5 && ngx_dlss_mode(1707, 2560) == 2 && ngx_dlss_mode(1485, 2560) == 1 && ngx_dlss_mode(1280, 2560) == 0 && ngx_dlss_mode(853, 2560) == 3);

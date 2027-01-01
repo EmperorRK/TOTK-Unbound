@@ -35,11 +35,13 @@
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
-# Frame generation: off, or fsr3 (AMD FSR 3 frame interpolation). A generated picture goes on screen between each two
-# the game draws: twice the pictures, the game at half of fps_limit (the limit counts the pictures shown), the controls
-# about half a frame later. For displays of 120 Hz and more; off with DLSS or HDR output (hdr = 1; HDR until it is
-# tested on an HDR display), and in menus and fades. Works with FSR 3.1 and FSR 4 (scene_upscaler) and with
-# replay_workers. Applies at once.
+# Frame generation: off, fsr3 (AMD FSR 3 frame interpolation), or dlss, dlss_3x and dlss_4x (NVIDIA DLSS Frame Generation
+# with one, two or three pictures). The generated pictures go on screen between each two the game draws: with one, twice
+# the pictures and the game at half of fps_limit (the limit counts the pictures shown), the controls about half a frame
+# later. For displays of 120 Hz and more; not in menus and fades. Works with every scene_upscaler and with HDR output.
+# fsr3 runs on any GPU and applies at once. dlss needs an NVIDIA RTX 40 GPU or newer (dlss_3x and dlss_4x an RTX 50; a GPU
+# that makes fewer pictures shows as many as it can) and nvngx_dlssg.dll next to totk.exe, which the setup downloads with
+# DLSS (Linux: libnvidia-ngx-dlssg.so.<version> next to totk); chosen while the game runs, it begins with the next start.
 # frame_gen = off
 # Real-time frame step: game speed follows the clock instead of the frame count.
 # realtime = 1
@@ -585,12 +587,13 @@
 # libnvidia-ngx-dlss.so.<version> next to totk, with the NVIDIA driver's libnvidia-ngx.so.1 installed), fsr3 (AMD FSR
 # 3.1 from AMD's FidelityFX SDK, on any GPU) or fsr4 (AMD FSR 4, Windows only, on the Radeon GPUs AMD's FSR SDK
 # libraries offer it for, with amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll next to totk.exe, which
-# the setup downloads; without FSR 4 for the GPU the log says so and the scene upscaler is off). FSR below native (dlss =
+# the setup downloads; without FSR 4 for the GPU the log says so and the scene upscaler is off), or xess (Intel XeSS,
+# Windows only, on most GPUs of the last years, with libxess.dll next to totk.exe, which the setup downloads for Intel
+# GPUs), or taa (built in, on any GPU). FSR below native (dlss =
 # quality and down) pays where the GPU limits the frame rate: integrated GPUs, weak cards, 4K output; where the CPU
 # limits it, its own GPU and CPU time make the game slower. An engine that cannot run here leaves the game's own scaling
 # in place. The HUD is drawn after it, at the output size, and is not touched. The present's upscaler and sharpness
-# below still scale the game image to the window. Frame generation (frame_gen) interpolates the upscaled picture with
-# fsr3 and fsr4 and stays off with dlss. Read at start. Without this line, dlaa = 1 (the older switch) means dlss.
+# below still scale the game image to the window. Frame generation (frame_gen) interpolates the upscaled picture. Read at start. Without this line, dlaa = 1 (the older switch) means dlss.
 # scene_upscaler = off
 # The older DLSS switch, read only when scene_upscaler is not set: 1 is scene_upscaler = dlss.
 # dlaa = 0
@@ -969,6 +972,34 @@
 # Highlight hue correction in percent (0 to 100): bright colours such as fire turn towards white as in the game's SDR
 # picture, matching the light they cast; 0 keeps them fully saturated. Changes take effect at once.
 # hdr_hue = 70
+# HDR tone mapping: vanilla (the game's own curve, continued above white) or renodx (the tone mapping of the RenoDX mods,
+# PsychoV, with the settings below). All of them take effect at once and need hdr = 1.
+# hdr_tonemapper = vanilla
+# Exposure in percent (50 to 200), and highlights, shadows, contrast and saturation from 0 to 100, where 50 changes nothing.
+# hdr_exposure = 100
+# hdr_highlights = 50
+# hdr_shadows = 50
+# hdr_contrast = 50
+# hdr_saturation = 50
+# How colourful very bright spots are, 0 to 100: 50 changes nothing, less fades them toward white.
+# hdr_highlight_saturation = 50
+# How much very bright colours (fire, lava) lose their colour as in the game's SDR picture, in percent.
+# hdr_blowout = 65
+# Deepens the darkest parts, 0 to 100.
+# hdr_flare = 0
+# off, or 2.2 or 2.4: the scene as a TV with this gamma shows it, with darker shadows than the sRGB curve.
+# hdr_gamma = off
+# The brightness up to which the picture follows the game's own curve, 0 to 60 percent; highlights open up above it.
+# hdr_sdr_blend = 18
+# How much of the game's own change of saturation is applied, and the strength of its bloom (0 to 200), in percent.
+# hdr_vanilla_saturation = 100
+# hdr_bloom = 100
+# bt709 keeps the colours of a normal display, bt2020 lets stronger ones through.
+# hdr_clamp = bt709
+# Three looks for the settings from hdr_hue on, written by the menu's "Save HDR look". Empty: the defaults.
+# hdr_look1 =
+# hdr_look2 =
+# hdr_look3 =
 
 # Settings menu background: a picture of your own behind the menu (F1 / Esc) while it is open. Put PNG, JPG, BMP or TGA
 # files in the backgrounds folder next to totk.exe and name one here (or pick it on the General tab); off shows the

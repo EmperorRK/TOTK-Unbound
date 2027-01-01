@@ -284,7 +284,7 @@ int cfg_stored_bool(const char *name) { return as_bool(cfg_stored(name)); }
 int cfg_online(void) { return !RT_V110 && cfg_bool("TOTK_ONLINE_TAB"); }
 
 const char *cfg_scene_upscaler(void) {
-    static const char *const engines[] = {"dlss", "fsr3", "fsr4", "taa"};
+    static const char *const engines[] = {"dlss", "fsr3", "fsr4", "xess", "taa"};
     if (!cfg_is_set("TOTK_SCENE_UPSCALER")) return cfg_bool("TOTK_DLAA") ? "dlss" : "off";   // totk.ini from before it
     const char *v = cfg_value("TOTK_SCENE_UPSCALER");
     for (size_t i = 0; i < COUNT(engines); i++)

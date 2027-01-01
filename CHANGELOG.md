@@ -89,6 +89,17 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Intel XeSS** as a scene upscaler on Windows (*F1 › Graphics › Image quality*, `scene_upscaler = xess`), on Intel and
+  most other newer GPUs. Setup offers the download; `libxess.dll` can also be placed beside `totk.exe` by hand.
+- **NVIDIA DLSS Frame Generation** beside AMD's FSR 3 (*F1 › Graphics › Frame rate*, `frame_gen = dlss`), for RTX 40 and
+  newer, with `dlss_3x` and `dlss_4x` for RTX 50. Setup downloads it with DLSS.
+- **HDR stays on with frame generation,** AMD's and NVIDIA's, and both now work together with every scene upscaler.
+- Frame generation now shows its pictures on a 10-bit monitor without HDR. They were made there, but never reached the
+  screen.
+- **RenoDX tone mapping for HDR** (*F1 › Graphics › Screen › HDR*, `hdr_tonemapper = renodx`) with sliders for exposure,
+  highlights, shadows, contrast, saturation and more, and three saved HDR looks to switch between while you play. The
+  game's own curve stays the default.
+
 ## 2.0.3 — 2027-01-01
 
 In short: A menu page for ZGW's patches, settings for gameplay clips, saved outfits that go on exactly as saved, and fixes for crashes and modded models.

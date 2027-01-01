@@ -36,7 +36,7 @@ const CfgMeta cfg_rows[] = {
     {"DYNAMIC_RES", "1", "0|1", LIVE, "display"},   // resolution.c
     {"UPSCALER", "fsr", "fsr|bilinear", LIVE, "display"},
     {"SHARPNESS", "80", "0..100", LIVE, "display"},
-    {"SCENE_UPSCALER", "off", "off|dlss|fsr3|fsr4|taa", RESTART, "display"},
+    {"SCENE_UPSCALER", "off", "off|dlss|fsr3|fsr4|xess|taa", RESTART, "display"},
     {"DLAA", "0", "0|1", RESTART, "display"},
     {"DLSS", "dlaa", "dlaa|quality|balanced|performance|ultra_performance", LIVE, "display"},
     {"FSR_SHARPNESS", "80", "0..100", LIVE, "display"},   // upscaler.c upscaler_run
@@ -68,6 +68,23 @@ const CfgMeta cfg_rows[] = {
     {"HDR_GAME_NITS", "203", "80..500", LIVE, "display"},
     {"HDR_UI_NITS", "203", "80..500", LIVE, "display"},
     {"HDR_HUE", "70", "0..100", LIVE, "display"},
+    {"HDR_TONEMAPPER", "vanilla", "vanilla|renodx", LIVE, "display"},
+    {"HDR_EXPOSURE", "100", "50..200", LIVE, "display"},
+    {"HDR_HIGHLIGHTS", "50", "0..100", LIVE, "display"},
+    {"HDR_SHADOWS", "50", "0..100", LIVE, "display"},
+    {"HDR_CONTRAST", "50", "0..100", LIVE, "display"},
+    {"HDR_SATURATION", "50", "0..100", LIVE, "display"},
+    {"HDR_HIGHLIGHT_SATURATION", "50", "0..100", LIVE, "display"},
+    {"HDR_FLARE", "0", "0..100", LIVE, "display"},
+    {"HDR_GAMMA", "off", "off|2.2|2.4", LIVE, "display"},
+    {"HDR_BLOWOUT", "65", "0..100", LIVE, "display"},
+    {"HDR_SDR_BLEND", "18", "0..60", LIVE, "display"},
+    {"HDR_VANILLA_SATURATION", "100", "0..100", LIVE, "display"},
+    {"HDR_BLOOM", "100", "0..200", LIVE, "display"},
+    {"HDR_CLAMP", "bt709", "bt709|bt2020", LIVE, "display"},
+    {"HDR_LOOK1", "", NULL, LIVE, "display"},
+    {"HDR_LOOK2", "", NULL, LIVE, "display"},
+    {"HDR_LOOK3", "", NULL, LIVE, "display"},
     {"DEVICE_PROFILE", "auto", "auto|desktop|deck|ally|legion_go|claw", RESTART, "display"},
     {"SHADOW_RES", "game", "game|256|512|768|1024|1536|2048", RESTART, "display"},
     {"SHADOW_SCALE", "1", "1..4", RESTART, "display"},
@@ -79,7 +96,7 @@ const CfgMeta cfg_rows[] = {
     {"FPS_LIMIT", "60", "30|40|45|60|72|80|90|120|144|display", LIVE, "frame rate"},
     {"FPS60", "1", "0|1", LIVE, "frame rate"},
     {"FRAME_QUEUE", "0", "0|1", LIVE, "frame rate"},
-    {"FRAME_GEN", "off", "off|fsr3", LIVE, "frame rate"},   // which generator: vk_fg_engine
+    {"FRAME_GEN", "off", "off|fsr3|dlss|dlss_3x|dlss_4x", LIVE, "frame rate"},   // which generator: vk_fg_engine
     {"REALTIME", "1", "0|1", RESTART, "frame rate"},
     {"GARMENT_MOTION", "0", "0|1", LIVE, "frame rate"},
     {"CLOTH_LOOSE", "0", "0..100", LIVE, "frame rate"},   // garments.c, cloth_fixed.c

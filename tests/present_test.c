@@ -190,8 +190,10 @@ static int by_shader(int on, VkImage s, int sw, int sh, const int c[4], VkImage 
 int vk_fsr_record(VkCommandBuffer cb, unsigned l, VkImage s, VkFormat f, int sw, int sh, const int c[4], VkImage d, const int to[4]) { (void)cb, (void)l, (void)f; return by_shader(fsr, s, sw, sh, c, d, to); }
 int vk_scale_downscale(VkCommandBuffer cb, int l, VkImage s, VkFormat f, uint32_t sw, uint32_t sh, const int c[4], VkImage d, const int to[4], int hdr) { (void)cb, (void)l, (void)f; CHECK(hdr == screen.hdr && !fsr); return by_shader(down, s, (int)sw, (int)sh, c, d, to); }
 
-// ---- the queue: two slots with a fence each, the window's images with a semaphore each
-static struct { int signalled, running, acquired, number; } sl[3];     // slots 1 and 2
+static int each = 1;
+int vk_fg_mult(void) { return each; }
+// ---- the queue: the slots with a fence each, the window's images with a semaphore each
+static struct { int signalled, running, acquired, number; } sl[5];     // slots 1 to 4
 static int next_cb, next_fence, next_sem, submits, submit_fails, late, open_objects, resets;
 VKAPI_ATTR VkResult VKAPI_CALL vkCreateCommandPool(VkDevice d, const VkCommandPoolCreateInfo *i, const VkAllocationCallbacks *a, VkCommandPool *o) { (void)d, (void)i, (void)a; *o = (VkCommandPool)(uintptr_t)1, open_objects++, next_cb = next_fence = next_sem = 0; return VK_SUCCESS; }
 VKAPI_ATTR void VKAPI_CALL vkDestroyCommandPool(VkDevice d, VkCommandPool p, const VkAllocationCallbacks *a) { (void)d, (void)a, (void)p; open_objects--; }
@@ -202,7 +204,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateSemaphore(VkDevice d, const VkSemaphoreCr
 VKAPI_ATTR void VKAPI_CALL vkDestroySemaphore(VkDevice d, VkSemaphore s, const VkAllocationCallbacks *a) { (void)d, (void)s, (void)a; open_objects--; }
 VKAPI_ATTR void VKAPI_CALL vkDestroySurfaceKHR(VkInstance d, VkSurfaceKHR s, const VkAllocationCallbacks *a) { (void)d, (void)a; CHECK((uintptr_t)s == 77 && !screen.sc); open_objects--; }
 static void through(int f) {                                  // what slot f submitted has run, and so has all before it
-    if (sl[3 - f].running && sl[3 - f].number < sl[f].number) through(3 - f);
+    for (int i = 1; i < 5; i++) if (sl[i].running && sl[i].number < sl[f].number) through(i);
     for (int i = 0; i < copies; i++) {
         if (copy[i].slot != f) continue;
         uint8_t *p = bufs[copy[i].buf].px + copy[i].at;
@@ -222,7 +224,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkWaitForFences(VkDevice d, uint32_t n, const VkF
     return VK_SUCCESS;
 }
 VKAPI_ATTR VkResult VKAPI_CALL vkGetFenceStatus(VkDevice d, VkFence f) { (void)d; return sl[(uintptr_t)f].signalled ? VK_SUCCESS : VK_NOT_READY; }
-VKAPI_ATTR VkResult VKAPI_CALL vkDeviceWaitIdle(VkDevice d) { (void)d; CHECK(depth[1] || depth[0] || depth[2]); for (int i = 1; i < 3; i++) if (sl[i].running) through(i); return VK_SUCCESS; }
+VKAPI_ATTR VkResult VKAPI_CALL vkDeviceWaitIdle(VkDevice d) { (void)d; CHECK(depth[1] || depth[0] || depth[2]); for (int i = 1; i < 5; i++) if (sl[i].running) through(i); return VK_SUCCESS; }
 VKAPI_ATTR VkResult VKAPI_CALL vkResetFences(VkDevice d, uint32_t n, const VkFence *f) { (void)d, (void)n; CHECK(sl[(uintptr_t)*f].signalled); sl[(uintptr_t)*f].signalled = 0, resets++; return VK_SUCCESS; }
 VKAPI_ATTR VkResult VKAPI_CALL vkResetCommandBuffer(VkCommandBuffer cb, VkCommandBufferResetFlags f) { (void)f; cur_slot = (int)(uintptr_t)cb; CHECK(!sl[cur_slot].running); return VK_SUCCESS; }
 VKAPI_ATTR VkResult VKAPI_CALL vkBeginCommandBuffer(VkCommandBuffer cb, const VkCommandBufferBeginInfo *i) { (void)cb, (void)i; return VK_SUCCESS; }
@@ -344,7 +346,7 @@ static void random_run(void) {
         if (!rnd(6) && !wish_report) wish_report = 1, reports_asked++;
         for (int k = 1; k < 5; k++) if (!im[k].live || !rnd(4)) game_image(k, 40 + (int)rnd(400), 40 + (int)rnd(300), VK_IMAGE_LAYOUT_GENERAL);
         const int g = 1 + (int)rnd(4), w = im[g].w, h = im[g].h, crop[4] = {(int)rnd(60) - 10, (int)rnd(60) - 10, (int)rnd(500) - 20, (int)rnd(500) - 20};
-        if (!rnd(3)) game_image(5, w, h, VK_IMAGE_LAYOUT_GENERAL), im[5].layout = VK_IMAGE_LAYOUT_GENERAL, vk_present_blit_pair(IMG(5), f[0], IMG(g), f[0], w, h, rnd(2) ? crop : NULL);
+        if (!rnd(3)) game_image(5, w, h, VK_IMAGE_LAYOUT_GENERAL), im[5].layout = VK_IMAGE_LAYOUT_GENERAL, vk_present_blit_batch((VkImage[]){IMG(5)}, 1, f[0], IMG(g), f[0], w, h, rnd(2) ? crop : NULL);
         else if (rnd(2)) vk_present_blit(IMG(g), VK_IMAGE_LAYOUT_GENERAL, f[0], w, h, rnd(2) ? crop : NULL);
         else vk_present_image(IMG(g), VK_IMAGE_LAYOUT_GENERAL, f[0], w, h, rnd(2) ? crop : NULL);
         for (int k = (int)rnd(3); k; k--) vk_present_flip();
@@ -442,18 +444,28 @@ int main(int argc, char **argv) {
     menu_on = 1, before = shows, layouts = 0;
     wish_shot = 1, player = (File){0};
     game_image(5, 1280, 720, VK_IMAGE_LAYOUT_GENERAL), game_image(6, 1280, 720, VK_IMAGE_LAYOUT_GENERAL);
-    CHECK(vk_present_blit_pair(IMG(5), VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL) && shows == before && layouts == 1);
+    CHECK(vk_present_blit_batch((VkImage[]){IMG(5)}, 1, VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL) && shows == before && layouts == 1);
     CHECK(player.n == 1 && player.pic == 6 && shot_ok);    // the screenshot is the game's frame
     vk_present_flip();
     CHECK(shows == before + 1 && on_screen[0].pic == 5 && on_screen[0].generated && on_screen[0].flags == MENU);
     vk_present_flip();
     CHECK(shows == before + 2 && on_screen[0].pic == 6 && !on_screen[0].generated && on_screen[0].flags == MENU);
+    // Three of them: each is shown in turn, the menu is laid out once, and the screenshot is still the game's frame
+    each = 4, before = shows, layouts = 0, wish_shot = 1, player = (File){0};
+    game_image(7, 1280, 720, VK_IMAGE_LAYOUT_GENERAL), game_image(8, 1280, 720, VK_IMAGE_LAYOUT_GENERAL);
+    CHECK(vk_present_blit_batch((VkImage[]){IMG(5), IMG(7), IMG(8)}, 3, VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL) == 3 && layouts == 1);
+    CHECK(shows == before && player.n == 1 && player.pic == 6 && shot_ok);
+    for (int i = 0; i < 4; i++) {
+        vk_present_flip();
+        CHECK(shows == before + 1 + i && on_screen[0].pic == ((int[]){5, 7, 8, 6})[i] && on_screen[0].generated == (i < 3) && on_screen[0].flags == MENU);
+    }
+    each = 1;
     acquires = 0;
-    CHECK(!vk_present_blit_pair(IMG(5), VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL)), acquires = 1;
+    CHECK(!vk_present_blit_batch((VkImage[]){IMG(5)}, 1, VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL)), acquires = 1;
     game_image(1, 1280, 720, VK_IMAGE_LAYOUT_GENERAL);
     vk_present_blit(IMG(1), VK_IMAGE_LAYOUT_GENERAL, VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL);
     acquires = -1, layouts = 0, before = shows;            // the first of the two fails: the second is a present like any
-    CHECK(!vk_present_blit_pair(IMG(5), VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL) && layouts == 1);
+    CHECK(!vk_present_blit_batch((VkImage[]){IMG(5)}, 1, VK_FORMAT_R8G8B8A8_UNORM, IMG(6), VK_FORMAT_R8G8B8A8_UNORM, 1280, 720, NULL) && layouts == 1);
     vk_present_flip(), vk_present_flip();
     CHECK(shows == before + 2 && on_screen[0].pic == 6);
 

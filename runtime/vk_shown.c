@@ -30,12 +30,12 @@ double series_high(const Series *s) {
     return s->n ? (b + 1) * SERIES_BIN_MS : 0;
 }
 
-uint64_t pair_second_at(PairPace *p, uint64_t now) {
+uint64_t pair_apart(PairPace *p, uint64_t now, int pictures) {
     double since = p->last ? (double)(now - p->last) : 0;
     p->last = now;
     if (since > 0 && since < 100e6)   // a longer one is a load or a hitch
         p->apart = p->apart > 0 ? p->apart * 0.9 + since * 0.1 : since;
-    return p->apart > 0 ? now + (uint64_t)(p->apart / 2) : 0;
+    return p->apart > 0 ? (uint64_t)(p->apart / pictures) : 0;
 }
 
 // ---- frame generation

@@ -21,13 +21,18 @@
 // The DLSS model file and the executable, as the player sees them on this platform.
 #ifdef _WIN32
 #define DLSS_FILE "nvngx_dlss.dll"
+#define DLSSG_FILE "nvngx_dlssg.dll"
 #define EXE_FILE "totk.exe"
 #else
 #define DLSS_FILE "libnvidia-ngx-dlss.so"
+#define DLSSG_FILE "libnvidia-ngx-dlssg.so"
 #define EXE_FILE "totk"
 #endif
 // AMD's FSR 4 libraries (Windows only), as the setup downloads them next to the executable.
 #define FFX_FILES "amd_fidelityfx_loader_vk.dll, amd_fidelityfx_upscaler_vk.dll"
+
+// Intel's XeSS (Windows only)
+#define XESS_FILE "libxess.dll"
 
 extern const char *const text_ru[UI_TEXT_COUNT];
 extern const char *const text_pt_br[UI_TEXT_COUNT];

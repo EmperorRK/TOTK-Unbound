@@ -71,14 +71,25 @@ static int beside_program(const char *folder, const char *file) {
     return plat_file_exists(path);
 }
 static int find_dlss(const char *folder) { return beside_program(folder, "nvngx_dlss.dll"); }
+static int find_dlssg(const char *folder) { return beside_program(folder, "nvngx_dlssg.dll"); }
 static int find_ffx(const char *folder) {   // the loader looks for the upscaler next to itself
     return beside_program(folder, "amd_fidelityfx_loader_vk.dll") && beside_program(folder, "amd_fidelityfx_upscaler_vk.dll");
 }
+static int find_xess(const char *folder) { return beside_program(folder, "libxess.dll"); }
 #else
 static int find_dlss(const char *folder) {   // its name ends in its version
     static const char stem[] = "libnvidia-ngx-dlss.so.";
     DIR *d = opendir(folder);
     if (!d) return 1;
+    struct dirent *e;
+    while ((e = readdir(d)) && strncmp(e->d_name, stem, sizeof stem - 1)) {}
+    closedir(d);
+    return e != NULL;
+}
+static int find_dlssg(const char *folder) {
+    static const char stem[] = "libnvidia-ngx-dlssg.so.";
+    DIR *d = opendir(folder);
+    if (!d) return 0;
     struct dirent *e;
     while ((e = readdir(d)) && strncmp(e->d_name, stem, sizeof stem - 1)) {}
     closedir(d);
@@ -93,6 +104,13 @@ int res_dlss_dll(void) {
     return found;
 }
 
+int res_dlssg_dll(void) {
+    static int found = -1;
+    char folder[1024];
+    if (found < 0) found = program_folder(folder, sizeof folder) && find_dlssg(folder);
+    return found;
+}
+
 int res_ffx_dlls(void) {
 #ifdef _WIN32
     static int found = -1;
@@ -104,10 +122,22 @@ int res_ffx_dlls(void) {
 #endif
 }
 
+int res_xess_dll(void) {
+#ifdef _WIN32
+    static int found = -1;
+    char folder[1024];
+    if (found < 0) found = program_folder(folder, sizeof folder) && find_xess(folder);
+    return found;
+#else
+    return 0;   // Intel ships libxess.dll for Windows only
+#endif
+}
+
 static int upscaler_can_run(void) {
     switch (vk_upscaler_engine()) {
     case UPSCALER_DLSS: return res_dlss_dll();
     case UPSCALER_FSR4: return res_ffx_dlls();
+    case UPSCALER_XESS: return res_xess_dll();
     case UPSCALER_FSR3:
     case UPSCALER_TAA: return 1;   // in the program itself
     default: return 0;
@@ -197,6 +227,9 @@ static double share_of_mode(const char *mode) {
     if (vk_upscaler_engine() == UPSCALER_FSR4)
         rt_log("resolution: FSR 4 %s needs amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll next to totk.exe, "
                "which are missing: the scene follows render_scale", mode);
+    else if (vk_upscaler_engine() == UPSCALER_XESS)
+        rt_log("resolution: XeSS %s needs libxess.dll next to totk.exe, which is missing: the scene follows render_scale",
+               mode);
     else
         rt_log("resolution: DLSS %s needs nvngx_dlss.dll next to totk.exe, which is missing: the scene follows render_scale",
                mode);
