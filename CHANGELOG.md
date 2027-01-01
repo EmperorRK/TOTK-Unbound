@@ -113,6 +113,10 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
   output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
   the game had already freed. Reported by .motenai.
+||||||| e34532b69
+- **Actor watcher:** set the health of an enemy or animal, restore it in full, or kill it so that it falls as in a fight and
+  leaves its drops (*F1 › Game › Actors*). Story bosses whose fights go by stages keep their health. A Stalnox
+  only falls when its eye is destroyed, so it has no Kill button (#559).
 
 ## 2.0.2 — 2026-12-31
 
