@@ -100,6 +100,7 @@ void screenshot_request(void) { act("picture;"); }
 void gameplay_clip_request(void) { act("clip;"); }
 void vk_color_look_next(void) { act("look;"); }
 void vk_color_bypass_toggle(void) { act("color;"); }
+void frame_rate_panic_toggle(void) { act("slow frames;"); }
 void fx_bypass_toggle(void) { act("effects;"); }
 void vk_dof_measure_hotkey(void) { act("focus;"); }
 void vk_itempick_hotkey(void) { act("shine;"); }
