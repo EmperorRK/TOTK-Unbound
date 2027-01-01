@@ -1,6 +1,6 @@
 # Save profiles and manual history
 
-Open **Companion → Saves → Save Profiles**. Create starts a new game. Copy duplicates the selected profile, including the album, compendium, Hero’s Path, game options and manual history. Switch selects the folder for the next launch. Close the game first. Switch away from a profile before renaming or permanently deleting it.
+Open **Companion → Saves → Save Profiles**. Create starts a new game. Copy duplicates the selected profile, including the album, compendium, Hero’s Path, game options, manual history and your own marks on the Companion’s map. Switch selects the folder for the next launch. Close the game first. Switch away from a profile before renaming or permanently deleting it.
 
 **Default** keeps the original `profile` folder. Named profiles live in `save-profiles/<name>` beside the executable. Names allow up to 32 ASCII letters, digits, spaces and `- _ . ( )`. Settings in the port’s `totk.ini` are shared. An explicit `--profile`, `TOTK_PROFILE_DIR` or `profile_dir` takes precedence over the selection.
 

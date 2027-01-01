@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from installer.companion import __main__ as companion_cli  # noqa: E402
-from installer.companion import manager, profiles, save_profiles, saves, server  # noqa: E402
+from installer.companion import manager, paths, profiles, save_profiles, saves, server  # noqa: E402
 
 
 def _make_fake_progress():
@@ -62,6 +62,9 @@ class SaveProfilesTest(unittest.TestCase):
         _make_slot(default_prof / 'save' / self.uid / 'slot_00', b'default_manual')
         (default_prof / 'save-tx').mkdir(parents=True, exist_ok=True)
         (default_prof / 'save-tx' / 'junk.tmp').write_text('transient')
+        home = mock.patch.dict(os.environ, {paths.ENV_HOME: str(Path(self.tmp.name) / 'state')})   # not this PC's own
+        home.start()
+        self.addCleanup(home.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -148,6 +151,11 @@ class SaveProfilesTest(unittest.TestCase):
             save_profiles.copy_profile(self.install, 'Default', 'Locked')
         self.assertTrue(seen and all(seen))
         self.assertFalse(saves.in_use(self.install / 'profile'))
+
+    def test_cli_copy_keeps_the_map_marks(self):
+        paths.write_json(Path(self.tmp.name) / 'state' / 'map-marks.json', {'marks': {'first': True}})
+        self.assertEqual(companion_cli.main(['--install', str(self.install), '--profile-copy', 'Default', 'CLI']), 0)
+        self.assertEqual(paths.read_json(self.install / 'save-profiles' / 'CLI' / 'map-marks.json')['marks'], {'first': True})
 
     def test_cli_flags(self):
         rc = companion_cli.main(['--install', str(self.install), '--profile-create', 'CLI Run'])
@@ -271,6 +279,33 @@ class ManualSaveHistoryAndApiTest(unittest.TestCase):
         self.assertEqual(st, 200)
         st, p = _request(self.app, 'GET', '/api/saves/save-profiles')
         self.assertEqual(p['active'], 'API Profile')
+
+    def test_each_save_profile_has_its_own_map_marks(self):
+        def call(path, body=None):
+            st, data = _request(self.app, 'GET' if body is None else 'POST', path, body)
+            self.assertEqual(st, 200, data)
+            return data
+        marks = lambda: call('/api/map/marks')['marks']
+        switch = lambda name: call('/api/saves/save-profiles/switch', {'name': name})
+        call('/api/map/marks', {'id': 'first', 'done': True})
+        call('/api/saves/save-profiles/create', {'name': 'New'})
+        call('/api/saves/save-profiles/copy', {'source': 'Default', 'name': 'Copy'})
+        switch('New')
+        self.assertEqual(marks(), {})
+        call('/api/map/marks', {'id': 'second', 'done': True})
+        switch('Copy')
+        self.assertEqual(marks(), {'first': True})
+        call('/api/saves/save-profiles/rename', {'old_name': 'New', 'new_name': 'Renamed'})
+        call('/api/saves/save-profiles/copy', {'source': 'Renamed', 'name': 'Again'})
+        for name in ('Renamed', 'Again'):
+            switch(name)
+            self.assertEqual(marks(), {'second': True})
+        switch('Default')
+        self.assertEqual(marks(), {'first': True})
+        call('/api/saves/save-profiles/delete', {'name': 'Renamed'})
+        call('/api/saves/save-profiles/create', {'name': 'Renamed'})   # a new game under an old name
+        switch('Renamed')
+        self.assertEqual(marks(), {})
 
 
 if __name__ == '__main__':

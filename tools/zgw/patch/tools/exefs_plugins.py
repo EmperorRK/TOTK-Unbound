@@ -952,7 +952,7 @@ def entries(rec, hooks, module):
 # text and the third faults (access violation at plugin0+0x6d290 from plugin0+0x7b158). AINB nodes call the same
 # getter with the old nested layout. So on 1.4.3 the getter's first load is replaced: when [x0] is the AS vtable
 # (main+0x3678648 of 1.4.3) it returns [x0+0x18], otherwise it goes on as before. The idea and the vtable come from
-# akashroshan135's ZGW adapter (EmperorRK/TOTK-Unbound issue #26); the words below are our own.
+# akashroshan135's ZGW adapter (EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS issue #26); the words below are our own.
 AS_GETTER = (0xb40000c0, 0xf9400400, 0xb4000080, 0xf9400400, 0xb4000040, 0xf940fc00, 0xd65f03c0)
 AS_VTABLE = {143: 0x3678648}   # game version -> main offset of game::component::AS's vtable
 
@@ -999,7 +999,7 @@ def as_getter_sites(rec, name, module):
 # plugin's .bss, holds the continuation the callback returns to. An ordinary lift tail-calls the callback and its
 # `ret` unwinds to main's caller instead (recomp/gen.py Emitter.trampoline_fn), so plugin_lines marks every match
 # with a `trampoline` line. The idea and the signature come from akashroshan135's ZGW adapter
-# (EmperorRK/TOTK-Unbound issue #26); the code below is our own.
+# (EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS issue #26); the code below is our own.
 def trampoline_sites(rec, name, module):
     """`trampoline` lines for the LR-rebase trampolines of module's .text (recomp/gen.py Emitter.trampoline_fn),
     one per match; none when the plugin has no such trampoline. A match is the four words above, with the slot in

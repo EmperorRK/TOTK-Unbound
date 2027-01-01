@@ -258,11 +258,11 @@ static int wait_for_turn(Renderer *r, Clock *c) {
     return 0;
 }
 
-#ifdef __APPLE__
-// On a first start Metal can keep one frame for many seconds while it compiles. With the sound renderer running on, the
-// game's opening then never began: one frame held 20 s left the screen black, and with the renderer waiting as well the
-// opening played. The console's frames never stop for long, so while the game loads the sound stops with the picture:
-// from STALL_NS without a present until the next one, and never beyond MOST_NS, should the game wait for sound meanwhile.
+// A first start can keep one frame for many seconds while the driver compiles pipelines. With the sound renderer running
+// on, the game's opening then never began: one frame held 20 s left the screen black, and with the renderer waiting as
+// well the opening played. The console's frames never stop for long, so while the game loads the sound stops with the
+// picture: from STALL_NS without a present until the next one, and never beyond MOST_NS, should the game wait for sound
+// meanwhile.
 #define STALL_NS 2000000000ull
 #define MOST_NS 60000000000ull
 static uint64_t shown_ns;
@@ -280,7 +280,6 @@ static int picture_stalls(void) {
     if (stalls != was) rt_log(stalls ? "audio: no frame comes while loading: the sound waits" : "audio: the sound goes on");
     return was = stalls;
 }
-#endif
 
 static void render_thread(void *user) {
     Renderer *r = user;
@@ -292,12 +291,10 @@ static void render_thread(void *user) {
     c.gap_ns = c.frame_ns * 4 / 5;
 #endif
     while (wait_for_turn(r, &c)) {
-#ifdef __APPLE__
-        if (picture_stalls()) {   // wait_for_turn does not wait by itself while nothing is written
+        if (picture_stalls()) {           // wait_for_turn does not wait by itself while nothing is written
             plat_sleep_ms(5);
             continue;
         }
-#endif
         plat_mutex_lock(&r->lock);
         if (!r->stopped) {
             render_frame(r);

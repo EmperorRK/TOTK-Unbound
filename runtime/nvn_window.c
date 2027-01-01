@@ -7,13 +7,11 @@
 
 #include "cfg.h"
 #include "char_model.h"
-#include "nvn_call.h"
-#include "platform/platform.h"
-#ifdef __APPLE__
 #include "frame_rate.h"
 #include "loadtime.h"
+#include "nvn_call.h"
+#include "platform/platform.h"
 #include "snd.h"
-#endif
 
 enum { IMAGES = 4 };
 
@@ -185,8 +183,6 @@ NVN_PROC(nvnQueuePresentTexture) {
     // longer than 17.5 ms with the queue and 25 to 33 without (RTX 5070, DLAA, limit 60).
     w->avail[i] = cfg_bool("TOTK_FRAME_QUEUE") ? at : at + period;
     frame_step_present(at, w->interval);
-#ifdef __APPLE__
     snd_frame_shown(frame_step_world_us() < 0 || loadtime_active());
-#endif
     rt_frame_presented(image, w->presents);
 }
