@@ -134,6 +134,10 @@ The latest setup includes the features below. Each dated entry records what chan
   (it stopped with "missing or damaged").
 - **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
   *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
+- **New settings are marked:** after an update, a small red dot shows which settings are new or got other choices or another
+  default, and which page and tab they are on. A dot goes away once you have seen the row. It starts with the update after
+  this one, because the game first has to know which settings you already have
+  ([#630](https://github.com/EmperorRK/TOTK-Unbound/issues/630)).
 
 ## 2.0.3 — 2027-01-01
 

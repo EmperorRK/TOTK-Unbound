@@ -1,6 +1,6 @@
 // The settings menu's rows (ui/option_rows.cpp), one line each. Each shows a setting of the cfg table (cfg.h) and changes it
-// through cfg_set: A or a click steps it (toggle, next value) or opens its list, left and right step it. A dot marks a value
-// away from its default, and a row is greyed out with a note when an environment variable fixes it. The description of the
+// through cfg_set: A or a click steps it (toggle, next value) or opens its list, left and right step it. A dot before the name
+// marks a value away from its default, one after it a new setting, and a row is greyed out with a note when an environment variable fixes it. The description of the
 // row under the cursor (controller) or the mouse is drawn by opt_host_desc.
 //
 // A page is a function that calls the rows from top to bottom, between opt_begin with an id of its own and opt_end. key is
@@ -160,7 +160,12 @@ void opt_host_rule(OptRuleFn rule, void *ctx);
 void opt_host_end(void);
 void opt_host_heading(const char *title);
 // A closed or open group: true when it was pressed. note: how many settings it holds.
-bool opt_host_fold(const char *id, const char *title, const char *note, bool open);
+// fresh: it holds new settings.
+bool opt_host_fold(const char *id, const char *title, const char *note, bool open, bool fresh = false);
+// The mark of new settings (ui/new_settings.h), a small red dot at the top right of a name that ends at x, in a line of
+// height fs from y. cut_out: on a coloured ground, which the dot is set apart from. opt_new_room: the width it takes.
+void opt_new_dot(ImDrawList *dl, float x, float y, float fs, bool cut_out = false);
+float opt_new_room(void);
 // The description of the row under the mouse or the cursor, in a box of this size; its height for the box to keep.
 void opt_host_desc(ImVec2 size);
 float opt_host_desc_height(void);

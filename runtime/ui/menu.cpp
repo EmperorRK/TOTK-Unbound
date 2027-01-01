@@ -48,6 +48,7 @@
 #include "ui/color_picker.h"
 #include "ui/menu_bg.h"
 #include "ui/menu_search.h"
+#include "ui/new_settings.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -5089,6 +5090,43 @@ static void menu_texpacks_frame(void) {
     g_save_pending = 1;   // closed menu: written on the next frame; open: by opt_save_tick
 }
 
+// The list of settings this player knows (ui/new_settings.h), seen-settings.txt next to the program: read at the first
+// picture, whether the menu opens or not, so that the next update has something to compare with. Written once the rows in
+// view have been seen, half a second after the last of them, or when the menu closes.
+static void new_settings_tick(bool open) {
+    static std::string path;
+    static bool read, keep;
+    static unsigned version;
+    static uint64_t since;
+    if (!read) {
+        read = true;
+        char exe[PLAT_PATH_MAX];
+        char *cut = plat_exe_path(exe, sizeof exe) ? plat_last_sep(exe) : nullptr;
+        if (!cut) return;
+        path = std::string(exe, cut + 1) + "seen-settings.txt";
+        uint64_t size = 0;
+        uint8_t *data = plat_file_read(path.c_str(), &size);
+        if (!data && plat_file_size(path.c_str()) > 0) {   // there, but not to be read now: no marks, and it stays as it is
+            rt_log("menu: cannot read %s; new settings are not marked", path.c_str());
+            return;
+        }
+        g_new_settings.load({(const char *)data, data ? (size_t)size : 0});
+        free(data);
+        keep = true;
+    }
+    if (!open) g_new_settings.leave_page();
+    if (!keep || !g_new_settings.unsaved()) return;
+    const uint64_t now = plat_now_ns();
+    if (version != g_new_settings.version()) version = g_new_settings.version(), since = now;
+    if (open && now - since < 500000000ull) return;
+    const std::string text = g_new_settings.text();
+    if (!plat_file_write_atomic(path.c_str(), text.data(), text.size())) {
+        keep = false;
+        rt_log("menu: cannot write %s; the settings seen now are marked again at the next start", path.c_str());
+    }
+    g_new_settings.saved();
+}
+
 #include "ui/menu_perf.inc"
 extern "C" void menu_perf_cycle(void) {
     static const char *const modes[] = {"off", "fps", "full", "pipeline"};
@@ -6072,6 +6110,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     outfits_tick();   // an outfit card under way
     qol_apply();
     bool open = menu_is_open();
+    new_settings_tick(open);
     int coop_shown = coop_menu_overlay_begin();   // ui/coop_overlay.cpp: names, messages or a panel to draw
     if (!open) {
         if (g_save_pending) g_save_pending = opt_save_tick(1) | folders_tick(true) | matl_save_tick(1);
