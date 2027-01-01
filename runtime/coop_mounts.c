@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "coop_at.h"
 #include "coop_hooked.h"
 #include "coop_math.h"
 #include "coop_puppet.h"
@@ -26,10 +27,11 @@ static uint64_t horse_ridden(uint64_t link) {   // the rider component: 1 at 0x3
     return rider && coop_get(rider + 0x38, &state, 4) && state == 1 ? coop_linked(rider + 0x20) : 0;
 }
 static uint64_t horse_taken_out(Cpu *c) {   // the stable's horse that is out now: the scene's system 21 knows
-    uint64_t scene = STEPS(MAIN, 0x3add238, 0x1e8), system = STEPS(scene, 0x58, 21 * 8), table = STEPS(system, 0), as = 0;
+    uint64_t scene = STEPS(MAIN, VER(0x3add238, 0x4728538), 0x1e8), system = STEPS(scene, 0x58, 21 * 8), table = STEPS(system, 0), as = 0;
     int32_t n = 0;
     if (!table || !(as = coop_get64(table)) || !coop_get(scene + 0x50, &n, 4) || n <= 21) return 0;   // as: its cast to the type asked for
-    uint64_t kind = rt_call(c, 0x7000c1eb70ull, 0), manager = rt_call(c, as, 2, system, kind);
+    uint64_t manager = RT_V143 ? rt_call(c, as, 2, system, rt_call(c, 0x7000c1eb70ull, 0))   // the type, for the cast
+                               : rt_call(c, 0x70015becd0ull, 1, system);   // on 1.2.1 one function does both
     return coop_object(manager) ? coop_linked(manager + 0x98) : 0;
 }
 // Tests, with TOTK_COOP_ECHO=1: TOTK_COOP_HORSE_TEST=<actor>[@<seconds>] makes a horse 4 m beside Link and counts it as his;
@@ -73,7 +75,7 @@ static int horse_look(Cpu *c, uint64_t horse, uint64_t link, int ridden, int tes
     uint64_t part = horse_part(horse), eu = actor_eu(horse), reins = 0;
     memset(l, 0, sizeof *l), l->hands = -1;
     if (!part || !eu || !coop_actor_name(horse, l->name) || !coop_get(part + 0x20, &l->color, 4) || !coop_get(part + 0x24, &l->foot, 4)) return 0;
-    if (horse != asked) asked = horse, nature = (int)(uint32_t)rt_call(c, 0x7000b1eaa8ull, 1, part);
+    if (horse != asked) asked = horse, nature = (int)(uint32_t)rt_call(c, MAIN_AT(0xb1eaa8, 0xe42964), 1, part);
     l->nature = nature, l->ridden = ridden || test;
     for (int i = 0; i < 3; i++) {
         uint64_t a = coop_linked(eu + kTackAt[i]);
@@ -215,8 +217,8 @@ static const char *horse_body(const char *name) {   // the CoopPeer actor for a 
 static void rein_to(Cpu *c, uint64_t end, uint64_t actor) {   // 0: from nothing
     static struct { uint64_t zero, data; uint32_t id; uint8_t usable, pad[3]; } none = {.id = 0xffffffff, .usable = 1};
     uint32_t search = 0xffffffff;
-    if (actor) rt_call(c, 0x70000155ecull, 3, end, actor, (uint64_t)0);
-    else rt_call(c, 0x70001b0614ull, 3, end, (uint64_t)(uintptr_t)&none, (uint64_t)0);
+    if (actor) rt_call(c, MAIN_AT(0x155ec, 0x809ecc), 3, end, actor, (uint64_t)0);
+    else rt_call(c, MAIN_AT(0x1b0614, 0xb7c980), 3, end, (uint64_t)(uintptr_t)&none, (uint64_t)0);
     coop_put(end + 0x50, &search, 4);
 }
 static void horse_reins(Cpu *c, int slot, uint64_t rider, int hands) {   // rider 0: back on the horse
@@ -250,7 +252,7 @@ static void horse_dismount(Cpu *c, int slot, const char *why) {
     uint64_t bind = h->rider == figure_actor(slot) ? actor_bind(h->rider) : 0;
     if (bind) {
         if (h->ordered) done_first(c, h->ordered, h->rider, 0);
-        rt_call(c, 0x7000954074ull, 1, bind), rt_call(c, 0x70009f7344ull, 1, bind);   // as the game lets a rider off
+        rt_call(c, MAIN_AT(0x954074, 0xf40574), 1, bind), rt_call(c, MAIN_AT(0x9f7344, 0xe4684c), 1, bind);   // as the game lets a rider off
         bind_bone(bind, "Root");
     }
     rt_log("peer: player %d's figure is off the horse (%s)", id_of(slot), why);

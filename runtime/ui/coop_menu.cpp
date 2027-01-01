@@ -210,7 +210,7 @@ extern "C" void coop_menu_tab(float scale) {
     const char *why = coop_join_error();
     if (st == COOP_NET_ONLINE) snprintf(value, sizeof value, "Online, %d player%s", players, players == 1 ? "" : "s");
     else if (st == COOP_NET_CONNECTING || coop_retrying()) snprintf(value, sizeof value, "Connecting...");
-    else snprintf(value, sizeof value, st == COOP_NET_OFFLINE ? "Not connected" : "Single player");
+    else snprintf(value, sizeof value, st == COOP_NET_OFFLINE ? "Not connected" : why ? "Off" : "Single player");
     opt_text_row("##coop_status", "Status", value,
                  why ? why : st == COOP_NET_OFFLINE ? "Check the address, the password and that everyone has the same version and mods." : nullptr,
                  st == COOP_NET_ONLINE ? players > 1 ? "You are playing together. A lost connection is tried again by itself." : "The room is open: the others can join now. A lost connection is tried again by itself."

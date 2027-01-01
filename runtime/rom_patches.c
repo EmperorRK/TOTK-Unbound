@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "dirtree.h"
 #include "fs.h"
 #include "fs_mount.h"
 #include "host.h"
@@ -333,6 +334,41 @@ static void portuguese(void) {
            (unsigned long long)o.id.size, name);
 }
 
+// Recursively adds files from a user-supplied RTL language pack (lang/<ar|he>/romfs) below explicit mods.
+static void rtl_walk(const char *root, const char *rel, size_t *added) {
+    char dir[ROM_DIR];
+    if (*rel) snprintf(dir, sizeof dir, "%s/%s", root, rel);
+    else snprintf(dir, sizeof dir, "%s", root);
+    TreeList l;
+    if (tree_list(dir, &l)) return;
+    for (int i = 0; i < l.count; i++) {
+        char sub[ROM_NAME], full[ROM_DIR];
+        if (*rel) {
+            if (snprintf(sub, sizeof sub, "%s/%s", rel, l.entry[i].name) >= (int)sizeof sub) continue;
+        } else {
+            if (snprintf(sub, sizeof sub, "%s", l.entry[i].name) >= (int)sizeof sub) continue;
+        }
+        if (l.entry[i].kind == PLAT_FS_DIR) {
+            rtl_walk(root, sub, added);
+            continue;
+        }
+        if (snprintf(full, sizeof full, "%s/%s", root, sub) >= (int)sizeof full) continue;
+        Overlay o = {.file = rom_find(&rom, sub), .name = sub, .path = full, .from = FROM_LIST, .mod = -1, .part = -1};
+        if (!rom_stamp(full, &o.id)) continue;
+        overlay_add(&overlays, &o);
+        (*added)++;
+    }
+    tree_list_free(&l);
+}
+
+static void rtl_pack(void) {
+    char lang[8] = "", root[ROM_DIR];
+    if (!ov_rtl_pack_active(lang) || !ov_rtl_pack_path(lang, root, sizeof root)) return;
+    size_t added = 0;
+    rtl_walk(root, "", &added);
+    if (added) rt_log("RomFS overlay: user-supplied %s RTL text pack (%s, %zu files)", lang, root, added);
+}
+
 // The folder with the game's own prompts: the one the settings name, the one of the screen's shape, or romfs-patches. ""
 // for none.
 static void plain_folder(const char *set, unsigned w, unsigned h, char out[PATH], int *wide) {
@@ -431,6 +467,7 @@ void rom_patches_load(void) {
     int layout = 0;
     for (size_t i = 0; i < port.n; i++) layout |= rom_layout_archive(port.at[i].name);
     portuguese();
+    rtl_pack();
     overlay_join(&overlays, &port);
     overlay_join(&overlays, &mods);
     for (size_t i = 0; i < overlays.n; i++)
