@@ -94,6 +94,8 @@ The latest setup includes the features below. Each dated entry records what chan
   be turned faster to break free.
 
 - **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+- **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
+  60 fps.
 
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before

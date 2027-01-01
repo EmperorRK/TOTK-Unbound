@@ -95,6 +95,11 @@ site cursor main ec3d9c bd400361 f94002e9 bd400930 1e300800 bd400361   # ldr s1,
 site cursor main 1d48d64 1e2a198c 1e2a198c bd400a90 1e30098c   # fdiv s12, s12, s10 -> fdiv s12, s12, s10; ldr s16, [x20, #8]; fmul s12, s12, s16
 site cursor main 1d484e4 1e200923 1e200923 bd400a90 1e300863   # fmul s3, s9, s0 -> fmul s3, s9, s0; ldr s16, [x20, #8]; fmul s3, s3, s16
 
+# Numbers that count up or down on the screen (rupees and others) step by a fixed amount per update. 1.4.3 has the frame ratio here.
+set numbercount TOTK_HIGHFPS_FIX    1
+site numbercount main 1276dcc bd422262 bd422262 f0019da8 f9478508 f9400108 bd400903 1e230842   # ldr s2, [x19, #0x220]
+#   ldr s2, [x19, #0x220]; adrp x8, #0x462d000; ldr x8, [x8, #0xf08]; ldr x8, [x8]; ldr s3, [x8, #8]; fmul s2, s2, s3
+
 # Link swims towards the speed the stick asks for by 17.5% of the way in every update, so above 30 fps he got going faster:
 # about twice as fast at 60 fps. With k = 0.175, r the update's length in 1/30 s and q = k / -ln(1 - k), the share becomes
 # k * r / (q + r * (1 - q)): k itself at r = 1, and close to 1 - (1 - k)^r at other frame rates.
