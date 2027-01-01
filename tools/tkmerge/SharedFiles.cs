@@ -5,22 +5,25 @@ using TotkFormats;
 namespace TotkTkMerge;
 
 /// <summary>
-/// Combines the sound-link and effect-link tables (SLink2/*.bslnk, ELink2/*.belnk) of the mods in a merge. The game has
-/// one of each for all its sounds and effects, so every mod with sounds or effects of its own ships the whole file.
+/// Combines the files the game has only one of, which every mod that adds to them ships whole: the sound-link and
+/// effect-link tables (SLink2/*.bslnk, ELink2/*.belnk), and the player's animation graph and animations.
 /// </summary>
-public static class LinkTables
+public static class SharedFiles
 {
-    /// <summary>What happened to one table. Error is set when the files could not be combined.</summary>
-    public sealed record Outcome(string Canonical, int Mods, int Combined, int Conflicts, string? Error, string HighestSource);
+    private const string PlayerGraph = "AS/Player.root.asb", PlayerAnimations = "Model/Player_Animation.anim.bfres";
 
-    private const int ZsDictionary = 1;   // zs.zsdic, the one the game's own tables are packed with
+    /// <summary>What happened to one file: the result in words, or why the files could not be combined.</summary>
+    public sealed record Outcome(string Canonical, int Mods, string Result, string? Error, string HighestSource);
 
-    private static bool IsLinkTable(TkChangelogEntry e) => e.Type is ChangelogEntryType.Copy && e.ArchiveCanonicals.Count == 0
+    private const int ZsDictionary = 1;   // zs.zsdic, the one the game's own files of these kinds are packed with
+
+    private static bool IsShared(TkChangelogEntry e) => e.Type is ChangelogEntryType.Copy && e.ArchiveCanonicals.Count == 0
         && (e.Canonical.StartsWith("SLink2/", StringComparison.Ordinal) && e.Canonical.EndsWith(".bslnk", StringComparison.Ordinal)
-            || e.Canonical.StartsWith("ELink2/", StringComparison.Ordinal) && e.Canonical.EndsWith(".belnk", StringComparison.Ordinal));
+            || e.Canonical.StartsWith("ELink2/", StringComparison.Ordinal) && e.Canonical.EndsWith(".belnk", StringComparison.Ordinal)
+            || e.Canonical is PlayerGraph or PlayerAnimations);
 
     /// <summary>
-    /// Adds one changelog on top of <paramref name="changelogs"/> (lowest mod first) with each table that two or more of
+    /// Adds one changelog on top of <paramref name="changelogs"/> (lowest mod first) with each such file that two or more of
     /// them write, combined. TkMerger copies the highest changelog's file, which is then the combined one, and enters
     /// its size in the resource size table.
     /// </summary>
@@ -31,37 +34,51 @@ public static class LinkTables
         var top = new TkChangelog { BuilderVersion = 0, GameVersion = rom.GameVersion, Source = new CombinedFiles(files) };
 
         foreach (var group in changelogs.Where(c => c.Source is not null)
-                     .SelectMany(c => c.ChangelogFiles.Where(IsLinkTable).Select(e => (Entry: e, Source: c.Source!)))
+                     .SelectMany(c => c.ChangelogFiles.Where(IsShared).Select(e => (Entry: e, Source: c.Source!)))
                      .GroupBy(x => x.Entry.Canonical, StringComparer.Ordinal).Where(g => g.Count() > 1).ToArray()) {
             var highest = group.Last();
             string gamePath = rom.CanonicalToRelativePath(highest.Entry.Canonical, highest.Entry.Attributes);
             try {
                 using var vanilla = rom.GetVanilla(gamePath, out _);
                 if (vanilla.IsEmpty) throw new InvalidDataException("The game has no such file to compare with.");
-                var merge = new XlinkMerge(Xlink.Read(vanilla.Span.ToArray()));
                 int? gameVersion = FileVersion(gamePath);
+                var mods = new List<(byte[] Data, bool SameVersion)>();
                 foreach (var (entry, source) in group) {
                     var (path, version) = SourcePath(entry, rom.GameVersion);
                     using var stream = source.OpenRead(path);
                     using var data = rom.Zstd.Decompress(stream);
-                    merge.Add(Xlink.Read(data.Span.ToArray()), version is null || version == gameVersion);
+                    mods.Add((data.Span.ToArray(), version is null || version == gameVersion));
                 }
 
-                byte[] table = merge.Result.Write();
+                var (file, result) = Merge(highest.Entry.Canonical, vanilla.Span.ToArray(), mods);
                 bool packed = highest.Entry.Attributes.HasFlag(TkFileAttributes.HasZsExtension);
-                using var compressed = packed ? rom.Zstd.Compress(table, ZsDictionary) : default;
-                files["romfs/" + highest.Entry.Canonical] = packed ? compressed.Span.ToArray() : table;
+                using var compressed = packed ? rom.Zstd.Compress(file, ZsDictionary) : default;
+                files["romfs/" + highest.Entry.Canonical] = packed ? compressed.Span.ToArray() : file;
                 top.ChangelogFiles.Add(new TkChangelogEntry(highest.Entry.Canonical, ChangelogEntryType.Copy, highest.Entry.Attributes,
                     highest.Entry.ZsDictionaryId));
-                outcomes.Add(new(highest.Entry.Canonical, group.Count(), merge.Combined, merge.Conflicts, null, ""));
+                outcomes.Add(new(highest.Entry.Canonical, group.Count(), result, null, ""));
             }
             catch (InvalidDataException ex) {
-                outcomes.Add(new(highest.Entry.Canonical, group.Count(), 0, 0, ex.Message, highest.Source.ToString() ?? ""));
+                outcomes.Add(new(highest.Entry.Canonical, group.Count(), "", ex.Message, highest.Source.ToString() ?? ""));
             }
         }
 
         if (top.ChangelogFiles.Count > 0) changelogs.Add(top);
         return outcomes;
+    }
+
+    private static (byte[] File, string Result) Merge(string canonical, byte[] game, List<(byte[] Data, bool SameVersion)> mods)
+    {
+        if (canonical is PlayerGraph or PlayerAnimations) {
+            byte[][] files = [.. mods.Select(m => m.Data)];
+            var merged = canonical == PlayerGraph ? AnimationMerge.Graphs(game, files) : AnimationMerge.Animations(game, files);
+            string left = merged.Left.Count == 0 ? "" : $"; not carried over: {string.Join(", ", merged.Left)}";
+            return (merged.Data, $"{merged.Carried} changes added to one mod's file, {merged.Conflicts} where the higher mod won{left}");
+        }
+        var links = new XlinkMerge(Xlink.Read(game));
+        foreach (var (data, sameVersion) in mods) links.Add(Xlink.Read(data), sameVersion);
+        byte[] table = links.Result.Write();
+        return (table, $"{links.Combined} entries changed by more than one of them, {links.Conflicts} values where the higher mod won");
     }
 
     /// <summary>

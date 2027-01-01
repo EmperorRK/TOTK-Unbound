@@ -97,6 +97,7 @@ static const char *const merge_exts[] = {
     ".pack.zs", ".sarc.zs", ".blarc.zs", ".bfarc.zs", ".byml.zs", ".bgyml.zs", ".msbt.zs", ".bfevfl.zs",
     ".pack", ".sarc", ".blarc", ".bfarc", ".byml", ".bgyml", ".msbt", ".bfevfl",
     ".bslnk.zs", ".belnk.zs", ".bslnk", ".belnk",
+    "as/player.root.asb.zs", "model/player_animation.anim.bfres.zs",
 };
 
 // installer/merge.py is_mergeable_path: a file the setup's merge combines, except the resource size table (rom_sizes.c
