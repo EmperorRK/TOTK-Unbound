@@ -35,6 +35,7 @@
 #include "ui/menu.h"
 #include "ui_text.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_pass.h"
 #include "vk_prof.h"
 #include "vk_smaa.h"
@@ -467,21 +468,6 @@ static volatile int32_t g_sdr10_active;
 
 int vk_color_alias_ready(void) { return G.ok && G.a_img != VK_NULL_HANDLE; }
 
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
-                        VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa,
-                               .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = new_l,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo d = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1,
-                          .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &d);
-}
-
 // IEEE-754 float32 -> float16 (round-to-nearest-even) for RGBA16F 3D LUT upload
 static uint16_t f32_to_f16(float v) {
     uint32_t x;
@@ -549,14 +535,14 @@ static int upload_3d_lut(VkCtx *c, int N, const float *rgb, VkImage *out_img, Vm
             VkCommandBufferBeginInfo bi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                            .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
             vkBeginCommandBuffer(cb, &bi);
-            img_barrier(cb, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                        VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+            vk_img_barrier(cb, img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             VkBufferImageCopy rgn = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                                      .imageExtent = {(uint32_t)N, (uint32_t)N, (uint32_t)N}};
             vkCmdCopyBufferToImage(cb, stag, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rgn);
-            img_barrier(cb, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                        VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            vk_img_barrier(cb, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                           VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                           VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             vkEndCommandBuffer(cb);
             VkSubmitInfo si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cb};
             vk_queue_lock();
@@ -758,10 +744,10 @@ static int ensure_alias(VkCtx *c, uint32_t w, uint32_t h) {
 
     // Transition A and C once to GENERAL so attachments & barriers always start in a defined layout
     VkCommandBuffer cb = vk_upload_begin();
-    img_barrier(cb, ns.a_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
-    img_barrier(cb, ns.c_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_img_barrier(cb, ns.a_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_img_barrier(cb, ns.c_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     vk_upload_end();
 
     if (G.alias[pick].a_img) defer_alias_slot(&G.alias[pick]);
@@ -1057,8 +1043,8 @@ static int ensure_bloom(VkCtx *c) {
     }
     cb = vk_upload_begin();
     for (int i = 0; i < 2; i++)
-        img_barrier(cb, sl->b_img[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                    VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+        vk_img_barrier(cb, sl->b_img[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                       VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     vk_upload_end();
     sl->bw = bw, sl->bh = bh;
     rt_log("vk_color: allocated bloom images (%ux%u, RGBA16F, slot %d)", bw, bh, G.alias_cur);
@@ -1159,11 +1145,11 @@ void vk_color_grade_exec(VkExec *ex) {
                                 ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 
     // 1. Barrier A (color attachment write -> transfer read) and C (discard -> transfer write)
-    img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                XF, VK_ACCESS_2_TRANSFER_READ_BIT);
-    img_barrier(cb, G.c_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vk_img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                   XF, VK_ACCESS_2_TRANSFER_READ_BIT);
+    vk_img_barrier(cb, G.c_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, XF, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 
     // 2. Copy A -> C
     VkImageCopy cp = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
@@ -1172,10 +1158,10 @@ void vk_color_grade_exec(VkExec *ex) {
     vkCmdCopyImage(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, G.c_img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
 
     // 3. Barrier C (transfer write -> compute sampled) and A (transfer read -> compute storage write)
-    img_barrier(cb, G.c_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, G.c_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   XF, VK_ACCESS_2_TRANSFER_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
 
     // 4. Fill the parameters and dispatch: auto colour measurement, bloom source and blur, then scene_grade.comp
     GradeUBO u = {0};
@@ -1244,29 +1230,29 @@ void vk_color_grade_exec(VkExec *ex) {
         VkImageView v0 = sl->b_view[0], v1 = sl->b_view[1];
         uint32_t gx = (sl->bw + 7) / 8, gy = (sl->bh + 7) / 8;
         GradeUBO ub = u;
-        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         ub.bloom[3] = 1.0f;
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.grade_pipe);
         push_grade(cb, c, &ub, G.c_view, v0, lut, v1);
         vkCmdDispatch(cb, gx, gy, 1);
-        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         ub.bloom[3] = 2.0f;
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.blur_pipe);
         push_grade(cb, c, &ub, v0, v1, lut, v0);
         vkCmdDispatch(cb, gx, gy, 1);
-        img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vk_img_barrier(cb, b1, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         ub.bloom[3] = 3.0f;
         push_grade(cb, c, &ub, v1, v0, lut, v1);
         vkCmdDispatch(cb, gx, gy, 1);
-        img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        vk_img_barrier(cb, b0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                       CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     }
 
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.grade_pipe);
@@ -1274,9 +1260,9 @@ void vk_color_grade_exec(VkExec *ex) {
     vkCmdDispatch(cb, (G.aw + 7) / 8, (G.ah + 7) / 8, 1);
 
     // 5. Barrier A (compute storage write -> SMAA or later upscale / HUD / sample reads)
-    img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL,
-                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_img_barrier(cb, G.a_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL,
+                   VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     vk_prof_end(cb, &p_cg, 1);
     ex->recorded += 8;
     if (smaa_on) vk_smaa_exec(ex, G.a_img, G.a_view, G.c_img, G.c_view, G.aw, G.ah);
@@ -1404,10 +1390,10 @@ VkImage vk_color_sdr10_encode(VkCommandBuffer cb, unsigned slot, VkImage src, Vk
         return VK_NULL_HANDLE;
     }
     const VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ALL = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT,
-                CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    img_barrier(cb, G.s10_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, ALL, 0,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, ALL, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                   CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, G.s10_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, ALL, 0,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     VkDescriptorImageInfo ii = {G.s10_samp, G.s10_src_view[slot], VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo oi = {VK_NULL_HANDLE, G.s10_view, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet w[2] = {
@@ -1421,9 +1407,9 @@ VkImage vk_color_sdr10_encode(VkCommandBuffer cb, unsigned slot, VkImage src, Vk
         vk_color_sdr10_active() ? (1.0f / 1023.0f) : (1.0f / 255.0f), G.s10_frame++};
     vkCmdPushConstants(cb, G.s10_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
     vkCmdDispatch(cb, ((uint32_t)crop[2] + 7) / 8, ((uint32_t)crop[3] + 7) / 8, 1);
-    img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, CS, 0, ALL, 0);
-    img_barrier(cb, G.s10_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT);
+    vk_img_barrier(cb, src, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, CS, 0, ALL, 0);
+    vk_img_barrier(cb, G.s10_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT);
     return G.s10_img;
 }
 
@@ -1715,7 +1701,7 @@ void vk_color_look_next(void) {
     for (int i = 0; i < n; i++)
         if (!strcasecmp(cur, names[i])) next = i + 1;
     char show[128];
-    snprintf(show, sizeof show, "%s", next < n ? names[next] : ui_text(UI_MENU_CG_LUT_NONE));
+    snprintf(show, sizeof show, "%s", next < n ? names[next] : menu_text(UI_MENU_CG_LUT_NONE));
     char *ext = next < n ? strrchr(show, '.') : NULL;
     if (ext) *ext = 0;
     cfg_set("TOTK_COLOR_LUT", next < n ? names[next] : "none");

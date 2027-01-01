@@ -135,7 +135,7 @@ void bench_flight_status(char *out, size_t cap) {
     int s = state;
     if (s == IDLE) return;
     plat_mutex_lock(&lock);
-    const char *title = ui_text(flights[R.list[R.at]].title);
+    const char *title = menu_text(flights[R.list[R.at]].title);
     if (s == RUN) snprintf(out, cap, "%s %d/%d, %.0f/%.0f s", title, R.at + 1, R.n, bench_elapsed_s(), bench_target_s());
     else if (s == BACK) snprintf(out, cap, "...");
     else snprintf(out, cap, "%s %d/%d ...", title, R.at + 1, R.n);

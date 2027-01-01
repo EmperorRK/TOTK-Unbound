@@ -12,6 +12,7 @@
 #include "host.h"
 #include "platform/platform.h"
 #include "vk_exec.h"
+#include "vk_fxutil.h"
 #include "vk_scene.h"
 
 typedef struct {
@@ -69,33 +70,6 @@ static struct {
     uint32_t w, h;
 } G = {.lock = PLAT_MUTEX_INIT};
 
-static void img_barrier(VkCommandBuffer cb, VkImage img, VkImageLayout old_l, VkImageLayout new_l,
-                        VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkPipelineStageFlags2 ds, VkAccessFlags2 da) {
-    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                               .srcStageMask = ss, .srcAccessMask = sa,
-                               .dstStageMask = ds, .dstAccessMask = da,
-                               .oldLayout = old_l, .newLayout = new_l,
-                               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                               .image = img,
-                               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &b};
-    vkCmdPipelineBarrier2(cb, &di);
-}
-
-static int make_pipe(VkCtx *c, VkPipelineLayout layout, const uint32_t *code, size_t bytes, VkPipeline *out) {
-    VkShaderModuleCreateInfo mi = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = bytes, .pCode = code};
-    VkShaderModule m = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(c->device, &mi, NULL, &m) != VK_SUCCESS) return 0;
-    VkComputePipelineCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-                                      .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
-                                      .layout = layout};
-    VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, out);
-    vkDestroyShaderModule(c->device, m, NULL);
-    return r == VK_SUCCESS;
-}
-
 static int init_gtao(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
@@ -131,8 +105,8 @@ static int init_gtao(VkCtx *c) {
         vkCreatePipelineLayout(c->device, &l_den, NULL, &G.den_layout) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ns, NULL, &G.near_samp) != VK_SUCCESS ||
         vkCreateSampler(c->device, &ls, NULL, &G.lin_samp) != VK_SUCCESS ||
-        !make_pipe(c, G.main_layout, gtao_main_spv, sizeof gtao_main_spv, &G.main_pipe) ||
-        !make_pipe(c, G.den_layout, gtao_denoise_spv, sizeof gtao_denoise_spv, &G.den_pipe)) {
+        !vk_make_pipe(c, G.main_layout, gtao_main_spv, sizeof gtao_main_spv, &G.main_pipe) ||
+        !vk_make_pipe(c, G.den_layout, gtao_denoise_spv, sizeof gtao_denoise_spv, &G.den_pipe)) {
         rt_log("vk_gtao: init failed");
         return 0;
     }
@@ -167,8 +141,8 @@ static int ensure_ao(VkCtx *c, uint32_t w, uint32_t h) {
                                 .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
     if (vkCreateImageView(c->device, &vi, NULL, &G.ao_view) != VK_SUCCESS) { free_ao(c); return 0; }
     VkCommandBuffer cb = vk_upload_begin();
-    img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
+    vk_img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                   VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     vk_upload_end();
     G.w = w, G.h = h;
     return 1;
@@ -229,8 +203,8 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
 
     // 1. Pass 1: gtao_main.comp -> G.ao_img (RG16F)
     VkProfSpan p_gt = vk_prof_begin(cb, PROF_GTAO_TRACE);
-    img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    vk_img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   ALL, 0, CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     float znear = vk_depth_near(j->fr.znear);
     float pc_main[16] = {
         px, py, zfar, s.radius,
@@ -255,8 +229,8 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     vk_prof_end(cb, &p_gt, 1);
 
     // 2. Barrier ao_img (storage write -> sampled read), then Pass 2: gtao_denoise.comp -> j->scene in-place
-    img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    vk_img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     VkProfSpan p_gd = vk_prof_begin(cb, PROF_GTAO_DENOISE);
     float pc_den[12] = {
         (float)j->scene.width, (float)j->scene.height, 1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
@@ -285,8 +259,8 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     vk_prof_end(cb, &p_gd, 1);
 
     vk_texture_storage_written(j->scene.img);
-    img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    vk_img_barrier(cb, j->scene.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                   CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, ALL, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     ex->recorded += 12;
     if (!G.logged) {
         G.logged = 1;

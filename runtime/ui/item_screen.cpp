@@ -14,6 +14,7 @@
 #include <unordered_set>
 
 #include "ui/armor_screen.h"
+#include "ui/food_amount.h"
 #include "ui/gear_row.h"
 #include "ui/held_items.h"
 #include "ui/item_search.h"
@@ -514,8 +515,22 @@ static Sign sign_for(const char *word) {
     return armor_screen::sign_of(word);
 }
 
-// A sign with its words; the words alone where the game has no sign, the sign alone without words.
-struct Fact { Sign sign; std::string text; unsigned rgb; };
+// Stamina as the game draws it: a ring for each wheel, filled anticlockwise from the top. x is the left edge; returns the width.
+static float stamina_wheels(float wheels, float x, float y, float size, bool draw) {
+    const int rings = (int)ceilf(wheels - .001f);
+    const float r = size * .42f, step = size * 1.15f, top = -1.5707963f;
+    for (int i = 0; draw && i < rings; i++) {
+        const ImVec2 middle = at(x + step * i + step / 2, y);
+        const float part = std::clamp(wheels - i, 0.f, 1.f);
+        dl->AddCircle(middle, r * S, color(INK, .28f), 32, size * .2f * S);
+        dl->PathArcTo(middle, r * S, top - part * 6.2831853f, top, 32);
+        dl->PathStroke(color(INK), 0, size * .2f * S);
+    }
+    return step * rings;
+}
+
+// A sign with its words; the words alone where the game has no sign, the sign alone without words. Stamina adds its wheels.
+struct Fact { Sign sign; std::string text; unsigned rgb; float wheels = 0; };
 static float facts(const std::vector<Fact> &all, float x, float y, float size, bool draw) {
     const float from = x;
     for (const Fact &f : all) {
@@ -523,6 +538,7 @@ static float facts(const std::vector<Fact> &all, float x, float y, float size, b
         if (has && draw) sign(f.sign, x + size * .55f, y - size * .36f, size * 1.75f, f.rgb == GOLD ? GOLD : INK);
         if (has) x += size * 1.35f;
         if (!f.text.empty()) x += draw ? say(x, y, size, f.rgb, f.text.c_str()) : wide(f.text.c_str(), size);
+        if (f.wheels > 0) x += size * .4f, x += stamina_wheels(f.wheels, x, y - size * .36f, size, draw);
         x += size;
     }
     return x - from - (all.empty() ? 0 : size);
@@ -566,9 +582,13 @@ static std::vector<Fact> food_facts(const Item &it) {
     if (*effect && strcmp(effect, "LifeRecover")) {
         const int level = dish ? it.bonus_value : d.effect_level;
         std::string text = effect_text(effect);
-        if (level > 1 && level < 4) text += " " + std::to_string(level);
-        if (dish && it.seconds > 0) text += "  " + clock_text(it.seconds);
-        all.push_back({sign_for(effect), text, DIM});
+        const FoodAmount amount = food_amount(effect, level);
+        if (amount.quarters > 0) text += " +" + hearts_text(amount.quarters);
+        if (!food_effect_is_amount(effect)) {   // a dish keeps a time for the others too, which means nothing there
+            if (level > 1 && level < 4) text += " " + std::to_string(level);
+            if (dish && it.seconds > 0) text += "  " + clock_text(it.seconds);
+        }
+        all.push_back({sign_for(effect), text, DIM, dish ? amount.wheels : 0});   // cooking changes the stamina of a material, not its hearts
     }
     if (!dish && d.fuse_power > 1) all.push_back({game_art::SIGN_ATTACK, std::string(item_text("14000")) + " " + std::to_string(d.fuse_power), DIM});
     if (price > 0) all.push_back({game_art::SIGN_RUPEE, std::to_string(price), DIM});
