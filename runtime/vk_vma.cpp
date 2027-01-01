@@ -1,5 +1,5 @@
-// Vulkan Memory Allocator implementation (AMD, MIT; from the MSYS2 package vulkan-memory-allocator, not copied).
-// VMA is C++ only, so this is the one C++ file of the runtime; the rest uses the C interface of vk_mem_alloc.h.
+// The body of AMD's Vulkan Memory Allocator (MIT). Its header vk_mem_alloc.h, which the build brings along, holds both a C
+// interface, which the renderer uses, and the C++ code behind it, which has to be compiled in exactly one place: here.
 #define VMA_IMPLEMENTATION
 #define VMA_STATIC_VULKAN_FUNCTIONS 1
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 0
