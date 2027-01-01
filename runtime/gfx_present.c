@@ -174,13 +174,22 @@ static void record_thumb(VkCommandBuffer cb, ImgState *window, unsigned slot) {
     thumb_frame = 0;
 }
 
-// The picture at `at` (x, y, w, h) of the window, as large as the recorder takes it in the same shape, with even sides
-// for the video.
+// The picture at `at` (x, y, w, h) of the window, downscaled if needed to the active recorder cap with even sides
+// for the video (never upscaled past the window's picture).
 static void record_video(VkCommandBuffer cb, ImgState *window, const int at[4], uint64_t frame, unsigned slot) {
-    const int64_t w = at[2], h = at[3], max_w = PROBLEM_VID_MAX_W, max_h = PROBLEM_VID_MAX_H;
+    int cap_w, cap_h;
+    problem_rec_size(&cap_w, &cap_h);
+    const int64_t w = at[2], h = at[3], max_w = cap_w, max_h = cap_h;
     if (w <= 0 || h <= 0) return;
-    const int wide = w * max_h >= h * max_w;   // the width decides
-    const int vw = (int)(wide ? max_w : max_h * w / h) & ~1, vh = (int)(wide ? max_w * h / w : max_h) & ~1;
+    int vw, vh;
+    if (w <= max_w && h <= max_h) {
+        vw = (int)w & ~1;
+        vh = (int)h & ~1;
+    } else {
+        const int wide = w * max_h >= h * max_w;   // the width decides
+        vw = (int)(wide ? max_w : max_h * w / h) & ~1;
+        vh = (int)(wide ? max_w * h / w : max_h) & ~1;
+    }
     if (vw && vh) frame_ring_record(&video, cb, window, at, vw, vh, screen.hdr, ++video_frames, frame, slot);
 }
 
