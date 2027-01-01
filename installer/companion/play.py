@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 from .. import ini
-from . import manager, mods, paths, profiles, saves, startset
+from . import launch_opts, manager, mods, paths, profiles, saves, startset
 from .manager import Refused
 
 FOLDER = 'profiles'
@@ -353,6 +353,18 @@ def remove(install, pid):
         return str(dest) if dest else None
 
 
+def setting(install, key):
+    """The value totk.ini has for key, '' when it has none."""
+    return startset.values(_read_ini(install)[0], (key,))[key]
+
+
+def put_setting(install, key, value, section):
+    """Write one line of totk.ini, or take it out when value is empty."""
+    with locked(install):
+        text, bom = _read_ini(install)
+        _write_ini(install, _put(text, key, value, section), bom)
+
+
 def set_start(install, wanted):
     """Write the Start settings page's {setting: value} for the profile in use."""
     with locked(install):
@@ -364,16 +376,19 @@ def set_start(install, wanted):
             _write_ini(install, text, bom)
 
 
-def _launch(install, popen, env=None):
+def _launch(install, popen, env=None, extra_args=None, no_launch_flags=False):
     install, exe = Path(install), exe_of(install)
     if not exe.is_file():
         raise Refused(f'{exe.name} is not in the install folder. Run the setup first.')
     refuse_while_building(install)
     if running(install):
         raise Refused('The game is already running, or the companion is still changing its files.')
+    command = [str(exe), *(extra_args or ())]
+    if not no_launch_flags:
+        command, env = launch_opts.apply(install, command, env or os.environ)
     flags = subprocess.DETACHED_PROCESS if os.name == 'nt' else 0
     try:
-        return popen([str(exe)], cwd=str(install), creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
+        return popen(command, cwd=str(install), creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name != 'nt', env=env)
     except OSError as e:
         raise Refused(f'The game did not start: {e}') from None
@@ -397,12 +412,12 @@ def safe_start(install, popen=subprocess.Popen):
     env = dict(os.environ, TOTK_SAFE_START='1', TOTK_PROFILE_DIR=str(dest),
                TOTK_MODS_DISABLED='|'.join(mods._entries(mods.mods_dir(install))),
                **{'TOTK_' + k: v for k, v in SAFE_SETTINGS.items()})
-    return _launch(install, popen, env)
+    return _launch(install, popen, env, no_launch_flags=True)
 
 
-def start(install, popen=subprocess.Popen):
+def start(install, popen=subprocess.Popen, no_launch_flags=False, extra_args=None):
     """Start the game with the profile in use."""
-    proc = _launch(install, popen)
+    proc = _launch(install, popen, extra_args=extra_args, no_launch_flags=no_launch_flags)
     try:
         entries = load(install)
         entry = current(install, entries)

@@ -52,8 +52,9 @@ def parts_for(setup):
     if setup.language in fontparts.NEED or setup.firmware:
         parts.append(fontparts.Fonts(setup.firmware, setup.found.get('keys')))
     parts += [part() for name, part in (('dlss', finishparts.Dlss), ('fsr', finishparts.Fsr)) if setup.extras.get(name)]
-    return [*parts, finishparts.Verify(find.expected(version)['romfs']),
-            finishparts.Finish(kit, version, setup.language, setup.found)]
+    parts += [finishparts.Verify(find.expected(version)['romfs']),
+              finishparts.Finish(kit, version, setup.language, setup.found)]
+    return [part for part in parts if part.name not in setup.leave_out]
 
 
 def _valid_jobs(value):
@@ -83,6 +84,7 @@ class Setup:
         self.rows, self.engine, self.image, self.warnings = {}, None, None, []
         self.changed = self.watch = lambda *_: None
         self.firmware = saved.get('firmware')
+        self.leave_out = ()     # names of optional parts this run does not make; the next one does
         self.kit = Path(__file__).resolve().parents[2]
         self.home, self.needs = None, find.KINDS
         self.settle()
@@ -245,7 +247,8 @@ class Setup:
                 raise Failed('folder_refused', error.strerror or str(error)) from error
             with lock:
                 self.before()
-                there = 'data' not in engine.missing() or gameparts.data_there(self.dest, self.found['version'])
+                there = 'data' not in engine.missing() or gameparts.data_there(self.dest, self.found['version']) or \
+                    checks.linked(Path(self.dest) / 'romfs')    # it lies on another drive, where Data looks for room
                 wrong = checks.problem(self.dest, there)
                 if wrong:
                     raise Failed(wrong['reason'], wrong['detail'])

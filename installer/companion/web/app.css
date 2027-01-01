@@ -151,6 +151,9 @@ p.pre { white-space: pre-line; }
 .bench-flag { background: var(--field); border-left: 3px solid var(--line); border-radius: 5px; padding: 7px 11px; font-size: 13px; }
 .bench-flag.ok { border-left-color: var(--good); }
 .bench-flag.warn { border-left-color: var(--warn); }
+.bench-hist { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 12px; align-items: center; max-width: 640px; }
+.bench-hist .run { height: 8px; border-radius: 2px; background: var(--act); }
+.bench-hist .base { height: 4px; margin-top: 2px; border-radius: 2px; background: var(--dim); }
 .bench-specs { margin-top: 8px; }
 .bench-spec-grid { margin-top: 8px; font-size: 13px; }
 .bench-steps { margin: 8px 0 0 18px; padding: 0; }
