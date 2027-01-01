@@ -256,7 +256,15 @@ static const GfxShader *translate(Ask *k) {
     plat_mutex_unlock(&mine);
     if (!k->named) name(k);
     const GfxShader *s = find(k);
-    if (!s) s = translate_now(k);
+    if (!s) {
+#ifdef __APPLE__   // a full flush takes long there, and a new shader asked for eight: now one, for files that can be made again
+        plat_file_batch_begin();
+#endif
+        s = translate_now(k);
+#ifdef __APPLE__
+        plat_file_batch_end();
+#endif
+    }
     plat_mutex_lock(&mine);
     nvn_hm_del(&busy, what);
     plat_mutex_unlock(&mine);

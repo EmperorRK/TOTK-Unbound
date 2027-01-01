@@ -33,6 +33,13 @@ int plat_file_write_atomic(const char *path, const void *data, size_t n);       
 int plat_file_write_volatile(const char *path, const void *data, size_t n);      // the same, except after a power cut
 int plat_file_replace(const char *from, const char *to);                         // gives from the name to, which may exist; on the disk when it returns
 int plat_file_flush(const char *path);                                           // what was written to it reaches the disk
+#ifdef __APPLE__
+// For a few files that are made again when they are lost, never for the game's saves. Between the two calls this thread's
+// syncs (the calls above) only hand the data to the disk, and its renames wait. The end orders all that data before any of
+// the names with one flush and then renames: after a power cut a name stands for a whole file, or is not there.
+void plat_file_batch_begin(void);
+void plat_file_batch_end(void);
+#endif
 int plat_file_truncate(const char *path, uint64_t size);
 int plat_file_set_readonly(const char *path, int on);
 void plat_file_delete(const char *path);

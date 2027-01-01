@@ -428,6 +428,7 @@ void passes_clear_depth(VkExec *ex, const p_clear_ds *c) {
         SAY_ONCE("a clear of some stencil bits only (%#x): left out", bits);
     if (!(what &= t->aspect)) return;
     VkClearValue to = {.depthStencil = {c->depth > 1.0f ? 1.0f : c->depth > 0.0f ? c->depth : 0.0f, (uint32_t)c->stencil & 0xff}};
+    to.depthStencil.depth = vk_exec_clear_depth(t->format, to.depthStencil.depth);
     vk_msaa_capture_clear_ds(t, &to.depthStencil);
     clear(ex, t, what, 8, &to);
 }

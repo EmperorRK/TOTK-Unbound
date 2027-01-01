@@ -219,7 +219,12 @@ static int in_pool(const tex_t *t, const VkxSpec *s, VkxImage *out) {
     VkMemoryRequirements want;
     vkGetImageMemoryRequirements(c->device, out->image, &want);
     VkMemSpan at;
-    int fits = want.size && (s->aspect == VK_IMAGE_ASPECT_COLOR_BIT || want.size <= t->L.size) &&
+#ifdef __APPLE__   // there a colour image that wants more than its storage is also written past it, over the next texture
+    int may_be_larger = 0;
+#else
+    int may_be_larger = s->aspect == VK_IMAGE_ASPECT_COLOR_BIT;
+#endif
+    int fits = want.size && (may_be_larger || want.size <= t->L.size) &&
                vk_mem_resolve((uintptr_t)t->mem, want.size, &at) && at.alloc && at.alloc_offset % want.alignment == 0;
     if (fits) {
         VmaAllocationInfo info;

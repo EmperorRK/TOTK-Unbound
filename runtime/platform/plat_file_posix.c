@@ -107,7 +107,26 @@ int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
 int64_t plat_file_pwrite(PlatFile *f, const void *buf, uint32_t n, uint64_t off) { return RETRY(pwrite(descriptor(f), buf, n, (off_t)off)); }
 int plat_file_set_size(PlatFile *f, uint64_t size) { return done(RETRY(ftruncate(descriptor(f), (off_t)size))); }
 #ifdef __APPLE__   // fsync leaves it in the disk's own memory there, which a power cut empties. Not every file system can do more
-static int to_disk(int fd) { return RETRY(fcntl(fd, F_FULLFSYNC)) < 0 ? RETRY(fsync(fd)) : 0; }
+static _Thread_local struct { int on, n; struct { char *from, *to; } waits[8]; } batch;
+static int to_disk(int fd) {
+    if (batch.on) return RETRY(fsync(fd));
+    return RETRY(fcntl(fd, F_FULLFSYNC)) < 0 ? RETRY(fsync(fd)) : 0;
+}
+// A barrier on the last file written orders what every fsync before it handed over ahead of what follows.
+static void batch_rename(void) {
+    int fd = batch.n ? open(batch.waits[batch.n - 1].from, O_RDONLY | O_CLOEXEC) : -1;
+    if (fd >= 0) {
+        if (RETRY(fcntl(fd, F_BARRIERFSYNC)) < 0) RETRY(fcntl(fd, F_FULLFSYNC));
+        close(fd);
+    }
+    for (int i = 0; i < batch.n; i++) {
+        if (rename(batch.waits[i].from, batch.waits[i].to)) unlink(batch.waits[i].from);
+        free(batch.waits[i].from), free(batch.waits[i].to);
+    }
+    batch.n = 0;
+}
+void plat_file_batch_begin(void) { batch.on = 1; }
+void plat_file_batch_end(void) { batch_rename(), batch.on = 0; }
 #else
 static int to_disk(int fd) { return RETRY(fsync(fd)); }
 #endif
@@ -186,6 +205,14 @@ static void sync_parent(const char *path) {   // where a changed name is recorde
 }
 
 int plat_os_replace(const char *from, const char *to, int durable) {
+#ifdef __APPLE__
+    if (batch.on) {
+        if (batch.n == (int)(sizeof batch.waits / sizeof *batch.waits)) batch_rename();
+        char *a = strdup(from), *b = a ? strdup(to) : NULL;
+        if (b) return batch.waits[batch.n].from = a, batch.waits[batch.n].to = b, batch.n++, 1;
+        free(a);
+    }
+#endif
     if (rename(from, to)) return 0;
     if (durable) sync_parent(to);
     return 1;

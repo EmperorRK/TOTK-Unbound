@@ -55,6 +55,20 @@ typedef struct VkExecTarget {
     uint8_t scale;                          // VkTexImage.scale
 } VkExecTarget;
 
+// The value to clear a depth image with. Metal cuts a cleared D16 value down (0.5 is stored as 32767) where a draw at the
+// same depth rounds it (32768), and the game lights its tiles with an EQUAL test against what it cleared: on macOS a D16
+// clear is given a value inside the step the draw would store.
+static inline float vk_exec_clear_depth(VkFormat f, float d) {
+#ifdef __APPLE__
+    if (f == VK_FORMAT_D16_UNORM && d > 0.0f && d < 1.0f) {
+        uint32_t step = (uint32_t)((double)d * 65535.0 + 0.5);
+        return step < 65535 ? ((float)step + 0.25f) / 65535.0f : 1.0f;
+    }
+#endif
+    (void)f;
+    return d;
+}
+
 // ---- counts of a frame, for TOTK_TRACE=gfx and the performance lines. Only numbers of 64 bits: they are summed as such
 
 typedef struct {
