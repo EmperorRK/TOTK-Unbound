@@ -63,6 +63,9 @@ double cfg_double(const char *n) {
 void plat_mutex_lock(PlatMutex *m) { (void)m, CHECK(!locks++, "a lock inside a lock"); }
 void plat_mutex_unlock(PlatMutex *m) { (void)m, locks--; }
 int vk_color_sdr10_wanted(void) { return sdr10_wanted; }
+static int vision;             // the color-vision filter, and with it how strong it is
+static float vision_strength;
+void vk_color_vision_params(int *mode, float *strength) { *mode = vision, *strength = vision_strength; }
 int vk_color_sdr10_active(void) { return sdr10_active; }
 enum { TEXTURES = 8 };
 static VkTexImage tex[TEXTURES];   // by handle, from 1 on
@@ -350,8 +353,8 @@ static int encoded(int frame, int from, VkFormat fmt, const int crop[4]) {
     const VkImage src = fake_game(from, VK_IMAGE_LAYOUT_GENERAL), o = vk_hdr_encode((VkCommandBuffer)8, (unsigned)frame, src, fmt, crop);
     if (!o) { CHECK(!noted_n, "commands without a picture"); fake_img[FAKE_MOST + from].used = 0; return 0; }
     char want[400];
-    sprintf(want, "bind 1 shader %d\narg 0 game%d view %d layout 1 sampler 2\narg 1 own%dx%d/97 view %d layout 1 sampler 0\n %x %x %x %x %x %x %x 0\ndispatch %d %d 1\n", (int)sizeof hdr_encode_spv, from, fmt * 16, crop[2], crop[3], 97 * 16,
-            crop[0], crop[1], crop[2], crop[3], bits((float)ui), bits((float)peak), bits(fmt == VK_FORMAT_R8G8B8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_UNORM), (crop[2] + 7) / 8, (crop[3] + 7) / 8);
+    sprintf(want, "bind 1 shader %d\narg 0 game%d view %d layout 1 sampler 2\narg 1 own%dx%d/97 view %d layout 1 sampler 0\n %x %x %x %x %x %x %x %x %x\ndispatch %d %d 1\n", (int)sizeof hdr_encode_spv, from, fmt * 16, crop[2], crop[3], 97 * 16,
+            crop[0], crop[1], crop[2], crop[3], bits((float)ui), bits((float)peak), bits(fmt == VK_FORMAT_R8G8B8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_UNORM), (unsigned)vision, bits(vision_strength), (crop[2] + 7) / 8, (crop[3] + 7) / 8);
     CHECK(strstr(noted, want), "wanted\n%sin\n%s", want, noted);
     CHECK(o == fake_out, "another picture");
     fake_use(o, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, 0);   // the present copies it
@@ -430,6 +433,7 @@ static void many_passes(int trace) {
         if (rnd(20) == 0) w = 1 + (int)rnd(3000), h = 1 + (int)rnd(2000);
         if (rnd(20) == 0) format = rnd(2) ? 64 : 58;
         if (rnd(10) == 0) ui = 80 + rnd(300), peak = 80 + rnd(2000), version++;
+        if (rnd(10) == 0) vision = (int)rnd(4), vision_strength = (float)rnd(101) / 100;
         if (rnd(50) == 0) vk_hdr_release();
         const int e = encoded(i, (int)rnd(3), fmts[rnd(5)], crop);
         if (trace) printf("%d\n%s", e, noted);
