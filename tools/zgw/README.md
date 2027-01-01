@@ -87,6 +87,8 @@ Tested on game updates **1.2.1** and **1.4.3**, on stock TotK Recomp **0.5.1** a
 - On the SLOPPY ADDITIONS **1.3 line** (the 0.5.2 rebase), ZGW support is already included. Releases **1.3.5.3** and
   **1.3.5.4** refuse ZGW's code on game 1.2.1 (the mod shows *On, not used*): this tool puts the 1.3.5 file back, and
   release **1.3.5.5** ships it again. On older 1.3 releases it upgrades the 1.2.1-era plugin checker so 1.4.3 works too.
+- Releases from **1.4** on, **TOTK: Unbound** included, run ZGW with their own build files: the converter installs the mod and
+  leaves those files alone. Never copy `patch\` into them: the game would no longer build.
 - **Stock upstream 0.5.2 and newer are not supported.**
 
 ## Why this is needed
@@ -112,13 +114,13 @@ and upscaling options instead. WiiXLaunch is left out too: it is a Switch-only l
 | `1-Build-ZGW-Mod.ps1` | The one-action install: makes `mods\ZGW`, checks the build files, clears the rebuild gate only when the code changed, then reports what is left. `-Check "<game>"` checks an install without changing anything. `-DetectOnly` says which game update a merge is for |
 | `2-Patch-Recomp.ps1` | Patches recognized older build files (upgrades the older ZGW patch) and makes the game rebuild itself (`-Restore` undoes it) |
 | `patch\runtime\plugin_init.c`, `patch\tools\exefs_plugins.py` | The patched build files the scripts install |
-| `zgw-port.diff` | The same changes as a diff, to review them or apply them to a newer TotK Recomp by hand |
+| `zgw-port.diff` | The same changes as a diff, to review them |
 | `tests\Test-ZgwCore.ps1` | Tests for the install, patch and check logic, run on fake folders |
 | `linux\zgw_converter.py` | The Linux converter (window and command line), packed as `ZGW-Converter-x86_64.AppImage` by `tools/make_zgw_appimage.py`; tested by `tests/zgw_converter_check.py` |
 
 ## You need
 
-- TotK Recomp **0.5.1**, or any SLOPPY ADDITIONS **1.x-custom** build (1.0 to 1.3.x), on Windows, installed and
+- TotK Recomp **0.5.1**, or any SLOPPY ADDITIONS or TOTK: Unbound release, on Windows, installed and
   working. **Not stock upstream 0.5.2 or newer.** The patch script checks the version and won't touch any other.
   Other mods can stay: ZGW installs as its own `mods\ZGW` folder beside them.
 - **TKMM** with ZGW in a profile.

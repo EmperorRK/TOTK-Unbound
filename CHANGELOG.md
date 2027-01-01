@@ -93,25 +93,49 @@ The latest setup includes the features below. Each dated entry records what chan
   a compile job needs. ZGW's skin textures are also kept through an update unless they come out different, where any change
   to that tool made Setup write all of them again, and cleaning the skin colors takes less time. The textures are written
   once more on the first update to this version.
-
+- **Lamp and fire shadows** (*F1 › Graphics*, with ray tracing on; `hwrt_game_lights`, off by default): the game's own
+  lamps, torches and fires cast ray-traced shadows, up to twelve of them near you, and their light no longer shines
+  through floors and walls.
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
 
 - **Rain in sunshine lasts as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps these short showers ended too soon.
+- **The rupee counter counts at the same speed at any frame rate (1.2.1):** above 30 fps it ran too fast, twice as fast at
+  60 fps.
 
+- **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
+  and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
+  in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
+- **Spin attacks at any frame rate (1.2.1 and 1.4.3):** above 30 fps the stick had to be turned faster before Link did a
+  spin attack, twice as fast at 60 fps. The speed of 30 fps is now enough.
+
 - **Save profiles keep their own map marks:** what you tick off on the Companion's Compendium map in one save profile no
   longer shows in the others. A copied profile starts with the marks of the original. The marks you have now stay with
   *Default*.
+- **Thrown spears spin as fast at any frame rate (1.2.1 and 1.4.3):** above 30 fps a spear you throw turned too fast in
+  the air, twice as fast at 60 fps.
 
+- **Long names in menus scroll at the same speed at any frame rate (1.2.1 and 1.4.3):** above 30 fps names too long for
+  their box, such as some in the Hyrule Compendium, started to scroll too soon and ran too fast.
 - **Wind and hot air at any frame rate (1.2.1 and 1.4.3):** above 30 fps the waves of wind in grass and trees and the
   shimmer of hot air ran too fast, twice as fast at 60 fps. They now move as they do at 30 fps.
+- **Calm fish at any frame rate (1.2.1 and 1.4.3):** above 30 fps fish kept turning about restlessly. They now swim as they
+  do at 30 fps.
 - **No black screen after a slow first start:** when the picture stands still for more than 2 seconds while the game
   loads, the sound now waits with it. Before, a new game's opening could be lost to a long freeze and the screen stayed
   black.
+- **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
+  in half the time at 60 fps.
+- **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
+  their updates arrive unevenly, so they stutter far less.
+- **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
+  (it stopped with "missing or damaged").
+- **Dialogue text speed:** words appear two or four times as fast when someone speaks, or each page at once with
+  *Instant* (*F1 › Game › Quality of life*, `text_speed`, off by default). On 1.2.1 and 1.4.3 (#531).
 
 ## 2.0.3 — 2027-01-01
 

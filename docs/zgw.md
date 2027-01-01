@@ -146,8 +146,7 @@ mod stays off.
 ## After a TOTK: Unbound update
 
 `runtime/plugin_env.c`, `plugin_init.c`, `plugin_record.c` and `tools/exefs_plugins.py` are fork files. Run `tools/zgw/1-Build-ZGW-Mod.ps1 -Check "<install>"`:
-the build-files line says which of the four states the install is in, and the `Next:` line says what to do. When the port
-is updated past the release this patch was made for, apply `tools/zgw/zgw-port.diff` by hand (or copy the two files from
-`tools/zgw/patch/` over `build-kit\`), then start the game so it rebuilds. The plugin checker is the part most likely to
-need work: a new ZGW or game update can relocate an instruction in a shape it has not seen, and `build-cache\plugins.status`
+the `Next:` line says what to do. Releases from 1.4 on carry ZGW support in their own build files: never copy
+`tools/zgw/patch/` or apply `tools/zgw/zgw-port.diff` there, as those are for the 0.5.1 line up to 1.3 and the game would no
+longer build. The plugin checker is the part most likely to need work: a new ZGW or game update can relocate an instruction in a shape it has not seen, and `build-cache\plugins.status`
 names the site and the words it found.

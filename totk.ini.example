@@ -910,6 +910,10 @@
 # every placed light that casts shadows, so characters, pillars and walls shade the light as far as it reaches,
 # in the picture or not. 0 leaves the lights with their short screen-space shadows. Needs hwrt on, any mode. Live.
 # hwrt_lights = 1
+# Hardware RT shadows for the game's own lamps, torches and fires: 1 sends one ray from each surface point to the lamps
+# that light it, the twelve nearest the camera at most, and takes away the light that something blocks. Without it the
+# game lights through floors and walls. Their glints on shiny surfaces stay. Needs hwrt on, any mode. Live.
+# hwrt_game_lights = 0
 #
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
 # centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
@@ -1938,6 +1942,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up
+# to 100 each. Restart required. While a save has items in the extra places, do not load it on a Switch, in an emulator or
+# in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:
+# items in the extra places stay in the save, but no new ones fit there. Game versions 1.2.1 and 1.4.3.
+# pouch_slots = 0
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
 # material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)
@@ -2056,6 +2065,10 @@
 # Sequence modules with those steps rearranged (tools/fast_quick_menu.py). Needs RomFS overlays made by the current
 # installer or tools/make_romfs_patches.py. A mod that ships its own copy of those files keeps it.
 # fast_quick_menu = 0
+# How fast the words appear when someone speaks: 1 = the game's own speed, 2 or 4 times as fast, or instant, which shows
+# each page at once (pages are still turned with the button, and lines whose timing belongs to a scene keep it). Game
+# versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# text_speed = 1
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0
