@@ -18,6 +18,7 @@
 #include "vk_landing.h"
 #include "vk_mirror.h"
 #include "vk_mverify.h"
+#include "vk_own.h"
 #include "vk_pagegen.h"
 #include "vk_pools.h"
 #include "vk_room.h"
@@ -238,9 +239,7 @@ void vk_mem_shutdown(void) {
     VkCtx *c = vk_ctx();
     if (!c) return;
     vk_upload_flush(1);
-    vk_queue_lock();
-    vkDeviceWaitIdle(c->device);
-    vk_queue_unlock();
+    own_wait_idle();
     // From here on nothing is in use. What lies in a pool or a block goes before it
     vk_texture_shutdown();
     bury_shutdown(), upload_shutdown(), shadow_shutdown(), blocks_shutdown();

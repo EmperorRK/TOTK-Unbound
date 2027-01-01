@@ -10,7 +10,6 @@ LANGUAGES = (
     'ja', 'en-US', 'en-GB', 'fr', 'fr-CA', 'de', 'it', 'es', 'es-419',
     'nl', 'pt', 'pt-BR', 'ru', 'ko', 'zh-Hans', 'zh-Hant',
 )
-LANGUAGE_CHOICES = (*LANGUAGES, 'auto')
 ALIASES = {'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant'}
 NEED_SHARED_FONTS = ('ko', 'zh-Hans', 'zh-Hant')
 ZGW_SKIN_OFF = ('0', 'off', 'no', 'false')
@@ -151,14 +150,6 @@ def read_language(dest: Path | str, *, automatic: bool = False) -> str | None:
     return canonical_language(found)
 
 
-def installed_language(dest: Path | str, state: dict) -> str | None:
-    """Prefer the player's current totk.ini language over the stored install record."""
-    current = read_language(dest, automatic=True)
-    if current in LANGUAGE_CHOICES:
-        return current
-    return canonical_language(state.get('lang'))
-
-
 def write(dest: Path | str, lang: str, example: Path | str | None = None,
           preset: dict | None = None, force_preset: bool = False) -> Path:
     """Atomically write <dest>/totk.ini with lang and optional device preset."""
@@ -196,17 +187,3 @@ def write(dest: Path | str, lang: str, example: Path | str | None = None,
         staging.unlink(missing_ok=True)
         raise
     return target
-
-
-def zgw_skin_value(dest: Path | str) -> str | None:
-    """Return the last active zgw_clean_skin value in <dest>/totk.ini (lower case), or None."""
-    try:
-        content = (Path(dest) / 'totk.ini').read_text(encoding='utf-8', errors='replace')
-    except OSError:
-        return None
-    result = None
-    for line in content.splitlines():
-        match = re.match(r'^\s*(?:totk_)?zgw_clean_skin\s*=\s*(\S*)', line, re.IGNORECASE)
-        if match:
-            result = match.group(1).lower()
-    return result

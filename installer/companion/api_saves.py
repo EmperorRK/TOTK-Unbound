@@ -141,6 +141,9 @@ def _save_profiles_copy(app, query, body):
         return 409, {'error': 'No game install folder found.'}
     try:
         res = save_profiles.copy_profile(inst, str((body or {}).get('source', '')), str((body or {}).get('name', '')))
+        from . import api_map   # it imports this module
+        with app.lock:
+            api_map.copy_marks(app.state, save_profiles.profile_path(inst, res['source']), res['path'])
         return 200, res
     except save_profiles.ProfileError as e:
         return 409, {'error': str(e)}

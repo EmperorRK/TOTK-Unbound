@@ -19,11 +19,6 @@
 PLAT_ATOMICS(32)
 PLAT_ATOMICS(64)
 #undef PLAT_ATOMICS
-static inline void *plat_xchgp(void *volatile *p, void *v) { return __atomic_exchange_n(p, v, PLAT_SC); }
-static inline void *plat_casp(void *volatile *p, void *v, void *expected) {
-    __atomic_compare_exchange_n(p, &expected, v, 0, PLAT_SC, PLAT_SC);
-    return expected;
-}
 
 // Everything below starts out unlocked, unset and unused when its bytes are 0, and holds nothing that must be freed.
 // Whoever is let through a lock may free it once it has unlocked: an unlock does not touch it after letting others in.

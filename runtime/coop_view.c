@@ -9,6 +9,7 @@
 
 #include "coop_game.h"
 #include "host.h"
+#include "mirror_world.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "vk.h"
@@ -106,6 +107,7 @@ int gfx_world_to_screen(const float world[3], float out[2], float *dist) {
     if (ok) clip_of(camera.view_proj, world, c), ok = c[3] > 0.01f;                  // else it is behind the camera
     for (int i = 0; ok && i < 2; i++) out[i] = window.move[i] + window.scale[i] * c[i] / c[3];
     if (ok && dist) *dist = hypotf(hypotf(world[0] - camera.eye[0], world[1] - camera.eye[1]), world[2] - camera.eye[2]);
+    if (ok && mirror_world_on()) out[0] = 2 * window.move[0] - out[0];   // the picture is mirrored around its middle
     plat_mutex_unlock(&lock);
     return ok;
 }
@@ -124,6 +126,7 @@ int coop_view_way(const float world[3], float out[2]) {   // also behind the cam
     int ok = window.known && camera.at && plat_now_ms() - camera.at < CAMERA_MS;
     if (ok) clip_of(camera.view_proj, world, c);
     for (int i = 0; ok && i < 2; i++) out[i] = window.scale[i] * c[i];
+    if (ok && mirror_world_on()) out[0] = -out[0];
     plat_mutex_unlock(&lock);
     return ok;
 }

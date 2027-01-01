@@ -1,22 +1,12 @@
 # Roadmap
 
 What is planned, grouped by area, with where each item stands. It is a plan, not a promise: an item can move,
-change shape or be dropped once the game's code has been studied. The [feature table](README.md#features-at-a-glance) lists defaults. What has already shipped is in the [changelog](CHANGELOG.md). Feature ideas and requests
+change shape or be dropped once the game's code has been studied. The [feature table](docs/features.md#features-at-a-glance) lists defaults. What has already shipped is in the [changelog](CHANGELOG.md). Feature ideas and requests
 are welcome — [open a feature request](https://github.com/EmperorRK/TOTK-Unbound/issues/new?template=5-feature.yml)
 if something you want is not listed below.
 
 **Status:** **Done** means merged into `main`. A listed release number tells you when it shipped. **Testing**: built, being checked in the game. **In progress**: research or code under way.
 **Planned**: designed, not started. **Later**: wanted, but waits on something else.
-
-## Next up
-
-Descend, repeat amiibo scans and zero shield-surf friction are available now.
-
-| Feature | What it does | Status |
-|---|---|---|
-| **Infinite amiibo uses** | Scan an amiibo again the same day: a switch that takes over the "Inf. Amiibo Usage" cheat, on the Amiibo and Cheats tabs, with a rare-drop selector beside it. | Done: shipped in 1.3.4 |
-| **Shield surfing without wear or friction** | Surf on a shield without it wearing down, and with less drag. | Done: *Zero shield-surf friction* (PR #260, v1.7.0); *Infinite durability* stops the wear |
-| **Descend** | The reverse of Ascend: aim down, travel down through the ground, preview the exit, and drop out or go back. [Check for conflicting mods](docs/controls.md#descend-with-remapped-controls). | Done on 1.2.1 and 1.4.3 |
 
 ## Gameplay and the world
 
@@ -24,7 +14,7 @@ These settings are on the **Game** tab; time, weather and the spawner are on its
 
 | Feature | What it does | Status |
 |---|---|---|
-| **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](README.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
+| **Third cheat tranche** | 23 more native switches, among them horse stamina, gloom, faster weapon and bow charge, quick-fire and the Master Sword beam. [List](docs/features.md#native-cheats) | Done: shipped in 1.4.6 (18 of the 37 switches also on 1.4.3) |
 | **Teleport** | Move Link to a chosen point. | Done: coordinates and [saved places](docs/settings-gallery.md#teleport) ship in 1.9.0, beside [map stamps](docs/settings-gallery.md#travel-to-a-map-stamp) and [the free camera](docs/settings-gallery.md#teleport-to-the-camera) |
 | **Auto-attach arrows** | After a shot, the material you last attached goes on the next arrow too, until you switch, remove it or run out. | Done: ships in 1.9.0 |
 | [Armor sets](docs/settings-gallery.md#armor-sets) | Save up to 50 outfits and switch between nine of them with a shortcut. | Done: shipped in 1.7.0, 50 sets since 1.7.3 |
@@ -51,7 +41,7 @@ These settings are on the **Game** tab; time, weather and the spawner are on its
 | [Temple and castle floors](docs/companion.md#temple-and-castle-floors) | Find chests and locks by floor and see the world as it appears in the selected save. | Shipped in 1.5.2 |
 | [Companion map upgrades](docs/companion.md#compendium) | Track collectibles from a save, check quests and outfits, and replay Hero's Path. | Shipped in 1.5.1 |
 | [True pause](docs/controls.md#free-camera) | Freeze the world, for screenshots and for checking a picture, while the camera still flies. | Done: ships in 1.9.0 |
-| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Partly done: the 60-second [community benchmark](README.md#community-performance) (`Ctrl+F11`) |
+| **Benchmark suite** | Fixed scenes that report their frame times as a file, so cards and settings can be compared. | Partly done: the 60-second [community benchmark](docs/benchmarks.md#community-performance) (`Ctrl+F11`) |
 | **Camera smoothing** | A smoother mode for the game's own camera, if the existing one isn't enough. | Planned |
 | **High frame rate notes** | Document the frame rate the game's physics can take (240 fps is measured). | Planned |
 | **Cinematic sequencer** | Keyframes that hold the free camera, the time of day and the weather, played back as one shot, saved and loaded as files, with a jump to a keyframe's spot. | Later: after time and weather control |
@@ -70,9 +60,9 @@ Several of these port changes that moistman7 proposed to the upstream project (p
 | **Any frame rate limit** | The frame rate limit becomes a 30–240 slider, with the monitor's rate at one end (#1660). | Done: shipped in 1.3.5 |
 | **Contact shadows while cooking** | Contact shadows could darken rooms and caves around the cooking pot. The fix (from upstream) shipped in 1.3.4; it is being checked while cooking indoors and in a cave. | Testing |
 | **Grass reach on 1.2.1** | The grass range setting also moves the grass blades and the far grass on 1.2.1, as it does on 1.4.3 (#1697). | Done: ships in the next release |
-| [Placed lights](docs/settings-gallery.md#placed-lights) | Set up to 32 persistent lamps and spotlights with any colour above Link or at the free camera with F3, and change them while you watch. | Four lamps shipped in 1.5.2; the rest ships in the next release |
+| [Placed lights](docs/settings-gallery.md#placed-lights) | Set up to 32 persistent lamps and spotlights with any colour above Link or at the free camera with F3, and change them while you watch. | Done: four lamps shipped in 1.5.2, the rest in 2.0.0 |
 | [Fog, lighting and clouds](docs/settings-gallery.md#lighting) | Adjust fog live or change light, bloom and clouds on restart. | Shipped in 1.5.1 |
-| [Light beams and motion blur](README.md#lighting-and-colour) | Show sunlight through gaps in shadows and blur scenery as the camera moves. | Shipped in 1.5.1 |
+| [Light beams and motion blur](docs/features.md#lighting-and-colour) | Show sunlight through gaps in shadows and blur scenery as the camera moves. | Shipped in 1.5.1 |
 | [Fog and sky colors](docs/settings-gallery.md#sky-and-weather) | Volumetric fog with its own tint, and sky and environment colors separate from the scene. | Done: ships in 1.9.0 |
 | [Wet surfaces and realistic water](docs/graphics-suite.md#wet-surfaces) | Wet ground and puddles in the rain, clearer water with finer waves. | Done: ships in 1.9.0 |
 | [Look presets](docs/menu.md#look-presets) | Save, share and switch the picture settings by day, night and place. | Done: ships in 1.9.0 |
@@ -106,7 +96,7 @@ but has no motion data for animated objects. [Measurements and limitations](docs
 The Windows setup supports game updates 1.2.1 and 1.4.3 and accepts untested 1.1.0 dumps.
 [Game 1.5.0](https://github.com/EmperorRK/TOTK-Unbound/issues/52) is unsupported.
 
-An [experimental Linux AppImage](README.md#linux-experimental) is available and players run it, Steam Deck included
+An [experimental Linux AppImage](docs/install.md#linux-experimental) is available and players run it, Steam Deck included
 (run setup in Desktop Mode). Report problems in a
 [bug report](https://github.com/EmperorRK/TOTK-Unbound/issues/new/choose).
 [Linux build instructions](docs/building.md#linux-in-progress) are available for source builds.

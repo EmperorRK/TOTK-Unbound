@@ -239,17 +239,6 @@ void ptbr_import_start(const char *source_type_name, const char *keys_type_name)
               on_source_picked, NULL);
 }
 
-void ptbr_import_file(const char *source_path, const char *keys_path) {
-    if (!source_path || !*source_path || !ptbr_import_supported()) return;
-    plat_mutex_lock(&g_lock);
-    if (g_state == PTBR_PICKING || g_state == PTBR_PICKING_KEYS || g_state == PTBR_IMPORTING) {
-        plat_mutex_unlock(&g_lock);
-        return;
-    }
-    plat_mutex_unlock(&g_lock);
-    launch_import(source_path, keys_path);
-}
-
 int ptbr_import_remove(void) {
     char file[2100];
     if (!ov_pt_br_pack_path(file, sizeof file)) return 0;

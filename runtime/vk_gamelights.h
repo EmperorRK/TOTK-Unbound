@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+#include "vk.h"
+
 typedef struct VkExec VkExec;
 typedef struct VkFrame VkFrame;
 typedef struct VkFxDraw VkFxDraw;
@@ -18,6 +20,10 @@ typedef struct VkGameLight {
     float wall[4];           // the game's distance cube (tex >= 0): strength of the shadow, metres a cube value of 1
                              // stands for, bias (m), width of the soft edge (m)
     int tex;                 // the texture slot of that cube, -1: the light has none
+    int spot;                // 1: a spotlight, which has the rest; col is then not divided by the distance squared
+    float dir[3], from[3];   // view space: the beam's unit direction; the light itself (pos is the tip of its cone, behind it)
+    float beam[7];           // fall-off to the cone's edge, the cone's scale and offset, fall-off along the beam, reach /
+                             // size, metres from `from` in full, metres more until it has ended
 } VkGameLight;
 
 typedef struct VkGameLights {
@@ -28,8 +34,11 @@ typedef struct VkGameLights {
 // The rows of vk_pass.c vk_fx_hooks: every draw of the replay (draw) or of a chunked replay's scan (scan_draw).
 int  vk_gamelights_draw(VkExec *ex, VkFxDraw *d);
 void vk_gamelights_scan_draw(VkExec *ex, const GfxShader *fs);
-// Once a frame, on the thread that plans (vk_scene.c vk_scene_plan): chooses the nearest of the lights seen since the
+// On the thread that plans (vk_scene.c vk_scene_plan): chooses the nearest of the lights seen since the
 // last call and gives them out in the camera of f. The number is for vk_gamelights_get; 0: no lights.
-int  vk_gamelights_plan(const VkFrame *f);
+// again: another plan of the same frame follows and needs the lights too.
+int  vk_gamelights_plan(const VkFrame *f, int again);
 // What a plan chose. Good for the frames in flight (GL_RING plans).
 const VkGameLights *vk_gamelights_get(int plan);
+// A view of a light's wall cube, null when the texture slot holds none
+VkImageView vk_gamelights_wall_view(int tex);

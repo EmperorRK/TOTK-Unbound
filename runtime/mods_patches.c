@@ -10,7 +10,9 @@
 // update) keeps its own files until the setup makes the patch again: a patch made for other files is no fix for these.
 // A mod can have several patches (MOD_PATCHES_MAX); the menu shows their switches under the mod, with desc= as the
 // description. Where two give the same file, the one with the higher order= (then the later folder name) serves it, and
-// rom_mods.c logs it: whole files are served, never a mix of the two.
+// rom_mods.c logs it: whole files are served, never a mix of the two. Patches that are choices of one thing (ZgwArm's
+// arm with or without rings and markings) share a group= line: of those that are on, only the highest serves any file,
+// so two switched on at once never mix.
 // The port's own changes to what a mod does (ModPatch.code) stand in the same list: code built into the game instead of
 // files, listed under the mod whose files show it can use them, off by default and switched at once.
 #include <stdatomic.h>
@@ -25,6 +27,7 @@
 #include "mods_list.h"
 #include "platform/platform.h"
 #include "sha256.h"
+#include "zgw_masks.h"
 
 // 1 when the source line "<path>\t<size>\t<sha256>" names a file of romfs with that size and SHA-256.
 static int patch_source_same(const char *romfs, const char *line, size_t len) {
@@ -172,6 +175,7 @@ static int patch_scan_cb(const char *name, int kind, uint64_t size, void *ctx) {
         if (len > 6 && !memcmp(line, "order=", 6)) p->order = atoi(line + 6);
         if (len == 12 && !memcmp(line, "when=cel_off", 12)) p->cel_off = 1;
         if (len == 11 && !memcmp(line, "default=off", 11)) p->default_off = 1;
+        if (len > 6 && !memcmp(line, "group=", 6)) snprintf(p->group, sizeof p->group, "%.*s", (int)(len - 6), line + 6);
         if (len > 7 && !memcmp(line, "source=", 7)) {
             if (sources == cap) {
                 int ncap = cap ? cap * 2 : 64;
@@ -241,6 +245,8 @@ static const struct { int code; const char *id, *set; int restart; } code_patche
     {MOD_PATCH_NEW_CLOTHES, "zgw-new-clothes", "new_clothes", 0},
 };
 
+_Static_assert(MOD_PATCH_MASKS + ZGW_MASKS <= 32, "a bit in code_live and code_on for every code patch");
+
 static char zgw_poses[2200];
 const char *mods_zgw_poses(void) { return zgw_poses[0] ? zgw_poses : NULL; }
 
@@ -276,6 +282,10 @@ static void code_patches_scan(void) {
         for (size_t k = 0; k < sizeof code_patches / sizeof *code_patches; k++)
             if (!code_patches[k].set || rt_patch_set(code_patches[k].set) >= 0)   // built for this game version
                 code_patch_add(m, code_patches[k].code, code_patches[k].id, code_patches[k].restart);
+        for (int k = 0; k < ZGW_MASKS; k++)   // those this version of ZGW has
+            if (snprintf(path, sizeof path, "%s/Model/%s.bfres.mc", m->romfs, zgw_masks[k].models[0]) < (int)sizeof path &&
+                plat_file_exists(path))
+                code_patch_add(m, MOD_PATCH_MASKS + k, zgw_masks[k].id, 1);
     }
 }
 
@@ -285,8 +295,21 @@ void mods_patches_find(void) {
     if (!mods_beside_exe(base, sizeof base, "mod-patches") || !plat_dir_exists(base)) return;
     PatchScan ps = {base};
     plat_fs_list(base, patch_scan_cb, &ps);
-    for (int i = 0; i < mod_list.n; i++)
-        if (mod_list.at[i].patch_count > 1) qsort(mod_list.at[i].patches, (size_t)mod_list.at[i].patch_count, sizeof(ModPatch), patch_order);
+    for (int i = 0; i < mod_list.n; i++) {
+        ModInfo *m = &mod_list.at[i];
+        if (m->patch_count > 1) qsort(m->patches, (size_t)m->patch_count, sizeof(ModPatch), patch_order);
+        // In a group the highest patch that serves wins whole: the lower ones of it serve nothing.
+        for (int k = m->patch_count - 1; k > 0; k--) {
+            const ModPatch *top = &m->patches[k];
+            if (!top->group[0] || top->shadowed || top->state != MOD_PATCH_ON || top->idle) continue;
+            for (int j = 0; j < k; j++) {
+                ModPatch *low = &m->patches[j];
+                if (low->shadowed || low->state != MOD_PATCH_ON || strcmp(low->group, top->group)) continue;
+                low->shadowed = 1;
+                rt_log("mods: patch %s: %s of its group is on above it; not used this run", low->id, top->id);
+            }
+        }
+    }
 }
 
 // ---- texture heap room for mod patches (mods_patch_tex_kib)

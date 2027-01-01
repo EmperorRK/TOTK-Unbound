@@ -221,6 +221,7 @@ def grouped_plugins():
 def modules():
     f = Folder()
     f.put('ZGW', 'romfs/PoseWheel/zgw-pose-wheel.json')
+    f.put('ZGW', 'romfs/Model/One.bfres.mc')
     a, _ = f.patch('ZGW', 'exefs/subsdk2', 'plugin', 'fps60,camera', 'plugin0, 103 hooks')
     b, _ = f.patch('Rival', f'exefs/{ips()}', 'code', 'descend')
     f.patch('Two', 'exefs/subsdk1', 'plugin', '-', 'plugin1, 2 hooks')
@@ -267,6 +268,20 @@ def patches():
     f.files['game/mod-patches/a/romfs/TexToGo/a.txtg'] = f.files['game/mods/ZGW/romfs/TexToGo/a.txtg'][:-4] + b'\x99\0\0\0'
     f.settings = {'TOTK_CEL_SHADING': '1', 'TOTK_MOD_PATCHES_ON': 'd'}
     f.menu = ['patch 0 0 1', 'patch 0 1 0', 'patch 0 3 0', 'patch 0 9 0', 'cel 0 0 0', 'patch 0 2 1']
+    return f
+
+
+def patch_groups():
+    # three choices of one group: of those switched on only the highest serves, a lone one in another group too
+    f = Folder()
+    f.put('ZGW', 'romfs/x.bin', 'probe')
+    source = f'source=x.bin\t5\t{hashlib.sha256(b"probe").hexdigest()}\n'
+    for name, text in (('arm', 'order=1\n'), ('arm-rings', 'order=2\ndefault=off\n'), ('arm-both', 'order=3\ndefault=off\n'),
+                       ('other', 'order=0\n')):
+        group = 'group=other\n' if name == 'other' else 'group=zgw-arm\n'
+        f.files[f'game/mod-patches/{name}/patch.txt'] = 'target=ZGW\n' + text + group + source
+        f.files[f'game/mod-patches/{name}/romfs/x.bin'] = name
+    f.settings = {'TOTK_MOD_PATCHES_ON': 'arm-rings'}
     return f
 
 
@@ -320,7 +335,7 @@ def fixed():
     merging.settings['TOTK_MODS_MERGE'] = 'off'
     return {'plain mods': plain(), 'a safe start': safe, 'code': code(), 'code, without code': every, 'code, main unknown': unknown,
             'grouped plugins': grouped_plugins(), 'modules': modules(), 'Descend replaced': descend_replaced(), 'Descend does not fit': descend_misfit(),
-            'patches': patches(), 'archives': archives(), 'archives, other list': archives('key'),
+            'patches': patches(), 'patch groups': patch_groups(), 'archives': archives(), 'archives, other list': archives('key'),
             'archives, one not prepared': archives('2'), 'loose mods to merge': folders_to_merge(), 'no merging': merging,
             'no mods folder': nothing}
 

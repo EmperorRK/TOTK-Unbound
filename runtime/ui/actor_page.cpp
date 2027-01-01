@@ -20,6 +20,7 @@ extern "C" {
 #include "actor_tools.h"
 #include "cfg.h"
 #include "host.h"
+#include "player_cheats.h"
 #include "ui_text.h"
 }
 
@@ -137,6 +138,37 @@ static void list_pane(void) {
     ImGui::EndTable();
 }
 
+// The health of the picked enemy or animal: a slider that takes effect when it is let go, full health and kill. While the
+// menu holds the game, a change waits for the actor's next step; the slider shows what was asked for until then.
+static void life_rows(void) {
+    static ActorRef held = {0, ACTOR_NO_ID};
+    static int value;
+    const int can = actor_tools_life(&g_pick);
+    if (can == ACTOR_LIFE_STAGED) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_LIFE_STAGED));
+    if (can != ACTOR_LIFE_CAN && can != ACTOR_LIFE_NO_KILL) return;
+    int asked = 0;
+    const int waits = player_cheats_actor_waits(g_pick.ref, &asked);
+    if (held.slot != g_pick.ref.slot || held.id != g_pick.ref.id)
+        value = waits == ACTOR_LIFE_SET ? asked : waits == ACTOR_LIFE_FULL ? g_pick.hp_max : g_pick.hp;
+    ImGui::TextUnformatted(menu_text(UI_MENU_ACTORS_LIFE_SET));
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::SliderInt("##actor_life", &value, 1, g_pick.hp_max, "%d", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::IsItemActive()) g_find_active = true, held = g_pick.ref;
+    else held.id = ACTOR_NO_ID;
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        const float to[3] = {(float)value, 0, 0};
+        actor_tools_do(ACTOR_DO_LIFE, g_pick.ref, to);
+    }
+    if (ImGui::Button(menu_text(UI_MENU_ACTORS_LIFE_FULL), ImVec2(-FLT_MIN, 0))) actor_tools_do(ACTOR_DO_HEAL, g_pick.ref, nullptr);
+    if (can == ACTOR_LIFE_NO_KILL) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_KILL_EYE));
+    else {
+        if (ImGui::Button(menu_text(UI_MENU_ACTORS_KILL), ImVec2(-FLT_MIN, 0))) actor_tools_do(ACTOR_DO_KILL, g_pick.ref, nullptr);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", menu_text(UI_MENU_ACTORS_KILL_NOTE));
+    }
+    if (waits) ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_LIFE_WAITS));
+    ImGui::Separator();
+}
+
 static void pick_pane(void) {
     if (!g_have_pick) {
         ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_PICK_ONE));
@@ -166,6 +198,7 @@ static void pick_pane(void) {
         ImGui::TextWrapped("%s", menu_text(UI_MENU_ACTORS_IS_LINK));
         return;
     }
+    life_rows();
     bool frozen = actor_tools_frozen(g_pick.ref) != 0, hidden = actor_tools_hidden(g_pick.ref) != 0;
     if (ImGui::Checkbox(menu_text(UI_MENU_ACTORS_FREEZE), &frozen))
         actor_tools_do(frozen ? ACTOR_DO_FREEZE : ACTOR_DO_THAW, g_pick.ref, nullptr);

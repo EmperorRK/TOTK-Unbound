@@ -162,6 +162,8 @@ void vk_usnap_end(uint64_t fence);
 // (vk_usnap_drop_at), UINT32_MAX: all. hits: where the caller counts, to add up later, or NULL.
 int vk_usnap_find(uint64_t addr, uint64_t n, uint64_t at, uint64_t align, VkDescriptorBufferInfo *out, uint64_t *hits);
 void vk_usnap_hits_add(uint64_t n);
+// Write the RGB of a row (3, or 5 of a spotlight) once per submission. On repeat, return the colour already in the copy through rgb.
+int vk_usnap_lamp(uint64_t addr, uint64_t size, int row, float rgb[3]);
 const uint8_t *vk_usnap_bytes(uint64_t addr, uint64_t n);
 void vk_usnap_drop(uint64_t addr, uint64_t n);                  // the GPU writes there
 void vk_usnap_drop_at(uint64_t addr, uint64_t n, uint32_t at);  // as the at-th that may, for a replay on several threads

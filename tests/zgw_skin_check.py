@@ -347,6 +347,111 @@ def synthetic_eye(slit=False):
     return np.dstack([np.clip(img + 0.5, 0, 255).astype(np.uint8), np.full((128, 128), 255, np.uint8)])
 
 
+class FillByRegion(unittest.TestCase):
+    """fill blurs only around the areas it fills; the result is that of blurring the whole image."""
+
+    @staticmethod
+    def whole(img, area, sigma, skin):
+        keep = (1 - area) * imgops.erode_box((skin > 0.5).astype(np.uint8), 5)
+        num, den = imgops.gaussian(img * keep[..., None], sigma), imgops.gaussian(keep, sigma)[..., None]
+        for s in (sigma * 2, sigma * 4):
+            thin = den < 0.05
+            num = np.where(thin, imgops.gaussian(img * keep[..., None], s), num)
+            den = np.where(thin, imgops.gaussian(keep, s)[..., None], den)
+        soft = np.clip(imgops.gaussian(area, 3)[..., None] * 1.6, 0, 1) * (den > 1e-4) * skin[..., None]
+        return img * (1 - soft) + num / np.maximum(den, 1e-4) * soft
+
+    def test_same_as_the_whole_image(self):
+        import zgw_skin
+        rng = np.random.default_rng(3)
+        img = np.clip(imgops.gaussian(rng.random((500, 420, 3)) * 2000 - 870, 5), 0, 255)
+        skin = np.zeros(img.shape[:2], np.float32)
+        skin[:470, 20:400] = 1
+        areas = {'corner, edge of the island and two in the middle': ((0, 12, 0, 40), (460, 480, 200, 230), (200, 206, 50, 300), (260, 270, 310, 320)),
+                 'wide enough for the wider blurs': ((100, 330, 90, 340),), 'none': ()}
+        for name, boxes in areas.items():
+            area = np.zeros(img.shape[:2], np.float32)
+            for y0, y1, x0, x1 in boxes:
+                area[y0:y1, x0:x1] = 1
+            got = zgw_skin.fill(img, area, skin=skin)
+            self.assertLess(np.abs(got - self.whole(img, area, 14, skin)).max(), 0.05, name)
+            self.assertEqual(bool(boxes), not np.array_equal(got, img), name)
+
+
+class TextureReuse(unittest.TestCase):
+    """An update encodes only the textures whose pixels came out different, whatever changed in the tools."""
+
+    def setUp(self):
+        import zgw_skin
+        self.tool = zgw_skin
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root, self.runs = Path(folder.name), 0
+        self.encoder = self.root / 'encoder'
+        self.encoder.write_bytes(b'1')
+        self.previous = self.root / 'none'
+
+    @staticmethod
+    def source():
+        img = np.zeros((16, 16), np.uint8)
+        frame = txtg._zstd_compress(txtg.swizzle(txtg.bc4_encode(img), 16, 16, 16, txtg.Block(4, 4, 8)), 3)
+        return txtg.Txtg.parse(bytes(header(16, 16, 0x0602)) + struct.pack('<I', 0) + struct.pack('<II', len(frame), 0) + frame)
+
+    def run_tool(self, values, recipe, quality='-thorough'):
+        """One run over textures {name: grey}; returns (taken by recipe, names that were encoded)."""
+        self.runs += 1
+        patch = self.root / f'patch{self.runs}'
+        out = patch / 'romfs/TexToGo'
+        out.mkdir(parents=True)
+        textures, encoded, write = self.tool.Textures(self.previous, out, quality, str(self.encoder)), [], self.tool.write
+        keys = dict.fromkeys(values, recipe)
+        reused = textures.reuse(keys)
+
+        def count(t, levels, path, quality):
+            encoded.append(path.name)
+            write(t, levels, path, quality)
+        with mock.patch.object(self.tool, 'write', count):
+            for name, grey in values.items():
+                if name not in reused:
+                    textures.write(self.source(), [np.full((16, 16), grey, np.uint8)], name)
+        textures.save_index(patch, keys)
+        for name, grey in values.items():
+            self.assertLessEqual(abs(int(txtg.decode(txtg.Txtg.parse((out / name).read_bytes()))[0, 0]) - grey), 1, name)
+        self.previous = patch
+        return reused, encoded
+
+    def test_only_changed_pixels_are_encoded(self):
+        self.assertEqual(self.run_tool({'a': 10, 'b': 20}, 'old tool'), (set(), ['a', 'b']))
+        self.assertEqual(self.run_tool({'a': 10, 'b': 20}, 'old tool'), ({'a', 'b'}, []))      # nothing changed
+        self.assertEqual(self.run_tool({'a': 10, 'b': 99}, 'new tool'), (set(), ['b']))        # the tool changed b alone
+        self.assertEqual(self.run_tool({'a': 10, 'b': 99}, 'third tool'), (set(), []))
+
+    def test_what_decides_the_file_is_in_the_key(self):
+        self.run_tool({'a': 10}, '1')
+        self.assertEqual(self.run_tool({'a': 10}, '2', '-fast')[1], ['a'])
+        self.encoder.write_bytes(b'2')
+        self.assertEqual(self.run_tool({'a': 10}, '3', '-fast')[1], ['a'])
+
+    def test_a_damaged_or_missing_texture_is_made_again(self):
+        self.run_tool({'a': 10, 'b': 20}, '1')
+        (self.previous / 'romfs/TexToGo/a').write_bytes(b'broken')
+        (self.previous / 'romfs/TexToGo/b').unlink()
+        self.assertEqual(self.run_tool({'a': 10, 'b': 20}, '1'), (set(), ['a', 'b']))
+
+    def test_index_of_an_older_release(self):
+        import json
+        self.run_tool({'a': 10}, '1')
+        index = self.previous / self.tool.TEXTURE_INDEX
+        index.write_text(json.dumps({name: entry[:2] for name, entry in json.loads(index.read_text()).items()}))
+        older = self.previous
+        self.assertEqual(self.run_tool({'a': 10}, '1'), ({'a'}, []))
+        self.previous = older
+        self.assertEqual(self.run_tool({'a': 10}, '2'), (set(), ['a']))
+        index = self.previous / self.tool.TEXTURE_INDEX
+        index.write_text('{"a": 5, "b": [1]}')
+        self.assertEqual(self.run_tool({'a': 10}, '2'), (set(), ['a']))
+
+
 class Creases(unittest.TestCase):
     """The eyelid creases in Head_AO are redrawn so the game's three-bit reading of the map keeps them one line."""
 

@@ -30,8 +30,9 @@ enum {                             // ModPatch.code. Most switch at once; ones w
     // zgw_armor.c (rom_made.c)
     MOD_PATCH_ZORA_WATERFALL,      // ZGW's Zora Royal Sash climbs waterfalls (all upgrade ranks)
     MOD_PATCH_NEW_CLOTHES,         // zgw_clothes.c: people react to the Princess' New Clothes
+    MOD_PATCH_MASKS,               // zgw_masks.c (rom_made.c): + k takes the mask off the headgear zgw_masks[k]
 };
-enum { MOD_PATCHES_MAX = 30, MOD_CODE_SETS = 32 };     // for one mod
+enum { MOD_PATCHES_MAX = 48, MOD_CODE_SETS = 32 };     // for one mod
 typedef struct {
     char id[64], label[128];       // its folder in mod-patches/, and its name in the menu
     char desc[512];                // for the menu; "" shows the general text
@@ -42,6 +43,8 @@ typedef struct {
     int state, start_state;        // MOD_PATCH_*, now and at the start
     int want, default_off;         // the player's switch, which a stale patch keeps, and what it is by default
     int cel_off, idle;             // only for a game started without cel shading; idle: it was started with it
+    char group[32];                // patch.txt group=: of the patches of one group that are on, only the highest serves
+    int shadowed;                  // a higher patch of its group is on: none of its files are served
     uint32_t served, lost;         // rom_mods.c: its files in use, and those another patch of the mod has instead
 } ModPatch;
 

@@ -81,6 +81,17 @@ class BenchmarkTest(Served):
         self.assertEqual(self.preview(original, baseline=newest)['comparison']['deltas']['spikes']['direction'], 'better')
         self.assertTrue(self.preview(newest, baseline=gpu)['comparison']['caveats'])
 
+    def test_frame_time_histogram(self):
+        with_it = PLAZA + 'p50_frame_ms: 16.50\nframetime_hist_ms: <8:0,8-12:30,12-16.7:60,>=50:10\n'
+        old, new = self.save('old'), self.save('new', with_it.replace('avg_fps: 60.0', 'avg_fps: 61.0'))
+        detail = self.preview(new, baseline=old)
+        self.assertEqual(detail['run']['histogram'][1:3], [{'bucket': '8-12', 'count': 30, 'pct': 30.0},
+                                                          {'bucket': '12-16.7', 'count': 60, 'pct': 60.0}])
+        self.assertEqual(detail['run']['metrics']['p50_frame_ms'], 16.5)
+        self.assertEqual(detail['comparison']['baseline_histogram'], [])        # a report from before it
+        for damaged in ('', 'unavailable', '<8:1,8-12', '<8:-1', '<8:0'):
+            self.assertEqual(benchmarks.histogram(damaged), [])
+
     def test_form_and_discord_preview_round_trip(self):
         for suffix, text, standard in (
             ('plaza', PLAZA, True), ('warm', SAMPLE_WARMUP + 'scene: Lookout Landing\n', False),

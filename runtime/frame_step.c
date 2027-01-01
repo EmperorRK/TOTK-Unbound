@@ -8,8 +8,9 @@
 // The limits of a step. At most 1/15 s: slower than that the game goes slower, as on the Switch. At least 1/240 s: with shorter
 // ones the physics (Havok) of 1.4.3 crashes within seconds after some saves load, "Out of memory" in a buffer that main+0x1261630
 // makes larger, or an access violation in main+0x1292560 or main+0x1286870 (issues #29, #92 and #241, on 240 and 280 Hz monitors). In
-// the Depths 1/240 s plays and 1/244 s crashes; other places take 1/280 s. The frame limit ends at 240 as well, so the lower limit
-// only matters when a few frames in a row come a little early.
+// the Depths 1/240 s plays and 1/244 s crashes; other places take 1/280 s. 1.2.1 crashes too: steps
+// of 1/360 s ended four runs out of four from three saves within a minute, in the SDK's abort or an access violation. The game's own
+// frames end at 240 a second as well (FRAME_STEP_MOST_HZ), so the lower limit only matters when a few frames in a row come a little early.
 //
 // Frames count by the time they will be shown at, which the pacer decides (nvn_window.c), not by when they are ready.
 #include <math.h>
@@ -22,7 +23,7 @@
 #include "loadtime.h"
 
 #define LONGEST (1.0 / 15)
-#define SHORTEST (1.0 / FRAME_LIMIT_HIGH)
+#define SHORTEST (1.0 / FRAME_STEP_MOST_HZ)
 #define USUAL (1.0 / 60)
 #define TICK (1.0 / 60)   // the unit of the game's intervals
 

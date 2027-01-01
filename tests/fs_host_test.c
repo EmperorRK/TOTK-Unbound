@@ -30,7 +30,6 @@ static RtConfig config;
 const RtConfig *rt_config(void) { return &config; }
 const int rt_game_version = 143;
 unsigned rt_trace;
-int cfg_bool(const char *k) { return 0; }
 int cfg_int(const char *k) { return (void)k, 3; }
 void account_uid(uint64_t uid[2]) { uid[0] = 1, uid[1] = 2; }
 static int started;
@@ -67,6 +66,16 @@ static char failed[400];   // the last call that was noted
 static int noted;
 void fs_failed(const Cpu *c, const char *call, const char *path, uint32_t r, int open) { (void)c, noted++, snprintf(failed, sizeof failed, "%s %s %x%s", call, path ? path : "(null)", r, open ? " open" : ""); }
 void fs_failed_handle(const Cpu *c, const char *call, uint64_t h, uint32_t r) { (void)c, noted++, snprintf(failed, sizeof failed, "%s %llx %x", call, (unsigned long long)h, r); }
+
+// of pouch_slots.c: the setting, and the list that could or could not be made longer
+static int more_places;
+int cfg_bool(const char *k) { return !strcmp(k, "TOTK_POUCH_SLOTS") && more_places; }
+int rt_patch_set(const char *n) { return (void)n, 0; }
+int rt_patch_enabled(int s) { return (void)s, 1; }
+void rt_patch_switch(int s, int on) { (void)s, (void)on; }
+int zs_rewrite(const char *w, const void *i, size_t n, const void *z, size_t zn, void **o, size_t *on, int (*f)(uint8_t **, size_t *, void *), void *c) {
+    return (void)w, (void)i, (void)n, (void)z, (void)zn, (void)o, (void)on, (void)f, (void)c, 0;
+}
 
 // ---- calls
 #ifdef _WIN32
@@ -389,6 +398,113 @@ static void failed_flushes(void) {
     CHECK(!c_commit("temp") && !flushes, "Commit leaves closed files alone");
 }
 
+// ---- the pouches of a save (pouch_slots.c)
+#include "pouch_save.h"
+#include "pouch_schema.h"
+static const int SECTION[] = {[POUCH_INT] = 3, [POUCH_ENUM] = 7, [POUCH_BOOL] = 1, [POUCH_NAME] = 17};
+// A save with nothing but the pouches, `places` in each, and after each section's arrays one more, whose values must stay.
+// names[i]: where the names of pouch i start.
+static size_t made_save(uint8_t *b, int file, const int places[3], const uint8_t open[3], size_t names[3]) {
+    size_t pairs = 0, at, e = 0x20;
+    for (int i = 0; i < pouch_ncolumns; i++) pairs += pouch_columns[i].file == file;
+    memset(b, 0, 1 << 19);
+    at = 0x20 + 8 * (33 + pairs + 3 + 4 + 1);
+    t_le(t_le(t_le(b, 0x01020304, 4), 0x49e946, 4), at, 4);
+    for (int s = 0; s < 33; s++, e += 8) {
+        for (int i = 0; i < pouch_ncolumns; i++) {
+            const PouchColumn *c = &pouch_columns[i];
+            if (c->file != file || SECTION[c->kind] != s) continue;
+            unsigned n = 2 * (unsigned)places[c->pouch];
+            t_le(t_le(b + (e += 8), c->hash, 4), at, 4);
+            t_le(b + at, n, 4), at += 4;
+            if (c->hash == 0x65efd0beu || c->hash == 0x791c4a0bu || c->hash == 0x273190f4u) names[c->pouch] = at;
+            for (unsigned k = 0; k < n && c->kind != POUCH_NAME && c->kind != POUCH_BOOL; k++) t_le(b + at + 4 * k, c->kind == POUCH_INT ? ~0u : 0xb6eede09u, 4);
+            at += c->kind == POUCH_BOOL ? (n + 31) / 32 * 4 : n * (c->kind == POUCH_NAME ? 64 : 4);
+        }
+        for (int i = 0; i < 3 && s == 3 && !file; i++) t_le(t_le(b + (e += 8), pouches[i].valid, 4), at, 4), t_le(t_le(t_le(b + at, 2, 4), open[i], 4), 8, 4), at += 12;
+        if (SECTION[POUCH_INT] == s || SECTION[POUCH_ENUM] == s || SECTION[POUCH_BOOL] == s || SECTION[POUCH_NAME] == s)
+            t_le(t_le(b + (e += 8), 0x1000 + (unsigned)s, 4), at, 4), t_le(t_le(b + at, 1, 4), 0xabcd0000u + (unsigned)s, 4), at += 8;
+        if (s == 2) t_le(t_le(b + (e += 8), 0x2000, 4), at, 4);   // a number of its own that looks like a place
+    }
+    return at;
+}
+
+static uint8_t *read_all(const char *path, size_t *n) {
+    uint64_t h = opened(path, FS_OPEN_READ), got = 0;
+    int64_t size = 0;
+    CHECK(!R("11GetFileSizeEPlNS0_10FileHandleE", A(&size), h), "size of %s", path);
+    uint8_t *b = calloc(1, (size_t)size + 64);
+    CHECK(!c_read(&got, h, 0, b, (uint64_t)size + 64) && got == (uint64_t)size, "%s: %llu of %lld bytes", path, (unsigned long long)got, (long long)size);
+    CHECK(!c_read(&got, h, size - 3, b + size, 9) && got == 3 && !memcmp(b + size, b + size - 3, 3) && !c_read(&got, h, size + 5, b + size, 9) && !got, "the end of %s", path);
+    c_close(h);
+    return *n = (size_t)size, b;
+}
+
+static size_t on_disk(uint8_t *b, const char *name) {
+    char p[1300];
+    snprintf(p, sizeof p, "%s/%s", save_live_committed(), name);
+    PlatFile *f = plat_fs_open(p, 0, NULL);
+    int64_t n = f ? plat_file_pread(f, b, 1 << 19, 0) : -1;
+    if (f) plat_file_close(f);
+    return CHECK(n >= 0, "%s is in the save", p), (size_t)n;
+}
+
+static void longer_pouches(void) {
+    static const char *const path[2] = {"save:/slot_07/progress.sav", "save:/slot_07/direct_file_save_related.sav"};
+    static const int games[3] = {20, 14, 20}, longer[3] = {100, 100, 100}, file[2] = {0, 6};
+    static uint8_t small[2][1 << 19], big[1 << 19], disk[1 << 19];
+    size_t names[3], long_names[3], n[2], got;
+    CHECK(!c_mkdir("save:/slot_07"), "folder");
+    for (int f = 0; f < 2; f++) {
+        n[f] = made_save(small[f], file[f], games, (const uint8_t[]){9, 5, 20}, names);
+        if (!f) strcpy((char *)small[f] + names[0], "Weapon_1"), strcpy((char *)small[f] + names[0] + 64 * 25, "Second_5");
+        CHECK(!R("24CreateAndWriteFileAtOnceEPKcPKvm", A(path[f]), A(small[f]), n[f]), "write");
+    }
+    CHECK(!c_commit("save"), "commit"), fs_save_flush();
+    for (int f = 0; f < 2; f++) CHECK(on_disk(disk, path[f] + 6) == n[f] && !memcmp(disk, small[f], n[f]), "the game's own pouches: file %d is left alone", f);
+
+    more_places = 1, pouch_slots_served(1);
+    CHECK(pouch_slots_keep_save(), "no save is longer yet: a copy of them is kept first");
+    size_t want = made_save(big, 0, longer, (const uint8_t[]){89, 91, 100}, long_names);
+    strcpy((char *)big + long_names[0], "Weapon_1"), strcpy((char *)big + long_names[0] + 64 * 105, "Second_5");
+    uint8_t *seen = read_all(path[0], &got);
+    CHECK(got == want && !memcmp(seen, big, want), "the game sees 100 places, the extra ones open: %zu, %zu", got, want);
+    // written back without an item in an extra place, in both ways a game may do it
+    for (int way = 0; way < 2; way++) {
+        if (way) CHECK(!c_delete(path[0]) && !c_create(path[0], (int64_t)got), "a new file");
+        uint64_t h = opened(path[0], FS_OPEN_WRITE);
+        CHECK(!c_write(h, 0, seen, got, &(int32_t){0}) && !c_flush(h), "way %d: the old file is as long as what the game writes", way), c_close(h);
+        CHECK(!c_commit("save"), "commit"), fs_save_flush();
+        CHECK(on_disk(disk, path[0] + 6) == n[0] && !memcmp(disk, small[0], n[0]), "way %d: the disk has the game's own length, byte for byte", way);
+    }
+    // an item in the last place
+    strcpy((char *)seen + long_names[1] + 64 * 99, "Weapon_Bow_9");
+    uint64_t h = opened(path[0], FS_OPEN_WRITE);
+    CHECK(!c_write(h, 0, seen, got, &(int32_t){0}), "write"), c_close(h);
+    CHECK(!c_commit("save"), "commit"), fs_save_flush();
+    CHECK(on_disk(disk, path[0] + 6) == want && pouch_save_is(disk, want, 0, 100), "now the disk has the longer save");
+    CHECK(!pouch_slots_keep_save(), "and the next start finds it");
+    uint8_t *again = read_all(path[0], &got);
+    CHECK(got == want && !memcmp(again, seen, want), "and the game gets it back as it was");
+    free(again);
+    // the setting off: closed places, the item still there, also after the game saves
+    more_places = 0, pouch_slots_served(1);
+    again = read_all(path[0], &got);
+    CHECK(got == want && !strcmp((char *)again + long_names[1] + 64 * 99, "Weapon_Bow_9"), "off: the item waits");
+    uint8_t *off = malloc(want);
+    memcpy(off, again, want), pouch_save_open(off, want, (const int[]){80, 86, 80}, (const int[]){0, 0, 0}, longer);
+    CHECK(!memcmp(off, seen, want) && memcmp(again, seen, want), "off: only the count of open places differs");
+    h = opened(path[0], FS_OPEN_WRITE);
+    CHECK(!c_write(h, 0, again, got, &(int32_t){0}), "write"), c_close(h);
+    more_places = 1, pouch_slots_served(1);
+    free(again), again = read_all(path[0], &got);
+    CHECK(got == want && !memcmp(again, seen, want), "on again: all as before");
+    free(again), free(off), free(seen);
+    more_places = 0, pouch_slots_served(0);
+    CHECK(c_open(&h, path[0], FS_OPEN_READ) == FS_R_INVALID_ARGUMENT, "the game's pouches never get a save they would cut");
+    CHECK(!c_rmtree("save:/slot_07") && !c_commit("save"), "tidy"), fs_save_flush();
+}
+
 static int left_open(void) {
     int n = 0;
     for (int i = 0; i < NFILES; i++) n += files_slots[i].state != 0;
@@ -426,6 +542,7 @@ int main(int argc, char **argv) {
     other_paths();
     save();
     quick_load();
+    longer_pouches();
     failed_flushes();
     CHECK(!left_open(), "%d handles left open", left_open());
     for (int k = 0; k < 7; k++) {

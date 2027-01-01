@@ -8,6 +8,7 @@
 #include "mods.h"
 #include "ov.h"
 #include "texpacks.h"
+#include "zgw_masks.h"
 
 // main: code to 0x1000, sealed data to 0x3000, then plain data. Always at one address, which goes into some of its words.
 #ifdef _WIN32
@@ -62,6 +63,10 @@ int plat_file_id(PlatFile *f, PlatFileId *id) {
     id->size = (uint64_t)ftell((FILE *)f);
     return 1;
 }
+const ZgwMask zgw_masks[ZGW_MASKS] = {   // zgw_masks.c has the real ones
+    [0] = {.id = "zgw-no-mask-one", .models = {"One"}},
+    [1 ... ZGW_MASKS - 1] = {.id = "zgw-no-mask-none", .models = {"None"}},
+};
 unsigned long long ZSTD_getFrameContentSize(const void *src, size_t n) { return n ? *(const uint8_t *)src * 4096ull : 0; }
 
 // ---- texture packs
@@ -93,8 +98,8 @@ static void show_mods(void) {
         for (int k = 0; k < m->option_count; k++)
             say("  option %s/%s %d", m->options[k].group, m->options[k].name, m->options[k].selected);
         for (int k = 0; k < m->patch_count; k++)
-            say("  patch %s \"%s\" state %d want %d %s", m->patches[k].id, m->patches[k].label, m->patches[k].state,
-                m->patches[k].want, m->patches[k].romfs);
+            say("  patch %s \"%s\" state %d want %d %s%s", m->patches[k].id, m->patches[k].label, m->patches[k].state,
+                m->patches[k].want, m->patches[k].romfs, m->patches[k].shadowed ? " (a higher one of its group serves)" : "");
     }
 }
 

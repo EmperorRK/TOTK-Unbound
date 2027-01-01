@@ -17,26 +17,7 @@
 #include CONTACT_SRC
 #endif
 
-#define CHECK(c, ...) ((c) ? (void)0 : wrong(__LINE__, __VA_ARGS__))
-static uint32_t seed = 1;
-static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
-static char said[1 << 14];
-static size_t said_n;
-static _Noreturn void wrong(int line, const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    printf("line %d: ", line), vprintf(f, a), printf("\n%s", said);
-    va_end(a);
-    exit(1);
-}
-void rt_log(const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    if (said_n > sizeof said - 2048) said_n = 0;
-    said_n += (size_t)vsnprintf(said + said_n, 1536, f, a);
-    va_end(a);
-    said[said_n++] = '\n', said[said_n] = 0;
-}
+#include "said.h"
 static VkCtx ctx;
 VkCtx *vk_ctx(void) { return &ctx; }
 static int strength = 80;
@@ -163,8 +144,8 @@ static void plans(void) {
     start(), g_buffer(8, 2, 3), pass(LIGHTING, 4), g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "over another scene");
     start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, pass(COMPOSITE, 1);
-    CHECK(pass(OTHER, 9) && !number(&job.sun), "the lighting of the frame before");
-    start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, g_buffer(1, 2, 3), gfx_counters.frames--, pass(COMPOSITE, 1);
+    CHECK(!pass(OTHER, 9), "a composite over the G-buffer of the frame before, whose images may be freed");
+    start(), g_buffer(1, 2, 3), pass(LIGHTING, 4), gfx_counters.frames++, g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "the lighting before the next frame's G-buffer");
     start(), whole(), g_buffer(1, 2, 3), pass(COMPOSITE, 1);
     CHECK(pass(OTHER, 9) && !number(&job.sun), "a lighting serves one march");
