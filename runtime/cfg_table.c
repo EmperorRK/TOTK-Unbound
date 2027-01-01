@@ -145,6 +145,8 @@ const CfgMeta cfg_rows[] = {
     {"BG_FPS", "0", "0|10|15|20|30", LIVE, "frame rate"},   // frame_rate.c frame_bg_period_ns
     {"BENCH_FLIGHT", "all", "all|kakariko|lookout-landing|faron-forest", LIVE, "frame rate"},   // bench_flight.c, with the one below
     {"BENCH_LOOP", "0", "0|1", LIVE, "frame rate"},
+    {"BENCH_HIDE", "0", "0|1", LIVE, "frame rate"},   // menu.cpp bench_cover
+    {"BENCH_MUTE", "0", "0|1", LIVE, "frame rate"},   // snd_volume.c
     {"MENU_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},   // fps_scene.c, with the one below
     {"CUTSCENE_FPS", "0", "0|30|45|60|90|120", LIVE, "frame rate"},
     // ---- sound, controls, menu
@@ -367,6 +369,7 @@ const CfgMeta cfg_rows[] = {
     {"AUTO_UPDATE", "0", "0|1", LIVE, "updates"},
     // loadwin.c: 1 is a console window in place of the loading window
     {"CONSOLE", "0", "0|1", RESTART, "diagnostics"},
+    {"DEV_CONSOLE", "0", "0|1", LIVE, "diagnostics"},   // dev_console.c
     // ---- threads and waiting
     {"ASYNC_PREEMPT", "1", "0|1|2", RESTART, "performance"},
     {"HOST_CHECKPOINT", "1", "0|1", RESTART, "performance"},

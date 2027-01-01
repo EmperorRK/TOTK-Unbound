@@ -32,6 +32,9 @@
 # start over until stopped. The flight itself starts from the menu.
 # bench_flight = all
 # bench_loop = 0
+# While a benchmark runs: bench_hide = 1 shows a progress bar in place of the game, bench_mute = 1 leaves out the sound.
+# bench_hide = 0
+# bench_mute = 0
 # Frame queue: the game starts a frame while the previous one waits for its display time, so a frame that runs long
 # still makes its turn. Far fewer dropped frames at the limit for up to one frame more input delay. Takes effect at once.
 # frame_queue = 0
@@ -1773,6 +1776,9 @@
 # the start-up stage, its progress and the time left; Details shows the log) and closes the console Windows opened for
 # it. 1: the console stays and no loading window opens. Read at start. Default: 0.
 # console = 0
+# 1: the key left of 1 opens the developer console over the game, for commands such as "tp", "time" and "set"
+# (docs/controls.md). Starting totk with -dev does the same for one time. Takes effect at once. Default: 0.
+# dev_console = 0
 # Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. The menu's
 # Performance log sets perf (frame timings). Default: none.
 # trace = perf

@@ -71,9 +71,10 @@ Run every row that matches your diff and list the results in the description. Co
 | button prompts | `.venv-py314\Scripts\python tests\romfs_prompts_test.py` |
 | `tools/modcode.py`, `tools/cheats.py` (cheats that write code) | `.venv\Scripts\python tests\modcode_test.py` and `tests\cheats_vm_check.py` |
 | mods, ExeFS patches | `.venv\Scripts\python tests\exefs_patches_test.py`; `totk.exe --probe-mods` |
-| `installer/` | `python tests\setup_core_engine_test.py`, and the other `tests\setup_core_*_test.py`; `python tests\companion_test.py` |
+| `installer/` | `python tests\setup_core_engine_test.py`, and the other `tests\setup_core_*_test.py`; `python tests\companion_test.py`, `launch_options_test.py` and `cli_test.py` |
 | `tools/ground_bands.py` (4K pack ground colours) | `python tests\ground_bands_test.py`; a run with the pack above open snow, screenshots before and after |
 | `tools/txtg.py`, `tools/imgops.py`, `tools/zgw_skin.py` (ZGW clean skin) | `python tests\zgw_skin_check.py`; a run with the generated mod above ZGW, cel shading off, screenshots before and after |
+| `runtime/dev_console.c` (developer console) | `clang -std=gnu11 -Iruntime -I<Vulkan headers> tests/dev_console_test.c -o <out>`, then run it; `tests/dev_console_ui_test.cpp` for its window (the command is in the file) |
 | `tools/zgw_arm.py`, `tools/ainb_graph.py` (ZGW right arm) | `python tests\zgw_arm_setup_test.py`, `python tests\zgw_arm_check.py --zgw <ZGW folder>`; a run with an arm row switched on in the Mods tab: shoulder, elbow, nails and rings in two outfits, cel shading on and off |
 | `runtime/quick_travel.c`, `runtime/event_flow.h` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |

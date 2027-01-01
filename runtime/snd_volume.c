@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "audio_cat.h"
+#include "bench.h"
 #include "cfg.h"
 #include "gfx.h"
 #include "host.h"
@@ -48,6 +49,7 @@ float snd_volume_effects(void) {
 }
 
 int snd_volume_wants_silence(void) {
+    if (bench_is_active() && cfg_bool("TOTK_BENCH_MUTE")) return 1;
     follow_settings();
     return set.mute_behind && !gfx_window_focused();
 }
