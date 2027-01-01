@@ -755,7 +755,8 @@ is too coarse for.
   lists the other kinds, which keep the game's light), and a ray stops 0.45 m before the lamp so that its own housing does not
   darken everything. A fire in a wide bowl on legs shines from one point just above the bowl, so the ground close around it loses
   the fire's light. An enemy that holds a burning torch keeps the light around its hand. Cost at 4K on an RTX 4090, three views of
-  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable.
+  Lookout Landing at midnight: +0.19 ms, +0.19 ms and nothing measurable. The glints' part of that, measured later in the
+  same views: -0.10, +0.02 and +0.02 ms, within the noise.
 - **Ray-traced ambient light** (`rt_ambient`, 0 to 100, default 0 = off, live; the shaders and grids of the bounce light
   above). It is off by default and in no `rt_preset` level, because cards with 8 GB can already run short of memory with
   ray tracing on. The game lights every surface near Link with one small environment cube, picked by the direction the surface
