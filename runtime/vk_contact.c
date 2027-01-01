@@ -50,10 +50,10 @@ _Static_assert(sizeof(MarchParams) <= sizeof((VkExecJob){0}.pc), "the plan holds
 
 // ---- when: the plan
 static struct {
-    VkExecTarget scene, depth, normal;   // of the last G-buffer
+    VkExecTarget scene, depth, normal;   // of the last G-buffer; their images may be freed after its frame, scene_frame
     VkExecTarget sun;                    // the lighting after it; frees with its frame, so it counts in sun_frame only
     VkExecTarget cube;                   // the last look around, of cube_frame
-    uint64_t sun_frame, cube_frame;
+    uint64_t scene_frame, sun_frame, cube_frame;
     uint64_t camera;                     // where the game's camera block is
     int due;                             // the composite has begun, and the march comes before the next pass
 } seen;
@@ -72,7 +72,7 @@ static int notice(const VkExec *ex) {   // 1: a pass of the lit scene's making, 
         // a second G-buffer pass over the same scene comes after its lighting (cooking has one): that lighting stays
         if (seen.scene.image != g.scene->image || seen.depth.image != g.lin_depth->image || seen.sun_frame != frame_now()) seen.sun = (VkExecTarget){0};
         seen.scene = *g.scene, seen.depth = *g.lin_depth, seen.normal = g.normal ? *g.normal : (VkExecTarget){0};
-        seen.due = 0;
+        seen.scene_frame = frame_now(), seen.due = 0;
     } else if (vk_pass_is_enclosure(ex)) seen.cube = ex->color[0], seen.cube_frame = frame_now();
     else if (vk_pass_is_lighting(ex, &seen.scene)) seen.sun = ex->color[0], seen.sun_frame = frame_now();
     else if (vk_pass_is_composite(ex, &seen.scene)) seen.due = seen.camera != 0;
@@ -85,6 +85,13 @@ int vk_contact_plan(const VkExec *ex, int pass, VkExecJob *j) {
     if (!strength) {   // and forget everything: by the time it is switched on, the game may have freed it
         memset(&seen, 0, sizeof seen);
         return 0;
+    }
+    // A menu lights and composites its character view into the world's scene image without a linear depth, so the G-buffer
+    // seen last is still the one of the frame the menu froze. The game may have freed that one's images by now (changing
+    // armor or its dye in the inventory does), and the view of a freed image crashes the driver.
+    if (seen.scene.image && seen.scene_frame != frame_now()) {
+        seen.scene = seen.depth = seen.normal = (VkExecTarget){0};
+        seen.due = 0;
     }
     if ((pass && notice(ex)) || !seen.due) return 0;
     seen.due = 0;

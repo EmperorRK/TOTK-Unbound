@@ -95,6 +95,11 @@ The latest setup includes the features below. Each dated entry records what chan
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
 - **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
   without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
+- **Gameplay clips:** holding the screenshot button now saves 720p at 30 fps instead of 480p at 15 fps. *F1 › Camera ›
+  Photos* sets size (up to 1080p), frame rate (up to 60), length (5 to 60 seconds), quality, sound and how long to hold
+  the button, and has a button that opens the clips folder. Clips stay off until you turn them on. Suggested by xthik806.
+- **On-screen messages** of the free camera, damage meter, world pause, benchmark flight and animations appear in the
+  chosen menu language. The Vietnamese and Traditional Chinese menus have the texts they were missing.
 - **New inventory, Armor tab:** pressing **A** twice while putting a piece on no longer takes it straight off again.
 - **CPU temperature in the overlay (Windows):** a temperature zone whose value never changes is no longer shown as the CPU's,
   for example a constant 75 °C on some laptops. The row shows no temperature until a zone changes (#602).
@@ -111,6 +116,16 @@ The latest setup includes the features below. Each dated entry records what chan
   makes the skin again at the next update. Reported by kuromeru9483.
 - **Menu language:** the first choice now reads *Automatic* instead of *Automatic (from Windows)*, which was wrong on
   Linux. Reported by gurkenjaeger.
+- **Fixed a crash to desktop while changing armor or dye in the inventory** (game 1.2.1, with the world drawn at the full
+  output size, for example under DLAA, and contact shadows on). The contact shadows kept using a picture of the world that
+  the game had already freed. Reported by .motenai.
+- **Actor watcher:** set the health of an enemy or animal, restore it in full, or kill it so that it falls as in a fight and
+  leaves its drops (*F1 › Game › Actors*). Story bosses whose fights go by stages keep their health. A Stalnox
+  only falls when its eye is destroyed, so it has no Kill button (#559).
+- **Food in Inventory+:** a dish now shows how many hearts or how much stamina its effect gives, as the game's own inventory
+  does, instead of leaving the amount out.
+- Help texts in the settings menu that named an old page or row now name the right one, such as *Problem recorder* under
+  *F1 › System › Problem reports*.
 
 ## 2.0.2 — 2026-12-31
 
