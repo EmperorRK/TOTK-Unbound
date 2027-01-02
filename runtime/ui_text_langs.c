@@ -632,7 +632,6 @@ const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Пока игра запущена, показывает «Играю в TOTK: Unbound» со временем игры в статусе "
                                  "Discord. Приложение выбирают discord_app_id и discord_image в totk.ini.",
 
-    [UI_MENU_ADV_WARNING] = "Эти настройки нужны для тестов и поиска неполадок. Меняйте их, только если знаете зачем.",
     [UI_MENU_GROUP_SCHED] = "Планирование", [UI_MENU_GROUP_SHADERS] = "Шейдеры и конвейеры",
     [UI_MENU_GROUP_TEXMEM] = "Текстуры и память", [UI_MENU_GROUP_FIXES] = "Исправления графики",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Диагностика",
@@ -4216,8 +4215,6 @@ const char *const text_pt_br[UI_TEXT_COUNT] = {
                                  "enquanto o jogo roda. discord_app_id e discord_image no totk.ini escolhem a "
                                  "aplicação.",
 
-    [UI_MENU_ADV_WARNING] = "Estas configurações são para testes e solução de problemas. Altere-as só quando souber "
-                            "por quê.",
     [UI_MENU_GROUP_SCHED] = "Agendamento", [UI_MENU_GROUP_SHADERS] = "Shaders e pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Texturas e memória", [UI_MENU_GROUP_FIXES] = "Correções de renderização",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Diagnóstico",

@@ -760,8 +760,6 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Muestra \"Jugando a TOTK: Unbound\" con el tiempo de juego en tu estado de Discord "
                                  "mientras el juego está abierto. discord_app_id y discord_image en totk.ini eligen "
                                  "la aplicación.",
-    [UI_MENU_ADV_WARNING] = "Estos ajustes son para pruebas y resolución de problemas. Cámbialos solo si sabes por "
-                            "qué.",
     [UI_MENU_GROUP_SCHED] = "Planificación",
     [UI_MENU_GROUP_SHADERS] = "Shaders y pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Texturas y memoria",
@@ -4763,8 +4761,6 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Mostra \"Sta giocando a TOTK: Unbound\" con il tempo di gioco nel tuo stato Discord "
                                  "mentre il gioco è in esecuzione. discord_app_id e discord_image in totk.ini "
                                  "scelgono l'applicazione.",
-    [UI_MENU_ADV_WARNING] = "Queste impostazioni servono per test e risoluzione dei problemi. Cambiale solo se sai "
-                            "perché.",
     [UI_MENU_GROUP_SCHED] = "Pianificazione",
     [UI_MENU_GROUP_SHADERS] = "Shader e pipeline",
     [UI_MENU_GROUP_TEXMEM] = "Texture e memoria",

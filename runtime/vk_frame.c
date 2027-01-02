@@ -61,6 +61,8 @@ int vk_frame_read(uint64_t c4, uint64_t c9, VkFrame *f) {
     memcpy(f->proj, u + VK_C4_PROJ * 4, sizeof f->proj);
     memcpy(f->shadow_m, u + VK_C4_SHADOW * 4, sizeof f->shadow_m);
     memcpy(f->shadow_split, u + VK_C4_SHADOW_SPLIT * 4, sizeof f->shadow_split);
+    memcpy(f->tile_scale, u + VK_C4_TILES * 4, sizeof f->tile_scale);
+    memcpy(f->tiles, u + VK_C4_TILES * 4 + 2, sizeof f->tiles);
     // The camera's place is -R^T t, its forward direction R^T (0, 0, -1)
     const float *m = f->view;
     f->cam_world[0] = -(m[0] * m[3] + m[4] * m[7] + m[8] * m[11]);

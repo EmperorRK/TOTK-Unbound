@@ -24,6 +24,7 @@
 #include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_frame.h"
+#include "vk_hwrt.h"
 #include "vk_own.h"
 #include "vk_pass.h"
 #include "vk_prof.h"
@@ -158,7 +159,7 @@ void vk_contact_exec(VkExec *ex, const VkExecJob *j) {
     if (!depth || !scene) return;
     const VkImageView sun = view_of(j->sun.img, VK_FORMAT_R8G8B8A8_UNORM, 0);
     tell_sun(sun != VK_NULL_HANDLE);
-    if (!sun) return;
+    if (!sun || vk_hwrt_sun_alone()) return;
     // The cube may be of an earlier frame and its image gone since, so it is asked for by the game's texture. Layer 2 is up.
     const VkImageView up = view_of(j->encl.img ? vk_texture_get(j->encl.tex) : NULL, VK_FORMAT_R16_SFLOAT, 2);
     const VkImageView normal = vk_scene_normal_view(&j->normal, &j->scene);

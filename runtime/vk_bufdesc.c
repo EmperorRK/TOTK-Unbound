@@ -225,6 +225,14 @@ VkDescriptorBufferInfo vkbf_storage(VkbfTable *t, VkExec *ex, int stage, const G
     return zeros(l->storage_max);
 }
 
+int vkbf_written(VkExec *ex, uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out) {
+    const VkbfLimits *l = vkbf_limits();
+    int lasting = 1;
+    if (addr % l->storage_align || !range(ex, addr, size, (How){VK_MUSE_SSBO, 1, l->storage_max, l->storage_align}, out, &lasting)) return 0;
+    vkt_written(vk_exec_transient(ex), addr, out->range);
+    return 1;
+}
+
 // For the scan of a chunked submission: the ranges the shaders of the draw or dispatch may write, -1 if it cannot tell.
 int vk_exec_draw_writes(const VkExec *ex, int dispatch, uint64_t (*out)[2], int max) {
     int n = 0, stage[2] = {dispatch ? NVN_STAGE_CS : NVN_STAGE_VS, NVN_STAGE_FS};

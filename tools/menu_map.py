@@ -38,11 +38,12 @@ ROWS_CALL = re.compile(r'\b(rows_[a-z0-9_]+)\s*\([^;]*\);')
 
 # What the menu calls to draw a row, and what the player gets there. binds_key_row takes a key from the keyboard or mouse.
 CONTROL = dict(opt_toggle='on/off', opt_slider='slider', opt_input='text', opt_color='colour', opt_text_row='action',
-               opt_choice='choice', opt_choice_list='choice', opt_combo='choice', binds_key_row='key')
+               adv_toggle='on/off', adv_slider='slider', adv_choice='choice', adv_auto='choice', adv_threads='choice',
+               adv_text='on/off', opt_choice='choice', opt_choice_list='choice', opt_combo='choice', binds_key_row='key')
 
 INI_ENTRY = re.compile(r'^\s*#?\s*([a-z][a-z0-9_]*)\s*=\s*(.*)$')
 INI_CONTINUATION = re.compile(r'^\s*#\s+#')  # the wrapped second half of an inline comment under its key line
-ROWS = r'(opt_[a-z_]+|binds_key_row)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
+ROWS = r'((?:opt|adv)_[a-z_]+|binds_key_row)\s*\(\s*"(TOTK_[A-Z0-9_]+)"\s*,\s*(UI_MENU_[A-Z0-9_]+)'
 # The other things a page function calls: a heading, and a function that draws one row by hand
 HEADING = r'opt_group\(\s*(UI_MENU_[A-Z0-9_]+)\s*\)'
 HAND_MADE = r'\b(row_[a-z0-9_]+)\(\)'

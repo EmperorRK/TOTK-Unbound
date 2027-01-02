@@ -1475,6 +1475,11 @@ site durability_mult main 44039c 0b090109 @host:ef0   # add w9, w8, w9 -> bl pag
 set sword_recharge TOTK_SWORD_RECHARGE 0
 site sword_recharge main 5b9220 1e283800 @host:de0   # fsub s0, s0, s8 -> bl page+0xde0
 
+# More targets for the Purah Pad's sensor (TOTK_SENSOR_KOROKS and TOTK_SENSOR_SHRINES; runtime/sensor_targets.c), as on
+# 1.2.1: the same unlock, with the choice in other registers.
+set sensor_targets TOTK_SENSOR_KOROKS 0
+site sensor_targets main 7a1be0 aa1503e0 @host:870   # mov x0, x21 -> bl page+0x870
+
 set native_arrows TOTK_CHEAT_ARROWS 0
 site native_arrows main 1b78cd0 12800001 2a1f03e1   # mov w1, #-1 -> mov w1, wzr: an arrow use asks to take 0
 set native_zonai TOTK_CHEAT_ZONAI 0
@@ -2198,3 +2203,10 @@ set new_clothes TOTK_ZGW_NEW_CLOTHES_SITES 0
 site new_clothes main 4c4e94 eb09015f @call:main+3adf7d0 eb09015f   # cmp x10, x9: the top's name
 site new_clothes main 4c529c eb09015f @call:main+3adf7d0 eb09015f   # cmp x10, x9: the trousers' name
 site new_clothes main 1b75748 eb08013f @call:main+3adf7e0 eb08013f   # cmp x9, x8: ZGW hooks the instruction before it
+
+# Swapping at a full pouch (runtime/full_pouch.c; menu row "Swap when the pouch is full"), in main+0x1bd80b8, where Link gets a thing
+# from the ground. With the setting on, a weapon, bow or shield that finds its pouch full starts the event for picking things up,
+# which then has the swap screen of the treasure chests. Off when that event is not served (full_pouch_served).
+set full_pouch TOTK_FULL_POUCH_SWAP 0
+site full_pouch main 1bd8390 39400008 @host:6b0   # ldrb w8, [x0] -> bl page+0x6b0: does it show its card?
+site full_pouch main 1bd83b8 941357a9 @host:6c0   # bl 0x20ae25c -> bl page+0x6c0: does it fit?

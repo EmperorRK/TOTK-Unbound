@@ -6,5 +6,6 @@ typedef struct VkExec VkExec;
 typedef struct VkExecJob VkExecJob;
 
 int  vk_ssrt_wanted(void);   // 1 when SSR or SSGI is active
+int  vk_ssrt_bounce_wanted(void);   // 1 when SSGI is on and adds light
 void vk_ssrt_exec(VkExec *ex, const VkExecJob *j);
 void vk_ssrt_release(void);
