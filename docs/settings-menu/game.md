@@ -119,6 +119,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | **Extra readouts** | | | | | |
 | Enemy health | [`enemy_health`](../../totk.ini.example) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
 | ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| Enemy outlines | [`outline_enemies`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
+| Item outlines | [`outline_items`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
 | Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
 | Health bar | [`health_bar`](../settings.md#health_bar) | choice | 0 | Health bar: Link's exact health always at the left of the screen: 0 off, bar, number or both. |  |
 | Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |

@@ -91,6 +91,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/tap_hold.c` (tap to guard and aim) | `python tests\tap_hold_check.py --cc <clang>` |
 | `runtime/menu_repeat.c` (menu cursor speed) | `python tests\menu_repeat_check.py --cc <clang>` |
 | `runtime/hud_fade.c` (dynamic HUD) | `python tests\hud_fade_check.py --cc <clang>` |
+| `runtime/vk_outline.c`, `vk_itemtype.c` `gloss_spirv` (outlines) | `python tests\outline_check.py --cc <clang>` |
 | `runtime/achievements*.c` (achievements), `runtime/launcher_report.c` | `python tests\achievements_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
 | `runtime/armor_preview.c` (try on armor) | `clang -std=gnu11 -Iruntime tests/armor_preview_test.c -o <out>`, then run it |

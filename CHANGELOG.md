@@ -232,6 +232,8 @@ The latest setup includes the features below. Each dated entry records what chan
   `health_bar`, off by default). On 1.2.1 and 1.4.3.
 - **Dynamic HUD:** the hearts, the minimap and the icons in the corners fade out while nothing happens and come back when
   something does (*F1 › Game › HUD*, `dynamic_hud`, off by default). On 1.2.1 and 1.4.3.
+- **Outlines:** a line around every enemy in view, and one around materials and weapons to pick up, each in one of eight
+  colours (*F1 › Game › HUD*, `outline_enemies` and `outline_items`, off by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
