@@ -228,6 +228,10 @@ The latest setup includes the features below. Each dated entry records what chan
   `tap_aim`, off by default). On 1.2.1 and 1.4.3.
 - **Menu cursor speed:** the cursor moves up to twice as fast through the game's menus while you hold a direction
   (*F1 › Controls › Controller*, `menu_cursor_speed`, 1 by default).
+- **Your health in numbers:** a bar, a number exact to a quarter heart, or both at the left of the screen (*F1 › Game › HUD*,
+  `health_bar`, off by default). On 1.2.1 and 1.4.3.
+- **Dynamic HUD:** the hearts, the minimap and the icons in the corners fade out while nothing happens and come back when
+  something does (*F1 › Game › HUD*, `dynamic_hud`, off by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
