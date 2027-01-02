@@ -132,13 +132,6 @@ typedef struct {
     VkSemaphoreSubmitInfo sig[2];
 } Submission;
 
-VkResult vk_queue_submit_now(const VkSubmitInfo2 *si) {
-    vk_queue_lock();
-    VkResult r = vkQueueSubmit2(vk_ctx()->gfx_queue, 1, si, VK_NULL_HANDLE);
-    vk_queue_unlock();
-    return r;
-}
-
 static void play_submit(void *args) {
     Submission *a = args;
     if (a->si.pNext) a->si.pNext = &a->frame;

@@ -26,8 +26,15 @@ int vk_present_captured(const uint8_t **pixels, int *w, int *h, VkFormat *format
 // Held around whatever goes to gfx_queue, or to xfer_queue if it is the same. The thread that has it may take it again.
 void vk_queue_lock(void);
 void vk_queue_unlock(void);
-VkResult vk_queue_submit_now(const VkSubmitInfo2 *si);  // one submission under the queue lock, bypassing the recorder
 void vk_queue_fini_hold(int on);        // it is held to give back a pool; for VKW_QL_FINI (vk_sync.h)
+
+// Submit directly when the recorder does not own this batch.
+static inline VkResult vk_queue_submit_now(const VkSubmitInfo2 *si) {
+    vk_queue_lock();
+    VkResult r = vkQueueSubmit2(vk_ctx()->gfx_queue, 1, si, VK_NULL_HANDLE);
+    vk_queue_unlock();
+    return r;
+}
 
 void gfx_window_resize(int client_w, int client_h);         // back when the swapchain has the new size
 void gfx_window_release_vk(void);       // everything here that belongs to the device
