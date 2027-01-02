@@ -106,7 +106,10 @@ Tips are optional. All features remain free.
 
 ## License
 
-TOTK: Unbound began as a fork of [TotK Recomp](https://github.com/valentderah/totk-pc-recomp) by valentderah.
+TOTK: Unbound is developed by [EmperorRK](https://github.com/EmperorRK). It began as a fork of
+[TotK Recomp](https://github.com/valentderah/totk-pc-recomp) by valentderah and has been almost completely rewritten since.
+It still includes some work by valentderah and the contributors from before version 2.0.
+
 The code is under the [MIT License](LICENSE). Code from other projects keeps its own licence, listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Nintendo, *The Legend of Zelda* and *Tears of the Kingdom* are trademarks
 of Nintendo. The U in the logo is from [Hylia Serif](https://artsyomni.com/hyliaserif), a free font by Omni Jacala.
