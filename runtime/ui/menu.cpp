@@ -1322,6 +1322,7 @@ static void tab_lighting(float scale) {
             opt_slider("TOTK_HWRT_SKY", UI_MENU_RT_SKY, 0, 100, UI_MENU_RT_SKY_DESC, 5, "%.0f %%");
             opt_slider("TOTK_RTGI", UI_MENU_RT_GI, 0, 300, UI_MENU_RT_GI_DESC, 10, "%.0f %%");
             opt_slider("TOTK_RT_AMBIENT", UI_MENU_RT_AMBIENT, 0, 100, UI_MENU_RT_AMBIENT_DESC, 5, "%.0f %%");
+            opt_toggle("TOTK_HWRT_SHADOW_EDGES", UI_MENU_RT_EDGES, UI_MENU_RT_EDGES_DESC);
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_HWRT_GAME_LIGHTS", UI_MENU_RT_GAME_LIGHTS, UI_MENU_RT_GAME_LIGHTS_DESC);

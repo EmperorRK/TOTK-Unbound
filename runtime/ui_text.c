@@ -652,6 +652,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
                               "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
                               "Applies at once.",
+    [UI_MENU_RT_EDGES] = "Smooth shadow edges",
+    [UI_MENU_RT_EDGES_DESC] = "The edges of sun and moon shadows come from the rays instead of the game's shadow map, so they "
+                              "no longer look like a staircase. Shadows of things the rays do not reach get a softer edge. "
+                              "Off by default. Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",

@@ -622,7 +622,7 @@ is too coarse for.
   The log says which size a run has. `TOTK_VRAM_LIMIT_MIB` tries it on a large card.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
   `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_chars` (default **0**, live), `hwrt_lights` (default **1**,
-  live), `hwrt_game_lights` (default **0**, live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  live), `hwrt_game_lights` (default **0**, live), `hwrt_shadow_edges` (default **0**, live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
   `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
   **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
@@ -658,6 +658,16 @@ is too coarse for.
   the bounce light alone by about 1 %, which is inside what clouds and wind change. The whole frame costs 0.1 to
   0.5 ms more GPU time at rest and up to 0.9 ms while walking. That is why it stays off at every level; where it
   should matter is a room or a cave mouth lit from behind the camera, which is not measured yet.
+- **Smooth shadow edges** (`hwrt_shadow_edges`, off by default, live; `hwrt_sunedge.frag`, `sunlight_apply` in
+  `runtime/vk_hwrt.c`). The minimum with the game's shadow map can only add shadow, so the staircase a coarse map draws
+  along an edge stays. With this on the pass reads the map's answer and the rays' at 24 points on the surface around each
+  pixel, about 2.5 texels of the map wide. Away from an edge the darker of the two counts, as before; at an edge that both
+  know, the rays alone draw it; at an edge only the map knows (something the rays do not reach), the map is averaged there,
+  which softens the steps. The map also holds the shadows of clouds, which the rays cannot see: their edges count as the
+  map's alone, and no pixel gets lighter than the lightest place around it. A pixel can now get more sun than the map gave it, and the game draws only those screen tiles
+  with sunlight in which its own lighting pass found some: the pass marks the tiles it lights ([pipeline.md](pipeline.md),
+  "Screen tiles"). Needs the filtered signal (`hwrt_temporal`). **Cost:** 0.18 and 0.43 ms of GPU time
+  a frame in two views at Lookout Landing (RTX 4090, 4K, switched on and off inside one run, 2027-01-02).
 - **Sun shadows inside the game's sunlight** (`hwrt_sunlight`, on by default, live; `hwrt_sunlight.frag`,
   `vk_hwrt_sunlight` in `runtime/vk_hwrt.c`). The game's half-size lighting pass leaves the sun's visibility in the
   alpha of its first target, and its lighting composite multiplies only direct sunlight by it. Ray tracing therefore
