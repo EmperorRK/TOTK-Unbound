@@ -265,15 +265,18 @@ void main() {
     // DEBUG=21: the rear view. The same output as view 7, but for the pixel's ray mirrored to point behind the camera
     // and traced the way the effects trace (keeps_hit): what the rays find where the game draws nothing. With the
     // static cell cache on this is the scenery the camera has looked at; with shadow casters on, the cascades' copies.
+    // The third value is 1 where the ray met a triangle from behind.
     if (int(pc.opt.w + 0.5) == 21) {
         vec3 eye_dir = normalize(view_to_world_rel(view_pos(uv, 1.0) * vec3(-1.0, 1.0, -1.0)));
         float t;
         uint inst, tri;
         vec2 bc;
-        vec2 o = vec2(0.0);
-        if (first_hit(vec3(0.0), eye_dir, 0.05, 2000.0, pc.alpha.y > 0.5, MASK_ALL, t, inst, tri, bc))
+        vec3 o = vec3(0.0);
+        if (first_hit(vec3(0.0), eye_dir, 0.05, 2000.0, pc.alpha.y > 0.5, MASK_ALL, t, inst, tri, bc)) {
             o[inst == 0u ? 0 : 1] = t;
-        imageStore(u_out, hpx, vec4(o, 0.0, 1.0));
+            if (inst == 0u ? dot(oct_decode(u_uv.u[tri * 3u].zw), eye_dir) > 0.0 : hit_back) o.z = 1.0;
+        }
+        imageStore(u_out, hpx, vec4(o, 1.0));
         return;
     }
 

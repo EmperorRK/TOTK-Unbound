@@ -24,7 +24,8 @@
 // stand-in colour (pf.alb) for a place it never has.
 //
 // One row of u_rays a probe (cascade * PROBE_COUNT + tile.x + PROBE_NX * PROBE_NY * (tile.y % PROBE_NZ)), one texel a
-// ray: rgb the light, a the distance in metres, negative for a back face; the sky's light PROBE_RAYS texels to the right.
+// ray: rgb the light, a the distance in metres, negative for a back face (r -1: of a static cell); the sky's light
+// PROBE_RAYS texels to the right.
 
 #define PROBE_UBO_SET 0
 #define PROBE_UBO_BINDING 0
@@ -152,9 +153,18 @@ void main() {
     }
     atomicAdd(u_stats.p_hits, 1u);
     // The frame's geometry carries a face normal a triangle. Leaves, grass and the like are drawn from both sides
-    // (tri_two_sided), and a static cell holds positions only: those face the ray. Any other triangle met from behind
-    // is the inside of something solid: a probe in the ground under the terrain, or inside a rock.
+    // (tri_two_sided): those face the ray. Any other triangle met from behind is the inside of something solid: a probe
+    // in the ground under the terrain, inside a rock or behind the wall of a room. A static cell holds positions only,
+    // so its triangles face the ray, but the side it met is known (hit_back). Without it a wall would stop the light of
+    // the probes behind it only while it is in the picture, and let it through once the camera has turned away. The mark
+    // in red says that this back is no sign of a probe inside something: the cells lack what the camera has not shown,
+    // and a probe in an open room sees the shell of the floor below through the gaps.
     vec3 hn = -dir;
+    if (hit_back) {
+        atomicAdd(u_stats.p_back, 1u);
+        put(px, vec4(-1.0, 0.0, 0.0, -t), vec3(0.0));
+        return;
+    }
     if (inst == 0u) {
         hn = oct_decode(u_uv.u[tri * 3u].zw);
         if (dot(hn, dir) > 0.0) {

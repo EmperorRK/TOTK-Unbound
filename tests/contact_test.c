@@ -29,6 +29,8 @@ unsigned cfg_version(void) { return version; }
 GfxStats gfx_counters;
 #include "fake_vulkan.h"
 
+int vk_hwrt_sun_alone(void) { return 0; }
+
 // ---- the game's passes. An image is known by its number.
 enum { IMAGES = 40, WIDE = 1921, HIGH = 1081 };
 static VkTexImage imgs[IMAGES];

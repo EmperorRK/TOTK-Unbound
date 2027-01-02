@@ -71,7 +71,7 @@ void main() {
     for (int i = 0; i < PROBE_RAYS; i++) {
         vec4 r = texelFetch(u_rays, ivec2(i, row), 0);
         if (r.a < 0.0) {
-            back += 1.0;
+            if (r.r >= 0.0) back += 1.0;
             continue;
         }
         float w = max(dot(dir, probe_ray_dir(i)), 0.0);
@@ -94,6 +94,6 @@ void main() {
     if (t == ivec2(0)) {
         float b = back / float(PROBE_RAYS);
         float olds = imageLoad(u_state, tile).r;
-        imageStore(u_state, tile, vec4(kept ? mix(olds, b, max(share, 0.25)) : b));
+        imageStore(u_state, tile, vec4(kept ? mix(olds, b, max(share, 0.1)) : b));
     }
 }

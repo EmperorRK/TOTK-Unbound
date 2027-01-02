@@ -102,7 +102,10 @@ bool tri_two_sided(uint tri) {
 uint live_tri(uint geom, uint prim) { return (geom == 0u ? 0u : u_stats.alpha_base) + prim; }
 
 // The first hit along a ray under those rules; false when it reaches nothing. mask chooses the instances. inst is 0
-// for the live frame, in which case tri and bc index its per-triangle data; a static cell has none.
+// for the live frame, in which case tri and bc index its per-triangle data; a static cell has none. A cell keeps the
+// order of its triangles' corners, though, so the side the ray met is known there too: hit_back is set when the last
+// first_hit ended on the back of a static cell's triangle.
+bool hit_back = false;
 bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint mask, out float t, out uint inst,
                out uint tri, out vec2 bc) {
     rayQueryEXT rq;
@@ -117,12 +120,14 @@ bool first_hit(vec3 orig, vec3 dir, float tmin, float max_t, bool cutout, uint m
         if (keeps_hit(ci, ct, cb, hit, cutout, false)) rayQueryConfirmIntersectionEXT(rq);
     }
     t = 0.0; inst = 0u; tri = 0u; bc = vec2(0.0);
+    hit_back = false;
     if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) return false;
     t = rayQueryGetIntersectionTEXT(rq, true);
     inst = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true);
     tri = live_tri(rayQueryGetIntersectionGeometryIndexEXT(rq, true),
                    rayQueryGetIntersectionPrimitiveIndexEXT(rq, true));
     bc = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+    hit_back = inst != 0u && !rayQueryGetIntersectionFrontFaceEXT(rq, true);
     return true;
 }
 

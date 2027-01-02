@@ -43,8 +43,14 @@
 #define PROBE_DIST 16
 #define PROBE_VOX 4
 #define PROBE_LIGHTS 4
-// A probe more than this share of whose rays meet a back face sits inside something and gives no light
-#define PROBE_INSIDE 0.3
+// A probe that meets many back faces sits inside something, behind a wall, or in a room with parts the camera has not
+// shown yet. It loses weight between these two shares of its rays: a hard limit would switch a probe near it on and off.
+#define PROBE_INSIDE_FROM 0.2
+#define PROBE_INSIDE_TO 0.4
+// What is left of a probe's weight when it sits inside something, and when it does not see the point. Never nothing:
+// where all the probes near a point are poor ones the answer has to fade from one to the next, not stop along a line
+// with the game's own, far brighter light beyond it.
+#define PROBE_POOR 0.05
 // How much of the game's ambient light the probes replace where its mask marks a cave (1: as much as in the open)
 #define PROBE_CAVE 1.0
 
@@ -228,14 +234,13 @@ vec3 probe_light_at(int c, vec3 P, vec3 N, vec3 V, out vec3 sky, out float wsum)
         ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2);
         ivec3 cell = pf.base[c].xyz + i0 + o;
         ivec2 tile = probe_tile(c, cell);
-        if (texelFetch(u_pstate, tile, 0).r > PROBE_INSIDE) continue;
         vec3 pp = pf.origin[c].xyz + vec3(i0 + o) * sp;
         vec3 tri = mix(1.0 - f, f, vec3(o));
-        float w = tri.x * tri.y * tri.z + 0.001;
         // In front of the surface counts fully, behind it a little: a hard cut would leave bands
         vec3 to_probe = normalize(pp - P);
         float wrap = (dot(to_probe, N) + 1.0) * 0.5;
-        w *= wrap * wrap + 0.2;
+        float w = wrap * wrap + 0.2;
+        w *= mix(1.0, PROBE_POOR, smoothstep(PROBE_INSIDE_FROM, PROBE_INSIDE_TO, texelFetch(u_pstate, tile, 0).r));
         vec3 from_probe = Pb - pp;
         float d = length(from_probe);
         vec2 mo = textureLod(u_pdist, (vec2(tile * PROBE_DIST) + 1.0 + dir_to_oct(from_probe / max(d, 1e-4)) *
@@ -243,10 +248,12 @@ vec3 probe_light_at(int c, vec3 P, vec3 N, vec3 V, out vec3 sky, out float wsum)
         if (d > mo.x) {
             float var = abs(mo.x * mo.x - mo.y);
             float cheb = var / (var + (d - mo.x) * (d - mo.x));
-            w *= max(cheb * cheb * cheb, 0.0);
+            w *= max(cheb * cheb * cheb, PROBE_POOR);
         }
         // Very small weights are made smaller still, so a hidden probe does not win by being the only one left
         if (w < 0.2) w *= w * w * 25.0;
+        // After that, so a probe's share ends at nothing where the next eight probes take over
+        w *= tri.x * tri.y * tri.z + 1e-4;
         vec2 at = (vec2(tile * PROBE_IRR) + 1.0 + oct_n * float(PROBE_IRR - 2)) / irr_size;
         vec4 e = textureLod(u_pirr, at, 0.0);
         if (e.a < 0.5) continue;   // nothing gathered yet
