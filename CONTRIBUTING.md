@@ -98,6 +98,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/nvn_*.c`, `nvn_*.h` (graphics front end) | `totk.exe --probe-nvn`, `--probe-nvn-tex`; `python tests\nvn_maps_check.py --clang <clang>` |
 | `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
+| `runtime/sword_recharge.c` (Master Sword recharge) | `python tests\sword_recharge_check.py --cc <clang>` |
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
 | `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/list_grow.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
 | `runtime/pouch_slots.c`, `runtime/pouch_schema.c`, `runtime/pouch_save.c`, `runtime/list_grow.c` (more weapon, bow and shield places) | `python tests\pouch_sort_check.py <clang> <main of 1.2.1> <main of 1.4.3>` (Unicorn); `python tests\files_test.py --cc <clang> fs_host`; `python tests\pouch_schema_check.py <clang> <romfs of 1.2.1> <romfs of 1.4.3>` (Python 3.14); `python tests\pouch_save_check.py <clang> <folder with copies of saves>` |

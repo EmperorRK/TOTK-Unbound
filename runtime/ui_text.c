@@ -1443,6 +1443,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
                                      "hits, at 3× one. Applies at the next hit; the maximum uses stay the game's. Game "
                                      "versions 1.2.1 and 1.4.3; hidden with infinite durability on.",
+    [UI_MENU_SWORD_RECHARGE] = "Master Sword recharge",
+    [UI_MENU_SWORD_RECHARGE_DESC] = "How many seconds the Master Sword needs to get its energy back after it runs out. "
+                                     "600 is the game's ten minutes. Move the slider, or type the exact number of "
+                                     "seconds. A shorter time also applies to a recharge that is already running. Game "
+                                     "versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "

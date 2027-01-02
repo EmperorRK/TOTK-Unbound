@@ -1469,6 +1469,12 @@ site native_durability main 2829f4 b9400901 f94c1e69 dac0112a d346fd4a cb0a03ea 
 set durability_mult TOTK_DURABILITY_MULT 0
 site durability_mult main 44039c 0b090109 @host:ef0   # add w9, w8, w9 -> bl page+0xef0
 
+# Master Sword recharge time (TOTK_SWORD_RECHARGE; runtime/sword_recharge.c), as on 1.2.1: the same subtraction with the
+# same registers. The function takes the frame's length from three timers with this same instruction; this is the one
+# whose value is loaded by the hash 0x2eaa29d (at main+0x5b8f1c).
+set sword_recharge TOTK_SWORD_RECHARGE 0
+site sword_recharge main 5b9220 1e283800 @host:de0   # fsub s0, s0, s8 -> bl page+0xde0
+
 set native_arrows TOTK_CHEAT_ARROWS 0
 site native_arrows main 1b78cd0 12800001 2a1f03e1   # mov w1, #-1 -> mov w1, wzr: an arrow use asks to take 0
 set native_zonai TOTK_CHEAT_ZONAI 0

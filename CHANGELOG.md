@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
+  slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
+  and 1.4.3. Suggested by insan1tytest.
 - **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
   The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
   follow the picture, and texts stay readable.

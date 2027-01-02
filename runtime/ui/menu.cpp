@@ -3957,6 +3957,7 @@ static void qol_apply(void) {
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
         {"durability_mult", "TOTK_DURABILITY_MULT"},
+        {"sword_recharge", "TOTK_SWORD_RECHARGE"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
@@ -3967,9 +3968,11 @@ static void qol_apply(void) {
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
         // set stays off whatever the row says
         const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
-        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it
-        const bool on = strcmp(owned[i].set, "durability_mult") ? cfg_bool(owned[i].key) != 0
-                                                                 : cfg_double(owned[i].key) > 1.0;
+        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it. The Master
+        // Sword's 600 seconds are the game's wait
+        const bool on = !strcmp(owned[i].set, "durability_mult")  ? cfg_double(owned[i].key) > 1.0
+                        : !strcmp(owned[i].set, "sword_recharge") ? cfg_double(owned[i].key) < 600.0
+                                                                  : cfg_bool(owned[i].key) != 0;
         const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
@@ -4419,6 +4422,9 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // Master Sword recharge (runtime/sword_recharge.c): the slider moves in steps of 5, a typed value is any whole second
+    if (rt_patch_set("sword_recharge") >= 0)
+        opt_slider("TOTK_SWORD_RECHARGE", UI_MENU_SWORD_RECHARGE, 5, 600, UI_MENU_SWORD_RECHARGE_DESC, 5, "%.0f s");
     // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
     if (pouch_slots_refused()) {
         opt_disable_next_text("");
