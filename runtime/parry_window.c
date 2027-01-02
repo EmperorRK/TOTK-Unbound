@@ -5,6 +5,10 @@
 // question of his behaviour tree. The set `parry_window` turns both reads into calls here (page+0x6b0 and +0x6c0), which
 // say yes for longer: from the event's start until the setting's multiple of its own length has passed in the world's
 // time, which is the same at every frame rate. The longer part ends as soon as Link no longer guards.
+//
+// The event in the animation also says which way the shield covers, and the game notes that with a flag of its own, without
+// which an attack goes through even while a parry counts. The swing has no other event that sets it, so the longer part
+// does; the direction noted last is still there.
 #include "parry_window.h"
 
 #include "cfg.h"
@@ -36,6 +40,7 @@ int parry_window_step(ParryWindow *w, int64_t now, double times, int event, int 
 enum { ACTOR = 0x18, PARTS = 0x228, PLAYER = 0x3a8 };   // a component's actor; an actor's components, the player's among them
 enum { EVENTS = 0x44, JUST_GUARD = 24 };                // in an animation layer: the word of its events with the one for a parry
 enum { PARRIES = 0x78, GUARDS = 0x41, GUARDS_WALKING = 0x42 };   // what Link's body does (link_verbs)
+enum { FLAGS = 0x4600, COVERED = 0x8000 };              // in the player component: this frame's flags; the shield's direction is known
 
 static int guards(void) {
     uint32_t verb[2];
@@ -64,7 +69,10 @@ static int counts(uint64_t layer, int event, int own) {
 static void host_state(Cpu *c) {
     uint64_t layer = c->x[20];
     uint32_t b = *(uint8_t *)(layer + EVENTS + 3);
-    if (*(uint64_t *)(c->x[19] + ACTOR) == frame_player_actor()) b = (b & ~1u) | (uint32_t)counts(layer, b & 1, 1);
+    if (*(uint64_t *)(c->x[19] + ACTOR) == frame_player_actor() && counts(layer, b & 1, 1) && !(b & 1)) {
+        b |= 1;
+        __atomic_fetch_or((uint64_t *)(c->x[19] + FLAGS), COVERED, __ATOMIC_RELAXED);
+    }
     c->x[8] = b;
 }
 

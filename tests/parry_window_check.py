@@ -42,10 +42,11 @@ CHECKS = r'''
 static int failed;
 #define CHECK(x) do { if (!(x)) failed++, printf("line %d: %s\\n", __LINE__, #x); } while (0)
 static uint32_t layer[2][20];
-static uint64_t me[8], friend_[8], him[4];
+static uint64_t me[0x900], friend_[0x900], him[4];   // me[0x8c0]: the flags of the frame
 static Cpu c;
 static int step = 16667;
-static int asks_state(int who) { c.x[19] = who ? (uint64_t)friend_ : (uint64_t)me, c.x[20] = (uint64_t)layer[who]; state(&c); CHECK((c.x[8] & ~1ull) == 0xa4); return c.x[8] & 1; }
+static int asks_state(int who) { me[0x8c0] = friend_[0x8c0] = 0x400; c.x[19] = who ? (uint64_t)friend_ : (uint64_t)me, c.x[20] = (uint64_t)layer[who]; state(&c); CHECK((c.x[8] & ~1ull) == 0xa4);
+    CHECK(me[0x8c0] == (!who && c.x[8] & 1 && !(layer[0][17] >> 24 & 1) ? 0x8400 : 0x400) && friend_[0x8c0] == 0x400); return c.x[8] & 1; }
 static int asks_tree(int who) { c.x[0] = (uint64_t)layer[who]; question(&c); CHECK((c.x[22] & ~(1ull << 24)) == 0xa4345678); return c.x[22] >> 24 & 1; }
 static void event(int who, int on) { layer[who][17] = 0xa4345678u | (uint32_t)on << 24; }
 // A parry of 150 ms, after which Link guards; how many ms it counts
@@ -83,8 +84,10 @@ FAULTS = [
     ('always the same length', 'EVENT_US * times', 'EVENT_US * 3'),
     ('it comes back once he guards again', ' w->runs = 0;\n', ' return 0;\n'),
     ('a friend parries longer too', '*(uint64_t *)(c->x[19] + ACTOR) == frame_player_actor()', '1'),
+    ('an attack goes through', '(c->x[19] + FLAGS), COVERED', '(c->x[19] + FLAGS), 0'),
+    ('the direction counts without a parry', '        b |= 1;\n        __atomic', '        b |= 1;\n    }\n    {\n        __atomic'),
     ('the tree is not told', 'events |= 1u << JUST_GUARD', 'events |= 0'),
-    ('other events are lost', '(b & ~1u) | ', ''),
+    ('other events are lost', 'b |= 1;', 'b = 1;'),
     ('not while he walks', ' || verb[0] == GUARDS_WALKING', ''),
     ('not while he swings the shield', 'verb[0] == PARRIES || ', ''),
 ]
