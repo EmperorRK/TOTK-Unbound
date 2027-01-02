@@ -111,6 +111,10 @@ The latest setup includes the features below. Each dated entry records what chan
   in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
 - **Shadows of bracelets, collars and anklets:** with ray tracing and *Detailed character shadows* on, they now start right
   at the jewellery. Before, the skin beside it stayed lit and the shadow could look like a loose stroke.
+- **Normal effects beside ray tracing** (*F1 › Graphics › Ray tracing*; `hwrt_ao_mix`, `hwrt_bounce_mix`,
+  `hwrt_contact_mix`): XeGTAO, SSGI and contact shadows used to add up with their ray-traced versions, so corners came out
+  darker than either makes them. You now choose for each: both, one of the two, or for ambient occlusion the darker one.
+  Nothing changes until you do.
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.

@@ -950,6 +950,16 @@
 # blocks. Without it the game lights through floors and walls. Their glints go with the light. Needs hwrt on, any
 # mode. Live.
 # hwrt_game_lights = 0
+# A normal effect and its ray-traced version, when both are on. both (default): they add up. Where the one you choose is
+# not running (ray tracing off, waiting for a restart, or a level without it), the other does the work. All live.
+# Ambient occlusion, gtao_quality and the occlusion of hwrt: darker = each pixel gets the darker of the two, rt = the
+# ray-traced one alone, normal = XeGTAO alone.
+# hwrt_ao_mix = both
+# Bounce light, ssgi_quality and rtgi: rt = the ray-traced one alone (the sun's light only, without rt_ambient),
+# normal = SSGI alone; with rt_ambient on the ray-traced one always stays.
+# hwrt_bounce_mix = both
+# contact_shadows beside the ray-traced sun shadows: rt = none while those run.
+# hwrt_contact_mix = both
 #
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
 # centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun

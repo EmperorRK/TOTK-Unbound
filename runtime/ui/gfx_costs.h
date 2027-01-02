@@ -196,6 +196,12 @@ static const char kGfxCostRtGameLights[] =
     "GPU cost: none where no lamp is near, then up to ~0.2 ms (Lookout Landing at night, 4K, RTX 4090).";
 static const char kGfxCostHwrtParam[] =
     "GPU cost: none (tunes the active hardware RT pass) — applies only while Hardware ray tracing is enabled.";
+static const char kGfxCostRtAoMix[] =
+    "GPU cost: Darker one costs the same as Both; Ray-traced only saves ~1 ms while XeGTAO is on High (4K, RTX 4090).";
+static const char kGfxCostRtBounceMix[] =
+    "GPU cost: Ray-traced only saves ~1 ms while SSGI is on High (4K, RTX 4090).";
+static const char kGfxCostRtContactMix[] =
+    "GPU cost: Ray-traced only saves up to ~0.3 ms while contact shadows are on (4K, RTX 4090).";
 static const char kGfxCostRtStaticCache[] =
     "GPU cost: light (0.1 to 0.5 ms on RTX 4090, up to 0.9 ms while moving) plus 140 MB of VRAM — Off by default; outdoors the difference is too small to see.";
 static const char kGfxCostCelShading[] =
@@ -440,6 +446,9 @@ static const GfxCostEntry kGfxCosts[] = {
     {"TOTK_HWRT_CHARS", kGfxCostRtChars},
     {"TOTK_HWRT_LIGHTS", kGfxCostRtLights},
     {"TOTK_HWRT_GAME_LIGHTS", kGfxCostRtGameLights},
+    {"TOTK_HWRT_AO_MIX", kGfxCostRtAoMix},
+    {"TOTK_HWRT_BOUNCE_MIX", kGfxCostRtBounceMix},
+    {"TOTK_HWRT_CONTACT_MIX", kGfxCostRtContactMix},
     {"TOTK_RT_STATIC_CACHE", kGfxCostRtStaticCache},
     {"TOTK_CEL_SHADING", kGfxCostCelShading},
     {"TOTK_EYE_LIGHT", kGfxCostEyeLight},

@@ -622,7 +622,7 @@ is too coarse for.
   The log says which size a run has. `TOTK_VRAM_LIMIT_MIB` tries it on a large card.
 - **On:** the **Lighting** tab (Hardware ray tracing); keys `rt_preset`, `hwrt`, `hwrt_strength`, `hwrt_softness`,
   `hwrt_sky` (0..100, default **60**, live), `rtgi` (0..300, default **0**, live), `hwrt_chars` (default **0**, live), `hwrt_lights` (default **1**,
-  live), `hwrt_game_lights` (default **0**, live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
+  live), `hwrt_game_lights` (default **0**, live), `hwrt_ao_mix`, `hwrt_bounce_mix`, `hwrt_contact_mix` (default **both**, live), `rt_static_cache`, plus the ini-only `hwrt_debug`, `rt_alpha_test`, `rt_alpha_cut`, `rt_mv`,
   `hwrt_shadow_dist` (20..150 m, default **60**), `hwrt_temporal` (default **1**, live), `hwrt_sunlight` (default
   **1**, live) and `hwrt_gi`.
 - **Cost:** 1.1 to 2.0 ms of GPU time a frame with both effects (RTX 4090, 1600x900 scene, five scenes, measured
@@ -787,6 +787,22 @@ is too coarse for.
   **Cost:** nothing measurable on top of the bounce light (Lookout Landing by night, 2560x1440, High, RTX 4090: five
   views, GPU time within 0.3 ms either way; from -0.2 to +0.5 ms in caves, the Depths and bad weather); with `rtgi` at 0 it costs what the bounce light does. The probes hold
   44 MiB.
+- **Normal effects beside ray tracing** (`hwrt_ao_mix`, `hwrt_bounce_mix`, `hwrt_contact_mix`, all `both` by default, live).
+  XeGTAO and RTAO, SSGI and the bounce light, contact shadows and the sun rays do the same work, and with `both` a corner is
+  darkened twice. `hwrt_ao_mix = darker` gives each pixel the darker of two pictures, the one with the ray-traced occlusion
+  alone and the one XeGTAO would make without it: `hwrt_denoise.comp` stores the occlusion it applied, and
+  `gtao_denoise.comp` divides it out again before it takes the minimum. `rt` and `normal` leave one of the two out. Where the
+  chosen version did not run in a frame (ray tracing off, an unsupported GPU, a level without it), the other does the work
+  (`vk_hwrt_ao_alone`, `vk_hwrt_bounce_alone`, `vk_hwrt_sun_alone`). With ray tracing off the three change nothing.
+  **Seen** on 1.2.1 and 1.4.3 at High, world paused: in the Lookout Landing house at night `both` takes the picture's
+  brightness from 58.1 to 50.4, `darker` to 51.8 and the rays alone to 52.0, without losing XeGTAO's fine creases under
+  `darker`. In a cave mouth, where the two darken different places, `darker` and `both` are within 0.5 of each other. SSGI
+  beside the bounce light changes the brightness by less than 0.6 in the house, the cave and the town. Lava was judged on
+  1.2.1 only.
+  **Cost** (1.4.3, 4K, RTX 4090, XeGTAO and SSGI on High, contact shadows 80 %, `hwrt_ab = mixboth`, two views in Lookout
+  Landing): against `both` everywhere, `rt` for bounce light and contact shadows with `darker` occlusion saves 1.1 and
+  1.7 ms of GPU time at High, and with `rt` occlusion 2.1 and 2.6 ms. At Medium, where only the contact shadows drop out,
+  the 0.2 and 0.3 ms are smaller than the spread between the blocks (0.5 to 0.8 ms).
 - **Detailed character shadows** (`hwrt_chars`, off by default, live; `hwrt_char_trace.comp`, `hwrt_char_filter.comp`,
   `char_frame` in `runtime/vk_hwrt.c`). The main trace works at half size and starts its rays 5 to 10 cm off a surface,
   its occlusion rays 30 cm off a character, so the shape of a body itself casts little. With this on, every full-size

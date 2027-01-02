@@ -45,6 +45,12 @@ int  vk_hwrt_light_vis(uint32_t serial, VkImageView *view, uint32_t *hw, uint32_
 // The game's own lamps get ray-traced shadows (hwrt_game_lights): their blocks are wanted (vk_gamelights.c)
 int  vk_hwrt_test_lamp_colors_off(void);
 int  vk_hwrt_game_lights_wanted(void);
+// For the normal effects that do the same work (hwrt_ao_mix, hwrt_bounce_mix, hwrt_contact_mix). They speak of what ray
+// tracing did in the frame being recorded: while it is off or idle they all say no, and the normal effect works.
+VkImageView vk_hwrt_ao_view(uint32_t w, uint32_t h);   // darker of the two: the occlusion in the scene already, R8; else 0
+int  vk_hwrt_ao_alone(void);                           // 1: ray-traced only, and its occlusion is in the scene
+int  vk_hwrt_bounce_alone(void);                       // 1: ray-traced only, and its bounce light is in the scene
+int  vk_hwrt_sun_alone(void);                          // 1: no contact shadows beside the ray-traced sun shadows
 // Detailed character shadows (hwrt_chars): the draw hook that gives the composite's character draws the full-size sun
 // visibility, and the image behind VK_MATL_SUN_ID (0: none). With rt_ambient the hook gives those draws their ambient
 // light from the probes too, the image behind VK_MATL_AMB_ID.
