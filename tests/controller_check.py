@@ -88,6 +88,7 @@ static int light_wanted, there = 1, life_reads, lights, light_quarters, light_mo
 int input_light_hearts_wanted(void) { return light_wanted; }
 int game_player_life(int *quarters, int *most) { life_reads++; if (there) *quarters = 7, *most = 24; return there; }
 void input_light_hearts(int quarters, int most) { lights++, light_quarters = quarters, light_most = most; }
+void dodge_window_guest(struct Cpu *c) { (void)c; strcat(order, "dodge_window "); }
 void mirror_world_pad(int32_t l[2], int32_t r[2]) { (void)l, (void)r; }   // off: mirror_world_test.c has its own checks
 void mirror_world_motion(MotionState *s, int count) { (void)s, (void)count; }
 void vk_reflex_marker(int m, uint64_t id) { if (m == 6 && id == 9) strcat(order, "reflex"); }
@@ -136,7 +137,7 @@ int main(void) {
     order[0] = 0;
     CHECK(call(pads[0], P(&s), 16, P(&player), 0) == 1 && s.on == 1 && s.number == first + 1 && s.buttons == 0x123 && s.s[0] == 1 && s.s[1] == -2 && s.s[2] == 3 && s.s[3] == -4);
     CHECK(!strcmp(order, "true_pause_guest fps_scene input quicksave_guest m1_durability_guest map_travel_guest map_hints_guest freecam_subject_guest freecam_warp_guest "
-                         "menu_cam_guest bench_flight_guest world_env_guest world_state look_auto_guest spawner_guest actor_path_guest actors_guest animals glue actor_tools_guest reflex"));
+                         "menu_cam_guest bench_flight_guest world_env_guest world_state look_auto_guest spawner_guest actor_path_guest actors_guest animals glue dodge_window actor_tools_guest reflex"));
 
     // Link's hearts for the light bar: read only when it shows them, ten times a second; gone after a second without any
     #define READ() call(pads[0], P(&s), 1, P(&player), 0)
