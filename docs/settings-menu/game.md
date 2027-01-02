@@ -19,6 +19,8 @@
 | Caves and wells | [`map_hints_caves`](../../totk.ini.example) | on/off | 1 | Map hints: hold D-pad Down on the Purah Pad's map to see the places not found yet: fuzzy (a circle around each) or exact (a dot on it), with a count for the region under the cursor. |
 | Mini-bosses | [`map_hints_bosses`](../../totk.ini.example) | on/off | 1 | Map hints: hold D-pad Down on the Purah Pad's map to see the places not found yet: fuzzy (a circle around each) or exact (a dot on it), with a count for the region under the cursor. |
 | Chests | [`map_hints_chests`](../../totk.ini.example) | on/off | 0 | Map hints: hold D-pad Down on the Purah Pad's map to see the places not found yet: fuzzy (a circle around each) or exact (a dot on it), with a count for the region under the cursor. |
+| Sensor: Koroks | [`sensor_koroks`](../settings.md#sensor_koroks) | choice | off | Koroks for the sensor: the Purah Pad's sensor reacts to the nearest Korok not found yet: also (to it or to the target chosen in the game, whichever is closer) or only (to Koroks and nothing else). |
+| Sensor: shrines too | [`sensor_shrines`](../settings.md#gameplay-and-inventory) | on/off | 0 | Shrines for the sensor: it also reacts to shrines not found yet while it is set to something else. |
 | Descend | [`descend`](../settings.md#descend) | on/off | 1 | Descend: while aiming Ascend, a click of the left stick aims down instead, through the roof, floor or ground under Link to the open space below it (Depths over a route down to the Depths). |
 | Walking speed | [`walk_scale`](../../totk.ini.example) | slider | 0.51 | The keyboard's sticks are all or nothing, so the game only sees a full tilt from them; while this key is held the keyboard-driven stick values shrink and the keyboard can walk instead of run. |
 | Mirrored world | [`mirror_world`](../settings.md#mirror_world) | on/off | 0 | Mirrored world: all of Hyrule left for right, with the map, the minimap and the marks over enemies and items. |
@@ -49,6 +51,7 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 |---|---|---|---|---|
 | **Weapons** | | | | |
 | Room for 100 weapons, bows and shields | [`pouch_slots`](../settings.md#pouch_slots) | on/off | 0 | Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up to 100 each. |
+| Swap when the pouch is full | [`full_pouch_swap`](../../totk.ini.example) | on/off | 0 | Swap when the pouch is full: picking up a weapon, bow or shield from the ground with a full pouch opens the game's own screen for dropping one, as a treasure chest does, and then gives Link the new one. |
 | Weapon durability | [`durability_mult`](../settings.md#durability_mult) | slider | 1 | Weapon durability: weapons, bows and shields wear out this many times slower (1 to 10; the menu slider moves in steps of 0.5) and still break. |
 | Master Sword recharge | [`sword_recharge`](../settings.md#sword_recharge) | slider | 600 | Master Sword recharge: the seconds the Master Sword needs to get its energy back after it runs out (5 to 600; the menu slider moves in steps of 5, and takes any whole number typed). |
 | Durability numbers | [`durability_numbers`](../settings.md#durability_numbers) | on/off | 0 | Durability numbers: while the weapon, bow or shield quick-select is open, the hovered item's remaining uses are drawn above the selection frame (hidden while the strip slides). |
@@ -101,6 +104,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
 | **On screen** | | | | | |
+| Dynamic HUD | [`dynamic_hud`](../../totk.ini.example) | on/off | 0 | Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. |  |
+| ↳ Fade out after | [`dynamic_hud_delay`](../../totk.ini.example) | slider | 5 | Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. |  |
 | Hearts | [`hud_hide_hearts`](../../totk.ini.example) | on/off | 0 | Hide the heart gauge in the top-left corner. |  |
 | Minimap | [`hud_hide_minimap`](../../totk.ini.example) | on/off | 0 | Hide the minimap. |  |
 | Clock | [`hud_hide_clock`](../../totk.ini.example) | on/off | 0 | Hide the clock (time of day) in the bottom-right corner. |  |
@@ -116,6 +121,7 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Enemy outlines | [`outline_enemies`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
 | Item outlines | [`outline_items`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
 | Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
+| Health bar | [`health_bar`](../settings.md#health_bar) | choice | 0 | Health bar: Link's exact health always at the left of the screen: 0 off, bar, number or both. |  |
 | Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |
 | Durability always visible | [`durability_hud`](../settings.md#durability_hud) | on/off | 0 | Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time. |  |
 | Actor watcher | [`actor_watcher`](../settings.md#actor_watcher) | on/off | 0 | Actor watcher (menu page Game, Actors): a live list of every actor the game has loaded, with a search, a type filter and sorting by name, distance, type or health. |  |

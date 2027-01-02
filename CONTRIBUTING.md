@@ -80,13 +80,17 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/quick_travel.c`, `runtime/event_flow.h` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |
 | `runtime/quicksave.c`, `runtime/quicksave_save.c`, `runtime/quickload.c` (quick save and quick load) | `clang -std=gnu11 -Iruntime tests/quicksave_test.c runtime/quicksave.c runtime/quicksave_save.c runtime/quickload.c -o <out>` (a file `layout.h` with `#define MOD_MAIN_BASE 0x7000000000ull` on the include path), then run it |
-| `runtime/map_hints.c` (undiscovered places on the map) | `clang -std=gnu11 -Iruntime tests/map_hints_test.c -o <out>` with a `layout.h` on the include path that holds `#define MOD_MAIN_BASE 0x7000000000ull`, then run it; `python tests/input_check.py` |
+| `runtime/map_hints.c` (undiscovered places on the map) | `clang -std=gnu11 -Iruntime tests/map_hints_test.c -o <out>` with a `layout.h` on the include path that holds `#pragma once` and `#define MOD_MAIN_BASE 0x7000000000ull`, then run it; `python tests/input_check.py` |
+| `runtime/sensor_targets.c` (Koroks and shrines for the sensor) | `clang -std=gnu11 -Iruntime -DGAME=121 tests/sensor_targets_test.c -o <out>`, then run it, and again with `-DGAME=143`; `map_hints_test.c` above |
 | `runtime/weather_freq.c` (rain and thunderstorm frequency) | `clang -std=gnu11 -Iruntime tests/weather_freq_test.c runtime/weather_freq.c -o <out>` (the same `layout.h` on the include path), then run it |
 | `runtime/mirror_world.c`, `runtime/mirror_hud.h` (mirrored world) | `clang -std=gnu11 -Iruntime tests/mirror_world_test.c runtime/mirror_world.c -o <out>`, then run it; the minimap, the map and an item's name in the game |
 | `runtime/tex_astc.c` (ASTC textures on the CPU) | `clang -std=gnu11 -Iruntime tests/tex_astc_test.c runtime/tex_astc.c -o <out>`, then run it |
 | `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
 | `runtime/item_data.c` (what Inventory+ shows about an item) | `python tests\item_power_check.py --cc <clang>` (Python 3.14 with `--romfs <extracted RomFS>` also checks every weapon of the game) |
 | `runtime/tap_sprint.c` (tap to sprint) | `python tests\tap_sprint_check.py --cc <clang>` |
+| `runtime/tap_hold.c` (tap to guard and aim) | `python tests\tap_hold_check.py --cc <clang>` |
+| `runtime/menu_repeat.c` (menu cursor speed) | `python tests\menu_repeat_check.py --cc <clang>` |
+| `runtime/hud_fade.c` (dynamic HUD) | `python tests\hud_fade_check.py --cc <clang>` |
 | `runtime/vk_outline.c`, `vk_itemtype.c` `gloss_spirv` (outlines) | `python tests\outline_check.py --cc <clang>` |
 | `runtime/achievements*.c` (achievements), `runtime/launcher_report.c` | `python tests\achievements_check.py --cc <clang>` |
 | `runtime/armor_dye.c` (dye outfit) | `clang -std=gnu11 -Iruntime tests/armor_dye_test.c -o <out>`, then run it |
@@ -104,6 +108,7 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
 | `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/list_grow.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
 | `runtime/pouch_slots.c`, `runtime/pouch_schema.c`, `runtime/pouch_save.c`, `runtime/list_grow.c` (more weapon, bow and shield places) | `python tests\pouch_sort_check.py <clang> <main of 1.2.1> <main of 1.4.3>` (Unicorn); `python tests\files_test.py --cc <clang> fs_host`; `python tests\pouch_schema_check.py <clang> <romfs of 1.2.1> <romfs of 1.4.3>` (Python 3.14); `python tests\pouch_save_check.py <clang> <folder with copies of saves>` |
+| `runtime/full_pouch_flow.c` (swapping at a full pouch) | `python tests\full_pouch_flow_check.py --cc <clang> <DmF_SY_Get.bfevfl of 1.2.1> <of 1.4.3>`, unpacked; with `--sanitize` where Clang has the sanitizers |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
 | `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` and, for `deflate_fixed.c`, `python tests\deflate_test.py` (`--cc` names Clang when it is not on PATH; the first opens the AVI with ffprobe when it is on PATH) |
 | `runtime/redact.c`, `installer/companion/report.py` (private details in reports) | `python tests\redact_check.py` (`--cc` names Clang when it is not on PATH) and `python tests\companion_report_test.py` |

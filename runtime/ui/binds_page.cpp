@@ -173,11 +173,17 @@ static void store_key(const char *setting, const char *key) {
     rt_log("menu: %s = %s", setting + strlen("TOTK_"), key);
 }
 
-void binds_setting_keys(char names[ACTION_COUNT][BINDS_KEY_LEN], const char *keys[ACTION_COUNT]) {
+// The room for the name of an action's setting, BIND_<action>.
+enum { BINDS_KEY_LEN = 32 };
+
+int binds_clear(void) {
+    char names[ACTION_COUNT][BINDS_KEY_LEN];
+    const char *keys[ACTION_COUNT];
     for (int action = 0; action < ACTION_COUNT; action++) {
-        keys[action] = names[action];
         snprintf(names[action], BINDS_KEY_LEN, "BIND_%s", input_action_name(action));
+        keys[action] = names[action];
     }
+    return cfg_reset(keys, ACTION_COUNT);
 }
 
 // ---- the wait for a press
@@ -323,10 +329,7 @@ void binds_rows(float scale, const char *layout_note) {
 }
 
 static void reset_bindings(void) {
-    char names[ACTION_COUNT][BINDS_KEY_LEN];
-    const char *settings[ACTION_COUNT];
-    binds_setting_keys(names, settings);
-    rt_log("menu: reset %d button bindings", cfg_reset(settings, ACTION_COUNT));
+    rt_log("menu: reset %d button bindings", binds_clear());
     opt_save_soon();
     g_aside.until = 0;
 }
