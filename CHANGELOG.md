@@ -144,6 +144,9 @@ The latest setup includes the features below. Each dated entry records what chan
   `hwrt_contact_mix`): XeGTAO, SSGI and contact shadows used to add up with their ray-traced versions, so corners came out
   darker than either makes them. You now choose for each: both, one of the two, or for ambient occlusion the darker one.
   Nothing changes until you do.
+- **Ray-traced ambient light without hard bright patches:** indoors, walls and pillars could show bright patches with
+  sharp edges that came and went as the camera turned, clearest in temples and shrines with *Ray-traced ambient light*
+  above 10 %. Walls now hold back the light behind them also when they are out of the picture.
 - **Smooth shadow edges** (*F1 › Graphics*, with ray tracing on; `hwrt_shadow_edges`, off by default): the rays draw the edges of
   sun and moon shadows, which no longer look like a staircase up close.
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
