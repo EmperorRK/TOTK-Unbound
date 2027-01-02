@@ -101,8 +101,6 @@ static int set_index(void) {
     return set;
 }
 
-int actor_walk_available(void) { return set_index() >= 0; }
-
 static uint64_t read_ptr(uint64_t a) {
     uint64_t p = 0;
     return a && plat_mem_read(a, &p, 8) ? p : 0;
@@ -290,7 +288,6 @@ void actor_walk_list(uint64_t ctl) {
 }
 
 #else
-int actor_walk_available(void) { return 0; }
 void actor_walk_step(uint64_t actor, const char *name, double moved, double speed) { (void)actor, (void)name, (void)moved, (void)speed; }
 void actor_walk_end_step(void) {}
 void actor_walk_list(uint64_t controller) { (void)controller; }

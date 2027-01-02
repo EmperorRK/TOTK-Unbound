@@ -25,7 +25,6 @@ int vks_pair(VkExec *ex, VksPair *p);   // both graphics stages, VKS_LATER; 1: t
 int vks_textures(const VkExec *ex, const GfxShader *fs, const GfxShaderRes **res);      // gfx_shader_resources GFX_RES_TEX
 int vks_writes(const VkExec *ex, const GfxShader *vs, const GfxShader *fs);             // either may write a storage buffer or image
 
-uint32_t vks_reads(const VkExec *ex, int st);   // the texture and image slots whose types select the bound program's shader
 int vks_code(const VkExec *ex, int st, const uint8_t **code, uint32_t *len, uint32_t *c1);   // c1: offset of the compiler constants
 // The shader any context found for a program's stage last (NULL: none, or it failed), for the state scan of a chunked
 // replay: what a stage writes is the same in all its translations. 0: not known.

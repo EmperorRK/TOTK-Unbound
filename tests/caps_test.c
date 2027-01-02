@@ -13,18 +13,7 @@
 #include CAPS_SRC
 #endif
 
-#define CHECK(c, ...) do { if (!(c)) { printf("line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n%s", said); exit(1); } } while (0)
-static char said[1 << 14];
-static size_t said_n;
-static uint32_t seed = 1;
-static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
-void rt_log(const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    said_n += (size_t)vsnprintf(said + said_n, sizeof said - said_n, f, a);
-    va_end(a);
-    said[said_n++] = '\n', said[said_n] = 0;
-}
+#include "said.h"
 enum { NO_F64, SSBO, GPL, PIN, LANES, GATHER, ZERO, EMPTY, SETTINGS };
 static const char *const names[SETTINGS] = {"TOTK_VK_NO_FLOAT64", "TOTK_VK_SSBO_ALIGN", "TOTK_GPL", "TOTK_VK_SUBGROUP_PIN", "TOTK_VK_SUBGROUP",
                                             "TOTK_GATHER_BIAS", "TOTK_ZERO_LOCALS", "TOTK_NULL_ATTACH"};

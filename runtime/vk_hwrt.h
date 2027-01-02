@@ -20,7 +20,6 @@ int  vk_hwrt_preset_apply(const char *name);
 const char *vk_hwrt_preset_current(void);
 int  vk_hwrt_wanted(void);                        // 1 when HWRT is enabled and strength > 0 or debug > 0
 int  vk_hwrt_pass_prepare(VkExec *ex);            // before vkCmdBeginRendering: clears XFB ring on frame start, arms pass
-void vk_hwrt_alpha_stats(uint64_t *draws, uint64_t *alpha_state, uint64_t *scan_kill, uint64_t *flagged);
 void vk_hwrt_draw_begin(VkExec *ex, int prim, uint32_t count, uint32_t instances, uint32_t vs_ubo_mask,
                         const VkRtPipeInfo *rt, VkImageView alpha_view, int alpha_state, int solid,
                         int two_sided, int gear); // right before vkCmdDraw*

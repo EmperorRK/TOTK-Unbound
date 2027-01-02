@@ -163,25 +163,6 @@ class Package:
             raise Trouble('ticket_personal')
         return aes.ecb(self.keys.numbered('titlekek', generation), ticket[body + 0x40:body + 0x50])
 
-    def damaged_archive(self, progress=None):
-        """The name of the first archive whose bytes do not give the checksum it is named after, else None."""
-        total, done = sum(size for _, size in self.entries.values()), 0
-        for name, (position, size) in self.entries.items():
-            digest, at = hashlib.sha256(), 0
-            archive = next((a for a in self.archives() if a.name == name and a.packed), None)
-            length = archive.length if archive else size
-            while at < length:
-                step = min(BLOCK, length - at)
-                block = archive.raw(at, step) if archive else _exact(self.file, position + at, step)
-                digest.update(block)
-                at += step
-                if progress:
-                    progress(done + size * at // length, total)
-            done += size
-            if name.lower().endswith(('.nca', '.ncz')) and not name.lower().startswith(digest.hexdigest()[:32]):
-                return name
-        return None
-
 
 class Archive:
     """One content archive (NCA3) of a package."""
