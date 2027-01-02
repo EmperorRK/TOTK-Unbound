@@ -1,4 +1,7 @@
-"""Per-user record of the last install folder and source paths (setup.json)."""
+"""What the last setup on this account used: the install folder, the game files, the keys and the firmware folder. The next
+setup fills them in, and the Companion finds the game and the keys by them.
+
+It is a convenience: with the file gone, unreadable or read-only, everything works as on a first start."""
 from __future__ import annotations
 
 import json
@@ -8,72 +11,51 @@ from pathlib import Path
 
 from . import state
 
-FORMAT = 1
-ENV = 'TOTK_SETUP_RECENT'
+ENV = 'TOTK_SETUP_RECENT'   # another place for the file; the tests set it
 FILES = ('base', 'update', 'keys')
-SOURCES = (*FILES, 'firmware')
-FIELDS = ('dest', *SOURCES)
+
+# What has to be at a recorded place for it to be offered again
+THERE = {'dest': lambda place: os.path.isfile(os.path.join(place, state.NAME)),
+         **dict.fromkeys(FILES, os.path.isfile), 'firmware': os.path.isdir}
 
 
 def path() -> Path:
-    override = os.environ.get(ENV)
-    if override:
-        return Path(override)
+    if named := os.environ.get(ENV):
+        return Path(named)
     if sys.platform == 'win32':
-        return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'TotK Recomp' / 'setup.json'
-    return Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local' / 'state') / 'totk-recomp' / 'setup.json'
+        folder, parts = os.environ.get('LOCALAPPDATA'), ('AppData', 'Local', 'TotK Recomp')
+    else:
+        folder, parts = os.environ.get('XDG_STATE_HOME'), ('.local', 'state', 'totk-recomp')
+    return (Path(folder) if folder else Path.home().joinpath(*parts[:2])) / parts[2] / 'setup.json'
 
 
-def usable(name: str, value) -> str | None:
-    """Return value when it is an existing absolute path of the expected kind, else None."""
-    if not isinstance(value, str) or not value or not os.path.isabs(value):
-        return None
+def read() -> dict[str, str]:
+    """Everything recorded, also what is gone by now."""
     try:
-        candidate = Path(value)
-        if name == 'dest':
-            ok = (candidate / state.NAME).is_file()
-        elif name == 'firmware':
-            ok = candidate.is_dir()
-        else:
-            ok = candidate.is_file()
+        found = json.loads(path().read_bytes())
     except (OSError, ValueError):
-        return None
-    return value if ok else None
-
-
-def _read_json(file_path: Path) -> dict:
-    try:
-        data = json.loads(file_path.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def read() -> dict:
-    """Return everything recorded, whether it still exists or not."""
-    return _read_json(path())
+        found = None
+    return {name: found[name] for name in THERE if isinstance(found.get(name), str)} if isinstance(found, dict) else {}
 
 
 def load() -> dict[str, str]:
-    """Return only recorded entries that currently exist on disk."""
-    data = read()
-    return {field: data[field] for field in FIELDS if usable(field, data.get(field))}
+    """What is recorded and still there."""
+    return {name: place for name, place in read().items() if os.path.isabs(place) and THERE[name](place)}
 
 
 def save(dest: Path | str, sources: dict | None = None) -> None:
-    """Atomically store dest and any valid source paths; silently ignore write errors."""
-    target = path()
-    staging = target.with_name(target.name + '.tmp')
-    current = {k: v for k, v in _read_json(target).items() if k in FIELDS and isinstance(v, str)}
-    current['dest'] = os.path.abspath(dest)
-    for key, raw in (sources or {}).items():
-        if key in SOURCES and isinstance(raw, str) and raw.strip():
-            resolved = os.path.abspath(raw.strip())
-            if usable(key, resolved):
-                current[key] = resolved
+    """Records dest, and each of sources (a name of THERE: its path) that is there. A source not given keeps its last place."""
+    record = {**read(), 'dest': os.path.abspath(dest)}
+    for name in THERE.keys() - {'dest'}:
+        given = (sources or {}).get(name)
+        place = os.path.abspath(given.strip()) if isinstance(given, str) and given.strip() else ''
+        if place and THERE[name](place):
+            record[name] = place
+    file = path()
+    new = file.with_name(file.name + '.tmp')   # beside it, then in its place: a reader never sees half a file
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        staging.write_text(json.dumps({'format': FORMAT, **current}), encoding='utf-8')
-        os.replace(staging, target)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text(json.dumps({'format': 1, **record}), encoding='utf-8')
+        new.replace(file)
     except OSError:
         pass
