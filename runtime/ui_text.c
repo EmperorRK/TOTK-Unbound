@@ -2846,8 +2846,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_UPDATE_NOTES_DESC] = "The changes of every release since the one you had, newest first. A or a click opens the latest release's page on GitHub; the mouse wheel scrolls this text.",
     [UI_MENU_UPDATE_DONE_TOAST] = "Game updated: What's new under Updates (F1, General) lists the changes",
 
-    [UI_MENU_ADV_WARNING] = "For finding problems and trying things out. If you are not sure what a setting does, "
-                            "leave it.",
     [UI_MENU_GROUP_SCHED] = "Scheduling", [UI_MENU_GROUP_SHADERS] = "Shaders and pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Textures and memory", [UI_MENU_GROUP_FIXES] = "Render fixes",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Diagnostics",
