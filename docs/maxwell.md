@@ -446,7 +446,7 @@ Grep-level look on 2026-10-22, statuses updated 2026-10-26; "saw" is what the gr
     Within one draw: the G-buffer decals of Hyrule Castle's floors blend in the shader
     (read the albedo and normal at the pixel, write them back with blending off), and a decal mesh's pieces overlap
     inside one indexed draw. A barrier between draws does not order a later piece after an earlier one, and on an RTX
-    5070 floor tiles and dirt swapped in 16x16 px squares that changed every frame. `feedback.c` `feedback_split`
+    5070 floor tiles and dirt swapped in 16x16 px squares that changed every frame. `feedback_split.c` `feedback_split`
     records such a draw as runs of pieces (triangles joined through shared vertex indices), with a colour-only
     by-region barrier before each run whose bounds meet an earlier piece's. **Fixed with the feedback-loop layout.**
     Without it (`TOTK_FEEDBACK` restarts the pass instead) nothing is split, and the pieces of one draw stay
@@ -456,7 +456,7 @@ Grep-level look on 2026-10-22, statuses updated 2026-10-26; "saw" is what the gr
     it writes depth, and its three pieces swapped in squares on an RTX 4090 and an RX 9060 XT. `feedback_split` therefore
     also takes depth-writing draws of at most 1,024 triangles and 8 runs; cave and terrain meshes are over that and stay whole.
     On AMD every barrier inside a pass waits for the GPU to drain, so `feedback_split = auto` stops splitting at
-    256 barriers a frame there (`feedback.c` `feedback_split_budget`): by mossy Zonai walls a frame records 3,000
+    256 barriers a frame there (`feedback_split.c` `take_barriers`): by mossy Zonai walls a frame records 3,000
     to 4,000, which cost a Radeon RX 6600 about 30 ms a frame at 2496x1404 (issue #195). Decals past the limit stay
     unordered on AMD.
 11. **Border colours.** `vk_sampler.c` `vks_spec`: custom colour only with `customBorderColorWithoutFormat`, else transparent

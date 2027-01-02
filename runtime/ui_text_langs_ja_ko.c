@@ -673,7 +673,6 @@ const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "ゲームの実行中、Discord のステータスにプレイ時間付きで \"TOTK: Unbound をプレイ中\" と表示します。totk.ini の "
                                  "discord_app_id と discord_image でアプリケーションを選びます。",
-    [UI_MENU_ADV_WARNING] = "これらはテストとトラブルシューティング用の設定です。理由がわかっているときだけ変更してください。",
     [UI_MENU_GROUP_SCHED] = "スケジューリング",
     [UI_MENU_GROUP_SHADERS] = "シェーダーとパイプライン",
     [UI_MENU_GROUP_TEXMEM] = "テクスチャとメモリ",
@@ -4474,7 +4473,6 @@ const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "게임이 실행되는 동안 Discord 상태에 플레이 시간과 함께 \"TOTK: Unbound 플레이 중\"을 표시합니다. totk.ini의 "
                                  "discord_app_id와 discord_image로 애플리케이션을 고릅니다.",
-    [UI_MENU_ADV_WARNING] = "테스트와 문제 해결용 설정입니다. 이유를 알 때만 바꾸세요.",
     [UI_MENU_GROUP_SCHED] = "스케줄링",
     [UI_MENU_GROUP_SHADERS] = "셰이더와 파이프라인",
     [UI_MENU_GROUP_TEXMEM] = "텍스처와 메모리",
