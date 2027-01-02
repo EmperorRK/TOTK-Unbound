@@ -9,13 +9,13 @@
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Installed mods** | | | | |
-| Mods list at start | [`mods_overlay`](../../totk.ini.example#L1528) | on/off | 1 | 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the Mods tab says why). |
+| Mods list at start | [`mods_overlay`](../../totk.ini.example) | on/off | 1 | 1, the default: from the start through the title screen until 10 seconds into the game, the top right corner lists the switched-on mods in load order with the files each one serves, and in amber the ones the game could not use (the Mods tab says why). |
 | **Built-in fixes** (closed until opened) | | | | |
-| Game speed follows the clock | [`realtime`](../../totk.ini.example#L9) | on/off | 1; the game goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once. | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, 240, 360, any integer from 30 to 360, display (the refresh rate of the window's monitor, at most 360), or uncapped (as many as the game can take). |
+| Game speed follows the clock | [`realtime`](../../totk.ini.example) | on/off | 1; the game goes to 240 at most, 480 with frame_gen: its physics crashes on shorter steps. Changes while the game runs take effect at once. | Frame rate limit: 30, 40, 45, 60, 72, 80, 90, 120, 144, 240, 360, any integer from 30 to 360, display (the refresh rate of the window's monitor, at most 360), or uncapped (as many as the game can take). |
 | Flowing garments | [`garment_motion`](../settings.md#clothing) | on/off | 0 | Flowing garments (game 1.4.3). |
 | Loose cloth | [`cloth_loose`](../settings.md#clothing) | slider | 0 | Loose cloth, 0 to 100 (percent): capes, hoods, scarves and skirts swing more from less movement, much like in the Switch 2 version. |
-| High frame rate fixes | [`highfps_fix`](../../totk.ini.example#L60) | on/off | 1 | Fix high-fps physics bounce. |
-| Climbing speed fix | [`climb_fix`](../../totk.ini.example#L66) | on/off | 1 | Climbing walls and ladders at full speed above 60 fps; 30 and 60 fps are unchanged. |
+| High frame rate fixes | [`highfps_fix`](../../totk.ini.example) | on/off | 1 | Fix high-fps physics bounce. |
+| Climbing speed fix | [`climb_fix`](../../totk.ini.example) | on/off | 1 | Climbing walls and ladders at full speed above 60 fps; 30 and 60 fps are unchanged. |
 
 ## ZGW patches
 
@@ -26,8 +26,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Row | ini key | Control | Default | What it does |
 |---|---|---|---|---|
 | **Memory** | | | | |
-| Extra texture heap | [`tex_heap_extra_mb`](../../totk.ini.example#L1575) | slider | 0 | Extra room in MiB (0 to 16384) for the heap the world's textures stream into, for HD texture packs. |
-| Compress ASTC to BC3 | [`astc_bc`](../../totk.ini.example#L189) | choice | 1 | With astc = gpu: re-encode the decoded ASTC textures to BC3, a quarter of the video memory, textures slightly blockier, 0 or 1. |
+| Extra texture heap | [`tex_heap_extra_mb`](../../totk.ini.example) | slider | 0 | Extra room in MiB (0 to 16384) for the heap the world's textures stream into, for HD texture packs. |
+| Compress ASTC to BC3 | [`astc_bc`](../../totk.ini.example) | choice | 1 | With astc = gpu: re-encode the decoded ASTC textures to BC3, a quarter of the video memory, textures slightly blockier, 0 or 1. |
 
 ---
 

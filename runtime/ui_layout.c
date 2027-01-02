@@ -3,7 +3,7 @@
 //
 // Every frame the game walks each visible layout's pane tree (nn::ui2d::Pane's Calculate, main+0xc9cb9c on 1.2.1,
 // main+0x593060 on 1.4.3) and computes a pane's global matrix when the pane or one above it changed. Three sites:
-//   FORCE  the test for "changed": answers yes for a pane of the preset, so its matrix is computed afresh
+//   FORCE  the test for "changed": answers yes for a pane of the preset or of the mirrored HUD (mirror_hud.c), so its matrix is computed afresh
 //   AFTER  the instruction after the matrix function's call: the preset's step goes onto that fresh matrix, once
 //   TREE   the matrix function's other caller, which updates a tree outside the frame's walk: call, then the same step
 // The panes below take the changed matrix as their parent's, and so do the game's hit panes and menu_cursor.c. The
@@ -21,6 +21,8 @@
 #include "input.h"
 #include "inv_cam.h"
 #include "layout.h"
+#include "mirror_hud.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 #include "ui_text.h"
 
@@ -237,7 +239,8 @@ void ui_layout_frame(void) {
         menu_ui_look();
         take_views();
     }
-    switch_sites(atomic_load(&active) != 0);   // only here, so a layout set meanwhile is never left switched off
+    mirror_hud_frame();
+    switch_sites(atomic_load(&active) || mirror_hud_active());   // only here, so a layout set meanwhile is never left switched off
     plat_mutex_unlock(&frame_lock);
 }
 
@@ -245,6 +248,7 @@ void ui_layout_frame(void) {
 #define HOST_FORCE (RT_PATCH_PAGE + 0xd40)
 #define HOST_AFTER (RT_PATCH_PAGE + 0xd50)
 #define HOST_TREE  (RT_PATCH_PAGE + 0xd60)
+#define HOST_LINE  (RT_PATCH_PAGE + 0x7f0)
 
 // The slot of a pane, or NULL. Runs for every visible pane, so it looks at the pointers without the lock.
 static Slot *slot_at(uint64_t pane) {
@@ -253,7 +257,13 @@ static Slot *slot_at(uint64_t pane) {
     return NULL;
 }
 
+static const float *parent_matrix(uint64_t pane, uint64_t ctx) {
+    uint64_t up = *(uint64_t *)(uintptr_t)(pane + PANE_PARENT);
+    return (const float *)(uintptr_t)(up ? up + PANE_MTX : *(uint64_t *)(uintptr_t)(ctx + CTX_VIEW));
+}
+
 static void step(uint64_t pane, uint64_t ctx) {
+    if (mirror_hud_active()) mirror_hud_step(pane, parent_matrix(pane, ctx), (float *)(uintptr_t)(pane + PANE_MTX));
     Slot *s = slot_at(pane);
     if (!s) return;
     plat_mutex_lock(&lock);
@@ -268,9 +278,7 @@ static void step(uint64_t pane, uint64_t ctx) {
             slot_free(s);
         } else if (!atomic_load(&grid_home) || strcmp(s->p.pane, "Pa_SlideList_00")) {
             if (!s->shown) memcpy(s->vanilla, m, sizeof s->vanilla);
-            uint64_t up = *(uint64_t *)(uintptr_t)(pane + PANE_PARENT);
-            uint64_t par = up ? up + PANE_MTX : *(uint64_t *)(uintptr_t)(ctx + CTX_VIEW);
-            ui_panel_apply(&s->p, (const float *)(uintptr_t)par, m);
+            ui_panel_apply(&s->p, parent_matrix(pane, ctx), m);
             if (!s->shown)
                 rt_log("ui layout: %s %s from %.9g %.9g to %.9g %.9g, scale %.9g %.9g to %.9g %.9g", s->p.layout, s->p.pane,
                        s->vanilla[3], s->vanilla[7], m[3], m[7], s->vanilla[0], s->vanilla[5], m[0], m[5]);
@@ -285,7 +293,7 @@ static void step(uint64_t pane, uint64_t ctx) {
 static void force_hook(Cpu *c) {
     int n = rt_game_version == 143 ? 9 : 10;
     uint32_t v = (uint32_t)c->x[3] | (uint32_t)c->x[n] >> 4;
-    c->x[n] = v | (slot_at(c->x[19]) != NULL);
+    c->x[n] = v | (slot_at(c->x[19]) != NULL || mirror_hud_has(c->x[19]));
 }
 
 // ldrb w8, [x19, #0x58] after the matrix function's call; x21 the calculation's context
@@ -301,9 +309,17 @@ static void tree_hook(Cpu *c) {
     step(pane, ctx);
 }
 
+// bl <add a piece>(line, corner, corner, fades, other layer, which line): the line of Hero's Path on the map is no pane. The
+// game places it anew every frame, from the middle of the map's screen, and both corners are the caller's own copies.
+static void line_hook(Cpu *c) {
+    if (mirror_world_on()) mirror_hud_line((float *)(uintptr_t)c->x[1], (float *)(uintptr_t)c->x[2]);
+    rt_call(c, MOD_MAIN_BASE + (rt_game_version == 143 ? 0x215dcc8 : 0x1afcbd4), 6, c->x[0], c->x[1], c->x[2], c->x[3], c->x[4], c->x[5]);
+}
+
 __attribute__((constructor)) static void ui_layout_register(void) {
     rt_register_host(HOST_FORCE, force_hook);
     rt_register_host(HOST_AFTER, after_hook);
     rt_register_host(HOST_TREE, tree_hook);
+    rt_register_host(HOST_LINE, line_hook);
 }
 #endif

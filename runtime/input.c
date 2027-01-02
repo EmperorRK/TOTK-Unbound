@@ -34,6 +34,7 @@
 #include "inv_cam.h"
 #include "map_chests.h"
 #include "map_fog.h"
+#include "map_hints.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -364,7 +365,7 @@ static Mix poll(void) {
     coop_chat_keys(chat, !off_limits);
     zgw_play_step(m.buttons != 0);
     anim_live();
-    if (coop_down_token()) m = (Mix){0}, sprint = 0;
+    if (coop_down_token() || coop_lost_down()) m = (Mix){0}, sprint = 0;
     add_directions(&m, m.left, B_SL_LEFT);
     add_directions(&m, m.right, B_SR_LEFT);
     __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);   // what the player holds
@@ -386,6 +387,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     map_fog_poll();
     int loading = quicksave_busy();   // quick load goes through the game's menus with presses of its own
     if (!is_set(&only_gamepad) && !input_off_limits() && !loading) menu_cursor_poll(&m.buttons);
+    if (!input_off_limits() && !loading) m.buttons = map_hints_buttons(m.buttons, plat_now_ms());
     ui_layout_frame();
     menu_ui_over_poll();
     if (!input_off_limits()) descend_input(&m.buttons);

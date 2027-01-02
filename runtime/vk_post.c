@@ -2,7 +2,11 @@
 // one compute pass (vk_cfx.h) and a row of `rows` below, run in that order:
 //   colour kept around the focus, depth fog and their views   depth_fx.comp    TOTK_DEPTH_COLOR*, TOTK_DEPTH_FOG*, TOTK_DEPTH_VIEW
 //   watercolor                                                watercolor.comp  TOTK_WATERCOLOR, TOTK_WATERCOLOR_EDGES
+//   debanding                                                 deband.comp      TOTK_DEBAND
 //   sharpening                                                sharpen.comp     TOTK_SCENE_SHARPEN
+//   the mirrored world, after all that reads the scene's own depth and motion   mirror.comp   TOTK_MIRROR_WORLD
+//   retro screen filters, which stand for the screen itself: after the mirror, or the red and cyan eyes and the
+//   screens' color stripes would change sides               retro_filter.comp   TOTK_RETRO_FILTER, TOTK_RETRO_STRENGTH
 //
 // They run where the game's tonemap pass ends (the row after the colour grade's in vk_pass.c), so a colour set here
 // reaches the screen as it was set: a green screen stays one green. The game's own FXAA comes later and softens the
@@ -11,7 +15,7 @@
 // With DLSS, FSR or TAA three orders occur (vk_dlaa.c). In place (DLAA) the upscaler has run by then. With a smaller
 // scene it runs either before the tonemap, which then draws at the output's size, or after it. In the last case the
 // picture here is still small and jittered: the depth effects run on it, and the upscaler smooths their edges like any
-// other, while the watercolor and the sharpening wait for the upscaler's picture (vk_post_upscaled).
+// other, while the rows after them wait for the upscaler's picture (vk_post_upscaled).
 #include "vk_post.h"
 
 #include <math.h>
@@ -24,6 +28,8 @@
 #include "depth_fx_spv.h"
 #include "host.h"
 #include "input.h"
+#include "mirror_spv.h"
+#include "mirror_world.h"
 #include "platform/platform.h"
 #include "retro_filter_spv.h"
 #include "sharpen_spv.h"
@@ -57,7 +63,7 @@ static struct {
 } P = {.lock = PLAT_MUTEX_INIT, .seen = ~0u};
 
 static struct {
-    VkCfxPipe focus, depth, paint, deband, sharp, retro;
+    VkCfxPipe focus, depth, paint, deband, sharp, mirror, retro;
     VkCfxImg img[2];     // the picture between the passes
     VkBuffer focus_buf;  // depth_focus.comp's distance
     VmaAllocation focus_mem;
@@ -116,11 +122,12 @@ static Snap snap(void) {
 }
 
 static int depth_on(const Snap *s) { return s->keep > 0 || s->fog > 0 || s->view; }
-static int full_on(const Snap *s) { return s->paint > 0 || s->deband > 0 || s->sharpen > 0 || (s->retro > 0 && s->retro_strength > 0); }
+static int retro_on(const Snap *s) { return s->retro > 0 && s->retro_strength > 0; }
+static int full_on(const Snap *s) { return s->paint > 0 || s->deband > 0 || s->sharpen > 0 || mirror_world_on() || retro_on(s); }
 
 int vk_post_depth_wanted(void) {
     Snap s = snap();
-    return depth_on(&s);
+    return depth_on(&s) || (retro_on(&s) && s.retro == 4);   // 4: red/cyan 3D takes the distance of near and far from it
 }
 
 // ---------------------------------------------------------------- the passes
@@ -219,9 +226,19 @@ static void sharpen_pass(Chain *c, const Snap *s) {
     vk_prof_end(c->cb, &span, 1);
 }
 
+static void mirror_pass(Chain *c, const Snap *s) {
+    (void)s;
+    VkPipeline p;
+    if (!mirror_world_on() || !(p = vk_cfx_pipe(&G.mirror, mirror_spv, sizeof mirror_spv, "the mirrored world"))) return;
+    VkProfSpan span = vk_prof_begin(c->cb, PROF_MIRROR);
+    float pc[4] = {(float)c->w, (float)c->h};
+    step(c, p, VK_NULL_HANDLE, VK_NULL_HANDLE, pc, sizeof pc);
+    vk_prof_end(c->cb, &span, 1);
+}
+
 static void retro_pass(Chain *c, const Snap *s) {
     VkPipeline p;
-    if (s->retro <= 0 || s->retro_strength <= 0.0f ||
+    if (!retro_on(s) ||
         !(p = vk_cfx_pipe(&G.retro, retro_filter_spv, sizeof retro_filter_spv, "retro screen filter")))
         return;
     VkImageView zv = VK_NULL_HANDLE;
@@ -233,7 +250,7 @@ static void retro_pass(Chain *c, const Snap *s) {
     }
     VkProfSpan span = vk_prof_begin(c->cb, PROF_RETRO);
     float pc[8] = {(float)c->w, (float)c->h, (float)s->retro, s->retro_strength,
-                   znear, zfar, zv ? 1.0f : 0.0f, 0.0f};
+                   znear, zfar, zv ? 1.0f : 0.0f, mirror_world_on() ? 1.0f : 0.0f};   // the depth is never mirrored
     // The shader names the depth in every mode, so it is always bound; pc[6] says whether it is one
     step(c, p, zv ? zv : c->from, VK_NULL_HANDLE, pc, sizeof pc);
     vk_prof_end(c->cb, &span, 1);
@@ -247,6 +264,7 @@ static const struct {
     {paint_pass, 1},
     {deband_pass, 1},
     {sharpen_pass, 1},
+    {mirror_pass, 1},
     {retro_pass, 1},
 };
 
@@ -314,7 +332,7 @@ void vk_post_upscaled(VkExec *ex, VkImage img, VkImageView view, uint32_t w, uin
 void vk_post_release(void) {
     if (!vk_ctx()) return;
     vk_cfx_pipe_free(&G.focus), vk_cfx_pipe_free(&G.depth), vk_cfx_pipe_free(&G.paint),
-        vk_cfx_pipe_free(&G.deband), vk_cfx_pipe_free(&G.sharp), vk_cfx_pipe_free(&G.retro);
+        vk_cfx_pipe_free(&G.deband), vk_cfx_pipe_free(&G.sharp), vk_cfx_pipe_free(&G.mirror), vk_cfx_pipe_free(&G.retro);
     vk_cfx_image_free(&G.img[0]), vk_cfx_image_free(&G.img[1]);
     if (G.focus_buf) vmaDestroyBuffer(vk_ctx()->vma, G.focus_buf, G.focus_mem);
     memset(&G, 0, sizeof G);

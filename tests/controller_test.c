@@ -12,7 +12,9 @@
 #include "glue_hide.h"
 #include "input.h"
 #include "look_presets.h"
+#include "map_hints.h"
 #include "menu_cam.h"
+#include "mirror_world.h"
 #include "rumble.h"
 #include "spawner.h"
 #include "true_pause.h"
@@ -29,6 +31,7 @@ ONCE_PER_READ(actors_guest) ONCE_PER_READ(actor_tools_guest)
 void fps_scene_guest(void) { per_read++; }
 void world_state_poll(void) { per_read++; }
 void animals_calm_guest(void) { per_read++; }
+void map_hints_guest(Cpu *c) { (void)c; }   // map_hints_test.c has its own checks
 void glue_hide_guest(void) { per_read++; }
 uint64_t vk_reflex_frame(void) { return 77; }
 void vk_reflex_marker(int marker, uint64_t frame) { if (marker == 6 && frame == 77) per_read++; }
@@ -55,6 +58,8 @@ int input_rumble_hd(const uint8_t d[8]) { HAPPENED("hd%d,%d ", !!memcmp(d, rumbl
 
 static int motion_on = 1, samples_ready;
 int input_motion_enabled(void) { return motion_on; }
+void mirror_world_motion(MotionState *s, int count) { (void)s, (void)count; }   // off: mirror_world_test.c has its own checks
+void mirror_world_pad(int32_t l[2], int32_t r[2]) { (void)l, (void)r; }
 void input_motion_start(void) { HAPPENED("sensor "); }
 MotionFusion *motion_global(void) { return (MotionFusion *)&samples_ready; }
 void motion_restart(MotionFusion *m) { if (m == motion_global()) HAPPENED("restart "); }

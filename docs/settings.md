@@ -163,6 +163,7 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `durability_numbers` (default `0`) | `1` draws the hovered weapon's, bow's or shield's remaining uses above the quick-select cursor frame while that strip is open, hidden while the strip slides (QOL tab). [More](#durability_numbers) | Off: the stock strip and the game's own loads. | Safe |
 | `pouch_slots` (default `0`) | `1`: 80 more places for weapons and shields and 86 more for bows, up to 100 each (Gear page). Restart required. [More](#pouch_slots) | Off: the game's places. Items in the extra places stay in the save. A save with such items loses them in an emulator, on a Switch or in an older version. | Caution |
 | `durability_mult` (default `1`) | Weapon durability: weapons, bows and shields wear out `1` to `10` times slower and still break; `1` is the game's wear (Gameplay tab slider, steps of 0.5). [More](#durability_mult) | `1`: the game's wear. | Safe |
+| `sword_recharge` (default `600`) | Master Sword recharge: the seconds the Master Sword needs to get its energy back after it runs out, `5` to `600`; `600` is the game's ten minutes (Gear page slider, steps of 5, or a typed number). [More](#sword_recharge) | `600`: the game's wait. | Safe |
 | `auto_attach` (default `0`) | `1`: after a shot, the material last attached to an arrow goes on the next one too; each still uses one from the pouch (Gameplay tab). [More](#auto_attach) | Off: a material is picked for every arrow. | Safe |
 | `fuse_hide_weapon`, `fuse_hide_shield` (default `0`) | `1`: what is fused to the weapon or the shield Link carries is not drawn, so it keeps its own look; the fuse still works (Gear page). [More](#fuse_hide_weapon-fuse_hide_shield) | Off: fuses show as in the game. | Safe |
 | `actor_watcher` (default `0`) | `1` turns on the Actors page's live list of everything loaded around Link: search, sort, follow one on the screen, freeze, hide, move or delete it (Actors page). [More](#actor_watcher) | Off: nothing is read and the page is empty. | Risky: a deleted or moved actor can matter to a quest; save first. |
@@ -185,8 +186,11 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
 | `map_fog` (default `0`) | 1 to 100: fog of war on the Purah Pad's map, in percent of darkness, over the parts the player has never been near (QOL tab). [More](#map_fog) | 0: the game's map alone. Nothing is written to the save either way. | Safe |
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
+| `map_hints` (default `off`) | `fuzzy` or `exact`: holding D-pad Down on the Purah Pad's map shows the places not found yet, as circles around them or as dots on them, with a count for the region. [More](#map_hints) | Off: the map alone, and D-pad Down goes to the game at once. | Safe |
+| `map_hints_koroks`, `map_hints_shrines`, `map_hints_caves`, `map_hints_bosses` (default `1`), `map_hints_chests` (default `0`) | `1`: the map hints show and count this kind of place; `map_hints_caves` stands for caves and wells. | `0`: that kind stays out of the hints and the count. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
+| `mirror_world` (default `0`) | `1`: the whole world is shown left for right, with the map, the minimap and the marks over the world, and the controls match it (QOL tab). [More](#mirror_world) | Off: the game's picture. Nothing is written to the save either way. | Safe |
 | `map_travel_debug` (default `0`) | `1` logs each A press on the map with the hovered icon's type (2 none, 11 pin, 12 stamp) and whether the left stick click was held. | One log line per A on the map. | Safe |
 | `map_travel_height` | `<metres>` replaces the height a stamp warp lands at before Link is set on the ground (Sky 1500, Surface 350, Depths -500), for tests. | A height inside a mountain or far above the ground can hurt Link before he is set down. | Caution |
 | `descend` (default `1`) | The built-in Descend (QOL tab): while aiming Ascend, a click of the left stick aims down through the roof, floor or ground under Link, and A takes him to the open space below. From Ultimate Ascend (MIT). [More](#descend) | `0` is vanilla Ascend. | Safe |
@@ -232,6 +236,12 @@ The files on the disk keep the game's own length as long as no item stands in an
 #### `durability_mult`
 
 Weapon durability: weapons, bows and shields wear out `1` to `10` times slower and still break; `1` keeps the game's wear. The menu's slider moves in steps of 0.5; totk.ini takes two decimals, and a value above 10 counts as 10. A value above `1` switches the `durability_mult` patch set: the sum of the damage an actor's life component is about to take (`add w9, w8, w9` at main+0x64b48c on 1.2.1, main+0x44039c on 1.4.3) becomes a call to `runtime/durability_mult.c` host_durability_mult, which lowers it for actors named `Weapon_...` only: their life is their uses. Wear comes in whole uses, mostly one a hit, so each item keeps a remainder: the multiplier is held as a reduced fraction, a hit's wear goes in times its denominator, and the whole uses that fit are taken. At `1.5` an item loses two uses every three hits, at `2.5` two in five, at `3` one in three. The maximum uses stay the game's, so repairs, fusing, the durability numbers and mods see the stored value as usual. The change takes effect at the next hit. Game versions 1.2.1 and 1.4.3. `cheat_durability` keeps the uses at their maximum, so the slider has no effect while it is on; the menu hides this row then.
+
+#### `sword_recharge`
+
+The seconds the Master Sword needs to get its energy back after it runs out, `5` to `600`. `600` is the game's ten minutes. The menu's slider moves in steps of 5; type a number for any whole second. A value below `600` switches the `sword_recharge` patch set. The game keeps the frames left, 30 a second at any frame rate, in the save and takes each frame's length from them (`fsub s0, s0, s8` at main+0x198c3b4 on 1.2.1, main+0x5b9220 on 1.4.3). That becomes a call to `runtime/sword_recharge.c` host_sword_recharge, which first lowers a wait longer than the setting to the setting. So a shorter time also applies to a recharge that is already running, and a mod's own shorter wait stays. A longer time starts with the next recharge. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `600`: the game's wait. A change takes effect at once.
 
 #### `auto_attach`
 
@@ -316,6 +326,13 @@ A stamp has only x and z, so the warp lands at a height by the stamp's map layer
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
 
+#### `map_hints`
+
+While the Purah Pad's world map is open, holding D-pad Down for a moment fades in the places the save has not found yet, on the layer the map shows (`runtime/map_hints.c`). `fuzzy` draws a circle that holds the place somewhere off its middle, `exact` a dot on it. The name of the one under the map's cursor stands beside it, and the top right counts what is found in the region under the cursor. A region is the ground nearest to one Skyview Tower, and it stays empty until that tower is active. D-pad Down also changes the map's layer: the game gets it when the button is let go within a fifth of a second.
+
+What is found comes from the loaded save, read each second while the map is open; nothing is written to it. The list of places comes from the companion: when its Map tab opens, it writes `build-cache/map-hints.txt` in the install (`installer/companion/api_map.py` `write_game_hints`). The row stays greyed until that list exists.
+
+**Effect of changing it.** Off: the game's map alone. Live.
 #### `map_fog`
 
 A Skyview Tower reveals its whole region of the map at once. With `map_fog` above 0, everything on the Purah Pad's world map that Link has not been near stays shaded: clear within 110 m of his way, fading out to 190 m. The value is the darkness in percent; around 60 the terrain under it stays readable. The sky, the surface and the Depths each have their own fog, icons and names are not dimmed, and a shrine's floor map and the minimap are left alone.
@@ -345,6 +362,14 @@ Measured on 1.2.1 with ZGW and a 4K texture pack, the same four trips with each 
 A Blood Moon plays one of three movies (`Event/Movie/DmT_SY_BloodyMoon*_PreRender.webm`: the first one, the usual one and one with Zelda), 37 or 17 seconds long. `1` tells the game that the movie has ended after its first picture, which is black (`runtime/movie.c` is_cut). The game's event ends with its movie, and the Blood Moon's own sequence goes on as always: it resets the beaten enemies and the world's items, unloads the area and loads it again. That includes the Blood Moon the game makes when memory runs short, which has to come: it gives the memory back. The black screen while the area loads again is part of that and stays.
 
 **Effect of changing it.** Off: the game's cutscene. Live, from the next Blood Moon on.
+
+#### `mirror_world`
+
+`1` turns the finished 3D picture left for right just before the game draws its HUD over it (`runtime/vk_post.c`, `runtime/shaders/mirror.comp`), so texts stay readable. What the HUD shows at a place of the world goes to the mirrored side: life bars and alerts of enemies, speech bubbles, item names, the lock-on and aiming marks and the stamina wheel beside Link. The map and the minimap are mirrored as well, with their icons, cursor, north mark, arrows and the line of Hero's Path (`runtime/mirror_hud.c`). The place readout still gives the game's own coordinates.
+
+Both sticks, the mouse and the motion sensor are turned to match (`runtime/mirror_world.c`), except while a menu or a dialogue is open. The D-pad and the other buttons keep their meaning. Signs and writings that are part of the world are mirrored with it. Frame generation pauses while it is on, as it would work from the unmirrored motion.
+
+**Effect of changing it.** Off: the game's own picture. Live.
 
 #### `descend`
 
@@ -393,7 +418,8 @@ A beta, for game versions 1.2.1 and 1.4.3; on 1.1.0 none of the settings below d
 | `coop_progress` (default `0`) | Shared progress (experimental): quests, shrines, Koroks, abilities and map marks done by one player count for all, with their rewards. It changes your save for good, so back it up first. Everyone must enable it. | Online co-op only. | Caution |
 | `coop_rescue` (default `0`) | Allow teammates to revive you in a player-hosted room when everyone opts in. | Online co-op only. | Caution |
 | `coop_trading` (default `0`) | Stackable material trading (experimental): reviewed offers with both players confirming. Everyone must enable it. | Online co-op only. | Caution |
-| `coop_duel` (default `0`) | Player duels (experimental): other players' melee strikes and arrows hurt this Link, with shield blocks and no deaths. Only this game's setting counts: a player without it cannot be hit. Both players must enable it to hit each other. | Online co-op only. | Caution |
+| `coop_duel` (default `0`) | Player duels (experimental): other players' melee strikes and arrows hurt this Link, with shield blocks. Only this game's setting counts: a player without it cannot be hit. Both players must enable it to hit each other. | Online co-op only. | Caution |
+| `coop_duel_end` (default `hearts`) | When you lose: what happens when another player takes this Link's last heart. `hearts`: nobody dies, all hearts come back. `respawn`: he falls, and stands up on the spot with full hearts. `gameover`: he dies, with YOU LOST on the game's own death screen; Continue brings him to the last save's place with everything he found. Each player picks their own. | Online co-op only, with `coop_duel` on. | Caution |
 | `coop_team` (default `none`) | Team: players of the same one cannot hurt each other in duels, wear its color on their names and map markers, and have a chat of their own. none, red, blue, green or yellow. | Online co-op only. | Caution |
 | `coop_bump` (default `0`) | Player bumping (experimental): other players' copies block this Link, so you can bump into each other. Both players must enable it for mutual bumping. | Online co-op only. | Caution |
 | `coop_mic` (default empty) | Voice device names. Empty uses the system default. Game sound has its own output. | Online co-op only. | Caution |

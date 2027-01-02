@@ -14,33 +14,9 @@
 #include <unistd.h>
 #endif
 
-#include "platform.h"
+#include "platform_test.h"
 
-static double secs = 1.0;
-static const char *now_running = "start", *self_path;
-static volatile int64_t progress;
-static volatile int32_t failures, stop;
-
-#define CHECK(ok, ...) do { \
-    if (!(ok) && plat_inc32(&failures) <= 20) { printf("FAIL %s: ", now_running); printf(__VA_ARGS__); puts(""); fflush(stdout); } \
-} while (0)
-
-static void watchdog(void *arg) {
-    (void)arg;
-    int64_t seen = -1;
-    for (int still = 0;;) {
-        plat_sleep_ms(500);
-        int64_t p = plat_add64(&progress, 0);
-        still = p == seen ? still + 1 : 0;
-        seen = p;
-        if (still >= 10) {
-            printf("HANG %s: no progress for 5 s\n", now_running);
-            fflush(stdout);
-            plat_exit(3);
-        }
-    }
-}
-
+static const char *self_path;
 enum { GROUP = 6 };
 static uint64_t rnd(uint64_t *s) { *s ^= *s << 13; *s ^= *s >> 7; *s ^= *s << 17; return *s; }
 static void crowd(PlatThreadFn fn, int n, int until_stop) {

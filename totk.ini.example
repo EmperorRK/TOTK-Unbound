@@ -2009,6 +2009,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Master Sword recharge: the seconds the Master Sword needs to get its energy back after it runs out (5 to 600; the menu
+# slider moves in steps of 5, and takes any whole number typed). 600 is the game's ten minutes. A shorter time also
+# applies to a recharge that is already running; a longer one starts with the next. Changes while the game runs take
+# effect at once. Game versions 1.2.1 and 1.4.3.
+# sword_recharge = 600
 # Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up
 # to 100 each. Restart required. While a save has items in the extra places, do not load it on a Switch, in an emulator or
 # in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:
@@ -2106,6 +2111,10 @@
 # enemies, weapons and materials; the screen stays black while the game reloads the world, as it does after the cutscene.
 # Game versions 1.2.1 and 1.4.3. Off by default; takes effect at the next Blood Moon.
 # skip_blood_moon = 0
+# Mirrored world: all of Hyrule left for right, with the map, the minimap and the marks over enemies and items. The sticks,
+# the mouse and motion aiming follow the picture; texts and menus stay as they are, and nothing goes into the save. Frame
+# generation pauses while it is on. Off by default; changes while the game runs take effect at once.
+# mirror_world = 0
 # Fog of war on the map: the parts of the Purah Pad's map you have never been near are shaded, also where a Skyview Tower has
 # already revealed them; going there clears them. How dark, in percent, 0 to 100. It follows the Hero's Path of the save
 # you play, on each layer by itself. Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off (0) by default.
@@ -2116,6 +2125,17 @@
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.
 # Changes while the game runs take effect at once.
 # map_zgw_chests = 0
+# Map hints: hold D-pad Down on the Purah Pad's map to see the places not found yet: fuzzy (a circle around each) or exact
+# (a dot on it), with a count for the region under the cursor. Only regions whose Skyview Tower is active. A short press of
+# D-pad Down still changes the layer. Needs the list the companion writes when its Map tab opens (build-cache/map-hints.txt).
+# Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default. The kinds shown are switched one by one.
+# Changes while the game runs take effect at once.
+# map_hints = off
+# map_hints_koroks = 1
+# map_hints_shrines = 1
+# map_hints_caves = 1
+# map_hints_bosses = 1
+# map_hints_chests = 0
 # For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
 # data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
 # trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on

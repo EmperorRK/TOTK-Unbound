@@ -86,3 +86,5 @@ tests/tkformats_check/bin/
 tests/tkformats_check/obj/
 tests/xlink_check/bin/
 tests/xlink_check/obj/
+tests/animation_check/bin/
+tests/animation_check/obj/

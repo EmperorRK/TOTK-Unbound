@@ -1880,6 +1880,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 built as mod_895f7e08 (plugin0, 103 hooks)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -1902,6 +1903,7 @@ folder /game/mods
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2004,6 +2006,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 waits for a rebuild (mod_895f7e08)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2022,6 +2025,7 @@ log: mods: 9 folders in /game/mods
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2083,6 +2087,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 built as mod_895f7e08 (plugin0, 103 hooks)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2105,6 +2110,7 @@ folder /game/mods
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2218,6 +2224,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 waits for a rebuild (mod_895f7e08)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2236,6 +2243,7 @@ log: mods: 9 folders in /game/mods
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2297,6 +2305,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 built as mod_895f7e08 (plugin0, 103 hooks)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, ok
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2319,6 +2328,7 @@ folder /game/mods
   plugin 895F7E08 D74C1988
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""
@@ -2423,6 +2433,7 @@ log: mods: Two used/subsdk9 stays off: the init called svc 0x40
 log: mods: ZGW/subsdk2 waits for a rebuild (mod_895f7e08)
 log: mods: patch zgw-auto-gear for ZGW: off (its default) (built in)
 log: mods: patch zgw-zora-waterfall for ZGW: off (its default) (built in)
+log: mods: patch zgw-no-mask-one for ZGW: off (its default) (built in)
 log: mods: ZGW: on, romfs subsdk, its ExeFS patches have to be built into the game first; the whole mod stays off until then
 log: mods: Main: on, romfs subsdk, has a code module (subsdk or main) that the port cannot run; the whole mod stays off (switched to "use without its code", the rest of it is used)
 log: mods: Main used: on, romfs subsdk, ok
@@ -2441,6 +2452,7 @@ log: mods: 9 folders in /game/mods
   plugins 0 hooks 0 file "" note "" off "" size 0 grow 20 hd 0 only 0
   patch zgw-auto-gear "zgw-auto-gear" state 1 want 0
   patch zgw-zora-waterfall "zgw-zora-waterfall" state 1 want 0
+  patch zgw-no-mask-one "zgw-no-mask-one" state 1 want 0
 1 "Main" id 0 kind 5 on 1 problem 2 no code 0 0
   roots "/game/mods/Main/romfs" "/game/mods/Main/exefs" ""
   code "main" unsupported 0 other 0 note "" pending 0 00000000 data 0 overrides ""

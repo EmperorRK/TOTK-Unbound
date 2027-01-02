@@ -12,7 +12,6 @@ void coop_target_end(void);
 void coop_target_off(void);
 // Tests: a stand-in for another player at this place; one enemy's state for the log.
 void coop_target_test(const float at[3]);
-void coop_target_stats(uint64_t enemy, char *out, int cap);
 
 // The game's own steps, from coop_hooks.c.
 void coop_target_before_refresh(uint64_t record);               // it takes a target record's places anew

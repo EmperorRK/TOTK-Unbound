@@ -22,6 +22,7 @@
 #include "scenery.h"
 #include "ui_light_rig.h"
 #include "zgw_armor.h"
+#include "zgw_masks.h"
 #include "zgw_wheel.h"
 
 #define DICTIONARIES "Pack/ZsDic.pack.zs"
@@ -390,6 +391,25 @@ static void zgw_zora_waterfall(void) {
     if (changed) rt_log("zgw: Zora Royal Sash climbs waterfalls: patched %d actor packs", changed);
 }
 
+// ---- ZGW's headgear without its masks (zgw_masks.c), each with its own switch
+static void masks(void) {
+    for (int k = 0; k < ZGW_MASKS; k++) {
+        const ZgwMask *mask = &zgw_masks[k];
+        if (!mods_code_patch_on(MOD_PATCH_MASKS + k)) continue;
+        for (int i = 0; i < 2 && mask->models[i]; i++) {
+            char name[128], what[96], keeps[96];
+            snprintf(name, sizeof name, "Model/%s.bfres.mc", mask->models[i]);
+            snprintf(what, sizeof what, "%s without its mask", mask->name);
+            snprintf(keeps, sizeof keeps, "%s keeps its mask", mask->name);
+            size_t n = 0, out_n = 0;
+            void *in = rom_served(name, &n, keeps), *out = NULL;
+            if (in && zgw_mask_model(in, n, mask, &out, &out_n)) grown(rom_make(name, out, out_n, "masks", what, keeps));
+            else if (in) rt_log("RomFS: %s has no mask the port knows; %s", name, keeps);
+            free(in);
+        }
+    }
+}
+
 // ---- in order. Where two change one file, the later works on the earlier one's: the player's pack is first the
 // character's, then gets the gear lights, then the fading.
 #define PLAYER "Pack/Actor/Player.pack.zs"
@@ -401,6 +421,7 @@ void rom_made_grown(void) {
                      "the character has Link's proportions"));
     zgw_logo();
     zgw_zora_waterfall();
+    masks();
     scenery();
     // the larger Dream Home (dream_home.c): the list that lays out the save; without it the house stays the game's
     Overlay *list = change(NAMES("GameData/GameDataList.Product.140.byml.zs", "GameData/GameDataList.Product.110.byml.zs"),

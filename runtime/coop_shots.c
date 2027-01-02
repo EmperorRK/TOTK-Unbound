@@ -12,6 +12,7 @@
 #include "coop_game.h"
 #include "coop_hooked.h"
 #include "coop_items.h"
+#include "coop_lost.h"
 #include "coop_player.h"
 #include "coop_strike.h"
 #include "host.h"
@@ -295,7 +296,8 @@ void coop_shots_line(char kind, int player, unsigned which, const char *rest) {
     if (sscanf(rest, "%d %d %d %d %f %f %llx %x %f %f %f %f %f %f", &h.type, &h.intensity, &h.knock, &h.power, &h.factor, &h.impulse, &attr, &h.elem, &h.from[0], &h.from[1],
                &h.from[2], &h.vel[0], &h.vel[1], &h.vel[2]) != 14) return;
     if (coop_team_mate(player)) { rt_log("shots: player %d is a team mate: their arrow does no harm", player); return; }
-    h.attr = attr, h.spare = h.fixed = 1;
+    if (coop_lost_safe()) return;
+    h.attr = attr, h.friends = 1;
     rt_log("shots: player %d's arrow hit us (%d x %.2f): %s", player, h.power, h.factor, coop_strike_as(&h) ? "felt" : "not felt, the game's damage is not ours here");
 }
 // The game's own business after Link has shot is not a figure's (coop_hooks.c).

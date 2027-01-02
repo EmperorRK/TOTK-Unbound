@@ -195,13 +195,6 @@ static Program *program(VksSel *S, uint64_t serial) {
 
 static uint32_t reads_of(const Stage *g) { return g->learned ? g->reads : ~0u; }
 
-uint32_t vks_reads(const VkExec *ex, int st) {
-    const Program *set = ex->sel ? ex->sel->prog[ex->prog_serial * 0x9E3779B97F4A7C15ull >> 55] : NULL;
-    for (int w = 0; set && w < WAYS; w++)
-        if (ex->prog_serial && set[w].serial == ex->prog_serial) return reads_of(&set[w].stage[index_of(st)]);
-    return ~0u;
-}
-
 // The variant of the bound program's stage, made when it is new. NULL: *failed or *pending, or the program has no serial
 // to keep it under (*sh).
 static const Variant *variant(VkExec *ex, int st, int how, int last_frame, const GfxShader **sh, int *pending) {

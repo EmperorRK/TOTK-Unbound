@@ -63,7 +63,8 @@ Run every row that matches your diff and list the results in the description. Co
 | `recomp/`, `runtime/cpu.h`, `runtime/simd.h` | the differential tests against Unicorn: `tests\diff\lift.py`, `simd.py`, `atomic.py`, `func.py`, `tests\flags_check.py`, `tests\fp_ops_check.py`, `tests\excl_mt.py`; the same with a `--cpu v2` build |
 | `recomp/jumptables.py` | `tests\jumptables_check.py`: 0 disagreements on 1.2.1 and 1.4.3 |
 | `runtime/` | `--probe-kernel`, `--probe-vkexec`, `--probe-nvn-tex`, `--probe-shader`, plus the probe for the file you touched (`totk.exe --help` lists them) |
-| `tools/tkformats/Xlink*.cs`, `tools/tkmerge/LinkTables.cs` (sound and effect tables) | `dotnet run --project tests/xlink_check -- <game file> [<mod file>...]` for `SLink2` and for `ELink2` |
+| `tools/tkformats/Xlink*.cs`, `tools/tkmerge/SharedFiles.cs` (sound and effect tables) | `dotnet run --project tests/xlink_check -- <game file> [<mod file>...]` for `SLink2` and for `ELink2` |
+| `tools/tkformats/Animation*.cs`, `tools/tkmerge/SharedFiles.cs` (the player's animations) | `dotnet run -c Release --project tests/animation_check -- <game file> [<mod file>...]` for `AS/Player.root.asb` and for `Model/Player_Animation.anim.bfres` |
 | `tools/tkformats/` (the merger's archive, data and message files) | `dotnet run -c Release --project tests/tkformats_check -- <extracted RomFS>`; `python tests\mod_system_check.py`; a ZGW merge before and after with `--index`, compared line by line |
 | sound, movies, the console's services, controller calls, menu texts | `python tests\services_test.py --cc <clang>`: 14 s, needs neither the game nor a build |
 | settings | `python tests\settings_test.py --cc clang --mutants`; `totk.exe --probe-cfg`; `python tests\settings_doc_check.py` |
@@ -79,7 +80,9 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/quick_travel.c`, `runtime/event_flow.h` (quick fast travel) | `python tests\quick_travel_check.py --cc <clang> <the two event files>` |
 | `runtime/resolution.c`, `runtime/heap_growth.c`, `runtime/heap_table.c` (game resolution, heap sizes) | `clang -std=gnu11 -Iruntime tests/resolution_test.c runtime/resolution.c runtime/heap_growth.c runtime/heap_table.c -lzstd -o <out>`, then run it |
 | `runtime/quicksave.c`, `runtime/quicksave_save.c`, `runtime/quickload.c` (quick save and quick load) | `clang -std=gnu11 -Iruntime tests/quicksave_test.c runtime/quicksave.c runtime/quicksave_save.c runtime/quickload.c -o <out>` (a file `layout.h` with `#define MOD_MAIN_BASE 0x7000000000ull` on the include path), then run it |
+| `runtime/map_hints.c` (undiscovered places on the map) | `clang -std=gnu11 -Iruntime tests/map_hints_test.c -o <out>` with a `layout.h` on the include path that holds `#define MOD_MAIN_BASE 0x7000000000ull`, then run it; `python tests/input_check.py` |
 | `runtime/weather_freq.c` (rain and thunderstorm frequency) | `clang -std=gnu11 -Iruntime tests/weather_freq_test.c runtime/weather_freq.c -o <out>` (the same `layout.h` on the include path), then run it |
+| `runtime/mirror_world.c`, `runtime/mirror_hud.h` (mirrored world) | `clang -std=gnu11 -Iruntime tests/mirror_world_test.c runtime/mirror_world.c -o <out>`, then run it; the minimap, the map and an item's name in the game |
 | `runtime/tex_astc.c` (ASTC textures on the CPU) | `clang -std=gnu11 -Iruntime tests/tex_astc_test.c runtime/tex_astc.c -o <out>`, then run it |
 | `runtime/tex_probe.c`, `runtime/tex_probe_tiles.c`, `runtime/astc_probe.c`, `runtime/probe_vk.c` (`--probe-vkmem`, `--probe-astc`) | `clang -std=gnu11 -Iruntime tests/probe_test.c` with these four and `runtime/tex_deswizzle.c runtime/nvn_tex.c runtime/tex_astc.c -o <out>`, then run it (half a minute) |
 | `runtime/item_data.c` (what Inventory+ shows about an item) | `python tests\item_power_check.py --cc <clang>` (Python 3.14 with `--romfs <extracted RomFS>` also checks every weapon of the game) |
@@ -96,11 +99,12 @@ Run every row that matches your diff and list the results in the description. Co
 | `runtime/nvn_*.c`, `nvn_*.h` (graphics front end) | `totk.exe --probe-nvn`, `--probe-nvn-tex`; `python tests\nvn_maps_check.py --clang <clang>` |
 | `runtime/heap_guard.c` (low-memory guard) | `python tests\heap_guard_check.py --clang <clang>` |
 | `runtime/durability_mult.c` (weapon durability) | `python tests\durability_mult_check.py --cc <clang>` |
+| `runtime/sword_recharge.c` (Master Sword recharge) | `python tests\sword_recharge_check.py --cc <clang>` |
 | `runtime/cloth_step.h`, `runtime/cloth_fixed.h` (cloth) | `clang -std=gnu11 -Iruntime tests/cloth_step.c -o <out>` and the same with `tests/cloth_fixed.c`, then run both |
 | `runtime/dream_home.c`, `runtime/house_schema.c`, `runtime/list_grow.c`, `runtime/house_flow.c` (bigger dream home) | `python tests\dream_home_check.py`; `python tests\dream_home_diff.py --cc <clang> <main of 1.2.1> <main of 1.4.3>`; `python tests\house_schema_check.py <clang> <romfs>` (Python 3.14); `python tests\house_flow_check.py --cc <clang> <the two shop event files>` |
 | `runtime/pouch_slots.c`, `runtime/pouch_schema.c`, `runtime/pouch_save.c`, `runtime/list_grow.c` (more weapon, bow and shield places) | `python tests\pouch_sort_check.py <clang> <main of 1.2.1> <main of 1.4.3>` (Unicorn); `python tests\files_test.py --cc <clang> fs_host`; `python tests\pouch_schema_check.py <clang> <romfs of 1.2.1> <romfs of 1.4.3>` (Python 3.14); `python tests\pouch_save_check.py <clang> <folder with copies of saves>` |
 | `runtime/update.c` | `python tests\update_notes_test.py --out build\update-notes-test` (`--cc` names Clang when it is not on PATH) |
-| `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` (`--cc` names Clang when it is not on PATH; opens the AVI with ffprobe when it is on PATH) |
+| `runtime/jpeg_enc.c`, `report_pack.c`, `deflate_fixed.c` (problem reports, flight thumbnails) | `python tests\report_pack_check.py` and, for `deflate_fixed.c`, `python tests\deflate_test.py` (`--cc` names Clang when it is not on PATH; the first opens the AVI with ffprobe when it is on PATH) |
 | `runtime/redact.c`, `installer/companion/report.py` (private details in reports) | `python tests\redact_check.py` (`--cc` names Clang when it is not on PATH) and `python tests\companion_report_test.py` |
 | `tools/scene_check.py` (scenes against a baseline) | `python tests\scene_check_test.py` (Windows; needs NumPy and Pillow) |
 | shader translator | `tools\xlate_smoke.py`; `tools\shader_census.py --version <ver> --translate` with no new failure groups |

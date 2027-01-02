@@ -588,20 +588,13 @@ static void tell_counts(uint64_t now) {
            (unsigned long long)counts.mismatches, (unsigned long long)planned[0], (unsigned long long)planned[1]);
 }
 
-static uint64_t prepare_ns, prepare_calls;
-void nvn_submit_prepare_ns(uint64_t *ns, uint64_t *calls) { *ns = prepare_ns, *calls = prepare_calls; }
-
 void nvn_submit_prepare(const uint64_t *handles, int n) {
-    uint64_t since = rt_trace & RT_TRACE_PERF ? kern_now_ns() : 0;
     uint64_t now = __atomic_add_fetch(&submits, 1, __ATOMIC_RELAXED);
     Binds *b = __atomic_load_n(&binds_wanted, __ATOMIC_RELAXED) ? &binds : NULL;
     binds.valid = 0;
     if (b) binds_begin(b, handles, n);
     for (int i = 0; i < n; i++) prepare(recording_need(handles[i], 0, "QueueSubmitCommands"), b);
     tell_counts(now);
-    if (!since) return;
-    __atomic_fetch_add(&prepare_ns, kern_now_ns() - since, __ATOMIC_RELAXED);
-    __atomic_fetch_add(&prepare_calls, 1, __ATOMIC_RELAXED);
 }
 
 // With a replay thread, submissions wait their turn. Each holds a reference to its recordings, noted here in the order

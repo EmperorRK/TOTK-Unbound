@@ -77,6 +77,7 @@ extern "C" {
 #include "anim_player.h"
 #include "glue_hide.h"
 #include "zgw_play.h"
+#include "zgw_masks.h"
 #include "inv_cam.h"
 #include "inv_look.h"
 #include "fs.h"
@@ -94,6 +95,7 @@ extern "C" {
 #include "vk_wlight.h"
 #include "inv_bg.h"
 #include "map_chests.h"
+#include "map_hints.h"
 #include "menu_cam.h"
 #include "mods.h"
 #include "texpacks.h"
@@ -3962,6 +3964,7 @@ static void qol_apply(void) {
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
         {"durability_mult", "TOTK_DURABILITY_MULT"},
+        {"sword_recharge", "TOTK_SWORD_RECHARGE"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
@@ -3972,9 +3975,11 @@ static void qol_apply(void) {
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
         // set stays off whatever the row says
         const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
-        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it
-        const bool on = strcmp(owned[i].set, "durability_mult") ? cfg_bool(owned[i].key) != 0
-                                                                 : cfg_double(owned[i].key) > 1.0;
+        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it. The Master
+        // Sword's 600 seconds are the game's wait
+        const bool on = !strcmp(owned[i].set, "durability_mult")  ? cfg_double(owned[i].key) > 1.0
+                        : !strcmp(owned[i].set, "sword_recharge") ? cfg_double(owned[i].key) < 600.0
+                                                                  : cfg_bool(owned[i].key) != 0;
         const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
@@ -4424,6 +4429,9 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // Master Sword recharge (runtime/sword_recharge.c): the slider moves in steps of 5, a typed value is any whole second
+    if (rt_patch_set("sword_recharge") >= 0)
+        opt_slider("TOTK_SWORD_RECHARGE", UI_MENU_SWORD_RECHARGE, 5, 600, UI_MENU_SWORD_RECHARGE_DESC, 5, "%.0f s");
     // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
     if (pouch_slots_refused()) {
         opt_disable_next_text("");
@@ -4560,6 +4568,7 @@ static void tab_qol(float scale) {
     if (rt_patch_set("map_travel") >= 0)
         opt_toggle("TOTK_MAP_TRAVEL", UI_MENU_MAP_TRAVEL, UI_MENU_MAP_TRAVEL_DESC);
     opt_toggle("TOTK_QUICK_TRAVEL", UI_MENU_QUICK_TRAVEL, UI_MENU_QUICK_TRAVEL_DESC);
+    opt_toggle("TOTK_MIRROR_WORLD", UI_MENU_MIRROR_WORLD, UI_MENU_MIRROR_WORLD_DESC);
     opt_toggle("TOTK_SKIP_BLOOD_MOON", UI_MENU_SKIP_BLOOD_MOON, UI_MENU_SKIP_BLOOD_MOON_DESC);
     opt_slider("TOTK_MAP_FOG", UI_MENU_MAP_FOG, 0, 100, UI_MENU_MAP_FOG_DESC, 5, "%.0f %%");
     // ZGW's chests on the game's map (runtime/map_chests.c): only with ZGW on. Until the companion has written the
@@ -4571,6 +4580,22 @@ static void tab_qol(float scale) {
             opt_disable_next_text("");
             opt_toggle_text("##zgw_chests_off", menu_text(UI_MENU_MAP_ZGW_CHESTS), menu_text(UI_MENU_MAP_ZGW_CHESTS_NO_LIST), false);
         }
+    }
+
+    // Places not found yet, on the game's map (runtime/map_hints.c). Greyed until the companion has written the list.
+    if (map_hints_available()) {
+        static const UiTextId modes[] = {UI_MENU_MAP_HINTS_OFF, UI_MENU_MAP_HINTS_FUZZY, UI_MENU_MAP_HINTS_EXACT};   // in cfg_table.c's order
+        opt_choice("TOTK_MAP_HINTS", UI_MENU_MAP_HINTS, modes, 3, UI_MENU_MAP_HINTS_DESC);
+        if (strcmp(cfg_value("TOTK_MAP_HINTS"), "off")) {
+            opt_toggle("TOTK_MAP_HINTS_KOROKS", UI_MENU_MAP_HINTS_KOROKS, UI_MENU_MAP_HINTS_KIND_DESC);
+            opt_toggle("TOTK_MAP_HINTS_SHRINES", UI_MENU_MAP_HINTS_SHRINES, UI_MENU_MAP_HINTS_KIND_DESC);
+            opt_toggle("TOTK_MAP_HINTS_CAVES", UI_MENU_MAP_HINTS_CAVES, UI_MENU_MAP_HINTS_KIND_DESC);
+            opt_toggle("TOTK_MAP_HINTS_BOSSES", UI_MENU_MAP_HINTS_BOSSES, UI_MENU_MAP_HINTS_KIND_DESC);
+            opt_toggle("TOTK_MAP_HINTS_CHESTS", UI_MENU_MAP_HINTS_CHESTS, UI_MENU_MAP_HINTS_KIND_DESC);
+        }
+    } else {
+        opt_disable_next_text("");
+        opt_toggle_text("##map_hints_off", menu_text(UI_MENU_MAP_HINTS), menu_text(UI_MENU_MAP_HINTS_NO_LIST), false);
     }
 
     rows_teleport();
@@ -4783,7 +4808,7 @@ static const struct { UiTextId label, desc; } code_patch_texts[] = {
     {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
     {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
 };
-static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
+static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_MASKS);
 
 // The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
 // patches, leaves it out.
@@ -4832,6 +4857,32 @@ static void zgw_arm_row(int i) {
     }
 }
 
+// ZGW's headgear without its masks (zgw_masks.c): many switches, so they are listed under a row that opens
+static void zgw_mask_rows(int i) {
+    static bool open;
+    const ModInfo *m = mods_at(i);
+    int masks = 0, on = 0;
+    for (int k = 0; k < m->patch_count; k++)
+        if (m->patches[k].code >= MOD_PATCH_MASKS) masks++, on += m->patches[k].state == MOD_PATCH_ON;
+    if (!masks) return;
+    char count[32];
+    snprintf(count, sizeof count, "%d / %d", on, masks);
+    int s = opt_text_row("##modmasks", menu_text(UI_MENU_MODS_MASKS), count, nullptr, menu_text(UI_MENU_MODS_MASKS_DESC), false);
+    if (s == 2 || (s == 1 && !open) || (s == -1 && open)) open = !open;
+    for (int k = 0; open && k < m->patch_count; k++) {
+        const ModPatch *p = &m->patches[k];
+        if (p->code < MOD_PATCH_MASKS) continue;
+        char pid[32], name[200], row[220];
+        snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+        snprintf(name, sizeof name, menu_text(UI_MENU_MODS_NO_MASK), zgw_masks[p->code - MOD_PATCH_MASKS].name);
+        snprintf(row, sizeof row, "    %s", name);
+        if (opt_toggle_text(pid, row, menu_text(UI_MENU_MODS_NO_MASK_DESC), p->state == MOD_PATCH_ON)) {
+            mods_set_patch(i, k, p->state != MOD_PATCH_ON);
+            opt_save_soon();
+        }
+    }
+}
+
 static void tab_zgw(float scale) {
     opt_begin("##zgw", scale);
     const int i = mods_code_patch_row();
@@ -4853,6 +4904,7 @@ static void tab_zgw(float scale) {
         for (int code : g.codes)
             for (int k = 0; code && k < m->patch_count; k++)
                 if (m->patches[k].code == code) patch_row(i, k, false);
+        if (g.title == UI_MENU_ZGW_GRP_GEAR) zgw_mask_rows(i);
     }
     // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
     // winning one first, and the mimic chests
@@ -6157,6 +6209,100 @@ static void map_chests_draw(const MenuTarget *t) {
     dl->PopClipRect();
 }
 
+// Places not found yet on the game's map while D-pad Down is held (runtime/map_hints.c): a circle or a dot for each, the
+// name of the one under the map's cursor, and the counts of the region under it.
+static void map_hints_draw(const MenuTarget *t) {
+    static MapHintDot dots[1024];
+    int mode = MH_MODE_OFF;
+    float alpha = 0.0f;
+    char hovered[64] = "";
+    MapHintRegionStats reg = {0};
+    int n = map_hints_snapshot(&mode, &alpha, dots, (int)(sizeof dots / sizeof *dots), hovered, sizeof hovered, &reg);
+    if (mode == MH_MODE_OFF || alpha <= 0.005f) return;
+
+    float r[4] = {0, 0, 1, 1};
+    if (!gfx_picture_rect(r) || r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;
+    const float pw = r[2] * t->width, ph = r[3] * t->height, x0 = r[0] * t->width, y0 = r[1] * t->height;
+    const float px_scale = ph / 1080.f;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+
+    static const uint8_t rgb[MH_KIND_COUNT][3] = {
+        {178, 234, 130},   // Korok: soft pale green
+        {255, 198,  72},   // Shrine: warm amber
+        {104, 212, 240},   // Cave/Well: cool cyan
+        {238,  88,  88},   // Mini-boss: crimson
+        {214, 214, 224},   // Chest: pale silver
+    };
+
+    dl->PushClipRect(ImVec2(x0 + (0.5f - 900.f / 1920.f) * pw, y0 + (0.5f - 468.f / 1080.f) * ph),
+                     ImVec2(x0 + (0.5f + 877.f / 1920.f) * pw, y0 + (0.5f + 468.f / 1080.f) * ph), true);
+    for (int i = 0; i < n; i++) {
+        const float cx = x0 + (0.5f + dots[i].lx / 1920.f) * pw;
+        const float cy = y0 + (0.5f - dots[i].ly / 1080.f) * ph;
+        const uint8_t *col = rgb[dots[i].kind < MH_KIND_COUNT ? dots[i].kind : 0];
+        if (mode == MH_MODE_FUZZY) {
+            const float rad = dots[i].radius * px_scale;
+            dl->AddCircleFilled(ImVec2(cx, cy), rad, IM_COL32(col[0], col[1], col[2], (int)(52.f * alpha)), 28);
+            dl->AddCircle(ImVec2(cx, cy), rad, IM_COL32(col[0], col[1], col[2], (int)(175.f * alpha)), 28, fmaxf(1.5f, 2.f * px_scale));
+        } else {
+            const float sz = 9.f * px_scale;
+            dl->AddCircleFilled(ImVec2(cx, cy), sz + 2.f * px_scale, IM_COL32(12, 16, 20, (int)(190.f * alpha)), 16);
+            dl->AddCircleFilled(ImVec2(cx, cy), sz, IM_COL32(col[0], col[1], col[2], (int)(245.f * alpha)), 16);
+            dl->AddCircle(ImVec2(cx, cy), sz, IM_COL32(255, 255, 255, (int)(210.f * alpha)), 16, fmaxf(1.f, 1.5f * px_scale));
+        }
+    }
+    dl->PopClipRect();
+
+    ImFont *font = ImGui::GetFont();
+    const float fs = ImGui::GetFontSize() * 0.85f;
+    // Hover tooltip near the centre map cursor.
+    if (hovered[0]) {
+        ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, hovered);
+        float pad = 8.f * px_scale;
+        float tx = x0 + pw * 0.5f - ts.x * 0.5f;
+        float ty = y0 + ph * 0.5f - ts.y - 26.f * px_scale;
+        dl->AddRectFilled(ImVec2(tx - pad, ty - pad * 0.6f), ImVec2(tx + ts.x + pad, ty + ts.y + pad * 0.6f),
+                          IM_COL32(14, 18, 24, (int)(215.f * alpha)), 6.f * px_scale);
+        dl->AddText(font, fs, ImVec2(tx, ty), IM_COL32(244, 246, 250, (int)(255.f * alpha)), hovered);
+    }
+
+    // Per-region completion readout in the top-right corner (unlocked towers only).
+    if (reg.valid && reg.unlocked) {
+        static const UiTextId names[MH_KIND_COUNT] = {UI_MENU_MAP_HINTS_KOROKS, UI_MENU_MAP_HINTS_SHRINES, UI_MENU_MAP_HINTS_CAVES,
+                                                      UI_MENU_MAP_HINTS_BOSSES, UI_MENU_MAP_HINTS_CHESTS};
+        char hdr[128];
+        if (reg.complete) snprintf(hdr, sizeof hdr, "%s: %s", reg.name, menu_text(UI_MENU_MAP_HINTS_COMPLETE));
+        else snprintf(hdr, sizeof hdr, "%s", reg.name);
+        float max_w = font->CalcTextSizeA(fs, FLT_MAX, 0, hdr).x;
+        char lines[MH_KIND_COUNT][64];
+        int nlines = 0;
+        for (int k = 0; k < MH_KIND_COUNT; k++) {
+            if (!reg.enabled[k] || reg.total[k] <= 0) continue;
+            snprintf(lines[nlines], sizeof lines[nlines], "%s: %d / %d", menu_text(names[k]), reg.done[k], reg.total[k]);
+            float lw = font->CalcTextSizeA(fs * 0.9f, FLT_MAX, 0, lines[nlines]).x;
+            if (lw > max_w) max_w = lw;
+            nlines++;
+        }
+        float pad = 12.f * px_scale;
+        float lh = fs * 1.15f;
+        float box_w = max_w + pad * 2.f;
+        float box_h = pad * 2.f + lh + nlines * (fs * 1.05f);
+        float bx = x0 + pw - box_w - 36.f * px_scale;
+        float by = y0 + 72.f * px_scale;
+        ImU32 bg = reg.complete ? IM_COL32(34, 58, 86, (int)(210.f * alpha)) : IM_COL32(16, 20, 26, (int)(205.f * alpha));
+        ImU32 bd = reg.complete ? IM_COL32(116, 174, 232, (int)(220.f * alpha)) : IM_COL32(205, 188, 146, (int)(170.f * alpha));
+        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + box_w, by + box_h), bg, 8.f * px_scale);
+        dl->AddRect(ImVec2(bx, by), ImVec2(bx + box_w, by + box_h), bd, 8.f * px_scale, 0, fmaxf(1.f, 1.5f * px_scale));
+        dl->AddText(font, fs, ImVec2(bx + pad, by + pad),
+                    reg.complete ? IM_COL32(168, 212, 255, (int)(255.f * alpha)) : IM_COL32(246, 236, 206, (int)(255.f * alpha)), hdr);
+        float cy = by + pad + lh;
+        for (int i = 0; i < nlines; i++) {
+            dl->AddText(font, fs * 0.9f, ImVec2(bx + pad, cy), IM_COL32(226, 230, 236, (int)(240.f * alpha)), lines[i]);
+            cy += fs * 1.05f;
+        }
+    }
+}
+
 // The material view's legend at the right edge: the colours on the picture now, each with its material and what that does.
 // Under the menu's windows, which stand on the left.
 static bool matl_legend_live(void) { return vk_matlayer_debug_kinds() >= 0; }
@@ -6333,7 +6479,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             set_open(1);
             open = true;
         } else if (armor_screen_warm(t), !g_perf_mode && !coop_shown && !dev_console_typing() && !bench_cover_live() && !toast_live() && !ach_popup_live() && !coords_live() && !m1_durability_frames() && !armor_overlay_live() &&
-                   !inv_armor_tab() && inv_items_tab() < 0 && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !armor_effects_live() &&
+                   !inv_armor_tab() && inv_items_tab() < 0 && !inv_armor_pins() && !inv_look_hint() && !mods_overlay_live() && !guides_live() && !path_overlay_live() && !flight_overlay_live() && !map_chests_live() && !map_hints_live() && !armor_effects_live() &&
                    !game_hud_live() && !matl_legend_live() && !screenshot_card()) {
             layout_edit_stop();
             return 0;
@@ -6410,6 +6556,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     if (!open && !looking && inv_armor_pins()) armor_pins_draw(t);
     if (!open && looking) look_draw(t);
     if (!open) map_chests_draw(t);
+    if (!open) map_hints_draw(t);
     coords_draw(scale);
     if (screenshot_card() && screenshot_taking()) outfit_card_draw(photo_draw_list(g_card_list), (int)t->width, (int)t->height);
     ImGui::Render();

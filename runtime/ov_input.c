@@ -19,7 +19,9 @@
 #include "host.h"
 #include "input.h"
 #include "look_presets.h"
+#include "map_hints.h"
 #include "menu_cam.h"
+#include "mirror_world.h"
 #include "ov.h"
 #include "platform/platform.h"
 #include "rumble.h"
@@ -90,9 +92,11 @@ static void read_and_work(Cpu *c, PadState *s) {
     true_pause_guest(c);        // first: the pause begins and ends here, before anything below moves Link
     fps_scene_guest();          // what is on screen, for the menu and cutscene frame limits
     input_poll(&s->buttons, &s->left[0], &s->left[1], &s->right[0], &s->right[1]);
+    mirror_world_pad(s->left, s->right);
     quicksave_guest(c);         // quick save and load
     m1_durability_guest(c);     // the item under the cursor, for the durability numbers
     map_travel_guest(c);        // the landing after a jump on the map
+    map_hints_guest(c);         // hints for places not found yet on the Purah Pad map
     freecam_subject_guest(c);   // who the free camera locks on to
     freecam_warp_guest(c);      // the free camera's teleport of Link
     menu_cam_guest(c);          // how far the settings menu's camera is free of walls
@@ -280,6 +284,7 @@ static void sensor_fill(MotionState *out, int room, const uint32_t *handle) {
     static const MotionState at_rest = {.acc = {0, 0, -1}, .dir = {1, 0, 0, 0, 1, 0, 0, 0, 1}};
     int on = device_of(handle, 1) >= 0 && sensor_on, n = 0;
     if (on && input_motion_enabled()) n = motion_read(motion_global(), out, room, kern_now_ns());
+    mirror_world_motion(out, n);
     for (int i = n; i < room; i++) out[i] = n ? out[n - 1] : at_rest;
     static volatile int32_t told[2];
     if (on && !told[n > 0] && !plat_xchg32(&told[n > 0], 1))

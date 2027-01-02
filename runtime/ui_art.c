@@ -21,7 +21,7 @@ uint64_t ov_bfttf_size(const uint8_t *p, uint64_t len);                         
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
-uint8_t *ui_art_font(int bold, size_t *n) {
+uint8_t *ui_art_font(int which, size_t *n) {
     static const struct { const char *locale, *archive, *font[2]; } fonts[] = {
         {"CNzh", "Font/Font_CNzh.Nin_NX_NVN.bfarc.zs", {"scft/DFP_GB_H3.bfttf", "scft/DFP_GB_H5.bfttf"}},
         {"TWzh", "Font/Font_TWzh.Nin_NX_NVN.bfarc.zs", {"scft/DFT_B5.bfttf", "scft/DFT_B9.bfttf"}},
@@ -31,15 +31,16 @@ uint8_t *ui_art_font(int bold, size_t *n) {
     const char *locale = mods_mals_locale();
     int k = 0;
     while (*fonts[k].locale && strcmp(fonts[k].locale, locale)) k++;
+    const char *font = which == UI_FONT_GAME_OVER ? "scft/Nin-ZeldaGlyphs-v2-Deco.bfotf" : fonts[k].font[which];
     size_t len = 0, at = 0, size = 0;
     uint8_t *sarc = romfs_read_plain(fonts[k].archive, &len), *out = NULL;
-    if (sarc && sarc_member(sarc, len, fonts[k].font[bold], &at, &size) && (*n = ov_bfttf_size(sarc + at, size)) &&
+    if (sarc && sarc_member(sarc, len, font, &at, &size) && (*n = ov_bfttf_size(sarc + at, size)) &&
         (out = malloc(size))) {
         const uint8_t *p = sarc + at;
         const uint32_t key = be32(p) ^ 0x7f9a0218u;
         for (size_t i = 8; i < size; i++) out[i - 8] = p[i] ^ (uint8_t)(key >> (24 - 8 * (i & 3)));
     }
-    if (!out) rt_log("ui art: no font %s in %s", fonts[k].font[bold], fonts[k].archive);
+    if (!out) rt_log("ui art: no font %s in %s", font, fonts[k].archive);
     free(sarc);
     return out;
 }

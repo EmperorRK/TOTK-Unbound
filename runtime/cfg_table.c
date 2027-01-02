@@ -126,6 +126,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_RESCUE", "0", "0|1", LIVE, NULL},
     {"COOP_TRADING", "0", "0|1", LIVE, NULL},
     {"COOP_DUEL", "0", "0|1", LIVE, NULL},
+    {"COOP_DUEL_END", "hearts", "hearts|respawn|gameover", LIVE, NULL},   // coop_lost.c
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},
@@ -817,6 +818,7 @@ const CfgMeta cfg_rows[] = {
     {"INV_BG", "off", NULL, LIVE, "cheats"},   // a file in backgrounds/, behind Link on those screens (vk_inv_bg.c)
     {"INV_BG_FADE", "60", "0..90", LIVE, "cheats"},
     {"DURABILITY_MULT", "1", "1..10", LIVE, "cheats"},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
+    {"SWORD_RECHARGE", "600", "5..600", LIVE, "cheats"},   // sword_recharge.c: seconds until the Master Sword is back
     {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE, "cheats"},   // fuse_hide.c: what is fused to it is not drawn
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
     {"DURABILITY_HUD", "0", "0|1", LIVE, "cheats"},   // ui/game_hud.cpp gear_draw
@@ -839,6 +841,14 @@ const CfgMeta cfg_rows[] = {
     {"MAP_TRAVEL_DEBUG", "0", "0|1", LIVE, NULL},   // map_travel.c: logs each A on the map with the hovered icon's type
     {"MAP_FOG", "0", "0..100", LIVE, "cheats"},   // map_fog.c: percent; shades the parts of the map never visited
     {"MAP_ZGW_CHESTS", "0", "0|1", LIVE, "cheats"},   // map_chests.c: ZGW's opened chests drawn on the game's map
+    // map_hints.c: places not found yet, shown on the game's map while D-pad Down is held; each kind has its switch
+    {"MAP_HINTS", "off", "off|fuzzy|exact", LIVE, "cheats"},
+    {"MAP_HINTS_KOROKS", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_SHRINES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_CAVES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_BOSSES", "1", "0|1", LIVE, "cheats"},
+    {"MAP_HINTS_CHESTS", "0", "0|1", LIVE, "cheats"},   // about 1,300, more than all the rest: off until asked for
+    {"MIRROR_WORLD", "0", "0|1", LIVE, "cheats"},   // mirror_world.c: the 3D picture left for right, and the controls with it
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant

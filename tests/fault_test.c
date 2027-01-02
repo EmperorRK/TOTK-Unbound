@@ -24,18 +24,7 @@ static void test_free(void *p) { if (p) live--; (free)(p); }
 #undef calloc
 #undef free
 
-#define CHECK(c, ...) do { if (!(c)) { printf("line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n%s", said); exit(1); } } while (0)
-static char said[1 << 16];
-static size_t said_n;
-static uint32_t seed = 1;
-static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
-void rt_log(const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    said_n += (size_t)vsnprintf(said + said_n, sizeof said - said_n, f, a);
-    va_end(a);
-    said[said_n++] = '\n', said[said_n] = 0;
-}
+#include "said.h"
 static int locked, taken;
 void plat_mutex_lock(PlatMutex *m) { (void)m; CHECK(!locked, "locked twice"); locked++, taken++; }
 void plat_mutex_unlock(PlatMutex *m) { (void)m; locked--; }
