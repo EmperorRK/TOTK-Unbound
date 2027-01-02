@@ -355,6 +355,13 @@
 # and output_res, with the selected button prompts. full creates no capped layouts. After changing this setting,
 # prepare a missing layout in the Screen tab or rerun setup, then restart. A missing capped folder keeps the full HUD.
 # hud_width = full
+# Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise
+# meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. They come back when
+# Link's hearts change, on an attack, a guard, aiming or throwing, and on L or the D-pad. With a quarter of the hearts or
+# fewer left the hearts stay. Button prompts, popups and the stamina wheel are not touched. Off by default. Game versions
+# 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# dynamic_hud = 0
+# dynamic_hud_delay = 5
 # Single HUD elements, each 0 (shown, the default) or 1 (hidden); the game's own HUD setting shows all of them or none.
 # The port edits the UI layout archive it serves at start (runtime/hud_elements.h), so a change applies after a restart.
 # A mod whose layout the port does not recognise keeps that element, and the log says which.
@@ -1136,6 +1143,16 @@
 # it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
 # Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # tap_sprint = 0
+# Tap to guard (1 = on): a short press of ZL keeps the shield up and Link turned to his target until ZL is pressed again.
+# Opening a menu, climbing, gliding and swimming end it too. Holding ZL works as before. Game versions 1.2.1 and 1.4.3.
+# Changes while the game runs take effect at once.
+# tap_guard = 0
+# Tap to aim (1 = on): a short press of ZR draws the bow and keeps it drawn; the next press shoots. B puts the arrow away.
+# Holding ZR and letting go works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_aim = 0
+# Menu cursor speed (1 to 2): how fast the cursor moves on through the game's menus while a direction is held.
+# 1 is the game's own speed. Changes while the game runs take effect at once.
+# menu_cursor_speed = 1
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
 # Motion from a server in the network instead of the gamepad's own gyro: a phone app, or a program that reads a handheld's
@@ -2066,10 +2083,20 @@
 # Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # enemy_health = 0
 # enemy_health_range = 40
+# Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up
+# (outline_items), so that they stand out. Each is 0 off, red, orange, yellow, green, lightblue, blue, pink or white. Not
+# through walls, and not with MSAA. Weapons in the hands of enemies count as items; Link's gear gets no line. Off by
+# default. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# outline_enemies = 0
+# outline_items = 0
 # Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit.
 # It counts from the first hit to the last and goes away five seconds of game time after that. Health lost to anything
 # counts (fire, a fall, a sage). Off by default. Game versions 1.2.1 and 1.4.3. Changes take effect at once.
 # damage_meter = 0
+# Health bar: Link's exact health always at the left of the screen: 0 off, bar, number or both. It counts quarter hearts,
+# so a heart is 4; extra yellow hearts are shown apart and hearts broken by gloom are left out. The game's own hearts stay
+# as they are. Off by default. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# health_bar = 0
 # Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. One full wheel is 100;
 # the extra yellow stamina is shown apart. The game's own wheel stays as it is. Off by default. Game versions 1.2.1 and
 # 1.4.3. Changes while the game runs take effect at once.
@@ -2197,6 +2224,11 @@
 # each page at once (pages are still turned with the button, and lines whose timing belongs to a scene keep it). Game
 # versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # text_speed = 1
+# How large the text is when someone speaks, in percent of the game's own size (85 to 150), together with the box it
+# stands in, the replies to choose from and the subtitles of cutscenes. Lines break where they always do. The short
+# remarks in bubbles over people's heads keep their size. 100 = the game's own. Game versions 1.2.1 and 1.4.3. Changes
+# while the game runs take effect at once.
+# text_size = 100
 # Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers and quest notifications stay visible.
 # Restart to apply. A mod with an unrecognised speech bubble layout keeps its own icon.
 # hide_dialogue_hint = 0

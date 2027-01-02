@@ -168,7 +168,9 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `fuse_hide_weapon`, `fuse_hide_shield` (default `0`) | `1`: what is fused to the weapon or the shield Link carries is not drawn, so it keeps its own look; the fuse still works (Gear page). [More](#fuse_hide_weapon-fuse_hide_shield) | Off: fuses show as in the game. | Safe |
 | `actor_watcher` (default `0`) | `1` turns on the Actors page's live list of everything loaded around Link: search, sort, follow one on the screen, freeze, hide, move or delete it (Actors page). [More](#actor_watcher) | Off: nothing is read and the page is empty. | Risky: a deleted or moved actor can matter to a quest; save first. |
 | `enemy_health` (default `0`), `enemy_health_range` (default `40`) | Health above the enemies near Link: `bar`, `number` or `both`, up to that many metres away (HUD page). [More](#enemy_health-enemy_health_range) | `0`: nothing is drawn or read. | Safe |
+| `outline_enemies`, `outline_items` (default `0`) | A coloured line around the enemies in view, and around materials and weapons to pick up: `red`, `orange`, `yellow`, `green`, `lightblue`, `blue`, `pink` or `white` (HUD page). [More](#outline_enemies-outline_items) | `0`: nothing is marked or drawn. | Safe |
 | `damage_meter` (default `0`) | `1` shows the damage per second of the fight going on, with the total and the last hit (HUD page). [More](#damage_meter) | Off: nothing is drawn or read. | Safe |
+| `health_bar` (default `0`) | Link's exact health always at the left of the screen: `bar`, `number` or `both` (HUD page). [More](#health_bar) | `0`: nothing is drawn or read. | Safe |
 | `stamina_bar` (default `0`) | Link's stamina always at the left of the screen: `bar`, `number` or `both` (HUD page). [More](#stamina_bar) | `0`: nothing is drawn or read. | Safe |
 | `durability_hud` (default `0`) | `1` keeps the uses left on Link's weapon, bow and shield on the screen (HUD page). [More](#durability_hud) | Off: nothing is drawn or read. | Safe |
 | `full_set_bonus` (default `0`) | How far each of the three worn pieces of a series must be upgraded for its set bonus: `0` the game's rule (two stars on each), `star1` one star, `any` no upgrade (QOL tab). [More](#full_set_bonus) | `0`: the game's rule. | Safe |
@@ -282,11 +284,23 @@ Draws the health of every enemy within `enemy_health_range` metres of Link (`10`
 
 **Effect of changing it.** `0`: nothing is drawn or read. A change takes effect at once.
 
+#### `outline_enemies`, `outline_items`
+
+Draws a line around what is hard to see against grass, rocks or the dark: `outline_enemies` around every enemy, `outline_items` around materials and weapons that can be picked up. Each has its own colour: `red`, `orange`, `yellow`, `green`, `lightblue`, `blue`, `pink` or `white`. What stands in front stays as it is, so nothing shows through a wall. Weapons in the hands of enemies and other people count as items; Link and his gear never get a line, and neither do chests, animals and plants still growing. What a thing is comes from the names of its textures, as for the gloss per type of item, so a mod's model with textures named otherwise gets none, nor does a surface with a gloss of its own from the gloss key. `runtime/vk_itemtype.c` marks the pixels while the game draws them and `runtime/vk_outline.c` draws the line before the game's fog and tone mapping, as bright as the scene calls for. It needs a picture without MSAA. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `0`: nothing is marked or drawn. A change takes effect at once.
+
 #### `damage_meter`
 
 `1` shows, at the right of the screen, the damage per second of the fight going on, its total and the last hit. A fight starts with the first health an enemy within 150 m loses and ends five seconds after the last; the rate is the total divided by the time from the first hit to the last, at least one second. The time is the game's own, so a pause or slow motion does not change it. `runtime/damage_meter.c` reads the enemies' health every frame and does not know who dealt the hit: fire, falls, sages and other enemies count too, and damage beyond an enemy's last health does not. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: nothing is drawn or read. A change takes effect at once.
+
+#### `health_bar`
+
+Shows Link's health at the left of the screen all the time, above the stamina: `bar` (hearts broken by gloom are its dark end, extra yellow hearts a second, thin bar), `number` (health left and the most he can have now) or `both`. It counts in the game's own unit, a quarter heart, as `enemy_health` does, so a heart is 4. The values are read each frame (`runtime/actors.c`); the game's hearts stay as they are. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `0`: nothing is drawn or read. A change takes effect at once.
 
 #### `stamina_bar`
 

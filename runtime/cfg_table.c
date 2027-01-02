@@ -187,6 +187,8 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
+    {"TAP_GUARD", "0", "0|1", LIVE, "input"},   // tap_hold.c
+    {"TAP_AIM", "0", "0|1", LIVE, "input"},
     {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
     {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next four
     {"ACH_SOUND", "1", "0|1", LIVE, "achievements"},
@@ -203,6 +205,7 @@ const CfgMeta cfg_rows[] = {
     {"STICK_SENS", "1", "0.1..3", RESTART, "input"},
     {"CAM_SPEED_X", "1", "0.1..3", LIVE, "input"},   // world_tune.c, with the two below
     {"CAM_SPEED_Y", "1", "0.1..3", LIVE, "input"},
+    {"MENU_CURSOR_SPEED", "1", "1..2", LIVE, "input"},   // menu_repeat.c
     {"MAP_CURSOR_SPEED", "1", "0.25..4", LIVE, "input"},
     {"LSTICK_DEADZONE", "", "0..50", LIVE, "input"},
     {"RSTICK_DEADZONE", "", "0..50", LIVE, "input"},
@@ -827,9 +830,12 @@ const CfgMeta cfg_rows[] = {
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
     {"DURABILITY_HUD", "0", "0|1", LIVE, "cheats"},   // ui/game_hud.cpp gear_draw
     {"STAMINA_BAR", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp stamina_draw
+    {"HEALTH_BAR", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp life_draw
     {"DAMAGE_METER", "0", "0|1", LIVE, "cheats"},   // damage_meter.c
     {"ENEMY_HEALTH", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp health_draw
     {"ENEMY_HEALTH_RANGE", "40", "10..150", LIVE, "cheats"},
+    {"OUTLINE_ENEMIES", "0", "0|red|orange|yellow|green|lightblue|blue|pink|white", LIVE, "cheats"},   // vk_outline.c: a coloured line around them
+    {"OUTLINE_ITEMS", "0", "0|red|orange|yellow|green|lightblue|blue|pink|white", LIVE, "cheats"},
     {"ACTOR_WATCHER", "0", "0|1", LIVE, "cheats"},   // ui/actor_page.cpp
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
@@ -858,8 +864,11 @@ const CfgMeta cfg_rows[] = {
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant
+    {"TEXT_SIZE", "100", "85..150", LIVE, "cheats"},   // ui_layout.c: the dialogue box with its text, percent
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},
     // rom_made.c hidden_elements (hud_elements.h): single HUD elements hidden in the served UI layout archive
+    {"DYNAMIC_HUD", "0", "0|1", LIVE, "display"},   // hud_fade.c: hearts, minimap and corner icons fade while nothing happens
+    {"DYNAMIC_HUD_DELAY", "5", "1..60", LIVE, "display"},   // seconds until they do
     {"HUD_HIDE_CLOCK", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_WEATHER", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_MINIMAP", "0", "0|1", RESTART, "display"},

@@ -3438,6 +3438,9 @@ static void tab_controls(float scale) {
                                       UI_MENU_PAD_LAYOUT_WESTERN};
     opt_toggle("TOTK_GAMEPAD_ONLY", UI_MENU_GAMEPAD_ONLY, UI_MENU_GAMEPAD_ONLY_DESC);
     opt_toggle("TOTK_TAP_SPRINT", UI_MENU_TAP_SPRINT, UI_MENU_TAP_SPRINT_DESC);
+    opt_toggle("TOTK_TAP_GUARD", UI_MENU_TAP_GUARD, UI_MENU_TAP_GUARD_DESC);
+    opt_toggle("TOTK_TAP_AIM", UI_MENU_TAP_AIM, UI_MENU_TAP_AIM_DESC);
+    opt_slider("TOTK_MENU_CURSOR_SPEED", UI_MENU_CURSOR_SPEED, 1, 2, UI_MENU_CURSOR_SPEED_DESC, 0.25f, "%.2fx");
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     static const UiTextId prompts[] = {UI_MENU_PROMPTS_NINTENDO, UI_MENU_PROMPTS_XBOX, UI_MENU_PROMPTS_PLAYSTATION,
                                        UI_MENU_PROMPTS_PC};
@@ -4386,6 +4389,9 @@ static void rows_teleport(void) {
     }
 }
 static const UiTextId kReadoutLooks[] = {UI_MENU_OFF, UI_MENU_READOUT_BAR, UI_MENU_READOUT_NUMBER, UI_MENU_READOUT_BOTH};
+// The names of the values of outline_enemies and outline_items: red, orange, yellow, green, light blue, blue, pink, white.
+static const UiTextId kOutlineColors[] = {UI_MENU_OFF, UI_MENU_DYE_2, UI_MENU_DYE_10, UI_MENU_DYE_3, UI_MENU_DYE_7,
+                                          UI_MENU_DYE_8, UI_MENU_DYE_1, UI_MENU_DYE_11, UI_MENU_DYE_4};
 
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
@@ -4478,6 +4484,8 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
     static const UiTextId text_speed[] = {UI_MENU_TEXT_SPEED_GAME, UI_MENU_TEXT_SPEED_2X, UI_MENU_TEXT_SPEED_4X, UI_MENU_TEXT_SPEED_INSTANT};
     opt_choice("TOTK_TEXT_SPEED", UI_MENU_TEXT_SPEED, text_speed, 4, UI_MENU_TEXT_SPEED_DESC);
+    if (ui_layout_available())
+        opt_slider("TOTK_TEXT_SIZE", UI_MENU_TEXT_SIZE, 85, 150, UI_MENU_TEXT_SIZE_DESC, 5, "%.0f %%");
 
     opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
@@ -4485,6 +4493,11 @@ static void tab_qol(float scale) {
 
     // single HUD elements (rom_made.c hidden_elements), applied to the UI layout archive at the next start
     opt_group(UI_MENU_GRP_HUD_ELEMENTS);
+    if (actors_supported()) {   // live, by hud_fade.c
+        opt_toggle("TOTK_DYNAMIC_HUD", UI_MENU_DYNAMIC_HUD, UI_MENU_DYNAMIC_HUD_DESC);
+        if (cfg_bool("TOTK_DYNAMIC_HUD"))
+            opt_slider("TOTK_DYNAMIC_HUD_DELAY", UI_MENU_DYNAMIC_HUD_DELAY, 1, 60, UI_MENU_DYNAMIC_HUD_DELAY_DESC, 1, "%.0f s");
+    }
     opt_toggle("TOTK_HUD_HIDE_CLOCK", UI_MENU_HUD_HIDE_CLOCK, UI_MENU_HUD_HIDE_CLOCK_DESC);
     opt_toggle("TOTK_HUD_HIDE_WEATHER", UI_MENU_HUD_HIDE_WEATHER, UI_MENU_HUD_HIDE_WEATHER_DESC);
     opt_toggle("TOTK_HUD_HIDE_MINIMAP", UI_MENU_HUD_HIDE_MINIMAP, UI_MENU_HUD_HIDE_MINIMAP_DESC);
@@ -4500,7 +4513,10 @@ static void tab_qol(float scale) {
         opt_choice("TOTK_ENEMY_HEALTH", UI_MENU_ENEMY_HEALTH, kReadoutLooks, 4, UI_MENU_ENEMY_HEALTH_DESC);
         if (strcmp(cfg_value("TOTK_ENEMY_HEALTH"), "0"))
             opt_slider("TOTK_ENEMY_HEALTH_RANGE", UI_MENU_ENEMY_HEALTH_RANGE, 10, 150, UI_MENU_ENEMY_HEALTH_RANGE_DESC, 5, "%.0f m");
+        opt_choice("TOTK_OUTLINE_ENEMIES", UI_MENU_OUTLINE_ENEMIES, kOutlineColors, 9, UI_MENU_OUTLINE_ENEMIES_DESC);
+        opt_choice("TOTK_OUTLINE_ITEMS", UI_MENU_OUTLINE_ITEMS, kOutlineColors, 9, UI_MENU_OUTLINE_ITEMS_DESC);
         opt_toggle("TOTK_DAMAGE_METER", UI_MENU_DAMAGE_METER, UI_MENU_DAMAGE_METER_DESC);
+        opt_choice("TOTK_HEALTH_BAR", UI_MENU_HEALTH_BAR, kReadoutLooks, 4, UI_MENU_HEALTH_BAR_DESC);
         opt_choice("TOTK_STAMINA_BAR", UI_MENU_STAMINA_BAR, kReadoutLooks, 4, UI_MENU_STAMINA_BAR_DESC);
         opt_toggle("TOTK_DURABILITY_HUD", UI_MENU_DURABILITY_HUD, UI_MENU_DURABILITY_HUD_DESC);
         opt_toggle("TOTK_ACTOR_WATCHER", UI_MENU_ACTOR_WATCHER, UI_MENU_ACTOR_WATCHER_DESC);

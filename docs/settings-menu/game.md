@@ -36,6 +36,7 @@
 | Faster quick menus | [`fast_quick_menu`](../settings.md#fast_quick_menu) | on/off | 0 | Faster quick menus: the weapon, bow, shield and material menus open without their opening animation, and they and the ability wheel close as soon as the d-pad is let go, without waiting for the equip to finish, close to Breath of the Wild's speed. |
 | Exit to Desktop in the game's menus | [`exit_buttons`](../settings.md#input) | on/off | 0 | Exit to Desktop in the game's own menus, 1.4.3 only. |
 | Dialogue text speed | [`text_speed`](../../totk.ini.example) | choice | 1 | How fast the words appear when someone speaks: 1 = the game's own speed, 2 or 4 times as fast, or instant, which shows each page at once (pages are still turned with the button, and lines whose timing belongs to a scene keep it). |
+| Dialogue text size | [`text_size`](../../totk.ini.example) | slider | 100 | How large the text is when someone speaks, in percent of the game's own size (85 to 150), together with the box it stands in, the replies to choose from and the subtitles of cutscenes. |
 | **Less clutter** | | | | |
 | Skip the Blood Moon cutscene | [`skip_blood_moon`](../settings.md#skip_blood_moon) | on/off | 0 | Skip the Blood Moon cutscene: its movie ends right after it starts. |
 | Sparkle on items | [`hide_item_sparkle`](../../totk.ini.example) | on/off | 0 | Hide item sparkle: the glint on items lying on the ground goes (1 = hidden); the items stay and can still be picked up. |
@@ -105,6 +106,8 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | Row | ini key | Control | Default | What it does | GPU cost |
 |---|---|---|---|---|---|
 | **On screen** | | | | | |
+| Dynamic HUD | [`dynamic_hud`](../../totk.ini.example) | on/off | 0 | Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. |  |
+| ↳ Fade out after | [`dynamic_hud_delay`](../../totk.ini.example) | slider | 5 | Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. |  |
 | Hearts | [`hud_hide_hearts`](../../totk.ini.example) | on/off | 0 | Hide the heart gauge in the top-left corner. |  |
 | Minimap | [`hud_hide_minimap`](../../totk.ini.example) | on/off | 0 | Hide the minimap. |  |
 | Clock | [`hud_hide_clock`](../../totk.ini.example) | on/off | 0 | Hide the clock (time of day) in the bottom-right corner. |  |
@@ -117,7 +120,10 @@ _This page's rows are actions or are built at run time, so there are no ini keys
 | **Extra readouts** | | | | | |
 | Enemy health | [`enemy_health`](../../totk.ini.example) | choice | 0 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
 | ↳ Enemy health distance | [`enemy_health_range`](../../totk.ini.example) | slider | 40 | Enemy health on the screen, above every enemy near Link: 0 off, bar, number or both. |  |
+| Enemy outlines | [`outline_enemies`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
+| Item outlines | [`outline_items`](../../totk.ini.example) | choice | 0 | Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up (outline_items), so that they stand out. |  |
 | Damage per second | [`damage_meter`](../settings.md#damage_meter) | on/off | 0 | Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit. |  |
+| Health bar | [`health_bar`](../settings.md#health_bar) | choice | 0 | Health bar: Link's exact health always at the left of the screen: 0 off, bar, number or both. |  |
 | Stamina bar | [`stamina_bar`](../settings.md#stamina_bar) | choice | 0 | Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. |  |
 | Durability always visible | [`durability_hud`](../settings.md#durability_hud) | on/off | 0 | Durability always visible: the uses left on the weapon, bow and shield Link carries, on the screen all the time. |  |
 | Actor watcher | [`actor_watcher`](../settings.md#actor_watcher) | on/off | 0 | Actor watcher (menu page Game, Actors): a live list of every actor the game has loaded, with a search, a type filter and sorting by name, distance, type or health. |  |
