@@ -451,7 +451,7 @@ const CfgMeta cfg_rows[] = {
     {"DESC_TEMPLATE", "1", "0|1", RESTART, "performance"},
     {"FEEDBACK_R32_COPY", "1", "0|1|2", RESTART, NULL},
     {"FEEDBACK_SNAP_WRITES", "1", "0|1", RESTART, NULL},
-    {"FEEDBACK_SPLIT", "auto", "auto|0|1", RESTART, NULL},   // feedback.c
+    {"FEEDBACK_SPLIT", "auto", "auto|0|1", RESTART, NULL},   // feedback_split.c
     {"FEEDBACK_DEBUG", "0", "0|1", RESTART, NULL},
     {"SPLIT_DRAWS", "64", "0..1000", RESTART, "performance"},
     {"SPLIT_US", "1000", "0..20000", RESTART, "performance"},

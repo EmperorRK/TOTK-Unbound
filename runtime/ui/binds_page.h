@@ -21,7 +21,5 @@ void binds_key_row(const char *setting, UiTextId label, UiTextId desc, const cha
 // What a controller input (PAD_*) is called on the pad that is open: its printed label, or else its position.
 const char *binds_pad_label(int pad);
 
-// Fills names with the setting of every action (BIND_<action>, as cfg_reset wants them) and points keys at them. For the
-// resets: this page's and the one of all settings.
-#define BINDS_KEY_LEN 32
-void binds_setting_keys(char names[ACTION_COUNT][BINDS_KEY_LEN], const char *keys[ACTION_COUNT]);
+// Every action back to its default buttons and keys; how many had others. For this page's reset and the one of all settings.
+int binds_clear(void);
