@@ -1947,6 +1947,18 @@ static const char *action_value(const ActionNote &a, UiTextId done_text) {
 
 static void action_done(ActionNote &a, bool ok) { a = {plat_now_ns() + 3000000000ull, ok ? 1 : -1}; }
 
+// A button that opens a folder ("" none). The folder on the screen is answer enough, so the row speaks up only when it fails.
+static void folder_button(const char *id, UiTextId label, UiTextId desc, ActionNote &note, std::string (*folder)(void)) {
+    if (!opt_button(id, label, desc, action_value(note, label))) return;
+    const std::string dir = folder();
+    if (dir.empty() || !plat_open_folder(dir.c_str())) action_done(note, false);
+}
+
+static std::string log_folder(void) {
+    char dir[512];
+    return sysinfo_log_folder(dir, sizeof dir) ? dir : "";
+}
+
 // Camera & photo: the game's own camera first (field of view, first person, the inventory camera), then the free
 // camera and its photo tools under their own headings, so a row's heading says which camera it moves. The game's field
 // of view and the free camera's lens are separate settings.
@@ -2598,12 +2610,7 @@ static void tab_companion(float scale) {
 
     opt_group(UI_MENU_GRP_COMPANION_SUPPORT);
     companion_row("##companion_report", UI_MENU_COMPANION_REPORT, UI_MENU_COMPANION_REPORT_DESC, "report");
-    if (opt_button("##companion_logs", UI_MENU_OPEN_LOG, UI_MENU_OPEN_LOG_DESC,
-                   action_value(log_note, UI_MENU_OPEN_LOG))) {
-        char dir[512];
-        bool ok = sysinfo_log_folder(dir, sizeof dir) && plat_open_folder(dir);
-        if (!ok) action_done(log_note, false);
-    }
+    folder_button("##companion_logs", UI_MENU_OPEN_LOG, UI_MENU_OPEN_LOG_DESC, log_note, log_folder);
 
     opt_end();
 }
@@ -3738,197 +3745,7 @@ static void tab_keybinds(float scale) {
 // The Menu tab's two rows (the menu language and Discord Rich Presence) moved into General, next to the game's own
 // language; a tab of its own for two rows was not worth the space in the tab bar.
 
-static void reset_confirm(void) {
-    // the confirmation, over the menu; Cancel has the cursor first
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    if (ImGui::BeginPopupModal("##reset_confirm", nullptr,
-                               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(menu_text(UI_MENU_RESET_CONFIRM));
-        ImGui::Spacing();
-        const char *yes = menu_text(UI_MENU_RESET_YES), *no = menu_text(UI_MENU_RESET_NO);
-        const ImGuiStyle &st = ImGui::GetStyle();
-        float bw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + st.FramePadding.x * 4;
-        bool close = false;
-        if (ImGui::Button(no, ImVec2(bw, 0))) close = true;
-        if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        if (ImGui::Button(yes, ImVec2(bw, 0))) {
-            reset_all();
-            close = true;
-        }
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
-            close = true;
-        if (close) {
-            ImGui::CloseCurrentPopup();
-            opt_focus_key("##reset");   // back on the row it came from
-        }
-        ImGui::EndPopup();
-    }
-}
-
-// ---- Advanced: how the game's work is spread over the PC, fixes that can be switched off to look for a fault, what helps
-// with a report, and the reset of every setting
-
-// How many threads a job gets; not set, the port decides from the number of cores.
-static void row_threads(const char *key, UiTextId label, UiTextId desc) {
-    Choices list;
-    list.add("", menu_text(UI_MENU_AUTO));
-    list.add({"1", "2", "4", "6", "8", "12", "16", "24", "32", "48", "64"});
-    opt_choice_list(key, label, list.values(), list.names(), list.count(), desc);
-}
-
-// The threads that record the game's drawing side by side. They are made at the start, so the note says how many work
-// now, which is not what a changed row says.
-static void row_replay_workers(void) {
-    Choices list;
-    list.add("0", menu_text(UI_MENU_OFF));
-    list.add({"2", "3", "4", "6", "8", "12", "16"});
-    char note[64] = "";
-    if (const int now = vk_exec_replay_workers(); now >= 0)
-        snprintf(note, sizeof note, menu_text(UI_MENU_REPLAY_WORKERS_NOW),
-                 now ? std::to_string(now).c_str() : menu_text(UI_MENU_OFF));
-    opt_choice_list("TOTK_REPLAY_WORKERS", UI_MENU_REPLAY_WORKERS, list.values(), list.names(), list.count(),
-                    UI_MENU_REPLAY_WORKERS_DESC, -1, *note ? note : nullptr);
-}
-
-// A setting that takes any text, as a switch: On writes on_value, and whatever else totk.ini has there is On too.
-static void row_set_or_not(const char *key, UiTextId label, UiTextId desc, const char *on_value) {
-    Choices list;
-    list.add("", menu_text(UI_MENU_OFF));
-    list.add(on_value, menu_text(UI_MENU_ON));
-    opt_choice_list(key, label, list.values(), list.names(), list.count(), desc, *cfg_value(key) != 0);
-}
-
-// The Vulkan SDK is installed: its validation layer is what TOTK_VK_VALIDATION switches on.
-static bool validation_layer_present(void) {
-    static const bool present = [] {
-        uint32_t n = 0;
-        if (vkEnumerateInstanceLayerProperties(&n, nullptr) != VK_SUCCESS) return false;
-        std::vector<VkLayerProperties> layers(n);
-        if (vkEnumerateInstanceLayerProperties(&n, layers.data()) < 0) return false;
-        layers.resize(n);
-        return std::any_of(layers.begin(), layers.end(), [](const VkLayerProperties &l) {
-            return !strcmp(l.layerName, "VK_LAYER_KHRONOS_validation");
-        });
-    }();
-    return present;
-}
-
-// Every setting the menu shows back to its default (the environment's keys stay), written to totk.ini.
-// Plain C on purpose: tests/settings_menu_test.py compiles this body with the settings.
-static void reset_all(void) {
-    // Left alone: Dream Home sizes the house save arrays at start, and turning it off with more rooms than the game's
-    // own limit costs the rooms past it (its description says so). Its own row still turns it off.
-    static const char *const keep[] = {"DREAM_HOME"};
-    int metas = 0;
-    while (cfg_meta_at(metas)) metas++;
-    // cfg_table.c's whole table, however long, then the Controls tab's bindings
-    const char **keys = (const char **)malloc(sizeof *keys * (size_t)(metas + ACTION_COUNT));
-    if (!keys) return;
-    int n = 0;
-    for (int i = 0; i < metas; i++) {
-        const char *k = cfg_meta_at(i)->key;
-        int kept = 0;
-        for (size_t j = 0; j < sizeof keep / sizeof *keep; j++) kept |= !strcmp(keep[j], k);
-        if (!kept) keys[n++] = k;
-    }
-    char bindings[ACTION_COUNT][BINDS_KEY_LEN];
-    const char *bind_keys[ACTION_COUNT];
-    binds_setting_keys(bindings, bind_keys);
-    for (int a = 0; a < ACTION_COUNT; a++) keys[n++] = bind_keys[a];
-    int done = cfg_reset(keys, n);
-    free(keys);
-    opt_save_soon();
-    rt_log("menu: reset %d settings to their defaults", done);
-}
-
-static void tab_advanced(float scale) {
-    static ActionNote copy_note, log_note, reports_note;
-    opt_begin("##advanced", scale);
-    // Problem reports first: the rows every player may be asked for, above the warning that covers the tuning below
-    opt_group(UI_MENU_GROUP_REPORT);
-    opt_toggle("TOTK_PROBLEM_REC", UI_MENU_PROBLEM_REC, UI_MENU_PROBLEM_REC_DESC);
-    const char *rval = menu_text(problem_report_busy() ? UI_MENU_PROBLEM_REPORT_SAVING : UI_MENU_PROBLEM_REPORT_SAVE);
-    if (opt_text_row("##problem_report", menu_text(UI_MENU_PROBLEM_REPORT), rval, "Ctrl+F8",
-                     menu_text(UI_MENU_PROBLEM_REPORT_DESC), false) == 2)
-        menu_problem_report();
-    if (opt_button("##open_reports", UI_MENU_OPEN_REPORTS, UI_MENU_OPEN_REPORTS_DESC,
-                   action_value(reports_note, UI_MENU_OPEN_REPORTS))) {
-        char dir[PLAT_PATH_MAX];
-        problem_report_folder(dir, sizeof dir);
-        plat_file_mkdir_p(dir);
-        if (!plat_open_folder(dir)) action_done(reports_note, false);   // success shows as the opened folder
-    }
-    opt_text(UI_MENU_ADV_WARNING, true);
-
-    opt_group(UI_MENU_GROUP_SCHED);
-    static const UiTextId preempt[] = {UI_MENU_PREEMPT_OFF, UI_MENU_PREEMPT_ON, UI_MENU_PREEMPT_INHERIT};   // 0|1|2
-    opt_choice("TOTK_ASYNC_PREEMPT", UI_MENU_ASYNC_PREEMPT, preempt, 3, UI_MENU_ASYNC_PREEMPT_DESC);
-    opt_toggle("TOTK_HOST_CHECKPOINT", UI_MENU_HOST_CHECKPOINT, UI_MENU_HOST_CHECKPOINT_DESC);
-    opt_toggle("TOTK_SYNC_AHEAD", UI_MENU_SYNC_AHEAD, UI_MENU_SYNC_AHEAD_DESC);
-    opt_toggle("TOTK_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
-    row_replay_workers();
-    opt_toggle("TOTK_TIMER_1MS", UI_MENU_TIMER_1MS, UI_MENU_TIMER_1MS_DESC);
-
-    opt_group(UI_MENU_GROUP_SHADERS);
-    static const UiTextId wait[] = {UI_MENU_PIPE_WAIT_DEFAULT, UI_MENU_PIPE_WAIT_DRAW};
-    opt_choice("TOTK_PIPE_WAIT", UI_MENU_PIPE_WAIT, wait, 2, UI_MENU_PIPE_WAIT_DESC);
-    static const UiTextId skip[] = {UI_MENU_PIPE_SKIP_STRICT, UI_MENU_PIPE_SKIP_ANY, UI_MENU_PIPE_SKIP_FULLSCREEN};
-    opt_choice("TOTK_PIPE_SKIP", UI_MENU_PIPE_SKIP, skip, 3, UI_MENU_PIPE_SKIP_DESC);
-    opt_toggle("TOTK_LIB_PREBUILD", UI_MENU_LIB_PREBUILD, UI_MENU_LIB_PREBUILD_DESC);
-    row_threads("TOTK_LIB_PREBUILD_THREADS", UI_MENU_LIB_PREBUILD_THREADS, UI_MENU_LIB_PREBUILD_THREADS_DESC);
-    opt_toggle("TOTK_PIPE_PREBUILD", UI_MENU_PIPE_PREBUILD, UI_MENU_PIPE_PREBUILD_DESC);
-    row_threads("TOTK_PREWARM_XLATE", UI_MENU_PREWARM_XLATE, UI_MENU_PREWARM_XLATE_DESC);
-    opt_toggle("TOTK_GPL", UI_MENU_GPL, UI_MENU_GPL_DESC);
-
-    opt_group(UI_MENU_GROUP_TEXMEM);
-    static const UiTextId astc[] = {UI_MENU_ASTC_AUTO, UI_MENU_ASTC_GPU, UI_MENU_ASTC_NATIVE, UI_MENU_ASTC_CPU};
-    opt_choice("TOTK_ASTC", UI_MENU_ASTC, astc, 4, UI_MENU_ASTC_DESC);
-    static const UiTextId mem[] = {UI_MENU_MEMORY_AUTO, UI_MENU_MEMORY_IMPORT, UI_MENU_MEMORY_MIRROR,
-                                   UI_MENU_MEMORY_VERIFY};
-    opt_choice("TOTK_MEMORY", UI_MENU_MEMORY, mem, 4, UI_MENU_MEMORY_DESC);
-    opt_toggle("TOTK_TEX_ALIAS", UI_MENU_TEX_ALIAS, UI_MENU_TEX_ALIAS_DESC);
-    opt_slider("TOTK_TEX_VRAM_PRESSURE", UI_MENU_TEX_VRAM_PRESSURE, 0, 100, UI_MENU_TEX_VRAM_PRESSURE_DESC, 1, "%.0f%%");
-    static const UiTextId astc_bc[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
-    opt_choice("TOTK_ASTC_BC", UI_MENU_ASTC_BC, astc_bc, 3, UI_MENU_ASTC_BC_DESC);
-
-    opt_group(UI_MENU_GROUP_FIXES);
-    opt_toggle("TOTK_LOD_GUARD", UI_MENU_LOD_GUARD, UI_MENU_LOD_GUARD_DESC);
-    opt_toggle("TOTK_FIX_C0", UI_MENU_FIX_C0, UI_MENU_FIX_C0_DESC);
-    opt_toggle("TOTK_FIX_ZERO", UI_MENU_FIX_ZERO, UI_MENU_FIX_ZERO_DESC);
-    opt_toggle("TOTK_SHADER_MEMO", UI_MENU_SHADER_MEMO, UI_MENU_SHADER_MEMO_DESC);
-    opt_toggle("TOTK_TEX_MEMO", UI_MENU_TEX_MEMO, UI_MENU_TEX_MEMO_DESC);
-    opt_toggle("TOTK_DESC_TEMPLATE", UI_MENU_DESC_TEMPLATE, UI_MENU_DESC_TEMPLATE_DESC);
-    opt_slider("TOTK_SPLIT_DRAWS", UI_MENU_SPLIT_DRAWS, 0, 1000, UI_MENU_SPLIT_DRAWS_DESC, 8, "%.0f");
-
-    opt_group(UI_MENU_GROUP_VULKAN);
-    if (!validation_layer_present() && !cfg_bool("TOTK_VK_VALIDATION")) opt_disable_next(UI_MENU_VK_VALIDATION_MISSING);
-    opt_toggle("TOTK_VK_VALIDATION", UI_MENU_VK_VALIDATION, UI_MENU_VK_VALIDATION_DESC);
-    static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
-    opt_choice("TOTK_VK_DYN_VERTEX", UI_MENU_VK_DYN_VERTEX, dyn, 3, UI_MENU_VK_DYN_VERTEX_DESC);
-    opt_choice("TOTK_VK_DYN_A2C", UI_MENU_VK_DYN_A2C, dyn, 3, UI_MENU_VK_DYN_A2C_DESC);
-    opt_toggle("TOTK_VK_SUBGROUP_PIN", UI_MENU_VK_SUBGROUP_PIN, UI_MENU_VK_SUBGROUP_PIN_DESC);
-
-    opt_group(UI_MENU_GROUP_DIAG);
-    row_set_or_not("TOTK_TRACE", UI_MENU_TRACE, UI_MENU_TRACE_DESC, "perf");
-    opt_toggle("TOTK_FLIGHT", UI_MENU_FLIGHT, UI_MENU_FLIGHT_DESC);
-    opt_slider("TOTK_FLIGHT_SPIKE_MS", UI_MENU_FLIGHT_SPIKE_MS, 20, 1000, UI_MENU_FLIGHT_SPIKE_MS_DESC, 10, "%.0f");
-    opt_choice("TOTK_PASS_CRUMBS", UI_MENU_PASS_CRUMBS, dyn, 3, UI_MENU_PASS_CRUMBS_DESC);   // vk_crumbs.c pass marks
-    char dir[512];
-    const bool log_there = sysinfo_log_folder(dir, sizeof dir) != 0;
-    const std::string record = std::string(log_there ? dir : ".") + "/input-record.txt";   // beside the log
-    row_set_or_not("TOTK_INPUT_RECORD", UI_MENU_INPUT_RECORD, UI_MENU_INPUT_RECORD_DESC, record.c_str());
-    if (opt_button("##open_log", UI_MENU_OPEN_LOG, UI_MENU_OPEN_LOG_DESC, action_value(log_note, UI_MENU_OPEN_LOG)) &&
-        !(log_there && plat_open_folder(dir)))
-        action_done(log_note, false);   // a folder that opens says enough
-    if (opt_button("##copy_info", UI_MENU_COPY_INFO, UI_MENU_COPY_INFO_DESC, action_value(copy_note, UI_MENU_COPY_INFO_DONE))) {
-        std::vector<char> report(16384);
-        action_done(copy_note, sysinfo_text(report.data(), report.size()) > 0 && plat_clipboard_set(report.data()));
-    }
-    bool ask = opt_button("##reset", UI_MENU_RESET, UI_MENU_RESET_DESC);
-    opt_end();
-    if (ask) ask_popup("##reset_confirm");
-}
+#include "ui/advanced_tab.inc"
 
 // ---- Quality of life: tweaks that change how the game plays rather than how it looks. Each is a code patch set from the
 // version's patch table, so a switch costs one byte load at its site and takes effect at once (no restart, no memory

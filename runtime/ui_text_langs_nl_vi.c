@@ -767,8 +767,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Toont \"Speelt TOTK: Unbound\" met de speeltijd in je Discord-status terwijl het spel "
                                  "draait. discord_app_id en discord_image in totk.ini kiezen de applicatie.",
-    [UI_MENU_ADV_WARNING] = "Deze instellingen zijn voor testen en probleemoplossing. Wijzig ze alleen als je weet "
-                            "waarom.",
     [UI_MENU_GROUP_SCHED] = "Planning",
     [UI_MENU_GROUP_SHADERS] = "Shaders en pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Texturen en geheugen",
@@ -4657,7 +4655,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Hiện \"Playing TOTK: Unbound\" cùng thời gian chơi trong trạng thái Discord của bạn khi game "
                                  "chạy. discord_app_id và discord_image trong totk.ini chọn ứng dụng.",
 
-    [UI_MENU_ADV_WARNING] = "Các cài đặt này dành cho kiểm thử và khắc phục sự cố. Chỉ đổi khi bạn biết lý do.",
     [UI_MENU_GROUP_SCHED] = "Lập lịch", [UI_MENU_GROUP_SHADERS] = "Bộ đổ bóng và đường ống đồ họa",
     [UI_MENU_GROUP_TEXMEM] = "Họa tiết và bộ nhớ", [UI_MENU_GROUP_FIXES] = "Sửa lỗi kết xuất",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Chẩn đoán",
