@@ -48,21 +48,6 @@ BUILD_IDS = {'9B4E43650501A4D4': '1.2.1', '277178B7DBA1B6D4': '1.4.3', '5CB42B1C
 PRODUCT_VERSIONS = {'110': '1.2.1', '121': '1.2.1', '140': '1.4.3', '143': '1.4.3'}
 SHADER_PATTERN = re.compile(r'^material\.Product\.\d+\.product\.Nin_NX_NVN\.bfsha\.zs$', re.I)
 
-# The build files of a Windows build-kit that has ZGW support built in (ZGW-Core.ps1 $ZgwBuiltIn and the patch's New
-# hashes): either set means the install needs no patch.
-BUILT_IN_SETS = [
-    {'runtime/plugin_init.c': '9a42da4e73fc4ff73827dafb7bef57d6e356d83db652319ed626a309b620d4ee',
-     'tools/exefs_plugins.py': '38c363e7c987a5b1df26296e2c1ce0571d27ffc6216a7994a49e4f91bca6b46a',
-     'recomp/patches.py': '585512b9e4f75e881e27caa0a3ea5cd73ffaa109520380f7ad9da474f0241257',
-     'recomp/gen.py': 'eb6902362b4313c5ca8401d73d9994298b44a233530ff55aee9fb199402b9fda'},
-    {'runtime/plugin_init.c': '1573fb61d1b9ebf76f3b069cb6f2578359e8d3f59394af67748e11d63d9b131e',
-     'tools/exefs_plugins.py': '38c363e7c987a5b1df26296e2c1ce0571d27ffc6216a7994a49e4f91bca6b46a',
-     'recomp/patches.py': '3dde875fbbc8507244be4bbfc59b9d8c39aaafdc351064ea13fa7280df3a96f6',
-     'recomp/gen.py': '016efb7b2459a318317ee9b3b9576139ceca14b003b2cf8fd95c1dee7f50eb46'},
-]
-# A Windows kit is rebuilt by newer releases with their own build files; the files are only judged on releases of the
-# 0.5.1 / 1.3 line, where the Windows converter patches them. Newer kits (1.4 and later) always carry the support.
-OLD_LINE = re.compile(r'^(0\.5\.1\+|1\.[0-3](\.|-))')
 
 SKIP_DIRS = {'node_modules', '.git', '.cache', 'proc', 'sys', 'dev', 'Trash', '.Trash', '.local', '.steam',
              'snap', 'Windows', '$Recycle.Bin', 'System Volume Information'}
@@ -389,23 +374,14 @@ def game_info(path, name=MOD_NAME):
 
 
 def build_support(info):
-    """('built-in' | 'windows-converter' | 'unknown', text): whether the install's build accepts ZGW's plugin."""
+    """Windows build kits need built-in support. Linux bundles it in the AppImage."""
     g = info['path']
     if not info['kit']:
         return 'built-in', 'ZGW support is built into the Linux release (the game rebuilds from the AppImage)'
-    files = {}
-    for rel in BUILT_IN_SETS[0]:
-        f = g / 'build-kit' / rel
-        try:
-            files[rel] = sha256(f) if f.is_file() else ''
-        except OSError:
-            files[rel] = ''
-    if any(all(files[rel] == h for rel, h in s.items()) for s in BUILT_IN_SETS):
-        return 'built-in', 'ZGW support included with this release'
-    if not OLD_LINE.match(info['release'] or ''):
-        return 'built-in', f'{info["release"]} carries ZGW support in its own build files'
-    return 'windows-converter', ('this Windows build-kit needs the ZGW build-file patch: run ZGW-GUI.cmd from '
-                                 'ZGW-Converter.zip on Windows for this install')
+    version = re.match(r'^(\d+)\.(\d+)', info['release'] or '')
+    if not version or tuple(map(int, version.groups())) < (1, 4):
+        return 'unsupported', 'Install TOTK: Unbound 1.4 or newer before adding ZGW.'
+    return 'built-in', 'ZGW support included with this release'
 
 
 def plugin_signature(exefs):
@@ -459,8 +435,7 @@ def install(source, game, name=MOD_NAME, log=None):
     log_to(log, f'TotK Recomp {info["release"] or "(release not recorded)"} found in {g}')
     support, support_text = build_support(info)
     if support != 'built-in':
-        warnings.append(support_text)
-        log_to(log, support_text, 'warn')
+        raise ZgwError(support_text)
 
     log_to(log, 'Reading the TKMM merge result...', 'step')
     inv = source_inventory(source, log)

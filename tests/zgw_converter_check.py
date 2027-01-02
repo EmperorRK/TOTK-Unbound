@@ -123,8 +123,12 @@ def main():
 
         kit = fake_game(tmp / 'oldkit', release='1.3.5-custom')
         write(kit / 'build-kit' / 'VERSION', '1.3.5-custom')
-        _, warnings = z.install(src, kit)
-        expect(any('ZGW-GUI.cmd' in w for w in warnings), 'an old Windows kit is sent to the Windows converter')
+        try:
+            z.install(src, kit)
+            expect(False, 'old Windows kit refused')
+        except z.ZgwError as e:
+            expect('1.4 or newer' in str(e) and not (kit / 'mods' / 'ZGW').exists(),
+                   'old Windows kit refused before writing the mod')
         newkit = fake_game(tmp / 'newkit')
         write(newkit / 'build-kit' / 'VERSION', '1.6.0-custom')
         expect(z.build_support(z.game_info(newkit))[0] == 'built-in', 'a 1.4+ Windows kit counts as built in')
