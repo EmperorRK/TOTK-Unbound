@@ -33,6 +33,7 @@ UNITS = {
     'contact':    (['vk_contact', 'vk_own', 'vk_own_image'], [[]], True, None),
     'ffx':        ([], [[], ['no_dll'], *(['no_entry', str(n)] for n in range(1, 5))], True, 'nt'),
     'hdr':        (['vk_hdr', 'vk_hdr_shader', 'vk_hdr_pass', 'vk_hdr_srgb', 'vk_own', 'vk_own_image'], [[]], True, None),
+    'split':      (['feedback_split', 'draw_pieces'], [[], ['off'], ['amd'], ['always']], True, None),
     'astc':       (['vk_astc', 'vk_astc_plan', 'vk_astc_time', 'astc_tables', 'tex_astc', 'vk_own'], [[]], True, None),
 }
 
