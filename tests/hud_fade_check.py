@@ -71,6 +71,10 @@ int main(void) {
     gone = 1; run(200, BIT(B_L)); CHECK(!ALPHA(1)); gone = 0; run(16, 0); CHECK(ALPHA(1) == 255);   // left faded by a loading screen
     run(6200, 0); CHECK(!ALPHA(1)); on = 0, version++; run(16, 0); CHECK(ALPHA(1) == 255 && ALPHA(4) == 100 && !(FLAGS(1) & FOR_CHILDREN));
     looks = 0; ALPHA(1) = 7; run(7000, 0); CHECK(ALPHA(1) == 7 && !looks);                              // off: nothing is written
+    ALPHA(1) = 255; on = 1, version++; run(6200, 0); CHECK(all(0) && !ALPHA(0));                        // turned off behind a menu
+    gone = 1; run(200, 0); on = 0, version++; run(2000, 0); CHECK(all(0)); gone = 0; run(16, 0);
+    CHECK(ALPHA(0) == 255 && ALPHA(1) == 255 && ALPHA(4) == 100 && ALPHA(12) == 255 && !(FLAGS(1) & FOR_CHILDREN));
+    looks = 0; ALPHA(1) = 7; run(7000, 0); CHECK(ALPHA(1) == 7 && !looks);
     return failed != 0;
 }
 '''
@@ -90,8 +94,9 @@ FAULTS = [
     ('a loading screen leaves it clear', 'sizeof now)) return;', 'sizeof now)) { p->pane = 0; return; }'),
     ('a search each time', ' || ms - p->looked >= LOOK_MS)', ' || 1)'),
     ('a new layout is missed', 'layout != p->layout || ', ''),
-    ('it stays faded when turned off', 'if (!want && !touched) return;', 'if (!want) return;'),
-    ('it goes on when turned off', 'touched = want;', 'touched = 1;'),
+    ('it stays faded when turned off', 'if (!want && !parts[i].faded) continue;', 'if (!want) continue;'),
+    ('it goes on when turned off', 'if (!want && !parts[i].faded) continue;', ''),
+    ('a closed screen stays faded when turned off', 'sizeof now)) return;', 'sizeof now)) { p->faded = 0; return; }'),
 ]
 
 

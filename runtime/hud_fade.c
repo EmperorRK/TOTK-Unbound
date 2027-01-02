@@ -46,6 +46,7 @@ static struct Part {
     int hearts;
     uint64_t pane, layout, looked;   // looked: ms
     uint8_t own, set, flags;   // the game's alpha and flags, the alpha written last
+    uint8_t faded;   // not as the game has it, also while its screen is closed
 } parts[] = {
     {"PlayerStatus_00", "Pa_HeartGauge_00", 1},
     {"PlayerStatus_00", "N_CrossButton_00"}, {"PlayerStatus_00", "N_LButton_00"},
@@ -68,7 +69,7 @@ static void fade(struct Part *p, uint64_t screen, uint64_t ms, float by) {
     p->pane = pane;
     uint8_t alpha = (uint8_t)((float)p->own * by + .5f);
     uint8_t flags = by < 1 ? now[0] | FOR_CHILDREN : (uint8_t)((now[0] & ~FOR_CHILDREN) | (p->flags & FOR_CHILDREN));
-    p->set = alpha;
+    p->set = alpha, p->faded = by < 1;
     if (alpha == now[1] && flags == now[0]) return;
     *(volatile uint8_t *)(uintptr_t)(pane + PANE_ALPHA) = alpha;
     *(volatile uint8_t *)(uintptr_t)(pane + PANE_FLAGS) = flags | CHANGED;
@@ -79,9 +80,7 @@ static void fade(struct Part *p, uint64_t screen, uint64_t ms, float by) {
 void hud_fade_poll(uint64_t buttons) {
     static CfgLiveBool on = {.name = "TOTK_DYNAMIC_HUD"};
     static HudFade f;
-    static int touched;
     int want = cfg_live_bool(&on) && actors_supported();
-    if (!want && !touched) return;
     if (!want) f = (HudFade){.shown = 1, .hearts = 1};
     else {
         ActorLink l = {0};
@@ -97,8 +96,8 @@ void hud_fade_poll(uint64_t buttons) {
     const char *of = "";
     uint64_t screen = 0, now = plat_now_ms();
     for (int i = 0; i < PARTS; i++) {
+        if (!want && !parts[i].faded) continue;   // off: a part whose screen is closed is given back when it opens
         if (strcmp(of, parts[i].screen)) screen = menu_ui_open_screen(of = parts[i].screen);
         fade(&parts[i], screen, now, parts[i].hearts ? f.hearts : f.shown);
     }
-    touched = want;
 }
