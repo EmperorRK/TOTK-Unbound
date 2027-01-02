@@ -10,18 +10,17 @@
 #
 #   powershell -ExecutionPolicy Bypass -File .\ZGW-GUI.ps1 -Console -Source "<merge folder>" -Game "<TotK Recomp folder>"
 #   ... -CheckOnly      only report what would happen
-#   ... -Uninstall      remove ZGW and restore TotK Recomp's build files
-#   ... -RestorePatch   put TotK Recomp's original build files back, keep the mod folder
+#   ... -Uninstall      remove ZGW
 #
 # Nothing here touches a game folder until a button is pressed.
 
+[CmdletBinding()]
 param(
     [string]$Source,
     [string]$Game,
     [switch]$Console,
     [switch]$CheckOnly,
     [switch]$Uninstall,
-    [switch]$RestorePatch,
     [switch]$WorkerTest,
     [switch]$SelfTest
 )
@@ -49,7 +48,7 @@ function Write-ZgwConsoleLog {
 function Invoke-ZgwConsoleMode {
     if (-not $Source -or -not $Game) {
         Write-Host 'Usage: ZGW-GUI.ps1 -Console -Source "<TKMM merge folder>" -Game "<TotK Recomp folder>"'
-        Write-Host '       add -CheckOnly, -Uninstall or -RestorePatch for the other actions.'
+        Write-Host '       add -CheckOnly or -Uninstall for the other actions.'
         return 2
     }
     $log = { param($Message) Write-ZgwConsoleLog $Message }
@@ -68,11 +67,6 @@ function Invoke-ZgwConsoleMode {
             Write-Host ('  ' + ($sourceBits -join ', '))
             Write-Host ('Game: ' + $gameInfo.Path)
             Write-Host ('  Version: ' + $gameInfo.Version + ' (supported: ' + $(if ($gameInfo.VersionSupported) { 'yes' } else { 'no' }) + ')')
-            if ($gameInfo.Version) {
-                $spec = Get-ZgwPatchSpec -ScriptRoot $here
-                $patch = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
-                Write-Host ('  Patch: ' + $patch.Overall)
-            }
             Write-Host ('  ZGW installed: ' + $(if ($gameInfo.ModInstalled) { 'yes' } else { 'no' }))
             $verdict = Get-ZgwPluginVerdict -Game $gameInfo.Path
             if ($verdict.Kind -eq 'plugin') {
@@ -96,15 +90,6 @@ function Invoke-ZgwConsoleMode {
             Write-Host ''
             Write-Host $result.Message -ForegroundColor Green
             foreach ($warning in $result.Warnings) { Write-Host ('! ' + $warning) -ForegroundColor Yellow }
-            return 0
-        }
-
-        if ($RestorePatch) {
-            $spec = Get-ZgwPatchSpec -ScriptRoot $here
-            $state = Invoke-ZgwBuildPatch -Game $Game -Spec $spec -Log $log -Restore
-            if ($state -eq 'Restored') { Clear-ZgwBuildCache -Game $Game -Log $log }
-            Write-Host ''
-            Write-Host ('Build files: ' + $state) -ForegroundColor Green
             return 0
         }
 
@@ -333,19 +318,6 @@ function Update-ZgwPathHints {
             } else {
                 $bits = New-Object System.Collections.Generic.List[string]
                 $bits.Add('TotK Recomp ' + $gameInfo.Version)
-                try {
-                    $spec = Get-ZgwPatchSpec -ScriptRoot $ui.ScriptRoot
-                    $patch = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
-                    switch ($patch.Overall) {
-                        'BuiltIn' { $bits.Add('ZGW support included') }
-                        'Patched' { $bits.Add('patch applied') }
-                        'Outdated' { $bits.Add('older ZGW patch: fine for game 1.2.1, not for 1.4.3 - it will be upgraded') }
-                        'Original' { $bits.Add('patch will be applied on install') }
-                        'Unsupported' { $bits.Add('patch not applied for this version (see README)') }
-                        'Missing' { $bits.Add('build files missing') }
-                        default { $bits.Add('patch state mixed') }
-                    }
-                } catch { }
                 if ($gameInfo.ModInstalled) { $bits.Add('ZGW installed - it will be replaced') }
                 $ui.GameHint.Text = ($bits -join ' - ')
                 $ui.GameHint.ForeColor = $ui.MutedColor
@@ -380,19 +352,6 @@ function Confirm-ZgwInstall {
     $lines.Add('  ' + (Join-Path $gameInfo.ModsPath 'ZGW'))
     $lines.Add('')
     if ($gameInfo.ModInstalled) { $lines.Add('This replaces the ZGW folder that is in the game now.') }
-    try {
-        $spec = Get-ZgwPatchSpec -ScriptRoot $ui.ScriptRoot
-        $patch = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
-        if ($patch.Overall -eq 'Original') {
-            $lines.Add('It also patches TotK Recomp''s build files (the originals are kept as .orig).')
-        } elseif ($patch.Overall -eq 'Outdated') {
-            $lines.Add('It also upgrades TotK Recomp''s older ZGW patch (the files it has are kept as .orig).')
-        } elseif ($patch.Overall -eq 'Patched') {
-            $lines.Add('TotK Recomp''s build files are already patched.')
-        } else {
-            $lines.Add('Note: TotK Recomp''s build files will not be patched. ' + $patch.Reason)
-        }
-    } catch { }
     $lines.Add('')
     $lines.Add('The game must stay closed until this finishes. It usually takes a minute or two.')
     $lines.Add('')
@@ -539,8 +498,6 @@ function Drain-ZgwWorkerQueue {
                         Set-ZgwProgressVisual -Percent 10 -Stage 1 -State 'running' -StatusText $text
                     } elseif ($text -like 'Copy complete*' -or $text -like 'Removing the old*') {
                         Set-ZgwProgressVisual -Percent 88 -Stage 2 -State 'running' -StatusText $text
-                    } elseif ($text -like 'Checking TotK Recomp*' -or $text -like 'Patched*' -or $text -like 'Upgraded*') {
-                        Set-ZgwProgressVisual -Percent 94 -Stage 3 -State 'running' -StatusText $text
                     } else {
                         Set-ZgwProgressVisual -StatusText $text
                     }
@@ -549,8 +506,6 @@ function Drain-ZgwWorkerQueue {
                 if ($kind -eq 'step') {
                     if ($text -like 'Removing mods*') {
                         Set-ZgwProgressVisual -Percent 30 -Stage 0 -State 'running' -StatusText $text
-                    } elseif ($text -like 'Restored*') {
-                        Set-ZgwProgressVisual -Percent 75 -Stage 1 -State 'running' -StatusText $text
                     } else {
                         Set-ZgwProgressVisual -StatusText $text
                     }
@@ -637,16 +592,13 @@ function Complete-ZgwWorker {
         $lines.Add($result.Files.ToString() + ' files, ' + (Format-ZgwSize $result.Bytes) + ' copied.')
         $lines.Add('')
         $icon = 'Information'
-        if ($result.PatchState -eq 'NotApplied') {
-            $lines.Add($result.PatchMessage)
-            $icon = 'Warning'
-        } elseif ($state) {
+        if ($state) {
             $lines.Add($state.NextStep)
             if ($state.NextKind -eq 'fail') { $icon = 'Warning' }
         } else {
             $lines.Add('Use Check to verify the installation before starting totk.exe.')
         }
-        $otherWarnings = @($result.Warnings | Where-Object { $_ -ne $result.PatchMessage })
+        $otherWarnings = @($result.Warnings)
         if ($otherWarnings.Count) {
             $lines.Add('')
             $lines.Add($otherWarnings[0])
@@ -662,7 +614,7 @@ function Complete-ZgwWorker {
         Show-ZgwMessage -Text ($lines -join "`r`n") -Icon $icon | Out-Null
 
         if ($ui.LaunchCheck.Checked -and $gameInfo.Ok -and $gameInfo.TotkExe -and $state -and
-            $state.CanLaunch -and $result.PatchState -ne 'NotApplied') {
+            $state.CanLaunch) {
             try {
                 Start-Process -FilePath $gameInfo.TotkExe -WorkingDirectory $gameInfo.Path
                 Write-ZgwUiLog -Text 'Started totk.exe. Setup runs automatically if a rebuild is needed and enabled.' -Kind 'info'
@@ -1148,7 +1100,7 @@ function New-ZgwMainForm {
             Show-ZgwMessage -Text 'Choose your TotK Recomp folder first.' -Icon 'Information' | Out-Null
             return
         }
-        $text = "This removes mods\ZGW from the game and puts TotK Recomp's original build files back." + "`r`n`r`n" +
+        $text = "This removes mods\ZGW from the game." + "`r`n`r`n" +
                 'Your saves and other mods are not touched.' + "`r`n`r`n" + 'Continue?'
         $answer = Show-ZgwMessage -Text $text -Icon 'Question' -Buttons 'YesNo' -Default 'Button2'
         if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }

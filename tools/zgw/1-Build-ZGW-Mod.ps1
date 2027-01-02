@@ -1,5 +1,4 @@
-# One action: builds <TotK Recomp folder>\mods\ZGW from TKMM's export of ZGW, patches TotK Recomp's two build files so it
-# accepts ZGW's code, and clears the cache files that would stop the rebuild. Then start the game once.
+# Builds the ZGW mod from a TKMM export for TOTK: Unbound 1.4 or newer.
 #
 #   powershell -ExecutionPolicy Bypass -File .\1-Build-ZGW-Mod.ps1 -Source "<TKMM export folder>" -Game "<TotK Recomp folder>"
 #
@@ -23,8 +22,6 @@
 #     what TotK Recomp reads. A plain romfs or romfslite export is copied as it is.
 #   - exefs: copied, except UltraCam's and WiiXLaunch's plugins, which TotK Recomp refuses (and that would keep the whole
 #     mod off).
-#   - build files: the two files TotK Recomp builds its plugin support from are patched (the files the install had are
-#     kept as .orig). An older ZGW patch is upgraded; a build file this tool does not know stops it without changing it.
 #   - build-cache: plugins.status and rebuild.skip are cleared only when the code the build reads actually changed, so a
 #     romfs-only update does not cost a rebuild and a run that changes nothing cannot disable a working mod.
 # Nothing in the source folder is changed.

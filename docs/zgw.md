@@ -40,7 +40,7 @@ path is tested on game **1.2.1** (103 hooks, played) and **1.4.3** (146 hooks, p
   outfits, Hyrule Compendium and save tracking) locally from a Zelda Dungeon zip you download yourself and your own
   TotK Recomp folder. It ships only code and edits — never ZGW's app, Zelda Dungeon's files, or game data
   ([what is shipped and what is not](../tools/compendium-patcher/README.md#what-this-patcher-contains-and-what-it-does-not)).
-- Which port builds it works on, and what the build-file patch changes: [supported builds](#which-builds-work).
+- [Supported builds](#which-builds-work)
 
 [converter-zip]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter.zip
 [converter-appimage]: https://github.com/EmperorRK/TOTK-Unbound/releases/latest/download/ZGW-Converter-x86_64.AppImage
@@ -59,26 +59,13 @@ relocation forms a plugin's own code uses. Neither is specific to ZGW, and neith
   that reason, and the same rule applies to any other mod's plugin.
 ## Which builds work
 
-| Port build | Game 1.2.1 | Game 1.4.3 |
-|---|---|---|
-| stock **0.5.1+889da4e7** | works, with this patch | works, with this patch |
-| SLOPPY ADDITIONS **1.0-1.2** (0.5.1 line) | works, with this patch | works, with this patch |
-| SLOPPY ADDITIONS **1.3** (the 0.5.2 rebase) | **works, played** - 1.3 ships the older ZGW checker, which handles 1.2.1 | **works once the tool upgrades its checker** - 1.3's checker predates the 1.4.3 relocation forms, so `tools/zgw` recognises it as an older ZGW patch and replaces it with the checker this branch carries (verified by re-checking a recorded 1.4.3 run; a played install is still to confirm) |
-| SLOPPY ADDITIONS **1.3.5.3, 1.3.5.4** | **refused** (*On, not used*): their cache-sync change makes the 1.2.1 plugin fail the checker; `tools/zgw` puts the 1.3.5 file back, and 1.3.5.5 takes the change out | runs (146 hooks): the mimic chest opens, but its ambush crashes the game |
-| SLOPPY ADDITIONS **1.3.5.5** | works, as 1.3.5 (103 hooks) | works, as 1.3.5 (142 hooks; the mimics stay closed) |
-| SLOPPY ADDITIONS **1.3.5.6** | works, as 1.3.5.5 (103 hooks) | **works, mimics included** (146 hooks; the ambush crash is fixed) |
-| stock upstream **0.5.2** and newer | not supported | not supported |
-
-The plugin verdict to look for in `build-cache\plugins.status` is `plugin - plugin0, <N> hooks` (**103** on game 1.2.1,
-**142** on 1.4.3 before 1.3.5.6, **146** on 1.3.5.6 and later, where the mimics' AI hook installs). `1-Build-ZGW-Mod.ps1`,
-`2-Patch-Recomp.ps1` and the window tell four build-file states apart - the
-release's own file, an older ZGW patch (the 1.3 line's `b5971a3e…` checker), this tool's file, and anything else - and
-upgrade the older patch in place instead of mistaking it for the current one. The file the install had is kept as `.orig`.
+The converter requires TOTK: Unbound 1.4 or newer. These releases include ZGW support for game updates 1.2.1 and 1.4.3.
+Update older Windows installs before converting a merge. The converter leaves the build kit alone.
 
 ## Installing and checking
 
 `tools/zgw/1-Build-ZGW-Mod.ps1 -Source "<TKMM merge>" -Game "<install>"` is the whole install: it builds `mods\ZGW` (in one
-step, next to the old copy), patches or upgrades the two build files, and clears `build-cache\plugins.status` and
+step, next to the old copy), and clears `build-cache\plugins.status` and
 `build-cache\rebuild.skip` only when the code the build reads actually changed - so a romfs-only update keeps the last
 verdict and does not cost a rebuild, and a run that changes nothing cannot disable a working mod. It then prints the check
 report below.
@@ -92,7 +79,7 @@ plugin is refused.
 
 1. **The files.** TKMM exports ZGW as `RomfsLiteEX`, split into `TKMM001`, `TKMM002`, … The port reads a normal `romfs`
    folder, so the parts have to be merged and the Switch-only plugins left out. The setup does that
-   (`installer/romfslite.py`), and `tools/zgw` for older releases.
+   (`installer/romfslite.py`), as does the standalone converter in `tools/zgw`.
 2. **The code plugin** (`exefs\subsdk2`). ZGW's plugin uses three things the port's plugin check did not allow: the
    system's module loader (`nn::ro::LookupSymbol`), a request for the program id (`GetInfo 18`), and its own way of
    relocating a function call. It also hooks the system library's file functions for RomfsLiteEX, which cannot work in
@@ -100,7 +87,7 @@ plugin is refused.
 
 ## What this fork changes
 
-Two build files, both patched by `tools/zgw` or already patched here:
+The port handles ZGW plugins in two places.
 
 | File | Change |
 |---|---|
@@ -145,8 +132,4 @@ mod stays off.
 
 ## After a TOTK: Unbound update
 
-`runtime/plugin_env.c`, `plugin_init.c`, `plugin_record.c` and `tools/exefs_plugins.py` are fork files. Run `tools/zgw/1-Build-ZGW-Mod.ps1 -Check "<install>"`:
-the `Next:` line says what to do. Releases from 1.4 on carry ZGW support in their own build files: never copy
-`tools/zgw/patch/` or apply `tools/zgw/zgw-port.diff` there, as those are for the 0.5.1 line up to 1.3 and the game would no
-longer build. The plugin checker is the part most likely to need work: a new ZGW or game update can relocate an instruction in a shape it has not seen, and `build-cache\plugins.status`
-names the site and the words it found.
+Run **Check this install** after updating. If a build file is missing, repair the installation with Setup.

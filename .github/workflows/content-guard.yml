@@ -38,15 +38,17 @@ jobs:
       - name: Co-op players lag further behind on an uneven connection
         if: ${{ !cancelled() }}
         run: python tests/program_units_check.py --cc clang --only coop_clocks
-      - name: The ZGW converter's build files are the ones it accepts
-        if: ${{ !cancelled() }}
-        run: python tests/zgw_patch_files_check.py
+      - name: Check the Linux ZGW converter
+        run: python tests/zgw_converter_check.py
 
   setup:
     name: Setup and its steps
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check the ZGW converter against temporary installs
+        shell: pwsh
+        run: ./tools/zgw/tests/Test-ZgwCore.ps1
       - uses: actions/setup-python@v5
         with: {python-version: "3.14"}
       - name: Install what Setup needs

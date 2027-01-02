@@ -7,26 +7,13 @@
 #   - find the TKMM merge result inside whatever folder the user picked;
 #   - build <game>\mods\<name> from it (RomfsLiteEX parts merged, UltraCam and
 #     WiiXLaunch plugins left out), swapping it in only when the copy is complete;
-#   - patch TotK Recomp's build files (hash-checked, originals kept as .orig)
 #     and clear the build-cache files that would stop a rebuild;
-#   - remove the mod and restore the build files again.
+#   - remove the mod without changing build files.
 #
 # Everything is plain PowerShell 5.1 so ZGW-GUI.cmd can run it with Windows PowerShell.
 
 $script:ZgwTitleId = '0100F2C0115B6000'
-# The patch is made for the build files of the 0.5.1 line: stock 0.5.1+889da4e7 and the SLOPPY ADDITIONS 1.x-custom builds made from it, up to 1.3. Releases from 1.4 on run ZGW with build files of their own, which are left alone (Test-ZgwReleaseBuiltIn). Upstream's 0.5.2 and newer are not supported.
-#
-# SLOPPY ADDITIONS 1.4.6 (a24951b0) ships ZGW support. Recognise the complete
-# build kit by content so a custom version string cannot bypass the patch checks.
-$script:ZgwBuiltIn = @{
-    'runtime\plugin_init.c' = '9a42da4e73fc4ff73827dafb7bef57d6e356d83db652319ed626a309b620d4ee'
-    'tools\exefs_plugins.py' = '38c363e7c987a5b1df26296e2c1ce0571d27ffc6216a7994a49e4f91bca6b46a'
-    'recomp\patches.py' = '585512b9e4f75e881e27caa0a3ea5cd73ffaa109520380f7ad9da474f0241257'
-    'recomp\gen.py' = 'eb6902362b4313c5ca8401d73d9994298b44a233530ff55aee9fb199402b9fda'
-}
-$script:ZgwSupportedRelease = '0.5.1+889da4e7'
-$script:ZgwSupportedPattern = '^\d+(\.\d+)+-custom(\+[0-9A-Fa-f]{7,})?$'
-$script:ZgwSupportedText = '0.5.1+889da4e7, or any SLOPPY ADDITIONS or TOTK: Unbound release'
+$script:ZgwSupportedText = 'TOTK: Unbound 1.4 or newer'
 $script:ZgwDefaultName = 'ZGW'
 # ZGW ships one material shader file per game version: ...Product.110... for 1.2.1, ...Product.140... for 1.4.3. The probe
 # matches the shape, so it finds whichever product number the export carries.
@@ -47,57 +34,10 @@ $script:ZgwProductVersions = @{
 
 # True for a release that runs ZGW with its own build files: 1.4 and newer. Their files change with each release, so they
 # are known by the version alone, as in the converter for Linux.
-function Test-ZgwReleaseBuiltIn([string]$Version) {
+function Test-ZgwRelease([string]$Version) {
     if ($Version -notmatch '^(\d+)\.(\d+)') { return $false }
     return [int]$Matches[1] -gt 1 -or ([int]$Matches[1] -eq 1 -and [int]$Matches[2] -ge 4)
 }
-
-# True for a release this tool can put ZGW in: it patches the build files, or they need no patch.
-function Test-ZgwRelease([string]$Version) {
-    if (-not $Version) { return $false }
-    return (Test-ZgwReleaseBuiltIn $Version) -or ($Version -eq $script:ZgwSupportedRelease) -or ($Version -match $script:ZgwSupportedPattern)
-}
-$script:ZgwPatchFiles = @(
-    [pscustomobject]@{
-        Rel  = 'runtime\plugin_init.c'
-        Orig = 'c397268c9127f7d0192d126e272e04fce56dc5f6b1c528f038c31b01e313b452'
-        # The files of releases 1.3.5.3 and 1.3.5.4 (their cache-sync change stops ZGW's code on game 1.2.1), of
-        # 1.3.5 to 1.3.5.5, and of 1.3.5.6 to 1.3.6.4 (a cache sync that flushed the whole alias per instruction, about
-        # 15 s of plugin start on 1.4.3, issue #32): the tool puts the current file back, whose cache sync runs on game
-        # 1.4.3 only and flushes one page per instruction.
-        Old  = @('576147c38637c22c61ceb99c6e3cd17ac824998799294cb5f61d2ed1c34f188e',
-                 'b10d0f928fa4413e7f0efefb639a371968b4852f56060ddf09f2d6b24e249534',
-                 'd2d42a45a9b13c1ca72a34a4c67b60198e36059b7b7b71bff3e8d5776e6487d0')
-        New  = '1573fb61d1b9ebf76f3b069cb6f2578359e8d3f59394af67748e11d63d9b131e'
-    },
-    [pscustomobject]@{
-        Rel  = 'tools\exefs_plugins.py'
-        Orig = '9a6f9df202ab7df77cc61f2a953b32eabaac895e1d6cf98955aad3456d60cc9c'
-        # Older ZGW files, the checker of releases 1.3.5 to 1.3.5.5, and the getter-fix checker; New adds the 1.4.3
-        # mimic ambush trampoline line (tools/exefs_plugins.py trampoline_sites) on top of the getter fix.
-        Old  = @('b5971a3e759754b783482a2a647bd999544600e99777e3ea0c3adb92dea06e59',
-                 '0d665cacaf4d86d6e507d18c96308bcd2586932df3100dc9a9438d51e1452df3',
-                 'cce336d28c7d279ee6b11046411801a2070a778c8dd557c4a5064d0e76496e30',
-                 'b139809d6a769346160eb9bfa0cde3d58fbfdf8119bd9afd0485fa6808554775')
-        New  = '38c363e7c987a5b1df26296e2c1ce0571d27ffc6216a7994a49e4f91bca6b46a'
-    },
-    [pscustomobject]@{
-        Rel  = 'recomp\patches.py'
-        Orig = '1068a69b626ea4c70355352d25169613e72094d7a4ed03f464b8a72d3044f819'
-        # The patch table release 1.3.5.5 ships; New reads the trampoline line the checker emits, the 1.4.3 mimic
-        # ambush fix (recomp/patches.py trampoline).
-        Old  = @('2eda5b14128eab5610afbe125ae9e3ccd80e6a4a06e8599fdd50e684e80392d2')
-        New  = '3dde875fbbc8507244be4bbfc59b9d8c39aaafdc351064ea13fa7280df3a96f6'
-    },
-    [pscustomobject]@{
-        Rel  = 'recomp\gen.py'
-        Orig = 'd7a36272116aff09130a8a9ad6280089f135f2889f2560fec5a407f80fcf5be1'
-        # The generator release 1.3.5.5 ships; New emits the fixed body of ZGW's LR-rebase trampoline
-        # (recomp/gen.py Emitter.trampoline_fn) for that line, the 1.4.3 mimic ambush fix.
-        Old  = @('d88750663563d3865191a82ea05eafef658c488dfc4136198f2c4d6973404790')
-        New  = '016efb7b2459a318317ee9b3b9576139ceca14b003b2cf8fd95c1dee7f50eb46'
-    }
-)
 
 # ---------------------------------------------------------------------------
 # Small helpers
@@ -780,206 +720,22 @@ function Test-ZgwGameFolder {
     }
 
     if ($result.Version -and -not $result.VersionSupported) {
-        $result.Warnings.Add('This tool knows TotK Recomp ' + $script:ZgwSupportedText + '; this install is ' + $result.Version + '. The mod folder can still be built, but the build-file patch is made for the 0.5.1 line only.')
+        $result.Blocking.Add('Install ' + $script:ZgwSupportedText + ' before adding ZGW.')
+    } elseif ($result.VersionSupported) {
+        $kitError = Get-ZgwKitError $full
+        if ($kitError) { $result.Blocking.Add($kitError) }
     }
 
     $result.Ok = ($result.Blocking.Count -eq 0)
     return $result
 }
 
-# ---------------------------------------------------------------------------
-# The TotK Recomp build-file patch
-# ---------------------------------------------------------------------------
-
-function Get-ZgwPatchSpec {
-    param([string]$ScriptRoot = $PSScriptRoot)
-    $spec = New-Object System.Collections.Generic.List[object]
-    foreach ($entry in $script:ZgwPatchFiles) {
-        $source = Join-Path (Join-Path $ScriptRoot 'patch') $entry.Rel
-        $ok = $false
-        if (Test-Path -LiteralPath $source -PathType Leaf) {
-            try { $ok = ((Get-ZgwFileSha256 $source) -eq $entry.New) } catch { $ok = $false }
-        }
-        $spec.Add([pscustomobject]@{
-            Rel        = $entry.Rel
-            Orig       = $entry.Orig
-            Old        = $entry.Old
-            New        = $entry.New
-            SourcePath = $source
-            SourceOk   = $ok
-        })
+function Get-ZgwKitError([string]$Game) {
+    $kit = Join-Path $Game 'build-kit'
+    $missing = foreach ($file in 'runtime\plugin_init.c', 'tools\exefs_plugins.py', 'recomp\patches.py', 'recomp\gen.py') {
+        if (-not (Test-Path -LiteralPath (Join-Path $kit $file) -PathType Leaf)) { $file }
     }
-    return $spec
-}
-
-# BuiltIn is a complete release set, or any set of a release from 1.4 on. Otherwise classify each file separately:
-#   Original  the untouched release file                                    -> keep it as .orig, then patch
-#   Outdated  the file an older ZGW tool wrote, which the 1.3 line ships     -> keep it if no .orig yet, upgrade it
-#   Patched   the file this tool writes                                     -> nothing to do
-#   Other     anything else                                                 -> stop without changing a file
-# An Outdated file is a file an older ZGW tool wrote (the 1.2.1-era plugin checker b5971a3e..., the 1.3.5-line checker,
-# the getter-fix checker). Those versions run ZGW on game 1.2.1 or refuse the 1.4.3 plugin or the trampoline line, so
-# the tool upgrades them instead of calling them "already patched".
-function Test-ZgwPatchState {
-    param([string]$Game, $Spec)
-
-    $builtIn = $Spec.Count -eq $script:ZgwBuiltIn.Count
-    $ownSupport = Test-ZgwReleaseBuiltIn (Get-ZgwInstallInfo $Game).Version
-    $rows = New-Object System.Collections.Generic.List[object]
-    foreach ($file in $Spec) {
-        $target = Join-Path (Join-Path $Game 'build-kit') $file.Rel
-        $state = 'Missing'
-        $hash = ''
-        if (Test-Path -LiteralPath $target -PathType Leaf) {
-            try { $hash = Get-ZgwFileSha256 $target } catch { $hash = '' }
-            if ($hash -eq $file.New) { $state = 'Patched' }
-            elseif ($file.Old -and @($file.Old) -contains $hash) { $state = 'Outdated' }
-            elseif ($hash -eq $file.Orig) { $state = 'Original' }
-            elseif ($hash) { $state = 'Other' }
-        }
-        if (-not $hash -or $hash -ne $script:ZgwBuiltIn[$file.Rel]) { $builtIn = $false }
-        # The backup holds whatever the install had before this tool touched the file: the release's own file
-        # (Original), or on the 1.3 line the older ZGW file that release ships (Outdated). Both are valid to restore.
-        $backup = $target + '.orig'
-        $backupState = 'Missing'
-        if (Test-Path -LiteralPath $backup -PathType Leaf) {
-            try {
-                $backupHash = Get-ZgwFileSha256 $backup
-                if ($backupHash -eq $file.Orig -or ($file.Old -and @($file.Old) -contains $backupHash)) { $backupState = 'Original' }
-                else { $backupState = 'Other' }
-            } catch { $backupState = 'Unreadable' }
-        }
-        $rows.Add([pscustomobject]@{
-            Rel         = $file.Rel
-            Target      = $target
-            Orig        = $file.Orig
-            New         = $file.New
-            SourcePath  = $file.SourcePath
-            SourceOk    = $file.SourceOk
-            State       = $state
-            Backup      = $backup
-            BackupState = $backupState
-        })
-    }
-
-    $states = @($rows | ForEach-Object { $_.State })
-    $patched = @($states | Where-Object { $_ -eq 'Patched' }).Count
-    $original = @($states | Where-Object { $_ -eq 'Original' }).Count
-    $outdated = @($states | Where-Object { $_ -eq 'Outdated' }).Count
-    $overall = 'Mixed'
-    if ($builtIn -or ($ownSupport -and $states -notcontains 'Missing')) {
-        $overall = 'BuiltIn'
-        foreach ($row in $rows) { $row.State = 'BuiltIn' }
-    } elseif ($states -contains 'Missing') { $overall = 'Missing' }
-    elseif ($states -contains 'Other') { $overall = 'Unsupported' }
-    elseif ($patched -eq $states.Count) { $overall = 'Patched' }
-    elseif ($original -eq $states.Count) { $overall = 'Original' }
-    elseif (($patched + $outdated) -eq $states.Count -and $outdated -gt 0) { $overall = 'Outdated' }
-
-    $reason = ''
-    switch ($overall) {
-        'Missing' {
-            $missing = @($rows | Where-Object State -eq 'Missing' | ForEach-Object Rel)
-            $reason = 'Missing or unreadable in build-kit: ' + ($missing -join ', ') + '. Repair the install with TotK Setup and try again. [ZGW-KIT-MISSING]'
-        }
-        'Unsupported' {
-            $unknown = @($rows | Where-Object State -eq 'Other' | ForEach-Object Rel)
-            $reason = 'Unrecognized build files: ' + ($unknown -join ', ') + '. Left unchanged. Check for a converter update for your release. If the files were edited, restore the matching build kit. [ZGW-KIT-UNKNOWN]'
-        }
-        'Mixed' {
-            $reason = 'Only some of TotK Recomp''s build files are patched. Run the patch again, or reinstall TotK Recomp.'
-        }
-        'Outdated' {
-            $reason = 'TotK Recomp''s build files are older ones: an older ZGW patch (the plugin checker b5971a3e refuses the 1.4.3 plugin), or the plugin start of releases 1.3.5.3 and 1.3.5.4 (its cache-sync change makes the 1.2.1 plugin refused). This tool replaces them with the files that run ZGW on both game updates.'
-        }
-    }
-
-    return [pscustomobject]@{
-        Overall      = $overall
-        Rows         = $rows.ToArray()
-        Reason       = $reason
-        PatchFilesOk = (@($Spec | Where-Object { -not $_.SourceOk }).Count -eq 0)
-    }
-}
-
-function Invoke-ZgwBuildPatch {
-    param(
-        [string]$Game,
-        $Spec,
-        [scriptblock]$Log,
-        [switch]$Restore
-    )
-
-    $state = Test-ZgwPatchState -Game $Game -Spec $Spec
-
-    if ($state.Overall -eq 'BuiltIn') { return 'BuiltIn' }
-    if ($Restore) {
-        if ($state.Overall -eq 'Original') {
-            Write-ZgwLog $Log 'TotK Recomp''s build files are already the originals.'
-            return 'AlreadyOriginal'
-        }
-        if ($state.Overall -eq 'Missing' -or $state.Overall -eq 'Unsupported') {
-            throw ('The build files were not restored: ' + $state.Reason)
-        }
-        foreach ($row in $state.Rows) {
-            if ($row.State -ne 'Patched') { continue }
-            if ($row.BackupState -ne 'Original') {
-                throw ('Cannot restore ' + $row.Rel + ': its original backup (' + $row.Rel + '.orig) is missing or is not a file this install had before the patch. Reinstall TotK Recomp, or copy the file from a fresh install.')
-            }
-        }
-        foreach ($row in $state.Rows) {
-            if ($row.State -ne 'Patched') { continue }
-            Copy-Item -LiteralPath $row.Backup -Destination $row.Target -Force
-            Write-ZgwLog $Log ('Restored ' + $row.Rel) 'step'
-        }
-        $after = Test-ZgwPatchState -Game $Game -Spec $Spec
-        $left = @($after.Rows | Where-Object { $_.State -eq 'Patched' })
-        if ($left.Count -gt 0) {
-            throw ('Restore did not complete: ' + ((@($left | ForEach-Object { $_.Rel })) -join ', ') + ' is still patched.')
-        }
-        return 'Restored'
-    }
-
-    if ($state.Overall -eq 'Patched') {
-        Write-ZgwLog $Log 'TotK Recomp''s build files are already patched.'
-        return 'AlreadyPatched'
-    }
-    if ($state.Overall -eq 'Missing' -or $state.Overall -eq 'Unsupported') {
-        throw $state.Reason
-    }
-    foreach ($row in $state.Rows) {
-        if ($row.State -ne 'Patched' -and -not $row.SourceOk) {
-            throw ('The patch copy of ' + $row.Rel + ' is missing or damaged. Re-download this tool''s folder and try again.')
-        }
-    }
-    $changed = 0
-    $upgraded = 0
-    foreach ($row in $state.Rows) {
-        if ($row.State -eq 'Patched') {
-            Write-ZgwLog $Log ($row.Rel + ': already patched') 'info'
-            continue
-        }
-        # Keep the file this install had before the patch as .orig, unless a valid one is there already.
-        if ((Test-Path -LiteralPath $row.Target -PathType Leaf) -and -not (Test-Path -LiteralPath $row.Backup -PathType Leaf)) {
-            Copy-Item -LiteralPath $row.Target -Destination $row.Backup -Force
-        }
-        Copy-Item -LiteralPath $row.SourcePath -Destination $row.Target -Force
-        if ((Get-ZgwFileSha256 $row.Target) -ne $row.New) {
-            if (Test-Path -LiteralPath $row.Backup -PathType Leaf) {
-                Copy-Item -LiteralPath $row.Backup -Destination $row.Target -Force
-            }
-            throw ('The patched ' + $row.Rel + ' did not verify, so the original was put back. Nothing else was changed.')
-        }
-        $changed++
-        if ($row.State -eq 'Outdated') {
-            $upgraded++
-            Write-ZgwLog $Log ('Upgraded ' + $row.Rel + ' from the older ZGW patch') 'step'
-        } else {
-            Write-ZgwLog $Log ('Patched ' + $row.Rel + ' (the original is kept as ' + $row.Rel + '.orig)') 'step'
-        }
-    }
-    if ($upgraded -gt 0) { return 'Upgraded' }
-    return 'Patched'
+    if ($missing) { return ('Missing in build-kit: ' + ($missing -join ', ') + '. Repair the install with TotK Setup. [ZGW-KIT-MISSING]') }
 }
 
 function Clear-ZgwBuildCache {
@@ -1036,8 +792,6 @@ function Invoke-ZgwInstall {
         Skipped      = @()
         Warnings     = @()
         Version      = ''
-        PatchState   = ''
-        PatchMessage = ''
         ModPath      = ''
         PluginsChanged = $false
         Seconds      = 0
@@ -1222,47 +976,8 @@ function Invoke-ZgwInstall {
         $result.Skipped = $inventory.ExefsSkipped
         $result.ModPath = $finalPath
 
-        # Patch TotK Recomp's build files. A failure here leaves the mod installed.
-        Write-ZgwLog $Log 'Checking TotK Recomp''s build files...' 'step'
-        $spec = Get-ZgwPatchSpec -ScriptRoot $ScriptRoot
-        $patchState = Test-ZgwPatchState -Game $gameInfo.Path -Spec $spec
-        if ($patchState.Overall -eq 'BuiltIn') {
-            $result.PatchState = 'BuiltIn'
-            $result.PatchMessage = 'This release includes ZGW support. No patch needed.'
-            Write-ZgwLog $Log $result.PatchMessage 'info'
-        } elseif ($patchState.Overall -eq 'Patched') {
-            $result.PatchState = 'Patched'
-            $result.PatchMessage = 'TotK Recomp''s build files were already patched.'
-            Write-ZgwLog $Log $result.PatchMessage 'info'
-        } elseif ($patchState.Overall -eq 'Original' -or $patchState.Overall -eq 'Outdated' -or $patchState.Overall -eq 'Mixed') {
-            try {
-                $patchResult = Invoke-ZgwBuildPatch -Game $gameInfo.Path -Spec $spec -Log $Log
-                $result.PatchState = 'Patched'
-                if ($patchResult -eq 'Upgraded') {
-                    $result.PatchMessage = 'TotK Recomp''s build files were upgraded from the older ZGW patch (the files it had are kept as .orig).'
-                } else {
-                    $result.PatchMessage = 'TotK Recomp''s build files are patched (the originals are kept as .orig).'
-                }
-                Write-ZgwLog $Log $result.PatchMessage 'step'
-            } catch {
-                $result.PatchState = 'NotApplied'
-                $result.PatchMessage = 'Build files were not patched. ' + $_.Exception.Message
-                $warnings.Add($result.PatchMessage)
-                Write-ZgwLog $Log $result.PatchMessage 'warn'
-            }
-        } else {
-            $result.PatchState = 'NotApplied'
-            $result.PatchMessage = 'Build files were not patched. ' + $patchState.Reason
-            $warnings.Add($result.PatchMessage)
-            Write-ZgwLog $Log $result.PatchMessage 'warn'
-        }
-
-        # The last plugin verdict is the install's record of what TotK Recomp accepted. New plugin or patch files
-        # replace that record, so the build has to run again; a romfs-only update keeps it, and with it the rebuild the
-        # install does not need. An install that wrote no build file and no different plugin leaves it alone too.
         $result.PluginsChanged = [bool]$pluginsChanged
-        $patchWrote = ($result.PatchState -eq 'Patched' -and $patchState.Overall -ne 'Patched')
-        if ($pluginsChanged -or $patchWrote) {
+        if ($pluginsChanged) {
             Clear-ZgwBuildCache -Game $gameInfo.Path -Log $Log
         } else {
             Write-ZgwLog $Log 'Nothing the build depends on changed, so build-cache\plugins.status was left alone: the last verdict still stands and the game starts without a rebuild.' 'info'
@@ -1273,8 +988,7 @@ function Invoke-ZgwInstall {
         $result.Seconds = [int]$stopwatch.Elapsed.TotalSeconds
         $summary = 'ZGW is installed in ' + $result.ModPath + ' (' + $result.Files + ' files, ' + (Format-ZgwSize $result.Bytes) + ').'
         if ($result.Conflicts -gt 0) { $summary += ' ' + $result.Conflicts + ' overlapping file(s) were resolved.' }
-        $summary += ' ' + $result.PatchMessage
-        if (-not $result.PluginsChanged -and -not $patchWrote) {
+        if (-not $result.PluginsChanged) {
             $summary += ' The code the build uses did not change, so the next start needs no rebuild.'
         }
         $result.Message = $summary
@@ -1294,8 +1008,7 @@ function Invoke-ZgwUninstall {
         [string]$Name = $script:ZgwDefaultName,
         [scriptblock]$Log,
         [string]$ScriptRoot = $PSScriptRoot,
-        [bool]$RemoveMod = $true,
-        [bool]$RestorePatch = $true
+        [bool]$RemoveMod = $true
     )
 
     $stopwatch = [Diagnostics.Stopwatch]::StartNew()
@@ -1303,7 +1016,6 @@ function Invoke-ZgwUninstall {
         Ok          = $false
         Message     = ''
         ModRemoved  = $false
-        PatchState  = ''
         Warnings    = @()
         Seconds     = 0
     }
@@ -1341,34 +1053,7 @@ function Invoke-ZgwUninstall {
         Write-ZgwLog $Log ('mods\' + $Name + ' is not there; nothing to remove.') 'info'
     }
 
-    if ($RestorePatch) {
-        $spec = Get-ZgwPatchSpec -ScriptRoot $ScriptRoot
-        $state = Test-ZgwPatchState -Game $gamePath -Spec $spec
-        if ($state.Overall -eq 'Patched' -or $state.Overall -eq 'Outdated' -or $state.Overall -eq 'Mixed') {
-            try {
-                Invoke-ZgwBuildPatch -Game $gamePath -Spec $spec -Log $Log -Restore | Out-Null
-                $result.PatchState = 'Restored'
-                Write-ZgwLog $Log 'Restored the build files this install had before the patch.' 'step'
-            } catch {
-                $result.PatchState = 'NotRestored'
-                $message = 'TotK Recomp''s build files were not restored: ' + $_.Exception.Message
-                $warnings.Add($message)
-                Write-ZgwLog $Log $message 'warn'
-            }
-        } elseif ($state.Overall -in @('Original', 'BuiltIn')) {
-            $result.PatchState = 'AlreadyOriginal'
-            Write-ZgwLog $Log 'TotK Recomp''s build files were already the originals.' 'info'
-        } else {
-            $result.PatchState = 'NotRestored'
-            $message = 'TotK Recomp''s build files were not restored: ' + $state.Reason
-            $warnings.Add($message)
-            Write-ZgwLog $Log $message 'warn'
-        }
-    }
-
-    # Only a removal or a restore changes what the build has to accept; an uninstall that did neither leaves the last
-    # verdict alone, so it cannot disable a mod that is still installed and working.
-    if ($result.ModRemoved -or $result.PatchState -eq 'Restored' -or $result.PatchState -eq 'Patched') {
+    if ($result.ModRemoved) {
         Clear-ZgwBuildCache -Game $gamePath -Log $Log
     }
 
@@ -1377,11 +1062,6 @@ function Invoke-ZgwUninstall {
     $result.Seconds = [int]$stopwatch.Elapsed.TotalSeconds
     $pieces = @()
     if ($result.ModRemoved) { $pieces += 'ZGW was removed from the game.' } else { $pieces += 'There was no ZGW mod folder to remove.' }
-    switch ($result.PatchState) {
-        'Restored' { $pieces += 'The build files this install had before the patch are back; the next start rebuilds the game without ZGW''s code.' }
-        'AlreadyOriginal' { $pieces += 'TotK Recomp''s build files were already the originals.' }
-        default { $pieces += $warnings[0] }
-    }
     $result.Message = ($pieces -join ' ')
     return $result
 }
@@ -1578,7 +1258,6 @@ function Get-ZgwInstallState {
         GameUpdate       = ''
         Running          = @()
         Checks           = @()
-        Patch            = $null
         Mod              = $null
         Verdict          = $null
         CanLaunch        = $false
@@ -1615,9 +1294,9 @@ function Get-ZgwInstallState {
         if (-not $state.Release) {
             $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'fail'; Text = 'No build-kit\VERSION: that does not look like a TotK Recomp install.' })
         } elseif ($state.ReleaseSupported) {
-            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'ok'; Text = ($state.Release + $(if (Test-ZgwReleaseBuiltIn $state.Release) { ', which runs ZGW without a patch' } else { ', which this tool patches' })) })
+            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'ok'; Text = $state.Release })
         } else {
-            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'fail'; Text = ($state.Release + ' is not a release this tool patches (' + $script:ZgwSupportedText + ')') })
+            $checks.Add([pscustomobject]@{ Name = 'Release'; State = 'fail'; Text = ('Requires ' + $script:ZgwSupportedText) })
         }
 
         $installJson = Join-Path $full 'totk-install.json'
@@ -1646,30 +1325,11 @@ function Get-ZgwInstallState {
             $checks.Add([pscustomobject]@{ Name = 'Game'; State = 'ok'; Text = 'not running' })
         }
 
-        $spec = Get-ZgwPatchSpec -ScriptRoot $ScriptRoot
-        $state.Patch = Test-ZgwPatchState -Game $full -Spec $spec
-        switch ([string]$state.Patch.Overall) {
-            'BuiltIn' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'ok'; Text = 'ZGW support included with this release' })
-            }
-            'Patched' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'ok'; Text = 'patched with this tool''s files' })
-            }
-            'Outdated' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'todo'; Text = 'older build files (an older ZGW patch, or the 1.3.5.3 / 1.3.5.4 plugin start): this tool replaces them' })
-            }
-            'Original' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'todo'; Text = 'the release''s own files: the patch has not been applied' })
-            }
-            'Mixed' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'todo'; Text = 'only partly patched' })
-            }
-            'Missing' {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = $state.Patch.Reason })
-            }
-            default {
-                $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = 'not ones this tool can patch (' + $state.Patch.Reason + ')' })
-            }
+        $kitError = Get-ZgwKitError $full
+        if ($kitError) {
+            $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'fail'; Text = $kitError })
+        } else {
+            $checks.Add([pscustomobject]@{ Name = 'Build files'; State = 'ok'; Text = 'Build files present' })
         }
 
         $state.Mod = Get-ZgwModState -Game $full -Name $Name
@@ -1716,16 +1376,6 @@ function Get-ZgwInstallState {
             $checks.Add([pscustomobject]@{ Name = 'Plugin start'; State = 'todo'; Text = ('the build recorded a plugin whose start differed and the next start re-checks it (' + $state.Verdict.StaleText + ')') })
         }
 
-        # The older ZGW patch still runs ZGW on game 1.2.1: it only needs upgrading for 1.4.3, so on a working 1.2.1
-        # install the line above is a note, not a job.
-        if ($state.Patch.Overall -eq 'Outdated' -and $state.Verdict.Kind -eq 'plugin' -and $state.GameUpdate -eq '1.2.1') {
-            $buildCheck = @($checks | Where-Object { $_.Name -eq 'Build files' })
-            if ($buildCheck.Count -gt 0) {
-                $buildCheck[0].State = 'note'
-                $buildCheck[0].Text = 'the older ZGW patch: fine on game 1.2.1, refuses the 1.4.3 plugin'
-            }
-        }
-
         $skip = Join-Path (Join-Path $full 'build-cache') 'rebuild.skip'
         if (Test-Path -LiteralPath $skip -PathType Leaf) {
             $checks.Add([pscustomobject]@{ Name = 'Rebuild gate'; State = 'todo'; Text = 'build-cache\rebuild.skip is there: a previous cancellation or failure can block a retry for the same code' })
@@ -1747,19 +1397,16 @@ function Get-ZgwInstallState {
         $next = 'No totk.exe in that folder, so it is not a TotK Recomp install. Point the tool at the folder that has totk.exe and build-kit in it.'
     } elseif (-not $state.ReleaseSupported) {
         $nextKind = 'fail'
-        $next = 'This tool patches TotK Recomp ' + $script:ZgwSupportedText + ' only; this install is ' + $state.Release + '. Install a supported release here.'
+        $next = 'Install ' + $script:ZgwSupportedText + ' before adding ZGW.'
     } elseif ($state.Running.Count -gt 0) {
         $nextKind = 'todo'
         $next = 'Close TotK Recomp (and its rebuild window), then check again.'
     } elseif (@($checks | Where-Object { $_.Name -eq 'Game exefs' -and $_.State -eq 'fail' }).Count -gt 0) {
         $nextKind = 'fail'
         $next = 'Move the mod files out of the game''s own exefs folder first: they break the game''s memory layout.'
-    } elseif ($state.Patch.Overall -eq 'Missing' -or $state.Patch.Overall -eq 'Unsupported') {
+    } elseif ($kitError) {
         $nextKind = 'fail'
-        $next = $state.Patch.Reason
-    } elseif ($state.Patch.Overall -eq 'Original' -or $state.Patch.Overall -eq 'Mixed') {
-        $nextKind = 'todo'
-        $next = 'Patch TotK Recomp''s build files, then start the game: ' + (Get-ZgwPatchCommand $state.Path)
+        $next = $kitError
     } elseif (-not $state.Mod.Installed) {
         $nextKind = 'todo'
         $next = 'Install ZGW into ' + $state.Path + ': ' + (Get-ZgwInstallCommand $state.Path)
@@ -1777,13 +1424,8 @@ function Get-ZgwInstallState {
         $startGame = $true
         $next = 'Start totk.exe. By default, setup rebuilds changed code and relaunches the game on success. Allow a few minutes.'
     } elseif ($state.Verdict.Kind -eq 'unsupported') {
-        if ($state.Patch.Overall -eq 'Outdated') {
-            $nextKind = 'todo'
-            $next = 'These build files are older ones that refuse this plugin. Replace them, then start the game: ' + (Get-ZgwPatchCommand $state.Path)
-        } else {
-            $nextKind = 'fail'
-            $next = 'TotK Recomp refused ZGW''s plugin: ' + $state.Verdict.Reason + ' Do not switch on "Use ZGW without its code": ZGW''s romfs crashes the game without its code.'
-        }
+        $nextKind = 'fail'
+        $next = 'TotK Recomp refused ZGW''s plugin: ' + $state.Verdict.Reason + ' Do not switch on "Use ZGW without its code": ZGW''s romfs crashes the game without its code.'
     } elseif ($state.Verdict.Kind -ne 'plugin') {
         $nextKind = 'fail'
         $next = 'Could not verify ZGW in build-cache\plugins.status. Check the rebuild log and retry. [ZGW-STATUS]'
@@ -1791,9 +1433,6 @@ function Get-ZgwInstallState {
         $nextKind = 'todo'
         $startGame = $true
         $next = 'Start totk.exe once so the game re-checks the mod''s plugin files; then check again.'
-    } elseif ($state.Patch.Overall -eq 'Outdated') {
-        $nextKind = 'ok'
-        $next = 'TotK Recomp accepted the ZGW plugin. (The build files are older ones that still accept this plugin; replace them before you switch game updates, or the plugin may be refused.)'
     } else {
         $nextKind = 'ok'
         $detail = ($state.Verdict.Modules -join ', ')
@@ -1810,12 +1449,6 @@ function Get-ZgwInstallState {
     $state.NextStep = $next
     $state.Ok = ($nextKind -eq 'ok')
     return $state
-}
-
-# The command that patches one install, printed so the next step can be copied.
-function Get-ZgwPatchCommand {
-    param([string]$Game)
-    return ('powershell -ExecutionPolicy Bypass -File ".\2-Patch-Recomp.ps1" -Game "' + $Game + '"')
 }
 
 function Get-ZgwInstallCommand {
