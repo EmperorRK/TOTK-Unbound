@@ -177,7 +177,7 @@ while it stands. `<ms>` is the sender's clock, by which the copy is held a momen
 | 9, 10 | `R<8 hex digits>`: rescues are on, and the number of this fall. The hosting game's answers to players 1 to 8, 8 hex digits each, left out while there are none |
 | 11 | Link's 127 bones, or empty: every second pose has them |
 | 12 | `weapon,bow,shield,charge,arrow,device,device,energy,most energy`; 1 drawn, 2 put away, 3 thrown |
-| 13 | the horse: `name,colour,feet,nature,mane,reins,saddle,ridden,x,y,z,x,y,z,w,47,<bones>,<place on the saddle>,<hands on the reins>` |
+| 13 | the horse: `name,colour,feet,nature,mane,reins,saddle,ridden,x,y,z,x,y,z,w,47,<bones>,<place on the saddle>,<hands on the reins>`. Master Cycle Zero's motorcycle is a horse named `MasterCycleZero`, without tack, `ridden` 0; the bones it does not have are at rest |
 | 14 | the open glider: `x,y,z,x,y,z,w,<count>,<bones>,<bone it hangs from>,<place there>` |
 | 15 to 17 | `life,most,falling`; 1 while travelling; the connection (`runtime/coop_netstat.h`) |
 | 18 | `fps,KB waiting,ms per pass,menu open,level`; menu 2: this player's world stands still, in a cutscene or a pop-up |

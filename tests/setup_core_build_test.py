@@ -275,6 +275,17 @@ class BuildTest(unittest.TestCase):
         run()
         self.assertEqual(len(runs), 3)
 
+    def test_coop_gets_the_motorcycle_of_a_mod(self):
+        kit, folder, runs, part, run = self.coop()
+        bike = folder / 'mods/Master Cycle Zero/romfs'
+        (bike / 'Pack/Actor').mkdir(parents=True)
+        (bike / 'Pack/Actor/MasterCycleZero.pack.zs').write_text('x')
+        self.assertEqual(run(), {})
+        self.assertEqual(runs[0][:-1], ('--over', folder / 'mods/ZGW/romfs', '--bike', bike, folder / 'romfs'))
+        (folder / 'totk.ini').write_text('[mods]\nmods_order = CoopPeer|ZGW|Master Cycle Zero\nmods_disabled = Master Cycle Zero\n')
+        run()
+        self.assertNotIn('--bike', runs[1])
+
     def test_coop_failure_is_a_warning(self):
         kit, folder, runs, part, run = self.coop(zgw=False)
         run()
