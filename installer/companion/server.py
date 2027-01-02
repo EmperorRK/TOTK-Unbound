@@ -159,6 +159,8 @@ def _handler(app):
             self.send_header('Content-Type', ctype)
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', (extra or {}).pop('Cache-Control', 'no-store'))
+            if self.close_connection:
+                self.send_header('Connection', 'close')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Referrer-Policy', 'no-referrer')
             for k, v in (extra or {}).items():
@@ -185,7 +187,9 @@ def _handler(app):
             self._dispatch('POST')
 
         def _dispatch(self, method):
-            # A rejected POST may leave unread bytes on the connection.
+            # A POST refused before its body was read leaves bytes on the connection, so that connection ends. Any other
+            # stays open: opening one for each call makes the window several times slower.
+            asked_to_close = self.close_connection
             if method == 'POST':
                 self.close_connection = True
             if not self._host_ok():
@@ -209,8 +213,10 @@ def _handler(app):
                 n = int(lengths[0])
                 if n > MAX_BODY:
                     return self._json(413, {'error': 'too large'})
+                raw = self.rfile.read(n)
+                self.close_connection = asked_to_close or len(raw) < n
                 try:
-                    body = json.loads(self.rfile.read(n) or b'null')
+                    body = json.loads(raw or b'null')
                 except ValueError:
                     return self._json(400, {'error': 'bad json'})
             fn = ROUTES.get((method, parts.path))

@@ -80,6 +80,39 @@ class ServerTest(Served):
         st, _ = request(self.app, 'POST', '/api/show', self.app.token, body=b'{bad', ctype='application/json')
         self.assertEqual(st, 400)
 
+    def test_connection_kept_after_a_call(self):
+        """The window's calls share a few connections. Ended after each POST, every call needs a new one, which
+        made the window several times slower (issue #668)."""
+        conn = http.client.HTTPConnection('127.0.0.1', self.app.port, timeout=5)
+        self.addCleanup(conn.close)
+        good = {'X-Companion-Token': self.app.token, 'Content-Type': 'application/json'}
+        conn.connect()
+        first = conn.sock
+        for method, path, body, status in (('POST', '/api/map/live', b'{}', 400), ('POST', '/api/show', b'{bad', 400),
+                                           ('POST', '/api/show', b'{}', 200), ('POST', '/api/nothing', b'{}', 404),
+                                           ('GET', '/api/ping', None, 200)):
+            with self.subTest(path=path, body=body):
+                conn.request(method, path, body=body, headers=good)
+                r = conn.getresponse()
+                r.read()
+                self.assertEqual(r.status, status)
+                self.assertIs(conn.sock, first, 'the connection ended')
+        # The body of a refused POST is not read: it must not be taken for the next request.
+        conn.request('POST', '/api/show', body=b'{}', headers=dict(good, **{'Content-Type': 'text/plain'}))
+        r = conn.getresponse()
+        self.assertEqual((r.status, r.headers['Connection']), (415, 'close'))
+
+    def test_connection_ends_when_asked(self):
+        with socket.create_connection(('127.0.0.1', self.app.port), timeout=5) as sock:
+            sock.sendall(f'POST /api/show HTTP/1.1\r\nHost: 127.0.0.1:{self.app.port}\r\nConnection: close\r\n'
+                         f'X-Companion-Token: {self.app.token}\r\nContent-Type: application/json\r\n'
+                         'Content-Length: 2\r\n\r\n{}'.encode())
+            got = b''
+            while part := sock.recv(4096):
+                got += part
+        self.assertIn(b' 200 ', got)
+        self.assertIn(b'Connection: close', got)
+
     def test_static_stays_in_web(self):
         st, body = request(self.app, 'GET', '/')
         self.assertEqual(st, 200)
