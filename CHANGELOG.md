@@ -223,6 +223,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Lightbar that follows Link's hearts:** *Lightbar colour › Hearts* on *F1 › Controls › Controller* turns a DualSense's
   light from green over yellow to red, and pulses when few hearts are left. The row now also works with a PS4 controller.
   The default still leaves the light as it is (`dualsense_led = hearts`).
+- **Tap to guard and tap to aim:** tap ZL and the shield stays up, tap ZR and the bow stays drawn, until you press again;
+  that second press lowers the shield or shoots. Holding works as before (*F1 › Controls › Controller*, `tap_guard` and
+  `tap_aim`, off by default). On 1.2.1 and 1.4.3.
+- **Menu cursor speed:** the cursor moves up to twice as fast through the game's menus while you hold a direction
+  (*F1 › Controls › Controller*, `menu_cursor_speed`, 1 by default).
 
 ## 2.0.3 — 2027-01-01
 
