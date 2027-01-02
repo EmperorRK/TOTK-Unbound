@@ -2,7 +2,7 @@
 //
 // While Link swings his shield or weapon, his animation carries an event, "just guard"; an attack that lands on it is
 // parried. Two places of the game ask for the event: the function that gathers Link's state for the frame, and the
-// question of his behaviour tree. The set `parry_window` turns both reads into calls here (page+0x6b0 and +0x6c0), which
+// question of his behaviour tree. The set `parry_window` turns both reads into calls here (page+0x880 and +0x890), which
 // say yes for longer: from the event's start until the setting's multiple of its own length has passed in the world's
 // time, which is the same at every frame rate. The longer part ends as soon as Link no longer guards.
 //
@@ -84,8 +84,8 @@ static void host_question(Cpu *c) {
 }
 
 __attribute__((constructor)) static void parry_window_register(void) {
-    rt_register_host(RT_PATCH_PAGE + 0x6b0, host_state);
-    rt_register_host(RT_PATCH_PAGE + 0x6c0, host_question);
+    rt_register_host(RT_PATCH_PAGE + 0x880, host_state);
+    rt_register_host(RT_PATCH_PAGE + 0x890, host_question);
 }
 
 #endif

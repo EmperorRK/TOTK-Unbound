@@ -35,7 +35,7 @@ void plat_mutex_unlock(PlatMutex *m) { (void)m; }
 static double window;
 double cfg_double(const char *k) { (void)k; return window; }
 static void (*state)(Cpu *), (*question)(Cpu *);
-void rt_register_host(uint64_t at, void (*fn)(Cpu *)) { if (at == 0x71000006b0) state = fn; if (at == 0x71000006c0) question = fn; }
+void rt_register_host(uint64_t at, void (*fn)(Cpu *)) { if (at == 0x7100000880) state = fn; if (at == 0x7100000890) question = fn; }
 '''
 
 CHECKS = r'''
