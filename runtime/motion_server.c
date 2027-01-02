@@ -17,6 +17,8 @@ enum { LATE = 200 };   // a packet this many numbers behind was overtaken; furth
 #define ASK_NS 1000000000ull
 #define SILENT_NS 2000000000ull
 #define LOOK_AGAIN_MS 250
+#define MOST_G 100.0f         // the sensors of phones and gamepads end at 16 or 32
+#define MOST_TURN 50000.0f    // degrees a second; theirs end at 2000 or 4000
 
 static uint32_t get32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static void put32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> 8 * i); }
@@ -77,7 +79,8 @@ int motion_server_answer(const uint8_t *packet, size_t size, int pad, float acc[
     for (int i = 0; i < 3; i++) {
         a[i] = get_float(packet + AT_ACC + 4 * i);
         g[i] = get_float(packet + AT_GYRO + 4 * i);
-        if (!isfinite(a[i]) || !isfinite(g[i])) return 0;
+        // no number, or more than a sensor can say: it would stay in the sums of motion_fusion.c until a restart
+        if (!(fabsf(a[i]) <= MOST_G) || !(fabsf(g[i]) <= MOST_TURN)) return 0;
     }
     if (a[0] == 0 && a[1] == 0 && a[2] == 0) return 0;   // there is always gravity: this is no reading
     // Theirs is the gravity as it pulls, in G: at rest on a table y is -1, the right side down makes x positive and the far

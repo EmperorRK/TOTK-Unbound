@@ -99,6 +99,16 @@ static void packets(void) {
         seal(p, 16u + p[6]);
         if (motion_server_answer(p, 100, 3, a, g, &number)) { printf("byte %d as %d is taken\n", spoilt[i].at, spoilt[i].to); failed = 1; }
     }
+    // as much as a sensor can say, and more: 3e38 would be infinite in m/s2
+    static const struct { int at; float to; int taken; } strong[] = {
+        {1, 99, 1}, {1, 101, 0}, {2, -101, 0}, {0, 3e38f, 0}, {4, -49000, 1}, {4, 51000, 0}, {5, -51000, 0}, {3, 3e38f, 0}};
+    for (unsigned i = 0; i < sizeof strong / sizeof *strong; i++) {
+        float v[6];
+        memcpy(v, moving, sizeof v);
+        v[strong[i].at] = strong[i].to;
+        sample(p, 3, 8, v);
+        if (motion_server_answer(p, 100, 3, a, g, &number) != strong[i].taken) { printf("%g at %d\n", strong[i].to, strong[i].at); failed = 1; }
+    }
     sample(p, 3, 8, moving);
     p[90] ^= 1;
     CHECK(!motion_server_answer(p, 100, 3, a, g, &number));
