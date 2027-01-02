@@ -30,8 +30,9 @@ enum {                             // ModPatch.code. Most switch at once; ones w
     // zgw_armor.c (rom_made.c)
     MOD_PATCH_ZORA_WATERFALL,      // ZGW's Zora Royal Sash climbs waterfalls (all upgrade ranks)
     MOD_PATCH_NEW_CLOTHES,         // zgw_clothes.c: people react to the Princess' New Clothes
+    MOD_PATCH_MASKS,               // zgw_masks.c (rom_made.c): + k takes the mask off the headgear zgw_masks[k]
 };
-enum { MOD_PATCHES_MAX = 30, MOD_CODE_SETS = 32 };     // for one mod
+enum { MOD_PATCHES_MAX = 48, MOD_CODE_SETS = 32 };     // for one mod
 typedef struct {
     char id[64], label[128];       // its folder in mod-patches/, and its name in the menu
     char desc[512];                // for the menu; "" shows the general text

@@ -77,6 +77,7 @@ extern "C" {
 #include "anim_player.h"
 #include "glue_hide.h"
 #include "zgw_play.h"
+#include "zgw_masks.h"
 #include "inv_cam.h"
 #include "inv_look.h"
 #include "fs.h"
@@ -4778,7 +4779,7 @@ static const struct { UiTextId label, desc; } code_patch_texts[] = {
     {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
     {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
 };
-static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
+static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_MASKS);
 
 // The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
 // patches, leaves it out.
@@ -4827,6 +4828,32 @@ static void zgw_arm_row(int i) {
     }
 }
 
+// ZGW's headgear without its masks (zgw_masks.c): many switches, so they are listed under a row that opens
+static void zgw_mask_rows(int i) {
+    static bool open;
+    const ModInfo *m = mods_at(i);
+    int masks = 0, on = 0;
+    for (int k = 0; k < m->patch_count; k++)
+        if (m->patches[k].code >= MOD_PATCH_MASKS) masks++, on += m->patches[k].state == MOD_PATCH_ON;
+    if (!masks) return;
+    char count[32];
+    snprintf(count, sizeof count, "%d / %d", on, masks);
+    int s = opt_text_row("##modmasks", menu_text(UI_MENU_MODS_MASKS), count, nullptr, menu_text(UI_MENU_MODS_MASKS_DESC), false);
+    if (s == 2 || (s == 1 && !open) || (s == -1 && open)) open = !open;
+    for (int k = 0; open && k < m->patch_count; k++) {
+        const ModPatch *p = &m->patches[k];
+        if (p->code < MOD_PATCH_MASKS) continue;
+        char pid[32], name[200], row[220];
+        snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+        snprintf(name, sizeof name, menu_text(UI_MENU_MODS_NO_MASK), zgw_masks[p->code - MOD_PATCH_MASKS].name);
+        snprintf(row, sizeof row, "    %s", name);
+        if (opt_toggle_text(pid, row, menu_text(UI_MENU_MODS_NO_MASK_DESC), p->state == MOD_PATCH_ON)) {
+            mods_set_patch(i, k, p->state != MOD_PATCH_ON);
+            opt_save_soon();
+        }
+    }
+}
+
 static void tab_zgw(float scale) {
     opt_begin("##zgw", scale);
     const int i = mods_code_patch_row();
@@ -4848,6 +4875,7 @@ static void tab_zgw(float scale) {
         for (int code : g.codes)
             for (int k = 0; code && k < m->patch_count; k++)
                 if (m->patches[k].code == code) patch_row(i, k, false);
+        if (g.title == UI_MENU_ZGW_GRP_GEAR) zgw_mask_rows(i);
     }
     // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
     // winning one first, and the mimic chests

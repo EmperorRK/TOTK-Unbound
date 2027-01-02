@@ -3117,6 +3117,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
     [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
                                       "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
+    [UI_MENU_MODS_MASKS] = "Take masks off",
+    [UI_MENU_MODS_MASKS_DESC] = "Headgear of ZGW whose mask can be left out, so that the face and the hair show. Each one has its own "
+                                "switch, all off by default. The number says how many are on.",
+    [UI_MENU_MODS_NO_MASK] = "%s without the mask",
+    [UI_MENU_MODS_NO_MASK_DESC] = "Zelda wears this headgear without its mask, at every upgrade level. Its defense and effects stay, "
+                                  "and its picture in the inventory still shows the mask. Applies at the next start.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "

@@ -221,6 +221,7 @@ def grouped_plugins():
 def modules():
     f = Folder()
     f.put('ZGW', 'romfs/PoseWheel/zgw-pose-wheel.json')
+    f.put('ZGW', 'romfs/Model/One.bfres.mc')
     a, _ = f.patch('ZGW', 'exefs/subsdk2', 'plugin', 'fps60,camera', 'plugin0, 103 hooks')
     b, _ = f.patch('Rival', f'exefs/{ips()}', 'code', 'descend')
     f.patch('Two', 'exefs/subsdk1', 'plugin', '-', 'plugin1, 2 hooks')
