@@ -737,9 +737,9 @@ is too coarse for.
   there) plus what the probes around it held the frame before, which is the second and later bounces. A ray that
   meets nothing brings back nothing: the sky's light is the game's ambient light already. A ray that meets the back
   of a solid surface says the probe is inside something (under the terrain, in a rock): between two and four in ten
-  such rays its weight falls to a twentieth. It never falls to nothing, and neither does that of a probe which does not
-  see the point: where all eight are poor the light fades from one to the next, instead of stopping at a line with the
-  game's own brighter light beyond it. The back of a static cell's triangle stops the light too, but does not count
+  such rays its weight falls to the small rest (`PROBE_POOR`) that a probe which does not see the point keeps too. The
+  rest is the same for all of them: where all eight are poor they mix by their place alone, instead of one of them
+  winning up to a line, or the light stopping at one with the game's own brighter light beyond it. The back of a static cell's triangle stops the light too, but does not count
   as being inside: the cells lack what the camera has not shown, and a probe in an open room sees the floor below
   through the gaps. Leaf cards and ground cover count from both sides; a draw that can discard without a
   cutout texture, as the terrain's does, is solid. The rays' results are blended into each probe over about 0.6 s
