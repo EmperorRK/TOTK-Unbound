@@ -350,6 +350,10 @@ extern "C" void coop_menu_tab(float scale) {
         opt_choice("TOTK_COOP_TEAM", UI_MENU_COOP_TEAM, team_names, 5, UI_MENU_COOP_TEAM_DESC);
     }
     opt_toggle("TOTK_COOP_DUEL", UI_MENU_COOP_DUEL, UI_MENU_COOP_DUEL_DESC);
+    if (cfg_bool("TOTK_COOP_DUEL")) {
+        static const UiTextId end_names[] = {UI_MENU_COOP_DUEL_END_HEARTS, UI_MENU_COOP_DUEL_END_RESPAWN, UI_MENU_COOP_DUEL_END_GAMEOVER};
+        opt_choice("TOTK_COOP_DUEL_END", UI_MENU_COOP_DUEL_END, end_names, 3, UI_MENU_COOP_DUEL_END_DESC);
+    }
     opt_toggle("TOTK_COOP_BUMP", UI_MENU_COOP_BUMP, UI_MENU_COOP_BUMP_DESC);
     opt_toggle("TOTK_COOP_PARTY_HUD", UI_MENU_COOP_PARTY_HUD, UI_MENU_COOP_PARTY_HUD_DESC);
     opt_toggle("TOTK_COOP_ARROWS", UI_MENU_COOP_ARROWS, UI_MENU_COOP_ARROWS_DESC);

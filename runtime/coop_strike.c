@@ -8,7 +8,8 @@
 //
 // Duels (TOTK_COOP_DUEL=1): every player's game decides about its own Link, so one who has it off cannot be hurt. A friend's
 // attack counts once (none from a team mate: coop_player.h), from 150 ms after its animation starts, when what their figure
-// holds touches Link, or when they stand right before him; a shield held towards them stops it; armour does not count, or a blow between two well-dressed players would be nothing. Nobody dies: the last blow or arrow leaves a quarter heart, and a moment later all hearts are back.
+// holds touches Link, or when they stand right before him; a shield held towards them stops it; armour does not count, or a blow between two well-dressed players would be nothing. What the blow or arrow that takes his last life does is
+// a setting (coop_lost.c).
 //
 // TOTK_HIT_TEST=<s>[,<s>...]: a blow from the front at those times.
 #include "coop_strike.h"
@@ -23,6 +24,7 @@
 #include "coop_figures.h"
 #include "coop_game.h"
 #include "coop_hooked.h"
+#include "coop_lost.h"
 #include "coop_player.h"
 #include "cpu.h"
 
@@ -56,8 +58,8 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static CoopHit waiting[WAITING];
 static int waiting_n;
 static int fixed_blow;                   // what it has to take
-static uint64_t spared_until, heal_at;   // the game's damage step has a friend's blow; when all hearts come back, 0 never
-enum { SPARED_MS = 200, HEAL_MS = 1200 };
+static uint64_t friends_until;           // the game's damage step has a friend's blow
+enum { FRIENDS_MS = 200 };
 
 int coop_strike_as(const CoopHit *hit) {
     if (!on) return 0;
@@ -66,22 +68,18 @@ int coop_strike_as(const CoopHit *hit) {
     plat_mutex_unlock(&lock);
     return 1;
 }
-static int sword(const float from[3], int quarters, int spare) {
-    CoopHit h = {.factor = 1, .type = 1, .intensity = 2, .knock = 1, .power = quarters, .attr = 0x0100000000000001ull, .spare = spare, .fixed = spare};
+static int sword(const float from[3], int quarters, int friends) {
+    CoopHit h = {.factor = 1, .type = 1, .intensity = 2, .knock = 1, .power = quarters, .attr = 0x0100000000000001ull, .friends = friends};
     memcpy(h.from, from, sizeof h.from);
     return quarters >= 0 && coop_strike_as(&h);
 }
 int coop_strike(const float from[3], int quarters) { return sword(from, quarters, 0); }
+int coop_strike_duel(const float from[3], int quarters) { return sword(from, quarters, 1); }
 int coop_strike_damage(int quarters) {
     int fixed = __atomic_exchange_n(&fixed_blow, 0, __ATOMIC_ACQ_REL);
-    return quarters < fixed && plat_now_ms() < __atomic_load_n(&spared_until, __ATOMIC_ACQUIRE) ? fixed : quarters;
+    return quarters < fixed && coop_strike_friends() ? fixed : quarters;
 }
-int coop_strike_spares(void) {
-    uint64_t now = plat_now_ms();
-    if (now >= __atomic_load_n(&spared_until, __ATOMIC_ACQUIRE)) return 0;
-    __atomic_store_n(&heal_at, now + HEAL_MS, __ATOMIC_RELEASE);
-    return 1;
-}
+int coop_strike_friends(void) { return plat_now_ms() < __atomic_load_n(&friends_until, __ATOMIC_ACQUIRE); }
 
 static void fill(Hit *r, const CoopHit *h, const float link[3]) {
     static uint32_t number = FIRST_NUMBER;
@@ -128,8 +126,9 @@ void coop_strike_step(Cpu *c) {
     int took = 0;
     for (; took < waiting_n && at.n < at.fit; took++) {
         fill((Hit *)(uintptr_t)at.hits + at.n++, &waiting[took], link);
-        if (waiting[took].fixed) __atomic_store_n(&fixed_blow, waiting[took].power, __ATOMIC_RELEASE);
-        if (waiting[took].spare) __atomic_store_n(&spared_until, plat_now_ms() + SPARED_MS, __ATOMIC_RELEASE);
+        if (!waiting[took].friends) continue;
+        __atomic_store_n(&fixed_blow, waiting[took].power, __ATOMIC_RELEASE);
+        __atomic_store_n(&friends_until, plat_now_ms() + FRIENDS_MS, __ATOMIC_RELEASE);
     }
     waiting_n -= took;   // no room for the others: next time
     memmove(waiting, waiting + took, sizeof *waiting * (size_t)waiting_n);
@@ -232,13 +231,9 @@ static int faces(const float pos[3], const float q[4], float reach, const float 
 
 void coop_duel_tick(int me) {
     static struct { char anim[64]; float frame; uint64_t began; int done, held; Blade blade; float near, far; } attack[COOP_PLAYERS];
-    uint64_t now = plat_now_ms(), heal = __atomic_load_n(&heal_at, __ATOMIC_ACQUIRE);
+    uint64_t now = plat_now_ms();
     int life = 0, most = 0;
-    if (heal && now >= heal) {
-        __atomic_store_n(&heal_at, 0, __ATOMIC_RELEASE);
-        if (game_player_life(&life, &most) && most > 0) game_player_life_set(most), rt_log("coop: duel: lost, and all hearts are back");
-    }
-    if (!cfg_bool("TOTK_COOP_DUEL") || coop_down_token()) return;
+    if (!cfg_bool("TOTK_COOP_DUEL") || coop_down_token() || coop_lost_safe()) return;
     float link[3], yaw;
     if (!game_player_pose(link, &yaw)) return;
     for (int id = 0; id < COOP_PLAYERS; id++) {
@@ -267,7 +262,7 @@ void coop_duel_tick(int me) {
         if (blocked) rt_log("coop: duel: our shield stopped %s's %s", name, anim);
         if (blocked || !game_player_life(&life, &most)) continue;
         int hurt = damage_of(w, anim);
-        if (sword(pos, hurt, 1)) rt_log("coop: duel: %s hit us with %s: %d of %d quarters, from %.1f m, %s; what they hold is %.1f m long", name, anim, hurt, life, hypotf(link[0] - pos[0], link[2] - pos[2]),
+        if (coop_strike_duel(pos, hurt)) rt_log("coop: duel: %s hit us with %s: %d of %d quarters, from %.1f m, %s; what they hold is %.1f m long", name, anim, hurt, life, hypotf(link[0] - pos[0], link[2] - pos[2]),
                                        close ? "close" : "by its reach", held ? sqrtf((is.end[0] - is.hand[0]) * (is.end[0] - is.hand[0]) + (is.end[1] - is.hand[1]) * (is.end[1] - is.hand[1]) + (is.end[2] - is.hand[2]) * (is.end[2] - is.hand[2])) : 0);
     }
 }

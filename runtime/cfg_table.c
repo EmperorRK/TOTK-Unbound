@@ -126,6 +126,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_RESCUE", "0", "0|1", LIVE, NULL},
     {"COOP_TRADING", "0", "0|1", LIVE, NULL},
     {"COOP_DUEL", "0", "0|1", LIVE, NULL},
+    {"COOP_DUEL_END", "hearts", "hearts|respawn|gameover", LIVE, NULL},   // coop_lost.c
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},

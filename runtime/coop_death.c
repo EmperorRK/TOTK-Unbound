@@ -18,6 +18,7 @@
 #include "coop_actors.h"
 #include "coop_at.h"
 #include "coop_game.h"
+#include "coop_lost.h"
 #include "coop_player.h"
 #include "coop_rescue.h"
 #include "coop_session.h"
@@ -106,7 +107,7 @@ int32_t coop_life_step(uint64_t word, int32_t old, int32_t damage) {
     int ours = word == game_player_life_addr();
     if (ours && damage > 0) damage = coop_strike_damage(damage);
     int32_t life = old - damage;
-    if (ours && life <= 0 && old > 0 && coop_strike_spares()) return 1;
+    if (ours && life <= 0 && old > 0 && coop_strike_friends() && coop_lost_blow()) return 1;
     if (life > 0 || old <= 0 || !ours || !on() || asked_ms || !coop_rescue_fall()) return life;
     return 1;
 }

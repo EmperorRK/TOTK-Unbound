@@ -364,7 +364,7 @@ static Mix poll(void) {
     coop_chat_keys(chat, !off_limits);
     zgw_play_step(m.buttons != 0);
     anim_live();
-    if (coop_down_token()) m = (Mix){0}, sprint = 0;
+    if (coop_down_token() || coop_lost_down()) m = (Mix){0}, sprint = 0;
     add_directions(&m, m.left, B_SL_LEFT);
     add_directions(&m, m.right, B_SR_LEFT);
     __atomic_store_n(&last_buttons, m.buttons, __ATOMIC_RELAXED);   // what the player holds

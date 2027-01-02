@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
+  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
+  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
 - **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
   slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
   and 1.4.3. Suggested by insan1tytest.

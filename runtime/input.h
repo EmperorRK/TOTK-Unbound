@@ -80,6 +80,7 @@ int menu_ui_focus(char *screen, size_t n, uint64_t *node);
 uint64_t menu_ui_button(const char *parts, const char *root, int *usable_out);
 uint64_t menu_ui_first_save(void);
 int menu_ui_focus_to(uint64_t node);
+uint64_t menu_ui_made(const char *layout);     // the first screen with that layout, open or not; it looks at them all
 uint64_t menu_ui_screen(const char *layout);   // the open screen's own object (also 1.2.1), 0 none
 // For ui_layout.c, one thread at a time. menu_ui_look once before a round of the two below: it notes changed screens.
 void menu_ui_look(void);
