@@ -1,6 +1,6 @@
-// Horses and gliders. Each player's stay their own; the others see a puppet (coop_puppet.h) of the horse a player rides or has
-// out, with its coat and tack, its rider on the saddle and the reins in their hands, and of the glider they hang from. All on the
-// game's thread unless said.
+// Horses, the motorcycle of the mod Master Cycle Zero, and gliders. Each player's stay their own; the others see a puppet
+// (coop_puppet.h) of the horse a player rides or has out, with its coat and tack, its rider on the saddle and the reins in their
+// hands, of the motorcycle, and of the glider they hang from. All on the game's thread unless said.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +8,7 @@
 
 #include "cfg.h"
 #include "coop_at.h"
+#include "coop_core.h"
 #include "coop_hooked.h"
 #include "coop_math.h"
 #include "coop_puppet.h"
@@ -158,8 +159,21 @@ void coop_horse_neck(uint64_t model) {
     if (coop_get(b.unit + 0x12, &flags, 2)) flags |= 0x100, coop_put(b.unit + 0x12, &flags, 2);   // its matrices are to be made
 }
 
+// The motorcycle goes to the others as a horse of its name, without tack and never as ridden: the mod itself keeps Link on the
+// seat, so his figure is where he is. It has fewer bones than a horse; the rest of the line's are at rest.
+#define BIKE "MasterCycleZero"
+static int bike_drawn(uint64_t a, Bones *b) { return model_bones(actor_body(a), b) && b->n <= HORSE_BONES; }
+static int bike_look(uint64_t bike, CoopHorseLook *l, float pos[3], float rot[9], uint8_t *bones) {
+    static const float rest[20] = {1, 1, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // size, axes, place
+    Bones b;
+    if (!bike_drawn(bike, &b) || !coop_actor_place(bike, pos) || !coop_actor_turn(bike, rot) || !coop_get(b.bone, bones, (size_t)b.n * BONE_SIZE)) return 0;
+    for (int i = b.n; i < HORSE_BONES; i++) memcpy(bones + i * BONE_SIZE + 0x10, rest, sizeof rest);
+    *l = (CoopHorseLook){.name = BIKE, .hands = -1};
+    return 1;
+}
+
 static void own_horse(Cpu *c, uint64_t link, const float me[3], double t) {
-    static CoopRef rode, out;         // the one he rode last; the stable's
+    static CoopRef rode, out, bike;   // the one he rode last; the stable's; the motorcycle
     static double asked;
     static uint64_t shown;
     static int shown_ridden;
@@ -167,13 +181,19 @@ static void own_horse(Cpu *c, uint64_t link, const float me[3], double t) {
     uint64_t horse = horse_ridden(link), test = link ? horse_test(c, me, t) : 0;
     int ridden = horse != 0;
     if (ridden && rode.actor != horse) coop_ref_set(&rode, horse);
-    if (t - asked > 0.5) asked = t, coop_ref_set(&out, horse_taken_out(c));
+    if (t - asked > 0.5) asked = t, coop_ref_set(&out, horse_taken_out(c)), coop_ref_set(&bike, link ? coop_actor_near(BIKE, 1, 300) : 0);
     const uint64_t others[3] = {test, coop_ref(&rode) ? rode.actor : 0, coop_ref(&out) ? out.actor : 0};
     Bones b;
     for (int i = 0; !ridden && !horse && i < 3; i++)   // one far away is not drawn, and has no bones
         if (others[i] && horse_drawn(others[i], &b)) horse = others[i];
     CoopHorseLook l;
     float pos[3], rot[9];
+    if ((!ridden || horse == bike.actor) && coop_ref(&bike) && bike_look(bike.actor, &l, pos, rot, bones)) {
+        if (shown != bike.actor) shown = bike.actor, shown_ridden = 0, rt_log("coop: %s shown to the others", l.name);
+        __atomic_store_n(&g_look.model, 0, __ATOMIC_RELEASE);
+        coop_player_set_horse(&l, pos, rot, bones);
+        return;
+    }
     int as_ridden = horse && horse == test && cfg_get("TOTK_COOP_HORSE_RIDE");
     if (!horse || !horse_drawn(horse, &b) || !horse_look(c, horse, link, ridden, as_ridden, &l) || !coop_actor_place(horse, pos) || !coop_actor_turn(horse, rot) ||
         !coop_get(b.bone, bones, sizeof bones)) {
@@ -206,6 +226,7 @@ int horse_carries(int slot) {
 static const char *horse_body(const char *name) {   // the CoopPeer actor for a horse (build_mod.py, HORSES); NULL: none
     static const char *const kOwn[] = {"00L", "01L", "Epona", "Gold", "Zelda", "SpPattern"};
     static char body[32];
+    if (!strcmp(name, BIKE)) return romfs_mod_file("Pack/Actor/CoopPeer_bike.pack.zs") ? "CoopPeer_bike" : NULL;
     if (strncmp(name, "GameRomHorse", 12)) return NULL;
     name += 12;
     for (size_t i = 0; i < sizeof kOwn / sizeof *kOwn; i++)
@@ -301,7 +322,7 @@ static void horse_tick(Cpu *c, int slot, const float me[3], double t) {
             snprintf(h->tack[i], sizeof h->tack[i], "%s", l->tack[i]);
         }
     Bones b;
-    if (!p->model && horse_drawn(p->actor, &b)) p->model = actor_body(p->actor);
+    if (!p->model && (strcmp(l->name, BIKE) ? horse_drawn(p->actor, &b) : bike_drawn(p->actor, &b))) p->model = actor_body(p->actor);
     if (p->model) puppet_pose(PUPPET_HORSE, slot, &now.body, NULL, 0);
     uint64_t figure = figure_actor(slot);
     if (l->ridden && l->has_bind && figure && p->model) horse_mount(c, slot, figure, l->bind), horse_reins(c, slot, figure, l->hands);

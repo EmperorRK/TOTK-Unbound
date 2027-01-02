@@ -49,6 +49,14 @@ def zgw_of(folder, off=()):
     return None
 
 
+def bike_of(folder, off=()):
+    """The game files of the mod Master Cycle Zero, or None. off: names of mods to pass over."""
+    for name, romfs in mod_folders(folder):
+        if name not in off and romfs.name == 'romfs' and (romfs / 'Pack/Actor/MasterCycleZero.pack.zs').is_file():
+            return romfs
+    return None
+
+
 def _entries(path):
     try:
         return sorted(path.iterdir(), key=lambda p: p.name)
@@ -523,11 +531,17 @@ class Coop(_Build):
     def zgw(self):
         return zgw_of(self.folder, merge.read_ini_mods(self.folder)[1])
 
+    def bike(self):
+        return bike_of(self.folder, merge.read_ini_mods(self.folder)[1])
+
     def key(self):
-        zgw, files = self.zgw(), []
+        zgw, bike, files = self.zgw(), self.bike(), []
         if zgw:
             used = [*sorted((zgw[1] / 'RSDB').glob('*ActorInfo*.zs')), *(zgw[1] / f for f in self.USED)]
             files = [[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in used if f.is_file()]
+        if bike:
+            used = [bike / 'Pack/Actor/MasterCycleZero.pack.zs', *sorted((bike / 'RSDB').glob('*ActorInfo*.zs'))]
+            files += [[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in used]
         server = self.kit.source / 'bin' / self.SERVER
         return [zgw and zgw[0], files, digest((self.kit.source / self.TOOL).parent),
                 digest(server) if server.is_file() else None, self.theirs(self.folder)]
@@ -546,7 +560,8 @@ class Coop(_Build):
         _clear(old)
         work.parent.mkdir(parents=True, exist_ok=True)
         # The mod adds rows to the game's actor tables: to ZGW's when ZGW is played
-        code, last = self.kit.tool(job, self.TOOL, *(('--over', zgw[1]) if zgw else ()), folder / 'romfs', work)
+        bike = self.bike()
+        code, last = self.kit.tool(job, self.TOOL, *(('--over', zgw[1]) if zgw else ()), *(('--bike', bike) if bike else ()), folder / 'romfs', work)
         if code:
             raise Failed('coop', '\n'.join(last[-3:]))
         (work / self.MARK).write_text('', encoding='utf-8')

@@ -1,7 +1,7 @@
 """Builds the mod CoopPeer from the player's own game files: the actors that stand for the other players and their horses in
 online co-op, and the story characters a player can be drawn as (the setting coop_character).
 
-    python tools/coop/build_mod.py [--over <mod romfs>]... <romfs> <output folder>
+    python tools/coop/build_mod.py [--over <mod romfs>]... [--bike <mod romfs>] <romfs> <output folder>
 
 A Setup for testing online co-op runs it (installer/core/modparts.py, Coop) with ZGW's files as --over: the mod adds rows to the
 game's actor tables, and those have to be ZGW's tables when ZGW is played. Python 3.14. Nothing from the game is in this repository.
@@ -18,6 +18,9 @@ A horse for another player, CoopPeer_horse<_kind>. The game's mannequin horse of
 the riding, but nothing that can be moved either: it gets the figure's body. Its own behaviour stays, as the game starts
 no animation without one, and without an animation there is no skeleton to pose.
 
+The motorcycle of the mod Master Cycle Zero, CoopPeer_bike, when that mod's files are given with --bike: its model and animations
+on the same still animal and body as a horse's. The mod's own actor would be taken for the player's bike by the mod's code.
+
 For the player drawn as a character (runtime/char_model.c): the character's model is that figure's, and two members of the player's
 own pack are laid out in CoopPeer/ for the game to swap in.
 """
@@ -32,6 +35,8 @@ import gamefiles as gf  # noqa: E402
 BODY, LOOKS, PLAYER = 'Npc_Tulin_Sage', 'PouchPlayer', 'Player'
 FIGURE = 'CoopPeer_'
 HORSES = ('', '_00L', '_01L', '_Epona', '_Gold', '_SpPattern', '_Zelda')   # the game's kinds of horse, as its names end
+BIKE = 'MasterCycleZero'   # the mod's actor
+STILL_ANIMAL = 'Animal_Goat_B'   # what the mannequin horses are made from
 LINK_MODEL = 'Link.Link_RaulSkin'
 SPARE = 4096   # bytes added to every size entry
 
@@ -44,6 +49,8 @@ BODY_PARTS = ('AffiliationRef', 'PreActorSettingRef', 'SensorHitRef', 'SoundOccl
 VOICE_PARTS = ('ELinkRef', 'ReactionRef', 'SLinkRef', 'XLinkRef')
 # Parts of a mannequin horse that would take hits, burn, or be asked for by an event
 HORSE_WITHOUT = ('AffiliationRef', 'ChemicalRef', 'ConditionRef', 'EventMemberRef', 'NavMeshObjectRef', 'SensorHitRef', 'SoundFootStepRef')
+BIKE_PARTS = ('ASInfoRef', 'ASRef', 'AnimationRef', 'ModelInfoRef')   # its looks
+BIKE_WITHOUT = ('ELinkRef', 'RetargetScaleRef', 'SLinkRef', 'XLinkRef')   # beside HORSE_WITHOUT: the animal's voice and build
 # What is taken from a body so that it only stands there
 CALM = ('EyeTextureScrollNamePathAry', 'LookIKControllerNamePathAry', 'LookingControllerNamePathAry', 'RagdollReaction', 'RagdollStructure')
 SENSORS = ('CColSensorNamePathAry', 'ControllerSensorNamePathAry', 'RigidBodySensorNamePathAry')
@@ -70,7 +77,8 @@ class Builder:
         self.romfs = romfs
         self.out = {}     # path: contents, unpacked
         self.sizes = {}   # a model's path: its size entry
-        self.actors = []  # (name, 'figure' or the horse it is made from)
+        self.actors = []  # (name, 'figure' or the horse or bike it is made from)
+        self.mod_rows = {}  # of an actor that only a mod has: its rows, by table
         self.packs = {}
         self.table = gf.SizeTable(romfs.read(romfs.newest('System/Resource/ResourceSizeTable.')))
         body = self.pack(BODY)
@@ -198,6 +206,31 @@ class Builder:
         parts['PhysicsRef'] = self.body(members, name, controllers)
         self.add(name, model, members, {'$parent': source(actor(model)), 'Category': 'NPC', 'Components': parts})
 
+    def bike(self, mod):
+        """mod: the files of Master Cycle Zero."""
+        def read(path):
+            return self.romfs.unpacked(path, (mod / path).read_bytes())
+        name, looks, own = FIGURE + 'bike', self.pack(LOOKS), gf.sarc_read(read(f'Pack/Actor/{BIKE}.pack.zs'))
+        for table in ('ActorInfo', 'GameActorInfo'):
+            row, = (row for path in sorted(mod.glob(f'RSDB/{table}.Product.*'))[-1:]
+                    for row in gf.byml_read(read(path.relative_to(mod).as_posix())) if row['__RowId'] == BIKE)
+            self.mod_rows[table] = row
+        members = {path: data for pack in (BODY, 'Animal_Horse_A') for path, data in self.pack(pack).items()
+                   if pack != BODY or not path.startswith('Actor/')}
+        members.update({path: data for path, data in looks.items() if path.startswith('Component/LODParam/') and path not in members})
+        shown = self.read(own, actor(BIKE))['Components']
+        parts = dict.fromkeys(HORSE_WITHOUT + BIKE_WITHOUT, '')
+        for key in BIKE_PARTS:
+            parts[key] = shown[key]
+            members.update(self.with_all(own, member(shown[key])))
+            if member(shown[key]) not in own and shown[key].removeprefix('?') in own:   # not a parameter file
+                members[shown[key].removeprefix('?')] = own[shown[key].removeprefix('?')]
+        controllers = copy.deepcopy(self.body_controllers)
+        controllers.update({key: [] for key in SENSORS + CALM + CLOTH})
+        parts['LODRef'] = self.read(looks, actor(LOOKS))['Components']['LODRef']
+        parts['PhysicsRef'] = self.body(members, name, controllers)
+        self.add(name, BIKE, members, {'$parent': source(actor(STILL_ANIMAL)), 'Category': 'NPC', 'Components': parts})
+
     def inherited(self, members, path, key):
         while True:
             param = self.read(members, path)
@@ -222,6 +255,8 @@ class Builder:
             path = self.romfs.newest(f'RSDB/{table}.Product.')
             rows = gf.byml_read(self.romfs.read(path))
             known = {row['__RowId']: row for row in rows}
+            if table in self.mod_rows:
+                known.setdefault(BIKE, self.mod_rows[table])
             new = [make(known, name, kind) | {'__RowId': name} for name, kind in self.actors]
             if any(row['__RowId'] in known for row in new):
                 raise ValueError(f'{path} already has co-op actors: is CoopPeer among the --over folders?')
@@ -231,7 +266,7 @@ class Builder:
     def info_row(known, name, kind):
         looks, body = known[LOOKS], known[BODY]
         row = dict(body if kind == 'figure' else known.get(kind, {}))
-        for key in ('ActorName',) + (('ASInfoAutoPlayMaterials', 'IsEventHideCharacter', 'ModelVariationFmabName') if kind == 'figure' else ()):
+        for key in ('ActorName',) + (('ELinkUserName', 'SLinkUserName') if kind == BIKE else ()) + (('ASInfoAutoPlayMaterials', 'IsEventHideCharacter', 'ModelVariationFmabName') if kind == 'figure' else ()):
             row.pop(key, None)
         row.update({key: known[PLAYER][key] for key in RADII if key in known[PLAYER]})
         if kind == 'figure':
@@ -277,6 +312,9 @@ def main(args):
     while args[:1] == ['--over'] and len(args) > 1:
         over.append(args[1])
         args = args[2:]
+    bike = None
+    if args[:1] == ['--bike'] and len(args) > 1:
+        bike, args = Path(args[1]), args[2:]
     if len(args) != 2:
         sys.exit(__doc__)
     if gf.zstd is None:
@@ -290,6 +328,11 @@ def main(args):
             print(f'  left out: {problem!r}')
     for kind in HORSES:
         build.horse(kind)
+    if bike:
+        try:
+            build.bike(bike)
+        except (ValueError, LookupError, OSError) as problem:   # another version of the mod: the rest still works
+            print(f'  the motorcycle is left out: {problem!r}')
     build.rows()
     build.size_table()
     build.out['CoopPeer/Player.AnimationParam.bgyml'] = build.keep_proportions()

@@ -66,7 +66,8 @@ static int has_ci(const char *s, const char *sub) {
 static int is_loop_key(const char *key) { return has_ci(key, "_lp") || has_ci(key, "loop"); }
 static int left_out(const char *key) {
     static const char *const kNot[] = {"Dm", "Modoreco", "Tooreroof", "toreroof", "WarpHeight", "UltraHand", "AutoBuilder", "ScraBuild", "Assassin_", "Magic",
-        "SageRing", "CallSage", "Common_Ready", "FollowSphere", "Item", "TalkHand", "Get", "MaterialEnv", "FieldEnv", "HeatArea", "Miasma_Status", "WindDirect"};
+        "SageRing", "CallSage", "Common_Ready", "FollowSphere", "Item", "TalkHand", "Get", "MaterialEnv", "FieldEnv", "HeatArea", "Miasma_Status", "WindDirect",
+        "MC_"};   // Master Cycle Zero's summoning lights, started on Link: on a figure END_EFFECT does not put them out
     // Power sounds and effects can carry a prefix like Fol_Pl_Toreroof_Ground_lp_00 or lowercase spelling (Scrabuild).
     static const char *const kSub[] = {"tooreroof", "toreroof", "ultrahand", "autobuilder", "scrabuild", "modoreco", "warpheight", "specialpower"};
     for (size_t i = 0; i < sizeof kNot / sizeof *kNot; i++) if (!strncmp(key, kNot[i], strlen(kNot[i]))) return 1;

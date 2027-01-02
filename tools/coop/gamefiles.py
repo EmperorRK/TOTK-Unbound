@@ -46,7 +46,9 @@ class RomFS:
 
     def read(self, path):
         """The file's contents, a .zs file's unpacked."""
-        data = self.raw(path)
+        return self.unpacked(path, self.raw(path))
+
+    def unpacked(self, path, data):
         return zstd.decompress(data, zstd_dict=self.dictionaries.get(frame_dictionary(data))) if path.endswith('.zs') else data
 
     def newest(self, start):
