@@ -401,32 +401,41 @@ static void tell_grass(void) {
            "(TOTK_GRASS_RANGE=%d)", p->grass_extent, p->grass_side, p->grass_side, cut_side, cut_side, blades, ring, percent);
 }
 
+// The scene and output sizes share a heap budget. Enable the pair only when
+// both patches exist and the game can allocate the requested targets.
+static int apply_sizes(void) {
+    int output = rt_patch_set("output");
+    int scene = rt_patch_set("scene");
+    const char *failure = NULL;
+    if (output < 0 || scene < 0) {
+        failure = "missing output or scene patch";
+    } else {
+        fs_init();   // builds the heap table and calls res_heapdef_served
+        if (res_heap_extra_kib() && !S.table_served) failure = "no grown HeapDef table";
+    }
+    if (failure) {
+        rt_log("resolution: %s; the game keeps its own resolution", failure);
+        return 0;
+    }
+    tell_sizes(output, scene);
+    tell_shape();
+    rt_log("resolution: output %ux%u, scene %ux%u%s; render target heap +%llu KiB", S.out.w, S.out.h, S.scene.w, S.scene.h,
+           rt_patch_enabled(scene) ? "" : " (the game's own 5/6 of the output)", (unsigned long long)res_heap_extra_kib());
+    return 1;
+}
+
 void res_init(void) {
     settle();
     int far = rt_patch_set("texplace");
     if (far >= 0 && !heap_texture_far()) rt_patch_disable(far);
     tell_shadow_range();
     tell_grass();
-    if (!larger_output() && !S.own_scene && S.shadow <= RES_SHADOW) {
-        rt_log("resolution: the game's own (output 1920x1080, scene 1600x900)");
-        tell_shadow_size();
-        return;
+    if (larger_output() || S.own_scene || S.shadow > RES_SHADOW) {
+        if (!apply_sizes()) return;
+    } else {
+        rt_log("resolution: using the original 1920x1080 output and 1600x900 scene");
     }
-    int output = rt_patch_set("output"), scene = rt_patch_set("scene");
-    if (output < 0 || scene < 0) {
-        rt_log("resolution: the generated C has no output and scene patch sets; the game keeps its own resolution");
-        return;
-    }
-    fs_init();   // makes the heap table: res_heapdef_served
-    if (res_heap_extra_kib() && !S.table_served) {
-        rt_log("resolution: no grown HeapDef table; the game keeps its own resolution");
-        return;
-    }
-    tell_sizes(output, scene);
-    tell_shape();
     tell_shadow_size();
-    rt_log("resolution: output %ux%u, scene %ux%u%s; render target heap +%llu KiB", S.out.w, S.out.h, S.scene.w, S.scene.h,
-           rt_patch_enabled(scene) ? "" : " (the game's own 5/6 of the output)", (unsigned long long)res_heap_extra_kib());
 }
 
 // ---- settings that follow the menu while the game runs (gfx_present.c settings_follow)

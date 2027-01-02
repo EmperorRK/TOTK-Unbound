@@ -27,6 +27,7 @@
 #include "vk.h"
 #include "vk_color_grade.h"
 #include "vk_prof.h"
+#include "vk_own.h"
 #include "vk_scale.h"
 #include "vk_scene.h"
 #include "world_tune.h"
@@ -546,25 +547,48 @@ int vk_present_blit_pair(VkImage gen, VkFormat gen_format, VkImage src, VkFormat
     return both;
 }
 
+// The submitter publishes the source and timeline value before setting busy.
+// Fault reports also include the last picture in slots that have since finished.
+typedef struct { uint64_t source, frame, followed_by; } PresentRead;
+
+static PresentRead last_read(int slot) {
+    return (PresentRead){
+        .source = __atomic_load_n(&slots[slot].source, __ATOMIC_RELAXED),
+        .frame = __atomic_load_n(&slots[slot].frame, __ATOMIC_RELAXED),
+        .followed_by = __atomic_load_n(&slots[slot].followed_by, __ATOMIC_RELAXED),
+    };
+}
+
 int vk_present_reads(VkImage img, uint64_t *frame) {
-    const uint64_t done = vk_sync_fence_done();
-    for (int i = 0; i < SLOTS; i++) {
-        if (!__atomic_load_n(&slots[i].busy, __ATOMIC_ACQUIRE) || __atomic_load_n(&slots[i].source, __ATOMIC_RELAXED) != (uint64_t)(uintptr_t)img) continue;
-        if (done >= __atomic_load_n(&slots[i].followed_by, __ATOMIC_RELAXED)) continue;
-        *frame = __atomic_load_n(&slots[i].frame, __ATOMIC_RELAXED);
-        return 1;
+    uint64_t completed = vk_sync_fence_done();
+    for (int slot = 0; slot < SLOTS; ++slot) {
+        if (!__atomic_load_n(&slots[slot].busy, __ATOMIC_ACQUIRE)) continue;
+        PresentRead read = last_read(slot);
+        if (read.source == (uint64_t)(uintptr_t)img && read.followed_by > completed) {
+            *frame = read.frame;
+            return 1;
+        }
     }
     return 0;
 }
 
+static const char *fence_status(VkCtx *c, VkFence fence) {
+    if (!c || !fence) return "signalled";
+    switch (vkGetFenceStatus(c->device, fence)) {
+    case VK_SUCCESS: return "signalled";
+    case VK_NOT_READY: return "not signalled";
+    default: return "lost";
+    }
+}
+
 void vk_present_fault_log(void) {
     VkCtx *c = vk_ctx();
-    for (int i = 0; i < SLOTS; i++) {
-        if (!slots[i].source) continue;
-        const VkResult r = c && slots[i].done ? vkGetFenceStatus(c->device, slots[i].done) : VK_SUCCESS;
-        rt_log("gfx: present slot %d at the fault: frame %llu, source image %#llx, followed by value %llu, fence %s", i,
-               (unsigned long long)slots[i].frame, (unsigned long long)slots[i].source, (unsigned long long)slots[i].followed_by,
-               r == VK_SUCCESS ? "signalled" : r == VK_NOT_READY ? "not signalled" : "lost");
+    for (int slot = 0; slot < SLOTS; ++slot) {
+        PresentRead read = last_read(slot);
+        if (!read.source) continue;
+        rt_log("gfx: present slot %d at the fault: frame %llu, source image %#llx, followed by value %llu, fence %s",
+               slot, (unsigned long long)read.frame, (unsigned long long)read.source,
+               (unsigned long long)read.followed_by, fence_status(c, slots[slot].done));
     }
 }
 
@@ -634,9 +658,7 @@ void gfx_window_release_vk(void) {
     VkCtx *c = vk_ctx();
     vk_present_lock();
     if (c && started) {
-        vk_queue_lock();
-        vkDeviceWaitIdle(c->device);
-        vk_queue_unlock();
+        own_wait_idle();
         n_waiting = 0;                       // drawn, never shown
         menu_vk_release();
         vk_fsr_release();
