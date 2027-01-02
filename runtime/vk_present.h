@@ -28,6 +28,14 @@ void vk_queue_lock(void);
 void vk_queue_unlock(void);
 void vk_queue_fini_hold(int on);        // it is held to give back a pool; for VKW_QL_FINI (vk_sync.h)
 
+// Submit directly when the recorder does not own this batch.
+static inline VkResult vk_queue_submit_now(const VkSubmitInfo2 *si) {
+    vk_queue_lock();
+    VkResult r = vkQueueSubmit2(vk_ctx()->gfx_queue, 1, si, VK_NULL_HANDLE);
+    vk_queue_unlock();
+    return r;
+}
+
 void gfx_window_resize(int client_w, int client_h);         // back when the swapchain has the new size
 void gfx_window_release_vk(void);       // everything here that belongs to the device
 unsigned gfx_window_focus_messages(void);                   // how often the game was told of a change of focus
