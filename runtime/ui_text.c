@@ -663,6 +663,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GAME_LIGHTS_DESC] = "The game's own lamps, torches and fires cast ray-traced shadows, up to twelve of "
                                     "them near you, and their light no longer shines through floors and walls. Off by "
                                     "default. Applies at once.",
+    [UI_MENU_RT_AO_MIX] = "RTAO with XeGTAO",
+    [UI_MENU_RT_AO_MIX_DESC] = "What happens in corners and creases when both ambient occlusions are on. Both: they add up, "
+                               "the darkest picture. Darker one: each spot gets the stronger of the two, never both. The "
+                               "other two leave the work to one of them; if that one is off, the other does it. Applies at "
+                               "once.",
+    [UI_MENU_RT_BOUNCE_MIX] = "Bounce light with SSGI",
+    [UI_MENU_RT_BOUNCE_MIX_DESC] = "What happens when ray-traced bounce light and SSGI are both on. Both: they add up. "
+                                   "Ray-traced only is steady, but takes light from the sun alone. Normal only also picks "
+                                   "up lava, lamps and glowing things, as long as they are on screen. Applies at once.",
+    [UI_MENU_RT_CONTACT_MIX] = "RT shadows with contact shadows",
+    [UI_MENU_RT_CONTACT_MIX_DESC] = "Whether contact shadows are still drawn while ray-traced sun shadows run. Ray-traced "
+                                    "only saves a little GPU time. Without ray-traced shadows the contact shadows always "
+                                    "work. Applies at once.",
+    [UI_MENU_RT_MIX_BOTH] = "Both", [UI_MENU_RT_MIX_DARKER] = "Darker one",
+    [UI_MENU_RT_MIX_RT] = "Ray-traced only", [UI_MENU_RT_MIX_NORMAL] = "Normal only",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",

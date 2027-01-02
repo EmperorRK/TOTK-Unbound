@@ -13,6 +13,7 @@
 #include "platform/platform.h"
 #include "vk_exec.h"
 #include "vk_fxutil.h"
+#include "vk_hwrt.h"
 #include "vk_scene.h"
 
 typedef struct {
@@ -75,7 +76,7 @@ static struct {
 static int init_gtao(VkCtx *c) {
     G.tried = 1;
     G.push = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(c->device, "vkCmdPushDescriptorSetKHR");
-    VkDescriptorSetLayoutBinding b[7] = {
+    VkDescriptorSetLayoutBinding b[9] = {
         {.binding = 0, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 2, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
@@ -83,10 +84,12 @@ static int init_gtao(VkCtx *c) {
         {.binding = 4, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 5, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
         {.binding = 6, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 7, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+        {.binding = 8, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
     };
     VkDescriptorSetLayoutCreateInfo dci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
                                            .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-                                           .bindingCount = 7, .pBindings = b};
+                                           .bindingCount = 9, .pBindings = b};
     VkPushConstantRange pr_main = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 64};
     VkPushConstantRange pr_den  = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkPipelineLayoutCreateInfo l_main = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &G.dsl,
@@ -152,7 +155,7 @@ static int ensure_ao(VkCtx *c, uint32_t w, uint32_t h) {
 }
 
 void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
-    if (!ex || !j || !vk_gtao_wanted()) return;
+    if (!ex || !j || !vk_gtao_wanted() || vk_hwrt_ao_alone()) return;
     if (!j->scene.img || !j->depth.img || !(j->scene.img->usage & VK_IMAGE_USAGE_STORAGE_BIT)) return;
     float px = j->pc[0], py = j->pc[1], zfar = j->pc[2];
     if (!(px > 0.0f) || !(py > 0.0f) || !(zfar > 1.0f)) return;
@@ -237,10 +240,14 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     vk_img_barrier(cb, G.ao_img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                    CS, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, CS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     VkProfSpan p_gd = vk_prof_begin(cb, PROF_GTAO_DENOISE);
+    // Ray-traced occlusion in the scene already: each pixel keeps the darker of the two (gtao_denoise.comp)
+    const VkImageView rt_v = vk_hwrt_ao_view(j->scene.width, j->scene.height);
+    const VkImageView alb_v = rt_v && j->albedo.img ? vk_exec_target_view(j->albedo.img, j->albedo.format, VK_IMAGE_VIEW_TYPE_2D,
+                                                                          VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1, 0) : VK_NULL_HANDLE;
     float pc_den[12] = {
         (float)j->scene.width, (float)j->scene.height, 1.0f / (float)j->scene.width, 1.0f / (float)j->scene.height,
         s.strength, zfar, sun_v ? 1.0f : 0.0f, s.debug ? 1.0f : 0.0f,
-        znear, fog ? 1.0f : 0.0f, s.half_res ? 1.0f : 0.0f, 0.0f
+        znear, fog ? 1.0f : 0.0f, s.half_res ? 1.0f : 0.0f, !rt_v ? 0.0f : alb_v ? 2.0f : 1.0f
     };
     VkDescriptorImageInfo e0 = {G.near_samp, G.ao_view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo e1 = {G.lin_samp, sun_v ? sun_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
@@ -250,7 +257,9 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
     VkDescriptorImageInfo e4 = {G.near_samp, fog ? fog_t_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo e5 = {G.near_samp, fog ? half_depth_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo e6 = {G.near_samp, depth_v, VK_IMAGE_LAYOUT_GENERAL};
-    VkWriteDescriptorSet w2[7] = {
+    VkDescriptorImageInfo e7 = {G.near_samp, rt_v ? rt_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};   // not read without one
+    VkDescriptorImageInfo e8 = {G.near_samp, alb_v ? alb_v : depth_v, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w2[9] = {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e0},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e1},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 2, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &e2},
@@ -258,9 +267,11 @@ void vk_gtao_exec(VkExec *ex, const VkExecJob *j) {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e4},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e5},
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 6, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e6},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 7, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e7},
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 8, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &e8},
     };
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.den_pipe);
-    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.den_layout, 0, 7, w2);
+    rec_push(G.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, G.den_layout, 0, 9, w2);
     vkCmdPushConstants(cb, G.den_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc_den, pc_den);
     vkCmdDispatch(cb, (j->scene.width + 7) / 8, (j->scene.height + 7) / 8, 1);
     vk_prof_end(cb, &p_gd, 1);

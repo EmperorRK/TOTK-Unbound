@@ -1328,6 +1328,12 @@ static void tab_lighting(float scale) {
             opt_toggle("TOTK_HWRT_CHARS", UI_MENU_RT_CHARS, UI_MENU_RT_CHARS_DESC);
             opt_toggle("TOTK_HWRT_LIGHTS", UI_MENU_RT_LIGHTS, UI_MENU_RT_LIGHTS_DESC);
             opt_toggle("TOTK_HWRT_GAME_LIGHTS", UI_MENU_RT_GAME_LIGHTS, UI_MENU_RT_GAME_LIGHTS_DESC);
+            // How the normal versions of these effects go together with the ray-traced ones
+            static const UiTextId ao_mix[] = {UI_MENU_RT_MIX_BOTH, UI_MENU_RT_MIX_DARKER, UI_MENU_RT_MIX_RT, UI_MENU_RT_MIX_NORMAL};
+            static const UiTextId gi_mix[] = {UI_MENU_RT_MIX_BOTH, UI_MENU_RT_MIX_RT, UI_MENU_RT_MIX_NORMAL};
+            opt_choice("TOTK_HWRT_AO_MIX", UI_MENU_RT_AO_MIX, ao_mix, 4, UI_MENU_RT_AO_MIX_DESC);
+            opt_choice("TOTK_HWRT_BOUNCE_MIX", UI_MENU_RT_BOUNCE_MIX, gi_mix, 3, UI_MENU_RT_BOUNCE_MIX_DESC);
+            opt_choice("TOTK_HWRT_CONTACT_MIX", UI_MENU_RT_CONTACT_MIX, gi_mix, 2, UI_MENU_RT_CONTACT_MIX_DESC);
             opt_toggle("TOTK_RT_STATIC_CACHE", UI_MENU_RT_CACHE, UI_MENU_RT_CACHE_DESC);
         }
         const char *lvl = vk_hwrt_preset_current();
