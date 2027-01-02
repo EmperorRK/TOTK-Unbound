@@ -101,6 +101,7 @@ static int in(VkImage i) { return (int)(uintptr_t)i; }
 #define IMG(n) ((VkImage)(uintptr_t)(n))
 static VkCtx ctx;
 VkCtx *vk_ctx(void) { return &ctx; }
+void own_wait_idle(void) { vk_queue_lock(); vkDeviceWaitIdle(ctx.device); vk_queue_unlock(); }
 int vk_init(void) { return 1; }
 VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice p, VkFormat f, VkFormatProperties *o) { (void)p, (void)f; o->optimalTilingFeatures = VK_FORMAT_FEATURE_BLIT_DST_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT; }
 VkResult vmaCreateBuffer(VmaAllocator a, const VkBufferCreateInfo *b, const VmaAllocationCreateInfo *c, VkBuffer *o, VmaAllocation *m, VmaAllocationInfo *i) {

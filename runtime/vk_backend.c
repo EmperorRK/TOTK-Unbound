@@ -169,6 +169,15 @@ static void be_present(const tex_t *window, const int crop[4], uint64_t slot) {
     rq_put(&j->q);
 }
 
+// A resource change either joins the replay queue or runs here after the presenter
+// has submitted its last use of the resource. Queued jobs drain on the replay thread.
+static int change_on_replay_thread(void) {
+    vk_sync_start();
+    if (gfx_replay_async()) return 1;
+    vk_present_drain();
+    return 0;
+}
+
 // ---- memory pools
 
 // A pool may be made again where one is still being torn down, or in the same object: the index of pools would hold two
@@ -188,9 +197,7 @@ static void run_teardown(ReplayJob *q) {
 // With a replay thread the pool is only marked: it stays for the submissions before, and the game has its storage back
 // at once, as after a teardown it waited for. Calls that could reach that storage through the pool's images ask rq_over.
 static void be_pool_fini(pool_t *p) {
-    vk_sync_start();
-    if (!gfx_replay_async()) {
-        vk_present_drain();
+    if (!change_on_replay_thread()) {
         vk_pool_fini(p);
         return;
     }
@@ -223,9 +230,7 @@ static void run_release(ReplayJob *q) {
 // Queued behind the submissions before it: they still find the texture's own image in its slots, and those after it
 // what else lives at its storage, as when each submission is replayed at once.
 static void be_texture_release(const tex_t *t) {
-    vk_sync_start();
-    if (!gfx_replay_async()) {
-        vk_present_drain();
+    if (!change_on_replay_thread()) {
         vk_texture_release(t);
     } else if (t && t->mem) {
         ReleaseJob *j = job(sizeof *j, RQ_PLAIN, run_release);
@@ -257,12 +262,17 @@ static Storage storage_of(const tex_t *t) {
     return (Storage){lo, lo + (t->L.size ? t->L.size : 1), (t->pool_flags & NVN_MEMORY_POOL_FLAGS_VIRTUAL) != 0};
 }
 
+// A pending teardown can change which image the address names. Check for writes
+// only after that teardown, then let the caller wait on the current image's fence.
+static void finish_overlapping_jobs(Storage s, int teardown, int write) {
+    if (rq_over(RQ_TEARDOWN, s.lo, s.hi, NULL, s.in_virtual)) rq_drain(teardown);
+    if (rq_over(RQ_TEXELS, s.lo, s.hi, NULL, 0)) rq_drain(write);
+}
+
 static void be_read_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r, uint8_t *to, uint64_t row, uint64_t slice) {
     vk_sync_start();
     if (gfx_replay_async()) {
-        Storage s = storage_of(t);
-        if (rq_over(RQ_TEARDOWN, s.lo, s.hi, NULL, s.in_virtual)) rq_drain(RW_TEXELS_OVER_FINI);   // the image found may be the old pool's
-        if (rq_over(RQ_TEXELS, s.lo, s.hi, NULL, 0)) rq_drain(RW_READ_OVER_WRITE);                  // the image lacks that write
+        finish_overlapping_jobs(storage_of(t), RW_TEXELS_OVER_FINI, RW_READ_OVER_WRITE);
         await_writer(RW_READ, vk_texture_last_write(t));
     }
     vk_read_texels(t, v, r, to, row, slice);
@@ -278,9 +288,7 @@ static void run_texels(ReplayJob *q) {
 // in its turn, between the submissions around it (vk_sync.c submits the uploads recorded before each).
 #define STAGED_MOST (256ull << 20)   // bytes staged for copies not made yet
 static void be_write_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r, const uint8_t *from, uint64_t row, uint64_t slice) {
-    vk_sync_start();
-    if (!gfx_replay_async()) {
-        vk_present_drain();
+    if (!change_on_replay_thread()) {
         vk_write_texels(t, v, r, from, row, slice);
         return;
     }
@@ -305,8 +313,7 @@ static void be_guest_read(uint64_t addr, uint64_t size) {
     if (!vk_texture_cpu_stale(addr, size)) return;
     vk_sync_start();
     if (gfx_replay_async()) {
-        if (rq_over(RQ_TEARDOWN, addr, addr + size, NULL, 0)) rq_drain(RW_BACK_OVER_FINI);
-        if (rq_over(RQ_TEXELS, addr, addr + size, NULL, 0)) rq_drain(RW_BACK_OVER_WRITE);
+        finish_overlapping_jobs((Storage){addr, addr + size, 0}, RW_BACK_OVER_FINI, RW_BACK_OVER_WRITE);
         await_writer(RW_GUEST_READ, vk_texture_dirty_fence(addr, size));
     }
     vk_present_drain();
