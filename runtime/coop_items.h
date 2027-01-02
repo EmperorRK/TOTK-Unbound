@@ -19,7 +19,6 @@ void coop_item_ended(uint64_t actor, int why);   // our ball or arrow is done; w
 void coop_items_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // Asked for every hit, so without a lock.
 int coop_item_is_copy(uint64_t actor);       // a copy shown now
-int coop_item_is_our_arrow(uint64_t actor);
 
 // coop_shots.c
 void coop_shots_line(char kind, int player, unsigned victim, const char *rest);   // "i h"

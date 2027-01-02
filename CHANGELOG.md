@@ -89,6 +89,21 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
+  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
+  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
+- **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
+  slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
+  and 1.4.3. Suggested by insan1tytest.
+- **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
+  you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
+  active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
+- **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
+  The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
+  follow the picture, and texts stay readable.
+- **Mods that bring player animations work together:** the setup now merges the player's animation files of several mods
+  instead of using the highest mod's alone. With ZGW above Master Cycle Zero, Link and Zelda get the bike's riding poses
+  back (#642). The setup merges again by itself after the update.
 - **New icon:** the game, Setup and the Linux apps show a gold U on emerald green, the logo of TOTK: Unbound.
 - Built-in Descend now stays on beside older versions of Master Cycle Zero on 1.2.1, which used to switch it off (#53).
   Any code mod whose hook goes on to the game's own code can now share a spot with Descend.
@@ -98,6 +113,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Game lamps** (*F1 › Graphics › Sky and weather*; `lamp_strength`, `lamp_tint`, `lamp_hue`): make the light of the
   game's own lamps, torches, fires and Zonai lights weaker or stronger, or give it a colour of your own, with or without ray
   tracing.
+- **The Flamebreaker armor with stars is back in its set too:** 2.0.2 brought only the piece without stars back to Whole
+  outfits and Find in the new inventory. All upgrade levels now show with their set and flame guard, and so do ZGW's
+  upgraded Well-Worn Hair Clips (#549).
 - **Breaking free of a Like Like takes as long at any frame rate (1.2.1 and 1.4.3):** above 30 fps each button press counted
   for less, so it held you longer the higher the frame rate. The same goes for Gloom Hands. On 1.2.1 the stick also had to
   be turned faster to break free.
@@ -142,6 +160,8 @@ The latest setup includes the features below. Each dated entry records what chan
   black.
 - **Grass burns at the same pace at any frame rate (1.2.1 and 1.4.3):** above 30 fps burning grass turned black too soon,
   in half the time at 60 fps.
+- **The camera in conversations turns at the same speed at any frame rate (1.2.1):** above 30 fps the right stick turned it
+  too fast while someone speaks, twice as fast at 60 fps.
 - **Smoother co-op on an uneven connection:** other players' things, enemies and what they throw are shown a little later while
   their updates arrive unevenly, so they stutter far less.
 - **ZGW converter for Windows:** knows the releases from 1.4 on, which need no patch, and patches the 1.0 to 1.3 line again
@@ -182,6 +202,9 @@ The latest setup includes the features below. Each dated entry records what chan
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
 - **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
   without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
+- **ZGW headgear without the mask:** 15 new switches in *F1 › Mods › ZGW patches › Take masks off* leave the mask out of the Rubber
+  Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
+  applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
 
 ## 2.0.3 — 2027-01-01
 

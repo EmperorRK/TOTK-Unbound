@@ -14,26 +14,7 @@
 #include DESWIZZLE_SRC
 #endif
 
-#define CHECK(c, ...) ((c) ? (void)0 : wrong(__LINE__, __VA_ARGS__))
-static char said[1 << 14];
-static size_t said_n;
-static uint32_t seed = 1;
-static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
-static _Noreturn void wrong(int line, const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    printf("line %d: ", line), vprintf(f, a), printf("\n%s", said);
-    va_end(a);
-    exit(1);
-}
-void rt_log(const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    if (said_n > sizeof said - 2048) said_n = 0;
-    said_n += (size_t)vsnprintf(said + said_n, 1024, f, a);
-    va_end(a);
-    said[said_n++] = '\n', said[said_n] = 0;
-}
+#include "said.h"
 static VkCtx ctx;
 static int no_ctx, locks;
 VkCtx *vk_ctx(void) { return no_ctx ? NULL : &ctx; }

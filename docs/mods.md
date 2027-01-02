@@ -123,8 +123,11 @@ merge, the same background merge as for a new archive. The setup combines the ch
 the higher mod wins only where both change the same value. That includes the game's one table of all sounds
 (`SLink2`) and its one table of all effects (`ELink2`), so several mods with sounds or effects of their own work
 together; TKMM itself keeps only the highest mod's table, so keep such mods apart in `mods` instead of merging them in
-TKMM first. Files such as audio, models and textures still use the
-higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
+TKMM first. It also includes the player's animation graph (`AS/Player.root.asb.zs`) and animations
+(`Model/Player_Animation.anim.bfres.zs`), so a mod with moves of its own, such as a vehicle to ride, keeps them beside
+another mod that changes the player, such as ZGW. A change to the graph that the merge can't carry over is named in the
+merge's output, and that one action stays as the other mod has it. Files such as audio, other models and textures still
+use the higher mod's whole file. After you edit the files inside a folder mod that is already merged, run setup once to merge
 it again.
 You can also export from [TKMM](https://github.com/TKMM-Team/Tkmm) to an empty folder such as `mods\TKMM`.
 The exported folder counts as one mod.
@@ -205,6 +208,15 @@ These are listed in the same places, off by default, and work at once unless not
 - **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
   nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
   every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
+- **Take masks off** (`zgw-no-mask-...`, applies at the next start): opens a list with a switch for each headgear whose mask
+  can be left out, so that the face and the hair show. In brackets the end of its name in `mod_patches_on`: Rubber Mask (`rubber`),
+  Sheikah Noble Kanzashi (`sheikah-noble`), Sheikah Mask (`sheikah`), Kunoichi Mask (`kunoichi`), Yiga Mask (`yiga`),
+  Glide Mask (`glide`), Miner's Mask (`miner`, its goggles and lamps stay), Mask of the Depths (`depths`), Mystic Headpiece (`mystic`), Ancient
+  Scholar's Aspect (`scholar`), Majora's Mask (`majora`), Korok Mask (`korok`), Evil Spirit Mask (`evil-spirit`), Vah
+  Naboris Divine Helm (`naboris`, the whole helm) and Hornet Mask (`hornet`). Every upgrade level
+  follows, defense and effects stay, and the inventory's picture still shows the mask. The monster masks, the Mask of
+  Awakening, the Zonaite Helm and the helms of Vah Ruta, Vah Medoh and Vah Rudania are not listed: ZGW's models have no hair or
+  no head under them. Shipped is only the change: the game makes it at start in the models of your own ZGW.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.

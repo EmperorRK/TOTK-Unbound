@@ -1447,6 +1447,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
                                      "hits, at 3× one. Applies at the next hit; the maximum uses stay the game's. Game "
                                      "versions 1.2.1 and 1.4.3; hidden with infinite durability on.",
+    [UI_MENU_SWORD_RECHARGE] = "Master Sword recharge",
+    [UI_MENU_SWORD_RECHARGE_DESC] = "How many seconds the Master Sword needs to get its energy back after it runs out. "
+                                     "600 is the game's ten minutes. Move the slider, or type the exact number of "
+                                     "seconds. A shorter time also applies to a recharge that is already running. Game "
+                                     "versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -1545,9 +1550,29 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                     "to your save.",
     [UI_MENU_MAP_ZGW_CHESTS_NO_LIST] = "Needs the ZGW chest list from the companion: open the companion's Map tab once "
                                        "with your ZGW chosen as its source, then come back here.",
+    [UI_MENU_MAP_HINTS] = "Map hints",
+    [UI_MENU_MAP_HINTS_DESC] = "Hold D-pad Down on the Purah Pad's map to see what you have not found yet, with a count for "
+                               "the region. Areas: a circle around each place. Exact: a dot on it. Only regions whose "
+                               "Skyview Tower is active are shown. A short press of D-pad Down still changes the layer.",
+    [UI_MENU_MAP_HINTS_NO_LIST] = "Needs the list of places from the companion: open the companion's Map tab once, then "
+                                  "come back here.",
+    [UI_MENU_MAP_HINTS_OFF] = "Off",
+    [UI_MENU_MAP_HINTS_FUZZY] = "Areas",
+    [UI_MENU_MAP_HINTS_EXACT] = "Exact",
+    [UI_MENU_MAP_HINTS_KOROKS] = "Koroks",
+    [UI_MENU_MAP_HINTS_SHRINES] = "Shrines",
+    [UI_MENU_MAP_HINTS_CAVES] = "Caves and wells",
+    [UI_MENU_MAP_HINTS_BOSSES] = "Mini-bosses",
+    [UI_MENU_MAP_HINTS_CHESTS] = "Chests",
+    [UI_MENU_MAP_HINTS_KIND_DESC] = "Whether the map hints show these places and count them.",
+    [UI_MENU_MAP_HINTS_COMPLETE] = "All found",
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
+    [UI_MENU_MIRROR_WORLD] = "Mirrored world",
+    [UI_MENU_MIRROR_WORLD_DESC] = "All of Hyrule is mirrored: what was left is now right, also on the map and the minimap. "
+                                  "The sticks, the mouse and motion aiming follow the picture, and texts and menus stay "
+                                  "readable. Frame generation pauses while this is on.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Skip the Blood Moon cutscene",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "The Blood Moon still brings enemies back, but its cutscene is left out. The "
                                      "screen still goes black while the game reloads the world, as it does after the cutscene.",
@@ -1724,7 +1749,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_TRADING] = "Material trading (experimental)",
     [UI_MENU_COOP_TRADING_DESC] = "Everyone who trades must enable this. Offer stackable materials from your pouch, review the offer, and both players confirm before items move. Keep backups until this has been tested in your setup.",
     [UI_MENU_COOP_DUEL] = "Player duels (experimental)",
-    [UI_MENU_COOP_DUEL_DESC] = "Other players' melee strikes and arrows hurt and knock back this Link; shields block and nobody dies. Both players must enable it to hit each other.",
+    [UI_MENU_COOP_DUEL_DESC] = "Other players' melee strikes and arrows hurt and knock back this Link; shields block. When you lose decides whether you can die. Both players must enable it to hit each other.",
+    [UI_MENU_COOP_DUEL_END] = "When you lose",
+    [UI_MENU_COOP_DUEL_END_DESC] = "What happens when another player takes your last heart. Hearts come back: nobody dies. Respawn: you fall, and stand up on the spot with full hearts. Death screen: you die, and Continue brings you to your last save's place with everything you found. This is your own choice: another player may have picked something else.",
+    [UI_MENU_COOP_DUEL_END_HEARTS] = "Hearts come back",
+    [UI_MENU_COOP_DUEL_END_RESPAWN] = "Respawn on the spot",
+    [UI_MENU_COOP_DUEL_END_GAMEOVER] = "Death screen",
+    [UI_COOP_YOU_LOST] = "YOU LOST",
     [UI_MENU_COOP_BUMP] = "Player bumping (experimental)",
     [UI_MENU_COOP_BUMP_DESC] = "Other players' copies block this Link so you can bump into each other. Both players must enable it for mutual bumping.",
     [UI_MENU_COOP_ARROWS] = "Arrows to other players",
@@ -3117,6 +3148,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
     [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
                                       "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
+    [UI_MENU_MODS_MASKS] = "Take masks off",
+    [UI_MENU_MODS_MASKS_DESC] = "Headgear of ZGW whose mask can be left out, so that the face and the hair show. Each one has its own "
+                                "switch, all off by default. The number says how many are on.",
+    [UI_MENU_MODS_NO_MASK] = "%s without the mask",
+    [UI_MENU_MODS_NO_MASK_DESC] = "Zelda wears this headgear without its mask, at every upgrade level. Its defense and effects stay, "
+                                  "and its picture in the inventory still shows the mask. Applies at the next start.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "

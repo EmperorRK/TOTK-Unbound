@@ -27,6 +27,7 @@
 #include "mods_list.h"
 #include "platform/platform.h"
 #include "sha256.h"
+#include "zgw_masks.h"
 
 // 1 when the source line "<path>\t<size>\t<sha256>" names a file of romfs with that size and SHA-256.
 static int patch_source_same(const char *romfs, const char *line, size_t len) {
@@ -244,6 +245,8 @@ static const struct { int code; const char *id, *set; int restart; } code_patche
     {MOD_PATCH_NEW_CLOTHES, "zgw-new-clothes", "new_clothes", 0},
 };
 
+_Static_assert(MOD_PATCH_MASKS + ZGW_MASKS <= 32, "a bit in code_live and code_on for every code patch");
+
 static char zgw_poses[2200];
 const char *mods_zgw_poses(void) { return zgw_poses[0] ? zgw_poses : NULL; }
 
@@ -279,6 +282,10 @@ static void code_patches_scan(void) {
         for (size_t k = 0; k < sizeof code_patches / sizeof *code_patches; k++)
             if (!code_patches[k].set || rt_patch_set(code_patches[k].set) >= 0)   // built for this game version
                 code_patch_add(m, code_patches[k].code, code_patches[k].id, code_patches[k].restart);
+        for (int k = 0; k < ZGW_MASKS; k++)   // those this version of ZGW has
+            if (snprintf(path, sizeof path, "%s/Model/%s.bfres.mc", m->romfs, zgw_masks[k].models[0]) < (int)sizeof path &&
+                plat_file_exists(path))
+                code_patch_add(m, MOD_PATCH_MASKS + k, zgw_masks[k].id, 1);
     }
 }
 

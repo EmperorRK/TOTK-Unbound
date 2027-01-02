@@ -21,6 +21,7 @@ static thread_local bool font_bad;   // stb_truetype's asserts only mark the fon
 #pragma clang diagnostic pop
 
 extern "C" {
+#include "coop_lost.h"
 #include "mods.h"
 #include "platform/platform.h"
 #include "ui_art.h"
@@ -44,8 +45,9 @@ static const char *const sign_names[SIGN_COUNT] = {
     "BonusIcon72_ShieldUpBig_00", "WeaponType_36x36_Sword", "WeaponType_36x36_BigSword", "WeaponType_36x36_Spear"};
 
 // The sizes the views write in, in units of the scale. Text of a size between them is drawn from the next larger face.
-struct Face { bool bold; float size; };
-static const Face faces[] = {{true, 34}, {true, 15}, {false, 20}};
+// The Game Over face is large, so it has the letters of YOU LOST alone (coop_overlay.cpp), and only text of its size uses it.
+struct Face { int font; float size; };
+static const Face faces[] = {{UI_FONT_BOLD, 34}, {UI_FONT_BOLD, 15}, {UI_FONT_PLAIN, 20}, {UI_FONT_GAME_OVER, TITLE}};
 enum { FACES = sizeof faces / sizeof *faces, WIDE = 2048, GAP = 2 };
 
 struct Letter { float x, y, w, h, advance; short u, v; };   // in pixels of the face, from the pen on the baseline
@@ -83,16 +85,18 @@ struct Shelf {
     }
 };
 
-static void read_font(Shelf &shelf, bool bold) {
+static void read_font(Shelf &shelf, int which) {
     size_t n = 0;
-    unsigned char *file = ui_art_font(bold, &n);
+    std::set<unsigned> title;
+    letters(title, coop_lost_text());
+    unsigned char *file = ui_art_font(which, &n);
     stbtt_fontinfo font;
     font_bad = false;
     if (file && n > 100 && stbtt_InitFont(&font, file, 0) && !font_bad)
         for (int f = 0; f < FACES; f++) {
-            if (faces[f].bold != bold) continue;
+            if (faces[f].font != which) continue;
             const float px = shelf.art.pixels[f], k = stbtt_ScaleForMappingEmToPixels(&font, px);
-            for (unsigned c : shelf.art.letters) {
+            for (unsigned c : which == UI_FONT_GAME_OVER ? title : shelf.art.letters) {
                 const int glyph = stbtt_FindGlyphIndex(&font, (int)c);
                 if (!glyph) continue;
                 int advance, side, w = 0, h = 0, x = 0, y = 0, u = 0, v = 0;
@@ -110,7 +114,7 @@ static void read(void *) {
     const uint64_t t0 = plat_now_ns();
     Shelf shelf{next};
     next.height = 0, next.rgba.clear();
-    for (int f = 0; f < FACES; f++) next.letter[f].clear(), next.pixels[f] = fminf(fmaxf(roundf(faces[f].size * next.scale), 8), 96);
+    for (int f = 0; f < FACES; f++) next.letter[f].clear(), next.pixels[f] = fminf(fmaxf(roundf(faces[f].size * next.scale), 8), faces[f].font == UI_FONT_GAME_OVER ? 320 : 96);
     std::vector<unsigned char> signs((size_t)SIGN_COUNT * UI_SIGN * UI_SIGN);
     ui_art_signs(sign_names, SIGN_COUNT, signs.data());
     for (int i = 0; i < SIGN_COUNT; i++) {
@@ -120,8 +124,7 @@ static void read(void *) {
         shelf.put(UI_SIGN, UI_SIGN, &next.sign_x[i], &next.sign_y[i]);
         shelf.copy(next.sign_x[i], next.sign_y[i], UI_SIGN, UI_SIGN, one);
     }
-    read_font(shelf, true);
-    read_font(shelf, false);
+    for (int which : {UI_FONT_BOLD, UI_FONT_PLAIN, UI_FONT_GAME_OVER}) read_font(shelf, which);
     rt_log("game art: %zu letters at %.0f, %.0f and %.0f px, texture %dx%d, %.0f ms", next.letter[0].size(), next.pixels[0],
            next.pixels[1], next.pixels[2], (int)WIDE, next.height, (plat_now_ns() - t0) / 1e6);
     job.store(2, std::memory_order_release);
@@ -174,9 +177,10 @@ bool upload(const MenuTarget *t) {
 
 // The face for a size, -1 when a letter is missing in it: the whole text then goes to the menu's font.
 static int face_for(const char *text, float size, bool bold) {
+    const int font = size == TITLE ? UI_FONT_GAME_OVER : bold ? UI_FONT_BOLD : UI_FONT_PLAIN;
     int best = -1;
     for (int f = 0; f < FACES; f++) {
-        if (faces[f].bold != bold) continue;
+        if (faces[f].font != font) continue;
         const bool fits = faces[f].size >= size - .5f;
         if (best < 0 || (fits ? faces[best].size < size - .5f || faces[f].size < faces[best].size
                               : faces[best].size < size - .5f && faces[f].size > faces[best].size)) best = f;

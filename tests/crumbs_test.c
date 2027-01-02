@@ -11,19 +11,8 @@
 #include "host.h"
 #include "vk.h"
 
-#define CHECK(c, ...) do { if (!(c)) { printf("line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n%s", said); exit(1); } } while (0)
-static char said[1 << 16];
-static size_t said_n;
-static uint32_t seed = 1;
-static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
+#include "said.h"
 
-void rt_log(const char *f, ...) {
-    va_list a;
-    va_start(a, f);
-    said_n += (size_t)vsnprintf(said + said_n, sizeof said - said_n, f, a);
-    va_end(a);
-    said[said_n++] = '\n', said[said_n] = 0;
-}
 static const char *setting;
 const char *cfg_get(const char *n) { return !strcmp(n, "TOTK_PASS_CRUMBS") ? setting : NULL; }
 static VkCtx ctx;

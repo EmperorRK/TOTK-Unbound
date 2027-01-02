@@ -306,11 +306,6 @@ int armor_picture_nvn(int nvn_format, const uint8_t *src, int w, int h, uint8_t 
     return 1;
 }
 
-// A 4x4 ASTC picture as the game has it loaded, its blocks row by row.
-int armor_picture_astc(const uint8_t *blocks, int side, uint8_t *out, int size) {
-    return armor_picture_nvn(NVN_FORMAT_RGBA_ASTC_4x4_SRGB, blocks, side, side, out, size);
-}
-
 // One icon of the common layouts' BNTX, h its BRTI header: BC4 with the coverage alone, or ASTC 4x4.
 static int decode_sign(const uint8_t *file, size_t n, const uint8_t *h, uint8_t *out) {
     const uint32_t format = u32le(h + 0x1c) >> 8, side = u32le(h + 0x24), mips = u32le(h + 0x70), th = u32le(h + 0x34) & 7;
@@ -361,32 +356,6 @@ int armor_effect_signs(const char *const *names, int count, uint8_t *out) {
     free(sarc);
     rt_log("armor effects: %d icons of %d pixels from %s", found, side, rel ? rel : "nothing");
     return side;
-}
-
-// Read the per-copy Content struct. The backing Name and ColorVariation arrays span
-// both pouch copies, so using either array length would read into the other copy.
-int armor_pouch_capacity(void) {
-    const char *path = rt_game_version == 143 ? "GameData/GameDataList.Product.140.byml.zs"
-                                              : "GameData/GameDataList.Product.110.byml.zs";
-    size_t n = 0;
-    uint8_t *file = romfs_read_plain(path, &n);
-    Byml b;
-    uint8_t type;
-    uint32_t data, structs, item, hash, size;
-    int capacity = 150;
-    if (file && byml_open(&b, file, n) && byml_get(&b, b.root, "Data", &type, &data) && type == BY_DICT &&
-        byml_get(&b, data, "Struct", &type, &structs) && type == BY_ARRAY) {
-        for (uint32_t i = 0; byml_at(&b, structs, i, &type, &item); i++) {
-            if (type != BY_DICT || !byml_get(&b, item, "Hash", &type, &hash) || type != BY_UINT ||
-                hash != 0x1cb951d4u) continue;
-            if (byml_get(&b, item, "Size", &type, &size) && type == BY_UINT && size)
-                capacity = size > ARMOR_POUCH_SIZE ? ARMOR_POUCH_SIZE : (int)size;
-            break;
-        }
-    }
-    free(file);
-    rt_log("armor pouch: reading up to %d slots per copy", capacity);
-    return capacity;
 }
 
 // The ArmorEffectType words of the list key names in the dictionary at off, added to fx after the *n there.
@@ -474,24 +443,19 @@ static int pack_has(const uint8_t *pack, size_t n, const char *part) {
     return 0;
 }
 
-// The table of actor (an armour piece or one it upgrades), following $parent until every field is set or Default is
-// reached. 0 when the first table is missing.
+// The tables of actor, all read from its own pack: its first one, then each $parent until every field is set or the
+// chain ends. 0 when the first table is missing.
 static int piece_read(const char *actor, ArmorPiece *pc) {
-    char cur[ARMOR_ACTOR];
-    snprintf(cur, sizeof cur, "%s", actor);
-    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, have_splits = 0, have_hides = 0, found = 0;
-    for (int depth = 0; depth < 8 && cur[0] && strcmp(cur, "Default"); depth++) {
-        char rel[160];
-        snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", cur);
-        size_t n = 0;
-        uint8_t *pack = romfs_read_plain(rel, &n);
-        Byml b;
-        if (!pack || !armor_table(pack, n, cur, &b)) {
-            free(pack);
-            break;
-        }
-        found = 1;
-        if (!depth) pc->dyeable = pack_has(pack, n, "Component/ColorVariationParam/");
+    int have_def = 0, have_rank = 0, have_series = 0, have_fx = 0, have_bonus = 0, have_splits = 0, have_hides = 0;
+    char rel[160];
+    snprintf(rel, sizeof rel, "Pack/Actor/%s.pack.zs", actor);
+    size_t n = 0;
+    uint8_t *pack = romfs_read_plain(rel, &n);
+    Byml b;
+    const int found = pack && armor_table(pack, n, actor, &b);
+    if (found) pc->dyeable = pack_has(pack, n, "Component/ColorVariationParam/");
+    int more = found;
+    for (int depth = 0; depth < 8 && more; depth++) {
         uint8_t t;
         uint32_t v;
         if (!have_def && byml_get(&b, b.root, "BaseDefense", &t, &v) && (t == BY_INT || t == BY_UINT))
@@ -508,11 +472,10 @@ static int piece_read(const char *actor, ArmorPiece *pc) {
         }
         if (!have_splits) have_splits = byml_groups(&b, "HiddenMaterialGroupList", pc->splits);
         if (!have_hides) have_hides = byml_groups(&b, "HideMaterialGroupNameList", pc->hides);
-        // the next table: Work/Component/ArmorParam/<name>.game__component__ArmorParam.gyml
-        if (!armor_path_name(byml_str(&b, b.root, "$parent"), cur)) cur[0] = 0;
-        free(pack);
         if (have_def && have_rank && have_series && have_fx && have_bonus && have_splits && have_hides) break;
+        more = armor_table_parent(pack, n, &b);
     }
+    free(pack);
     if (!have_rank) pc->rank = 1;
     if (!have_def) pc->defense = found ? 0 : -1;
     return found;

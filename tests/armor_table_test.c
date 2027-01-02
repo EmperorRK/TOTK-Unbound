@@ -86,6 +86,18 @@ static const char *series(const File *f, unsigned count, const char *actor) {
     return s ? s : "";
 }
 
+// The SeriesName at the end of the actor's $parent chain, "" when the chain ends without one.
+static const char *series_of_parents(const File *f, unsigned count, const char *actor) {
+    static uint8_t p[8192];
+    Byml b;
+    const size_t n = pack(p, f, count);
+    for (int more = armor_table(p, n, actor, &b); more; more = armor_table_parent(p, n, &b)) {
+        const char *s = byml_str(&b, b.root, "SeriesName");
+        if (s) return s;
+    }
+    return "";
+}
+
 #define PARAM(name) "Component/ArmorParam/" name ".game__component__ArmorParam.bgyml"
 #define ACTOR(name) "Actor/" name ".engine__actor__ActorParam.bgyml"
 
@@ -120,6 +132,13 @@ int main(int argc, char **argv) {
     check(!strcmp(series(less, 2, "Armor_1_Upper"), "One"), "an ActorParam that names no table: the one of its own name");
     check(!strcmp(series(both, 2, "Armor_1_Upper"), "One"), "the table it names is missing: the one of its own name");
     check(!series(other, 1, "Armor_1_Upper")[0], "no table at all");
+
+    // An upgraded piece: only its own pack is at hand, as for the Flamebreaker armor with two stars.
+#define PARENT(name) "Work/Component/ArmorParam/" name ".game__component__ArmorParam.gyml"
+    const File stars[] = {{PARAM("Armor_4_Upper"), "$parent", PARENT("Armor_3_Upper"), 0},
+                          {PARAM("Armor_3_Upper"), "$parent", PARENT("Armor_2_Upper"), 0}, other[1]};
+    check(!strcmp(series_of_parents(stars, 3, "Armor_4_Upper"), "Two"), "an upgraded piece finds its series through its parents, in its own pack");
+    check(!series_of_parents(stars, 2, "Armor_4_Upper")[0], "a parent the pack lacks ends the chain");
 
     char name[ARMOR_ACTOR] = "as before";
     check(armor_path_name("Work/Component/ArmorParam/Armor_3_Head.game__component__ArmorParam.gyml", name) && !strcmp(name, "Armor_3_Head"),

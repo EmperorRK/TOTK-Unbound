@@ -49,7 +49,7 @@ int res_heapdef_plain(const void *in, size_t n);        // or one that does not
 uint64_t res_heapdef_file_tex_grow_kib(const char *romfs);   // by how much the one in this folder does
 
 // ---- draw distance (draw_distance.c)
-uint64_t draw_distance_actor_heap_extra_kib(void), draw_distance_actor_heap_extra_bytes(void);
+uint64_t draw_distance_actor_heap_extra_kib(void);
 int draw_distance_pack_build(const char *path, int is_actor, const void *in, size_t n, const void *dictionary, size_t dictionary_n, void **out,
                              size_t *out_n);
 int draw_distance_patch_actor_table(void *data, size_t n, int preset);   // for its probe

@@ -92,6 +92,7 @@ typedef enum {
     PROF_WATERCOLOR,  // watercolor (vk_post.c)
     PROF_DEBAND,      // debanding (vk_post.c)
     PROF_SHARPEN,     // sharpening (vk_post.c)
+    PROF_MIRROR,      // the mirrored world (vk_post.c)
     PROF_RETRO,       // retro screen filters (vk_post.c)
     // Pre-HUD SMAA 1x (Milestone 4)
     PROF_SMAA_EDGE,
