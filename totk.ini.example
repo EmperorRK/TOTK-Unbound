@@ -355,6 +355,13 @@
 # and output_res, with the selected button prompts. full creates no capped layouts. After changing this setting,
 # prepare a missing layout in the Screen tab or rerun setup, then restart. A missing capped folder keeps the full HUD.
 # hud_width = full
+# Dynamic HUD (1 = on): the hearts, the minimap, the quick menu icons and the corner's clock, weather, temperature, noise
+# meter and sensor fade out after dynamic_hud_delay seconds (1 to 60) in which nothing happened. They come back when
+# Link's hearts change, on an attack, a guard, aiming or throwing, and on L or the D-pad. With a quarter of the hearts or
+# fewer left the hearts stay. Button prompts, popups and the stamina wheel are not touched. Off by default. Game versions
+# 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# dynamic_hud = 0
+# dynamic_hud_delay = 5
 # Single HUD elements, each 0 (shown, the default) or 1 (hidden); the game's own HUD setting shows all of them or none.
 # The port edits the UI layout archive it serves at start (runtime/hud_elements.h), so a change applies after a restart.
 # A mod whose layout the port does not recognise keeps that element, and the log says which.
@@ -950,7 +957,21 @@
 # blocks. Without it the game lights through floors and walls. Their glints go with the light. Needs hwrt on, any
 # mode. Live.
 # hwrt_game_lights = 0
+# A normal effect and its ray-traced version, when both are on. both (default): they add up. Where the one you choose is
+# not running (ray tracing off, waiting for a restart, or a level without it), the other does the work. All live.
+# Ambient occlusion, gtao_quality and the occlusion of hwrt: darker = each pixel gets the darker of the two, rt = the
+# ray-traced one alone, normal = XeGTAO alone.
+# hwrt_ao_mix = both
+# Bounce light, ssgi_quality and rtgi: rt = the ray-traced one alone (the sun's light only, without rt_ambient),
+# normal = SSGI alone; with rt_ambient on the ray-traced one always stays.
+# hwrt_bounce_mix = both
+# contact_shadows beside the ray-traced sun shadows: rt = none while those run.
+# hwrt_contact_mix = both
 #
+# Smooth shadow edges: the game's shadow map has large texels (larger still with shadow_range above 100), and the edge of a
+# shadow shows them as a staircase. With 1 the rays draw the edges of sun and moon shadows. The map still says where there is
+# shadow, so those of things the rays do not reach stay, with a softer edge. Needs hwrt = shadows or both and hwrt_temporal. Live.
+# hwrt_shadow_edges = 0
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
 # centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
 # shadow on characters then comes from these rays instead of the game's coarse shadow map, and close layers darken softly.
@@ -1122,8 +1143,22 @@
 # it again stops him too, as do aiming, a shield, the quick menus, climbing, gliding, swimming and an empty stamina wheel.
 # Holding the button works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # tap_sprint = 0
+# Tap to guard (1 = on): a short press of ZL keeps the shield up and Link turned to his target until ZL is pressed again.
+# Opening a menu, climbing, gliding and swimming end it too. Holding ZL works as before. Game versions 1.2.1 and 1.4.3.
+# Changes while the game runs take effect at once.
+# tap_guard = 0
+# Tap to aim (1 = on): a short press of ZR draws the bow and keeps it drawn; the next press shoots. B puts the arrow away.
+# Holding ZR and letting go works as before. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# tap_aim = 0
+# Menu cursor speed (1 to 2): how fast the cursor moves on through the game's menus while a direction is held.
+# 1 is the game's own speed. Changes while the game runs take effect at once.
+# menu_cursor_speed = 1
 # Gamepad motion controls (0 = off) and vibration (0 = off).
 # motion = 1
+# Motion from a server in the network instead of the gamepad's own gyro: a phone app, or a program that reads a handheld's
+# gyro. Both speak the Cemuhook protocol, also called DSU. address, address:port (26760 without one), and /2 to /4 behind it
+# for another of its controllers than the first. Empty (the default) is off. Changes while the game runs take effect at once.
+# motion_server = 192.168.1.20
 # Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over
 # two seconds and subtracts it from the gyro readings, which removes the yaw drift; an attempt where the controller
 # moved is rejected and the row says so. Nothing changes until a controller is calibrated. Off, the fusion takes the raw
@@ -1167,8 +1202,9 @@
 # DualSense adaptive trigger resistance strength in percent (0 to 100; 0 turns off resistance). Changes take effect at
 # once.
 # dualsense_trigger_strength = 70
-# DualSense lightbar colour (PS5 DualSense only): default leaves the controller LED untouched; off turns it off; green,
-# blue, gold or crimson sets the lightbar colour. Changes take effect at once.
+# Lightbar colour of a PS5 DualSense or a PS4 controller: default leaves it untouched; off turns it off; green, blue, gold
+# or crimson sets that colour; hearts follows Link's hearts from green over yellow to red, pulses at a quarter of them or
+# less, and is blue while there is no Link, as on the title screen. Changes take effect at once.
 # dualsense_led = default
 # Which gamepad button is Switch A: nintendo (by position: east A, south B, west Y, north X), xbox (south A, east B,
 # west X, north Y, as an Xbox pad labels them; cross A on a PlayStation pad), western (south A, east B as with xbox,
@@ -2009,6 +2045,10 @@
 # in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:
 # items in the extra places stay in the save, but no new ones fit there. Game versions 1.2.1 and 1.4.3.
 # pouch_slots = 0
+# Swap when the pouch is full: picking up a weapon, bow or shield from the ground with a full pouch opens the game's own
+# screen for dropping one, as a treasure chest does, and then gives Link the new one. Closing it leaves the thing on the
+# ground. Restart required. Game versions 1.2.1 and 1.4.3.
+# full_pouch_swap = 0
 # Auto-attach to arrows: after a shot, the material last attached goes on the next arrow too, and again when the bow
 # comes out. Every arrow still uses one from the pouch; putting the bow away gives an unused one back. Picking another
 # material switches, removing it stops, and so does running out. A while aiming (ZR held, not on a horse, where A spurs)
@@ -2031,10 +2071,20 @@
 # Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
 # enemy_health = 0
 # enemy_health_range = 40
+# Outlines: a coloured line around every enemy in view (outline_enemies) and around materials and weapons to pick up
+# (outline_items), so that they stand out. Each is 0 off, red, orange, yellow, green, lightblue, blue, pink or white. Not
+# through walls, and not with MSAA. Weapons in the hands of enemies count as items; Link's gear gets no line. Off by
+# default. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# outline_enemies = 0
+# outline_items = 0
 # Damage per second: in a fight, how much health the enemies near Link lose per second, with the total and the last hit.
 # It counts from the first hit to the last and goes away five seconds of game time after that. Health lost to anything
 # counts (fire, a fall, a sage). Off by default. Game versions 1.2.1 and 1.4.3. Changes take effect at once.
 # damage_meter = 0
+# Health bar: Link's exact health always at the left of the screen: 0 off, bar, number or both. It counts quarter hearts,
+# so a heart is 4; extra yellow hearts are shown apart and hearts broken by gloom are left out. The game's own hearts stay
+# as they are. Off by default. Game versions 1.2.1 and 1.4.3. Changes while the game runs take effect at once.
+# health_bar = 0
 # Stamina bar: Link's stamina always at the left of the screen: 0 off, bar, number or both. One full wheel is 100;
 # the extra yellow stamina is shown apart. The game's own wheel stays as it is. Off by default. Game versions 1.2.1 and
 # 1.4.3. Changes while the game runs take effect at once.
@@ -2126,6 +2176,13 @@
 # map_hints_caves = 1
 # map_hints_bosses = 1
 # map_hints_chests = 0
+# Koroks for the sensor: the Purah Pad's sensor reacts to the nearest Korok not found yet: also (to it or to the target
+# chosen in the game, whichever is closer) or only (to Koroks and nothing else). The sensor has to be unlocked and switched
+# on in the game, and it hears 300 m far, as always. Needs the same list as the map hints. Nothing is written to the save.
+# Game versions 1.2.1 and 1.4.3. Off by default. Changes while the game runs take effect at once.
+# sensor_koroks = off
+# Shrines for the sensor: it also reacts to shrines not found yet while it is set to something else. Otherwise as above.
+# sensor_shrines = 0
 # For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
 # data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
 # trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on

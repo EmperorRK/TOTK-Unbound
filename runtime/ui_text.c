@@ -21,6 +21,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TAP_SPRINT] = "Tap to sprint",
     [UI_MENU_TAP_SPRINT_DESC] = "Tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again. "
                                 "Holding the button still works.",
+    [UI_MENU_TAP_GUARD] = "Tap to guard",
+    [UI_MENU_TAP_GUARD_DESC] = "Tap ZL and Link keeps his shield up and faces his target until you press ZL again. Opening a menu, climbing, gliding or swimming ends it too. Holding the button still works.",
+    [UI_MENU_TAP_AIM] = "Tap to aim",
+    [UI_MENU_TAP_AIM_DESC] = "Tap ZR and Link keeps the bow drawn. Press ZR again to shoot, or B to put the arrow away. Holding the button still works.",
+    [UI_MENU_CURSOR_SPEED] = "Menu cursor speed",
+    [UI_MENU_CURSOR_SPEED_DESC] = "How fast the cursor moves on through the game's menus while you hold a direction. 1 is the game's own speed.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).
@@ -652,6 +658,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_CHARS_DESC] = "Traces the shadows on characters up close and at full resolution: under the chin, between "
                               "arm and body, where clothes meet skin. Replaces the game's coarse shadow on them. "
                               "Applies at once.",
+    [UI_MENU_RT_EDGES] = "Smooth shadow edges",
+    [UI_MENU_RT_EDGES_DESC] = "The edges of sun and moon shadows come from the rays instead of the game's shadow map, so they "
+                              "no longer look like a staircase. Shadows of things the rays do not reach get a softer edge. "
+                              "Off by default. Applies at once.",
     [UI_MENU_RT_LIGHTS] = "Placed light shadows",
     [UI_MENU_RT_LIGHTS_DESC] = "Placed lights cast ray-traced shadows that reach all the way to the light, instead of "
                                "the short contact shadows worked out from the picture. Applies at once.",
@@ -659,6 +669,21 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_RT_GAME_LIGHTS_DESC] = "The game's own lamps, torches and fires cast ray-traced shadows, up to twelve of "
                                     "them near you, and their light no longer shines through floors and walls. Off by "
                                     "default. Applies at once.",
+    [UI_MENU_RT_AO_MIX] = "RTAO with XeGTAO",
+    [UI_MENU_RT_AO_MIX_DESC] = "What happens in corners and creases when both ambient occlusions are on. Both: they add up, "
+                               "the darkest picture. Darker one: each spot gets the stronger of the two, never both. The "
+                               "other two leave the work to one of them; if that one is off, the other does it. Applies at "
+                               "once.",
+    [UI_MENU_RT_BOUNCE_MIX] = "Bounce light with SSGI",
+    [UI_MENU_RT_BOUNCE_MIX_DESC] = "What happens when ray-traced bounce light and SSGI are both on. Both: they add up. "
+                                   "Ray-traced only is steady, but takes light from the sun alone. Normal only also picks "
+                                   "up lava, lamps and glowing things, as long as they are on screen. Applies at once.",
+    [UI_MENU_RT_CONTACT_MIX] = "RT shadows with contact shadows",
+    [UI_MENU_RT_CONTACT_MIX_DESC] = "Whether contact shadows are still drawn while ray-traced sun shadows run. Ray-traced "
+                                    "only saves a little GPU time. Without ray-traced shadows the contact shadows always "
+                                    "work. Applies at once.",
+    [UI_MENU_RT_MIX_BOTH] = "Both", [UI_MENU_RT_MIX_DARKER] = "Darker one",
+    [UI_MENU_RT_MIX_RT] = "Ray-traced only", [UI_MENU_RT_MIX_NORMAL] = "Normal only",
     [UI_MENU_CONTINUE] = "Continue", [UI_MENU_QUIT] = "Quit game",
     [UI_MENU_ON] = "On", [UI_MENU_OFF] = "Off", [UI_MENU_AUTO] = "Automatic", [UI_MENU_DEFAULT_MARK] = "default",
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
@@ -1423,8 +1448,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_READOUT_BOTH] = "Bar and numbers",
     [UI_MENU_ENEMY_HEALTH_RANGE] = "Enemy health distance",
     [UI_MENU_ENEMY_HEALTH_RANGE_DESC] = "How far from Link an enemy may be for its health to show, in metres.",
+    [UI_MENU_OUTLINE_ENEMIES] = "Enemy outlines",
+    [UI_MENU_OUTLINE_ENEMIES_DESC] = "Draws a line in this color around every enemy in view, so it stands out from grass and rocks. Not through walls, and not with MSAA. Off by default.",
+    [UI_MENU_OUTLINE_ITEMS] = "Item outlines",
+    [UI_MENU_OUTLINE_ITEMS_DESC] = "Draws a line in this color around materials and weapons you can pick up. Weapons in the hands of enemies and people get it too, Link's own do not. Not with MSAA. Off by default.",
     [UI_MENU_DAMAGE_METER] = "Damage per second",
     [UI_MENU_DAMAGE_METER_DESC] = "During a fight, shows how much health enemies near Link lose per second, with the total and the last hit. It goes away five seconds after the last hit. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_HEALTH_BAR] = "Health bar",
+    [UI_MENU_HEALTH_BAR_DESC] = "Always shows Link's exact health at the left of the screen, as a bar, as numbers or both. One heart is 4, so a quarter heart is 1. Extra yellow hearts are shown apart. The game's own hearts stay. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DYNAMIC_HUD] = "Dynamic HUD",
+    [UI_MENU_DYNAMIC_HUD_DESC] = "The hearts, the minimap and the icons in the corners fade out while nothing happens. They come back when your hearts change or you attack, guard, aim, or press L or the D-pad. Few hearts stay visible. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DYNAMIC_HUD_DELAY] = "Fade out after",
+    [UI_MENU_DYNAMIC_HUD_DELAY_DESC] = "How many seconds nothing has to happen before the HUD fades out.",
     [UI_HUD_DAMAGE_UNIT] = "per second",
     [UI_HUD_DAMAGE_TOTAL] = "%.0f total, last %d",
     [UI_MENU_STAMINA_BAR] = "Stamina bar",
@@ -1562,6 +1597,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MAP_HINTS_CHESTS] = "Chests",
     [UI_MENU_MAP_HINTS_KIND_DESC] = "Whether the map hints show these places and count them.",
     [UI_MENU_MAP_HINTS_COMPLETE] = "All found",
+    [UI_MENU_SENSOR_KOROKS] = "Sensor: Koroks",
+    [UI_MENU_SENSOR_KOROKS_DESC] = "The Purah Pad's sensor reacts to Koroks you have not found yet. Also: to the nearest of "
+                                   "them or your own target, whichever is closer. Only: to Koroks and nothing else. The "
+                                   "sensor has to be unlocked and switched on in the game.",
+    [UI_MENU_SENSOR_KOROKS_ALSO] = "Also",
+    [UI_MENU_SENSOR_KOROKS_ONLY] = "Only",
+    [UI_MENU_SENSOR_SHRINES] = "Sensor: shrines too",
+    [UI_MENU_SENSOR_SHRINES_DESC] = "The Purah Pad's sensor keeps reacting to shrines you have not found yet while it is set "
+                                    "to something else.",
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
@@ -1998,6 +2042,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GYRO_ROLL_FREE_DESC] = "Tilting the screen up or down aims up or down even when the device is rolled, with "
                                     "one grip held lower. Turning still turns the aim sideways. For handhelds; a "
                                     "controller held level aims the same either way.",
+    [UI_MENU_MOTION_SERVER] = "Motion over the network",
+    [UI_MENU_MOTION_SERVER_DESC] = "Aim with a phone, or with a handheld whose gyro another program reads. Start its motion "
+                                   "server (Cemuhook or DSU) and type the address it shows; for a program on this PC that "
+                                   "is 127.0.0.1. The gamepad's own gyro is then not used. An empty address is off.",
+    [UI_MENU_MOTION_SERVER_WAITING] = "No motion comes from this address yet. Check that the app is running, that both devices "
+                                      "are in the same network and that no firewall is in the way.",
+    [UI_MENU_MOTION_SERVER_BAD] = "This address cannot be reached. It looks like 192.168.1.20, or 192.168.1.20:26760 with a port.",
     [UI_MENU_RUMBLE_STRENGTH] = "Vibration strength",
     [UI_MENU_RUMBLE_STRENGTH_DESC] = "How strong the controller vibrates.",
     [UI_MENU_RUMBLE_CURVE] = "Vibration curve",
@@ -2023,8 +2074,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH] = "Adaptive trigger strength",
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC] = "Scales the DualSense adaptive trigger resistance (0 to 100%).",
     [UI_MENU_DUALSENSE_LED] = "Lightbar colour",
-    [UI_MENU_DUALSENSE_LED_DESC] = "Sets the DualSense lightbar LED colour. Default leaves the controller LED "
-                                   "untouched; Off turns it off. No effect on other controllers.",
+    [UI_MENU_DUALSENSE_LED_DESC] = "Sets the lightbar colour of a DualSense or PlayStation 4 controller. Default leaves "
+                                   "it untouched; Off turns it off. Hearts follows Link's hearts: green, yellow, red, "
+                                   "and pulsing when few are left.",
     [UI_MENU_DUALSENSE_LED_DEFAULT] = "Default",
     [UI_MENU_DUALSENSE_LED_OFF] = "Off",
     [UI_MENU_DUALSENSE_LED_GREEN] = "Green",
@@ -2848,8 +2900,6 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_UPDATE_NOTES_DESC] = "The changes of every release since the one you had, newest first. A or a click opens the latest release's page on GitHub; the mouse wheel scrolls this text.",
     [UI_MENU_UPDATE_DONE_TOAST] = "Game updated: What's new under Updates (F1, General) lists the changes",
 
-    [UI_MENU_ADV_WARNING] = "For finding problems and trying things out. If you are not sure what a setting does, "
-                            "leave it.",
     [UI_MENU_GROUP_SCHED] = "Scheduling", [UI_MENU_GROUP_SHADERS] = "Shaders and pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Textures and memory", [UI_MENU_GROUP_FIXES] = "Render fixes",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Diagnostics",
@@ -3019,6 +3069,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "extra places stay, but no new ones fit there.",
     [UI_MENU_POUCH_SLOTS_REFUSED] = "Off for this start: a mod changes the same game code or save data, so you keep the "
                                     "game's own number of places.",
+    [UI_MENU_FULL_POUCH_SWAP] = "Swap when the pouch is full",
+    [UI_MENU_FULL_POUCH_SWAP_DESC] = "Pick up a weapon, bow or shield with a full pouch, and the game asks which one to drop for "
+                                     "it, as it does at a treasure chest. Close that screen to leave it on the ground. Restart "
+                                     "required.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
