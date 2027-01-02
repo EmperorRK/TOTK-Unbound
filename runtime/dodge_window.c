@@ -8,9 +8,13 @@
 // Above 100 % a hop that started a little before the bit came on counts too: when it comes on, the same steps are done
 // here that the hop's node does. Below 100 % the manager's own switch for "no dodge counts" is held on for the first part
 // of the window, so the hop has to come nearer to the hit; at 0 % it stays on.
+//
+// The flurry rush is offered only while the world is slowed, so without slow motion the game still goes through its steps,
+// but at a speed of 0.999: that counts as slowed and looks like the normal speed.
 #include "dodge_window.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "cfg.h"
 #include "frame_rate.h"
@@ -49,16 +53,18 @@ typedef struct {
     uint32_t slowed;             // (): the world is slowed already
     uint32_t dodged, note;       // (player, handle): marks the record as dodged; (7): what the hop's node tells at the end
     uint32_t slow;               // in the player component: the request for slow motion
+    uint32_t rates;              // the pointer to the manager of slow motion
 } Game;
-static const Game g121 = {0x46af328, 0x6a1bb0, 0x848f8c, 0x1727760, 0x17277f0, 0x11e0b3c, 0x1623b0c, 0x1725080, 0x130c};
-static const Game g143 = {0x3a64670, 0x1b86918, 0x4640c4, 0x1d0a8e0, 0x1d0a990, 0xcdc9a8, 0x1bd0f04, 0x1d05c50, 0x1318};
+static const Game g121 = {0x46af328, 0x6a1bb0, 0x848f8c, 0x1727760, 0x17277f0, 0x11e0b3c, 0x1623b0c, 0x1725080, 0x130c, 0x4725ba8};
+static const Game g143 = {0x3a64670, 0x1b86918, 0x4640c4, 0x1d0a8e0, 0x1d0a990, 0xcdc9a8, 0x1bd0f04, 0x1d05c50, 0x1318, 0x3ada838};
 
 enum { PARTS = 0x228, SENSOR = 0x268, PLAYER = 0x3a8 };           // an actor's components; two of them
 enum { LIST = 0x31a8, NEVER = 0x290 };                            // the records in the manager; in them the switch
 enum { BITS = 0x2c, CAN_DODGE = 1, HAS_DODGED = 2 };              // in a record
 enum { BUSY = 0xadb, BUSY_BITS = 5, STATE = 0xadc, DODGES = 0x4000 };   // in the player component, as the node tests and sets them
-enum { SLOW_KIND = 0, SLOW_TIME = 4, SLOW_ON = 8, SLOW_NEW = 9, KIND_DODGE = 3, KIND_NONE = 0x11 };   // in the request
-enum { SLOW_RUNS = 0xc, SLOW_SIZE = 0x10 };                       // behind it: the kind that runs now
+enum { SLOW_KIND = 0, SLOW_TIME = 4, SLOW_ON = 8, SLOW_NEW = 9, SLOW_SIZE = 0xa, KIND_DODGE = 3 };   // in the request
+enum { KINDS = 8, ENTRIES = 0x10, ENTRY_SIZE = 0x50, RATES = 0xc };   // the manager's entries, one for each kind: speeds of its layers of time
+enum { DODGE_KINDS = 3, LAYERS = 16 };                            // before, during and after the choice to answer: kinds 3, 4 and 5
 enum { SIDE_HOP = 8, BACKFLIP = 0xa, GUARDS = 0x41, GUARDS_WALKING = 0x42 };        // what Link does (link_verbs)
 
 static uint64_t pointer(uint64_t base, uint64_t offset) {
@@ -81,13 +87,27 @@ static int give(Cpu *c, const Game *g, uint64_t link, uint64_t player, uint64_t 
     return 1;
 }
 
-// Without slow motion: a request the game has not taken up yet is made none, and one that runs is ended by a new request
-// for none, which puts the world back to its own speed. Which comes first depends on the order within the frame.
-static void no_slow_motion(uint64_t slow) {
-    uint32_t *kind = (uint32_t *)(slow + SLOW_KIND);
-    uint8_t *on = (uint8_t *)(slow + SLOW_ON), *fresh = (uint8_t *)(slow + SLOW_NEW);
-    if (*fresh && *kind == KIND_DODGE) *kind = KIND_NONE, *on = *fresh = 0;
-    if (!*fresh && *(uint32_t *)(slow + SLOW_RUNS) == KIND_DODGE) *kind = KIND_NONE, *(float *)(slow + SLOW_TIME) = -1, *on = 0, *fresh = 1;
+// With slowdown 0 the kinds of slow motion that belong to a dodge run at nearly the normal speed; with 1 they get back what
+// the game gave them.
+static void slow_rates(const Game *g, int slowdown) {
+    static const float ALMOST = .999f;
+    static uint64_t changed;                       // the entries with our speeds
+    static float kept[DODGE_KINDS][LAYERS];        // the game's, where ours are in
+    if (slowdown && !changed) return;
+    uint64_t manager = pointer(MOD_MAIN_BASE, g->rates), entries = pointer(manager, ENTRIES);
+    uint32_t kinds = 0;
+    if (entries != changed) changed = 0, memset(kept, 0, sizeof kept);
+    if (!entries || !plat_mem_read(manager + KINDS, &kinds, sizeof kinds) || kinds < KIND_DODGE + DODGE_KINDS ||
+        !plat_mem_readable(entries + KIND_DODGE * ENTRY_SIZE, DODGE_KINDS * ENTRY_SIZE)) return;
+    for (int k = 0; k < DODGE_KINDS; k++) {
+        float *rates = (float *)(entries + (uint64_t)(KIND_DODGE + k) * ENTRY_SIZE + RATES);
+        for (int i = 0; i < LAYERS; i++) {
+            if (slowdown) {
+                if (kept[k][i] > 0) rates[i] = kept[k][i], kept[k][i] = 0;
+            } else if (rates[i] > 0 && rates[i] < ALMOST) kept[k][i] = rates[i], rates[i] = ALMOST;
+        }
+    }
+    changed = slowdown ? 0 : entries;
 }
 
 static void dodge_frame(Cpu *c) {
@@ -96,7 +116,9 @@ static void dodge_frame(Cpu *c) {
     const Game *g = rt_game_version == 121 ? &g121 : rt_game_version == 143 ? &g143 : NULL;
     double share = cfg_double("TOTK_DODGE_WINDOW") / 100;
     int slowdown = cfg_bool("TOTK_DODGE_SLOWDOWN");
-    if (!g || (share == 1 && slowdown && !shut)) return;
+    if (!g) return;
+    slow_rates(g, slowdown);
+    if (share == 1 && !shut) return;
 
     uint64_t manager = pointer(MOD_MAIN_BASE, g->manager), never = manager ? manager + LIST + NEVER : 0;
     uint64_t link = frame_player_actor(), parts = pointer(link, PARTS), player = pointer(parts, PLAYER), sensor = pointer(parts, SENSOR);
@@ -124,7 +146,6 @@ static void dodge_frame(Cpu *c) {
     default:
         if (shut) *(uint8_t *)shut = 0, shut = 0;
     }
-    if (!slowdown) no_slow_motion(player + g->slow);
 }
 
 void dodge_window_guest(Cpu *c) {

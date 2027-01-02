@@ -37,12 +37,14 @@ static int version = 121;
 #define rt_game_version version
 static double window = 100;
 static int slowdown = 1, slowed, fits = 1, dodged;   // dodged: how many the made-up game was told of
-static uint64_t manager[2200], player[700], record[8], sensor = 77, list_at;
+static uint64_t manager[2200], player[700], record[8], sensor = 77, list_at, slow_at, slows[3];   // slows: the manager of slow motion
+static float entries[2][17][20];
 double cfg_double(const char *k) { (void)k; return window; }
 int cfg_bool(const char *k) { (void)k; return slowdown; }
 int plat_mem_readable(uint64_t a, uint64_t n) { return a && n; }
 int plat_mem_read(uint64_t a, void *o, size_t n) {
     if (a == 0x7000000000 + (rt_game_version == 121 ? 0x46af328 : 0x3a64670)) { memcpy(o, &list_at, n); return 1; }
+    if (a == 0x7000000000 + (rt_game_version == 121 ? 0x4725ba8 : 0x3ada838)) { memcpy(o, &slow_at, n); return 1; }
     memcpy(o, (void *)a, n);
     return 1;
 }
@@ -116,14 +118,27 @@ int main(void) {
         record[4] = 3, ((uint8_t *)record)[0x2c] = 1; frame(); CHECK(!dodged);
     }
     rest(); body = 8; frame(); record[4] = 3, ((uint8_t *)record)[0x2c] = 3; frame(); frame(); CHECK(!dodged);   // the game took it
-    // without slow motion
-    window = 100, slowdown = 0; rest(); uint32_t *kind = (uint32_t *)slow(), *runs = kind + 3;
-    *kind = 3, *runs = 0x11, slow()[8] = slow()[9] = 1; frame(); CHECK(*kind == 0x11 && !slow()[8] && !slow()[9]);      // not taken up yet
-    *kind = 0x11, *runs = 3; frame(); CHECK(*kind == 0x11 && !slow()[8] && slow()[9] == 1 && *(float *)(slow() + 4) == -1);   // it runs
-    *kind = 4, *runs = 0x11, slow()[8] = slow()[9] = 1; frame(); CHECK(*kind == 4 && slow()[8] && slow()[9]);              // another's
-    *kind = 0x11, *runs = 4, slow()[8] = slow()[9] = 0; frame(); CHECK(!slow()[9]);
-    *kind = 4, *runs = 3, slow()[8] = slow()[9] = 1; frame(); CHECK(*kind == 4 && slow()[9]); slowdown = 1;
-    *kind = 3, *runs = 3, slow()[8] = slow()[9] = 1; frame(); CHECK(*kind == 3 && slow()[9]);
+    // without slow motion: the three kinds of a dodge run at nearly the normal speed, and get their own back
+    for (int v = 0; v < 2; v++) {
+        rt_game_version = versions[v], window = 100, slow_at = (uint64_t)slows, slows[1] = 17, slows[2] = (uint64_t)entries[0];
+        for (int e = 0; e < 2; e++) for (int k = 0; k < 17; k++) for (int i = 0; i < 20; i++) entries[e][k][i] = i < 3 ? .5f : i == 3 ? .05f : i == 6 ? .35f : i == 9 || i == 19 ? 0 : 1;
+        static float was[2][17][20]; memcpy(was, entries, sizeof was);
+        frame(); CHECK(!memcmp(was, entries, sizeof was));
+        slowdown = 0;
+        for (int n = 0; n < 3; n++) {
+            frame();
+            for (int k = 0; k < 17; k++) for (int i = 0; i < 20; i++) {
+                int ours = k >= 3 && k <= 5 && (i == 3 || i == 6); CHECK(entries[0][k][i] == (ours ? .999f : was[0][k][i]));
+            }
+        }
+        slowdown = 1; frame(); CHECK(!memcmp(was, entries, sizeof was));
+        slowdown = 0; frame(); slows[2] = (uint64_t)entries[1]; entries[1][3][3] = .2f; frame(); CHECK(entries[1][3][3] == .999f && entries[1][4][6] == .999f);   // another manager
+        slowdown = 1; frame(); CHECK(entries[1][3][3] == .2f && entries[1][4][6] == .35f);
+        slowdown = 0; frame(); memcpy(entries, was, sizeof was), slows[2] = (uint64_t)entries[0], entries[0][5][4] = .4f; slowdown = 1; frame(); CHECK(entries[0][3][3] == .05f && entries[0][5][4] == .4f);
+        memcpy(entries, was, sizeof was); entries[0][4][5] = .3f; slowdown = 0; frame(); entries[1][4][5] = 1; slows[2] = (uint64_t)entries[1]; frame(); slowdown = 1; frame(); CHECK(entries[1][4][5] == 1);   // nothing of the last manager's
+        memcpy(entries, was, sizeof was); slows[2] = (uint64_t)entries[0], slows[1] = 5; slowdown = 0; frame(); CHECK(!memcmp(was, entries, sizeof was));   // too few kinds
+        slow_at = 0; frame(); slowdown = 1; frame();
+    }
     // another world and none
     window = 0; frame(); CHECK(*never); actor[0x228 / 8] = 0; frame(); CHECK(!*never); actor[0x228 / 8] = (uint64_t)parts;
     window = 200; rest(); now = 0; body = 8; frame(); record[4] = 3, ((uint8_t *)record)[0x2c] = 1; frame(); CHECK(dodged == 1);
@@ -153,12 +168,15 @@ FAULTS = [
     ('the switch stays on', '    default:\n        if (shut) *(uint8_t *)shut = 0, shut = 0;', '    default:;'),
     ("the game's own switch is cleared", 'if (!*(uint8_t *)never) *(uint8_t *)never = 1, shut = never;', '*(uint8_t *)never = 1, shut = never;'),
     ('the switch stays on without a world', '        if (shut) *(uint8_t *)shut = 0, shut = 0;\n        return;', '        return;'),
-    ('every request is taken back', '*fresh && *kind == KIND_DODGE', '*fresh'),
-    ('every slow motion ends', '!*fresh && *(uint32_t *)(slow + SLOW_RUNS) == KIND_DODGE', '!*fresh'),
-    ('another request is lost', '!*fresh && *(uint32_t *)', '*(uint32_t *)'),
-    ('slow motion stays', 'if (!slowdown) no_slow_motion', 'if (0) no_slow_motion'),
-    ('slow motion never comes', 'if (!slowdown) no_slow_motion', 'no_slow_motion'),
-    ('1.4.3 with the offset of 1.2.1', '0x1318}', '0x130c}'),
+    ('slow motion stays', 'kept[k][i] = rates[i], rates[i] = ALMOST', 'kept[k][i] = rates[i]'),
+    ('slow motion never comes back', 'rates[i] = kept[k][i], kept[k][i] = 0', 'kept[k][i] = 0'),
+    ('time is not slowed at all', 'ALMOST = .999f', 'ALMOST = 1'),
+    ('a speed of nothing becomes one', 'rates[i] > 0 && rates[i] < ALMOST', 'rates[i] < ALMOST'),
+    ("only the dodge's first kind", 'k < DODGE_KINDS; k++', 'k < 1; k++'),
+    ('the next manager gets the old speeds', 'changed = 0, memset(kept, 0, sizeof kept)', 'changed = 0'),
+    ('too few kinds', 'kinds < KIND_DODGE + DODGE_KINDS', '0'),
+    ("1.4.3 with the manager of 1.2.1", '0x3ada838}', '0x4725ba8}'),
+    ('1.4.3 with the offset of 1.2.1', '0x1318, 0x3ada838}', '0x130c, 0x3ada838}'),
 ]
 
 def main():
