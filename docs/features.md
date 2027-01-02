@@ -103,6 +103,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [ZGW mod support](#zgw-mod-support), converter and Compendium Patcher | Mods › Installed mods | both | — |
 | [Hardware ray tracing (experimental)](settings-gallery.md#hardware-ray-tracing) | Graphics › Ray tracing | both, supported GPUs | off · Low / Medium / High |
 | [Normal effects beside ray tracing](graphics-suite.md#hardware-ray-tracing-experimental): both, one, or the darker of XeGTAO and RTAO | Graphics › Ray tracing | both, with ray tracing | both add up |
+| [Smooth shadow edges](graphics-suite.md#hardware-ray-tracing-experimental): no staircase on the edges of sun and moon shadows | Graphics › Ray tracing | both, with ray tracing | off |
 | [Pause the world](controls.md#free-camera) and fly the camera around the moment | Camera › Free camera, Controls › Keybinds | both | no key set |
 | [Lock on to a character, orbit, recorded flights](controls.md#free-camera), stop at walls | Camera › Free camera, Camera paths | both | off |
 | [Animations and poses for Link](settings-menu/camera.md#poses) | Camera › Poses | both | — |

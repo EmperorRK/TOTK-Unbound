@@ -133,6 +133,8 @@ The latest setup includes the features below. Each dated entry records what chan
   `hwrt_contact_mix`): XeGTAO, SSGI and contact shadows used to add up with their ray-traced versions, so corners came out
   darker than either makes them. You now choose for each: both, one of the two, or for ambient occlusion the darker one.
   Nothing changes until you do.
+- **Smooth shadow edges** (*F1 › Graphics*, with ray tracing on; `hwrt_shadow_edges`, off by default): the rays draw the edges of
+  sun and moon shadows, which no longer look like a staircase up close.
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.

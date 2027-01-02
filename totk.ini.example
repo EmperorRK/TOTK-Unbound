@@ -961,6 +961,10 @@
 # contact_shadows beside the ray-traced sun shadows: rt = none while those run.
 # hwrt_contact_mix = both
 #
+# Smooth shadow edges: the game's shadow map has large texels (larger still with shadow_range above 100), and the edge of a
+# shadow shows them as a staircase. With 1 the rays draw the edges of sun and moon shadows. The map still says where there is
+# shadow, so those of things the rays do not reach stay, with a softer edge. Needs hwrt = shadows or both and hwrt_temporal. Live.
+# hwrt_shadow_edges = 0
 # Detailed character shadows: every pixel of a character within 28 m gets its own rays at full resolution, from about a
 # centimetre off the skin or cloth, so an arm, the hair or a fold of clothing shades what lies right under it. The sun
 # shadow on characters then comes from these rays instead of the game's coarse shadow map, and close layers darken softly.

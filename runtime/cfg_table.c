@@ -711,6 +711,7 @@ const CfgMeta cfg_rows[] = {
     {"HWRT_BOUNCE_MIX", "both", "both|rt|normal", LIVE, "display"},
     {"HWRT_CONTACT_MIX", "both", "both|rt", LIVE, "display"},
     {"HWRT_GAME_LIGHTS", "0", "0|1", LIVE, "display"},
+    {"HWRT_SHADOW_EDGES", "0", "0|1", LIVE, "display"},
     {"HWRT_CHARS", "0", "0|1", LIVE, "display"},
     {"HWRT_SKY", "60", "0..100", LOOK, "display"},
     {"HWRT_GI", "0", "0|1", LIVE, "display"},
