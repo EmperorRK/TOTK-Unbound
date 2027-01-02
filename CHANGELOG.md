@@ -234,6 +234,8 @@ The latest setup includes the features below. Each dated entry records what chan
   something does (*F1 › Game › HUD*, `dynamic_hud`, off by default). On 1.2.1 and 1.4.3.
 - **Outlines:** a line around every enemy in view, and one around materials and weapons to pick up, each in one of eight
   colours (*F1 › Game › HUD*, `outline_enemies` and `outline_items`, off by default). On 1.2.1 and 1.4.3.
+- **Dialogue text size:** the text when someone speaks, its box and the subtitles of cutscenes from 85 to 150 % of the
+  game's size (*F1 › Game › Quality of life*, `text_size`, 100 by default). On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 
