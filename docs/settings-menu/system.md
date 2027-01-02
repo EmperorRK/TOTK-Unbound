@@ -69,14 +69,14 @@
 | Virtual core preemption | [`async_preempt`](../../totk.ini.example) | choice | 1 | Scheduling. |
 | Quick core hand-over | [`host_checkpoint`](../../totk.ini.example) | on/off | 1 | With async_preempt on, a thread asked to give its virtual core to a better one gives it up as soon as it returns from a port function (graphics, memory, files) to game code, instead of at its next system call or interrupt; an interrupt that lands inside a port function is refused. |
 | One frame ahead of the GPU | [`sync_ahead`](../../totk.ini.example) | on/off | 1 | One frame ahead of the GPU. |
-| GPU frame prep on its own thread | [`replay_async`](../../totk.ini.example) | on/off | 0 | Replay NVN submissions on their own thread, at most one frame behind the game, 0 or 1. |
+| Prepare GPU frames separately | [`replay_async`](../../totk.ini.example) | on/off | 0 | Replay NVN submissions on their own thread, at most one frame behind the game, 0 or 1. |
 | GPU frame prep threads | [`replay_workers`](../../totk.ini.example) | choice | 0 | Record each large submission in chunks on this many threads (0 to 16; 0 = one thread, the default). |
 | 1 ms Windows timer | [`timer_1ms`](../../totk.ini.example) | on/off | 1 | Windows timer resolution of 1 ms for steadier frame pacing (0 = the Windows default). |
 | **Shaders and pipelines** (closed until opened) | | | | |
 | Waiting draw handling | [`pipe_wait`](../../totk.ini.example) | choice | default | Shaders and pipelines. |
-| Draws skipped while a pipeline builds | [`pipe_skip`](../../totk.ini.example) | choice | fullscreen | Which draws are dropped instead of waiting for their pipeline: strict (only draws into per-frame passes), any (also draws into passes whose target the previous frame rendered) or fullscreen (those and full-screen draws). |
+| Skip draws during pipeline builds | [`pipe_skip`](../../totk.ini.example) | choice | fullscreen | Which draws are dropped instead of waiting for their pipeline: strict (only draws into per-frame passes), any (also draws into passes whose target the previous frame rendered) or fullscreen (those and full-screen draws). |
 | Stage library prebuild | [`lib_prebuild`](../../totk.ini.example) | on/off | 1 | Build shader stage libraries in the background ahead of time, and the threads for it (1 to 16; default: a quarter of the CPU threads). |
-| Stage library prebuild threads | [`lib_prebuild_threads`](../../totk.ini.example) | choice | 4 | Build shader stage libraries in the background ahead of time, and the threads for it (1 to 16; default: a quarter of the CPU threads). |
+| Threads for stage library builds | [`lib_prebuild_threads`](../../totk.ini.example) | choice | 4 | Build shader stage libraries in the background ahead of time, and the threads for it (1 to 16; default: a quarter of the CPU threads). |
 | Pipeline prebuild | [`pipe_prebuild`](../../totk.ini.example) | on/off | 1 | Build known pipelines ahead of time. |
 | Translator prewarm | [`prewarm_xlate`](../../totk.ini.example) | choice | 8 | Threads that translate known shaders at start (1 to 64; default: half the CPU threads, at most 16). |
 | Graphics pipeline library | [`gpl`](../../totk.ini.example) | on/off | 1 | Vulkan graphics pipeline library, 0 or 1. |
