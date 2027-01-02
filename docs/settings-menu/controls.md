@@ -19,7 +19,7 @@
 | **DualSense (PS5)** | | | | |
 | Adaptive triggers | [`dualsense_triggers`](../settings.md#dualsense) | on/off | 0 | DualSense adaptive triggers (PS5 DualSense only; no effect on Xbox, Switch or other controllers). |
 | ↳ Adaptive trigger strength | [`dualsense_trigger_strength`](../settings.md#dualsense) | slider | 70 | DualSense adaptive trigger resistance strength in percent (0 to 100; 0 turns off resistance). |
-| Lightbar color | [`dualsense_led`](../settings.md#dualsense) | choice | default | DualSense lightbar colour (PS5 DualSense only): default leaves the controller LED untouched; off turns it off; green, blue, gold or crimson sets the lightbar colour. |
+| Lightbar color | [`dualsense_led`](../settings.md#dualsense) | choice | default | Lightbar colour of a PS5 DualSense or a PS4 controller: default leaves it untouched; off turns it off; green, blue, gold or crimson sets that colour; hearts follows Link's hearts from green over yellow to red, pulses at a quarter of them or less, and is blue while there is no Link, as on the title screen. |
 
 ## Motion and rumble
 
@@ -27,6 +27,7 @@
 |---|---|---|---|---|
 | **Motion** | | | | |
 | Motion controls | [`motion`](../../totk.ini.example) | on/off | 1 | Gamepad motion controls (0 = off) and vibration (0 = off). |
+| Motion over the network | [`motion_server`](../../totk.ini.example) | row | 192.168.1.20 | Motion from a server in the network instead of the gamepad's own gyro: a phone app, or a program that reads a handheld's gyro. |
 | Upright aim on a tilted handheld | [`gyro_roll_free`](../../totk.ini.example) | on/off | 0 | Upright aim on a tilted handheld (1 = on, off by default): the game splits motion aiming into up/down and sideways by gravity, so on a handheld held rolled (one grip lower) tilting the screen up or down also moves the aim sideways. |
 | Gyro bias calibration | [`gyro_calibration`](../../totk.ini.example) | on/off | 1 | Gyro bias calibration (1 = on): the Controls tab's "Calibrate gyro" row measures the controller's resting drift over two seconds and subtracts it from the gyro readings, which removes the yaw drift; an attempt where the controller moved is rejected and the row says so. |
 | Gyro drift learning at rest | [`gyro_auto_bias`](../../totk.ini.example) | on/off | 0 | Gyro drift at rest (1 = on, off by default): whenever the controller lies still (on a table, not held) for half a second, the game learns the drift left in its gyro, after the calibration above if there is one, and subtracts it, as the Switch's hid service does for its own controllers. |

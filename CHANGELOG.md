@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Motion over the network:** aim with a phone whose app serves its motion, or with a handheld whose gyro another
+  program reads (Cemuhook protocol, also called DSU). Type the address on *F1 › Controls › Motion and rumble*
+  (`motion_server`, off by default); calibration works on it too.
 - **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
   your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
   death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
@@ -98,6 +101,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
   you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
   active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
+- **Koroks for the sensor:** the Purah Pad's sensor can react to the nearest Korok you have not found, beside your own
+  target or alone, and can keep reacting to shrines while it is set to something else. Open the Companion's Map tab once
+  first. Off by default. *F1 › Game › Quality of life* (`sensor_koroks`, `sensor_shrines`)
 - **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
   The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
   follow the picture, and texts stay readable.
@@ -134,6 +140,12 @@ The latest setup includes the features below. Each dated entry records what chan
   one. Off by default (*F1 › Game › Gear › Weapons*, `sort_keeps_item`). On 1.2.1 and 1.4.3.
 - **Shadows of bracelets, collars and anklets:** with ray tracing and *Detailed character shadows* on, they now start right
   at the jewellery. Before, the skin beside it stayed lit and the shadow could look like a loose stroke.
+- **Normal effects beside ray tracing** (*F1 › Graphics › Ray tracing*; `hwrt_ao_mix`, `hwrt_bounce_mix`,
+  `hwrt_contact_mix`): XeGTAO, SSGI and contact shadows used to add up with their ray-traced versions, so corners came out
+  darker than either makes them. You now choose for each: both, one of the two, or for ambient occlusion the darker one.
+  Nothing changes until you do.
+- **Smooth shadow edges** (*F1 › Graphics*, with ray tracing on; `hwrt_shadow_edges`, off by default): the rays draw the edges of
+  sun and moon shadows, which no longer look like a staircase up close.
 - **Fog of war on the map:** darkens the parts of the Purah Pad's map you have never been near, also where a Skyview Tower
   has already revealed them; going there clears it. It follows your save's own Hero's Path, so places you visited before
   are clear from the start (*F1 › Game › Travel*, `map_fog`, off by default). On 1.2.1 and 1.4.3.
@@ -208,6 +220,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **ZGW headgear without the mask:** 15 new switches in *F1 › Mods › ZGW patches › Take masks off* leave the mask out of the Rubber
   Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
   applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
+- **Lightbar that follows Link's hearts:** *Lightbar colour › Hearts* on *F1 › Controls › Controller* turns a DualSense's
+  light from green over yellow to red, and pulses when few hearts are left. The row now also works with a PS4 controller.
+  The default still leaves the light as it is (`dualsense_led = hearts`).
 
 ## 2.0.3 — 2027-01-01
 

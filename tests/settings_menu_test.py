@@ -150,7 +150,7 @@ int main(void) {
 }
 '''
 MENU = [('ui/option_rows.cpp', ['void opt_save_soon(', 'int opt_save_tick(', 'static void write_cfg_value(']),
-        ('ui/binds_page.h', ['#define BINDS_KEY_LEN']), ('ui/binds_page.cpp', ['void binds_setting_keys(']), ('ui/menu.cpp', ['static void reset_all('])]
+        ('ui/binds_page.cpp', ['enum { BINDS_KEY_LEN', 'int binds_clear(']), ('ui/advanced_tab.inc', ['static void reset_all('])]
 
 
 # ---------------------------------------------------------------- the model
