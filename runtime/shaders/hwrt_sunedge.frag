@@ -83,7 +83,7 @@ void main() {
             maps += m, rays += y, count += 1.0;
         }
         maps /= count, rays /= count;
-        float edge = smoothstep(0.1, 0.4, hi - lo), known = 1.0 - smoothstep(0.15, 0.4, abs(maps - rays));
+        float edge = smoothstep(0.1, 0.4, hi - lo), known = 1.0 - smoothstep(0.3, 0.6, abs(maps - rays));
         // The map also holds the shadows of clouds, which the rays know nothing of. Where the rays see no edge the one in
         // the map stays, and under a cloud nothing gets lighter than the lightest place around it.
         known *= smoothstep(0.1, 0.4, rhi - rlo);

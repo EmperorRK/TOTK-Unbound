@@ -1774,7 +1774,9 @@ static int trace_frame(VkExec *ex, const VkExecJob *j, const HwrtSnap *sp) {
         {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = 5, .descriptorCount = 1,
          .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii_tr[2]}};
     rec_push(H.push, cb, VK_PIPELINE_BIND_POINT_COMPUTE, H.l_trace, 0, 8, w_tr);
-    float cone_tan = 0.006f + s.softness * 0.052f;
+    // Smooth shadow edges put the rays' edge in place of the map's within about 2.5 texels of it (hwrt_sunedge.frag). A
+    // wider penumbra does not fit in there: the map's outline showed through it and turned small shapes into lumps.
+    float cone_tan = 0.006f + s.softness * (s.edges ? 0.016f : 0.052f);
     const int sky_trace = sky_traced_for(&s);
     // Use full samples until a previous image and camera are available for reprojection.
     const int temporal_on = cfg_bool("TOTK_HWRT_TEMPORAL") ? 1 : 0;

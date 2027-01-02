@@ -664,7 +664,9 @@ is too coarse for.
   pixel, about 2.5 texels of the map wide. Away from an edge the darker of the two counts, as before; at an edge that both
   know, the rays alone draw it; at an edge only the map knows (something the rays do not reach), the map is averaged there,
   which softens the steps. The map also holds the shadows of clouds, which the rays cannot see: their edges count as the
-  map's alone, and no pixel gets lighter than the lightest place around it. A pixel can now get more sun than the map gave it, and the game draws only those screen tiles
+  map's alone, and no pixel gets lighter than the lightest place around it. The rays' soft edge has to fit into those 2.5
+  texels, so `hwrt_softness` widens it less here (a cone of 0.006 to 0.022 instead of 0.006 to 0.058): with the wide one the
+  map's outline showed through, and a garland with a pointed flag cast a lump. A pixel can now get more sun than the map gave it, and the game draws only those screen tiles
   with sunlight in which its own lighting pass found some: the pass marks the tiles it lights ([pipeline.md](pipeline.md),
   "Screen tiles"). Needs the filtered signal (`hwrt_temporal`). **Cost:** 0.18 and 0.43 ms of GPU time
   a frame in two views at Lookout Landing (RTX 4090, 4K, switched on and off inside one run, 2027-01-02).
