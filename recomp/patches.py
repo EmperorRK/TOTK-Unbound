@@ -97,12 +97,16 @@ from arm64 import Encodings, bits, branch_target, ones, pc_relative
 #   +0x300..0x32f   host calls of the limits for loose items (runtime/loot_limit.c, set dropped_items)
 #   +0x400..0x66f   host calls of the larger Dream Home (runtime/dream_home.c, set dream_home)
 #   +0x670..0x6af   host calls of the longer pouches (runtime/pouch_slots.c, set pouch_slots)
+#   +0x6b0..0x6cf   host calls of swapping at a full pouch (runtime/full_pouch.c, set full_pouch)
+#   +0x6d0..0x6ff   host calls of the quick menu's sort (runtime/sort_cursor.c, set sort_cursor)
 #   +0x700..0x76f   host calls of the movement settings (runtime/movement.c, sets move_speed and stamina_cost), also
 #                   +0x7b0..0x7bf
 #   +0x770..0x7af   the pose menu's host calls on the ability wheel (runtime/zgw_wheel.c, set zgw_wheel)
 #   +0x7c0..0x7cf   ZGW's read of its hidden gear (runtime/zgw_play.c)
 #   +0x7d0..0x7ef   host calls of ZGW's Princess' New Clothes (runtime/zgw_clothes.c, set new_clothes)
 #   +0x7f0..0x7ff   the line of Hero's Path in the mirrored world (runtime/ui_layout.c, set ui_layout)
+#   +0x870..0x87f   the sensor's target (runtime/sensor_targets.c, set sensor_targets)
+#   +0x880..0x89f   host calls of the perfect guard window (runtime/parry_window.c, set parry_window)
 #   +0xc00..0xcff   host calls of Descend (runtime/descend.c, set descend_own), also +0xd20..0xd3f
 #   +0xd40..0xd6f   the moved menu panels (runtime/ui_layout.c, set ui_layout)
 #   +0xd70..0xd7f   the head turn's host call (runtime/photo_look.c, set photolook)

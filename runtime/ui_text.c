@@ -21,6 +21,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_TAP_SPRINT] = "Tap to sprint",
     [UI_MENU_TAP_SPRINT_DESC] = "Tap the sprint button and Link keeps sprinting until you let go of the left stick or press it again. "
                                 "Holding the button still works.",
+    [UI_MENU_TAP_GUARD] = "Tap to guard",
+    [UI_MENU_TAP_GUARD_DESC] = "Tap ZL and Link keeps his shield up and faces his target until you press ZL again. Opening a menu, climbing, gliding or swimming ends it too. Holding the button still works.",
+    [UI_MENU_TAP_AIM] = "Tap to aim",
+    [UI_MENU_TAP_AIM_DESC] = "Tap ZR and Link keeps the bow drawn. Press ZR again to shoot, or B to put the arrow away. Holding the button still works.",
+    [UI_MENU_CURSOR_SPEED] = "Menu cursor speed",
+    [UI_MENU_CURSOR_SPEED_DESC] = "How fast the cursor moves on through the game's menus while you hold a direction. 1 is the game's own speed.",
     SWKBD("Text entry", "Enter a name", "Horse", "OK", "Cancel", "Controller: A = OK, B = Cancel"),
     // The SDL text entry draws with SDL's ASCII debug font, so these three exist in English only (the other rows fall
     // back to it).
@@ -1442,8 +1448,18 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_READOUT_BOTH] = "Bar and numbers",
     [UI_MENU_ENEMY_HEALTH_RANGE] = "Enemy health distance",
     [UI_MENU_ENEMY_HEALTH_RANGE_DESC] = "How far from Link an enemy may be for its health to show, in metres.",
+    [UI_MENU_OUTLINE_ENEMIES] = "Enemy outlines",
+    [UI_MENU_OUTLINE_ENEMIES_DESC] = "Draws a line in this color around every enemy in view, so it stands out from grass and rocks. Not through walls, and not with MSAA. Off by default.",
+    [UI_MENU_OUTLINE_ITEMS] = "Item outlines",
+    [UI_MENU_OUTLINE_ITEMS_DESC] = "Draws a line in this color around materials and weapons you can pick up. Weapons in the hands of enemies and people get it too, Link's own do not. Not with MSAA. Off by default.",
     [UI_MENU_DAMAGE_METER] = "Damage per second",
     [UI_MENU_DAMAGE_METER_DESC] = "During a fight, shows how much health enemies near Link lose per second, with the total and the last hit. It goes away five seconds after the last hit. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_HEALTH_BAR] = "Health bar",
+    [UI_MENU_HEALTH_BAR_DESC] = "Always shows Link's exact health at the left of the screen, as a bar, as numbers or both. One heart is 4, so a quarter heart is 1. Extra yellow hearts are shown apart. The game's own hearts stay. Off by default. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DYNAMIC_HUD] = "Dynamic HUD",
+    [UI_MENU_DYNAMIC_HUD_DESC] = "The hearts, the minimap and the icons in the corners fade out while nothing happens. They come back when your hearts change or you attack, guard, aim, or press L or the D-pad. Few hearts stay visible. Game versions 1.2.1 and 1.4.3.",
+    [UI_MENU_DYNAMIC_HUD_DELAY] = "Fade out after",
+    [UI_MENU_DYNAMIC_HUD_DELAY_DESC] = "How many seconds nothing has to happen before the HUD fades out.",
     [UI_HUD_DAMAGE_UNIT] = "per second",
     [UI_HUD_DAMAGE_TOTAL] = "%.0f total, last %d",
     [UI_MENU_STAMINA_BAR] = "Stamina bar",
@@ -1581,6 +1597,15 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MAP_HINTS_CHESTS] = "Chests",
     [UI_MENU_MAP_HINTS_KIND_DESC] = "Whether the map hints show these places and count them.",
     [UI_MENU_MAP_HINTS_COMPLETE] = "All found",
+    [UI_MENU_SENSOR_KOROKS] = "Sensor: Koroks",
+    [UI_MENU_SENSOR_KOROKS_DESC] = "The Purah Pad's sensor reacts to Koroks you have not found yet. Also: to the nearest of "
+                                   "them or your own target, whichever is closer. Only: to Koroks and nothing else. The "
+                                   "sensor has to be unlocked and switched on in the game.",
+    [UI_MENU_SENSOR_KOROKS_ALSO] = "Also",
+    [UI_MENU_SENSOR_KOROKS_ONLY] = "Only",
+    [UI_MENU_SENSOR_SHRINES] = "Sensor: shrines too",
+    [UI_MENU_SENSOR_SHRINES_DESC] = "The Purah Pad's sensor keeps reacting to shrines you have not found yet while it is set "
+                                    "to something else.",
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",
@@ -1878,6 +1903,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "pages yourself. Applies at once.",
     [UI_MENU_TEXT_SPEED_GAME] = "Game's own", [UI_MENU_TEXT_SPEED_2X] = "2x", [UI_MENU_TEXT_SPEED_4X] = "4x",
     [UI_MENU_TEXT_SPEED_INSTANT] = "Instant",
+    [UI_MENU_TEXT_SIZE] = "Dialogue text size",
+    [UI_MENU_TEXT_SIZE_DESC] = "How large the text is when someone speaks, with its box, and the subtitles of cutscenes. 100 % is the game's own size.",
     [UI_MENU_HIDE_DIALOGUE_HINT] = "Hide quest hint in speech bubbles",
     [UI_MENU_HIDE_DIALOGUE_HINT_DESC] = "Hide the red quest icon and its shadow in NPC speech bubbles. Text, map markers "
                                        "and quest notifications stay visible. Restart to apply.",
@@ -2015,6 +2042,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_GYRO_ROLL_FREE_DESC] = "Tilting the screen up or down aims up or down even when the device is rolled, with "
                                     "one grip held lower. Turning still turns the aim sideways. For handhelds; a "
                                     "controller held level aims the same either way.",
+    [UI_MENU_MOTION_SERVER] = "Motion over the network",
+    [UI_MENU_MOTION_SERVER_DESC] = "Aim with a phone, or with a handheld whose gyro another program reads. Start its motion "
+                                   "server (Cemuhook or DSU) and type the address it shows; for a program on this PC that "
+                                   "is 127.0.0.1. The gamepad's own gyro is then not used. An empty address is off.",
+    [UI_MENU_MOTION_SERVER_WAITING] = "No motion comes from this address yet. Check that the app is running, that both devices "
+                                      "are in the same network and that no firewall is in the way.",
+    [UI_MENU_MOTION_SERVER_BAD] = "This address cannot be reached. It looks like 192.168.1.20, or 192.168.1.20:26760 with a port.",
     [UI_MENU_RUMBLE_STRENGTH] = "Vibration strength",
     [UI_MENU_RUMBLE_STRENGTH_DESC] = "How strong the controller vibrates.",
     [UI_MENU_RUMBLE_CURVE] = "Vibration curve",
@@ -2040,8 +2074,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH] = "Adaptive trigger strength",
     [UI_MENU_DUALSENSE_TRIGGER_STRENGTH_DESC] = "Scales the DualSense adaptive trigger resistance (0 to 100%).",
     [UI_MENU_DUALSENSE_LED] = "Lightbar colour",
-    [UI_MENU_DUALSENSE_LED_DESC] = "Sets the DualSense lightbar LED colour. Default leaves the controller LED "
-                                   "untouched; Off turns it off. No effect on other controllers.",
+    [UI_MENU_DUALSENSE_LED_DESC] = "Sets the lightbar colour of a DualSense or PlayStation 4 controller. Default leaves "
+                                   "it untouched; Off turns it off. Hearts follows Link's hearts: green, yellow, red, "
+                                   "and pulsing when few are left.",
     [UI_MENU_DUALSENSE_LED_DEFAULT] = "Default",
     [UI_MENU_DUALSENSE_LED_OFF] = "Off",
     [UI_MENU_DUALSENSE_LED_GREEN] = "Green",
@@ -3034,6 +3069,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "extra places stay, but no new ones fit there.",
     [UI_MENU_POUCH_SLOTS_REFUSED] = "Off for this start: a mod changes the same game code or save data, so you keep the "
                                     "game's own number of places.",
+    [UI_MENU_FULL_POUCH_SWAP] = "Swap when the pouch is full",
+    [UI_MENU_FULL_POUCH_SWAP_DESC] = "Pick up a weapon, bow or shield with a full pouch, and the game asks which one to drop for "
+                                     "it, as it does at a treasure chest. Close that screen to leave it on the ground. Restart "
+                                     "required.",
+    [UI_MENU_SORT_KEEPS_ITEM] = "Sorting keeps the cursor on the item",
+    [UI_MENU_SORT_KEEPS_ITEM_DESC] = "When you sort weapons, bows or shields in the quick menu, the cursor stays on the item it "
+                                     "was on. Off: it jumps to the first one, as in the game.",
     [UI_MENU_QOL_ULTRAHAND] = "Ultrahand part unlimited",
     [UI_MENU_QOL_ULTRAHAND_DESC] = "Ultrahand keeps taking parts past 21; the cap is gone (128 parts). Off is vanilla, where a 22nd part is refused. Builds past ~40 are untested.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "More dropped items",
@@ -3262,6 +3304,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_LINK_DEALT_DESC] = "Multiplies the damage Link deals. Attack meals and armour bonuses still count. 1x is the game's own damage.",
     [UI_MENU_LINK_TAKEN] = "Damage taken",
     [UI_MENU_LINK_TAKEN_DESC] = "Multiplies the damage Link takes. At 0x nothing hurts him, though hits still knock him back. 1x is the game's own damage.",
+    [UI_MENU_DODGE_WINDOW] = "Perfect dodge window",
+    [UI_MENU_DODGE_WINDOW_DESC] = "How long before a hit a hop still counts as a perfect dodge. 100 % is the game's own time, 200 % twice as long. At 0 % no hop counts.",
+    [UI_MENU_DODGE_SLOWDOWN] = "Slow motion after a perfect dodge",
+    [UI_MENU_DODGE_SLOWDOWN_DESC] = "Off: time runs on at its normal speed after a perfect dodge. The flurry rush still works, but its button prompt stays for only about 0.25 s instead of 2 s.",
+    [UI_MENU_PARRY_WINDOW] = "Perfect guard window",
+    [UI_MENU_PARRY_WINDOW_DESC] = "How long a parry wards off attacks, as long as Link keeps guarding. 100 % is the game's own time, 200 % twice as long.",
     [UI_MENU_LINK_REGEN] = "Slow healing",
     [UI_MENU_LINK_REGEN_DESC] = "Link heals by himself out of combat: this many quarter hearts a second. Hearts broken by gloom stay broken. 0 is off.",
     [UI_MENU_LINK_REGEN_DELAY] = "Healing starts after",

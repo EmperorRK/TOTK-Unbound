@@ -173,6 +173,7 @@ const CfgMeta cfg_rows[] = {
     {"AUDIO_CHANNELS", "stereo", "auto|stereo|5.1", RESTART, "audio"},
     {"AUDIO_DEVICE", "", NULL, LIVE, "audio"},   // its name; empty is the system's choice
     {"MOTION", "1", "0|1", LIVE, "input"},
+    {"MOTION_SERVER", "", NULL, LIVE, "input"},   // motion_server.c: address[:port][/controller]; empty is off
     {"GYRO_CALIBRATION", "1", "0|1", LIVE, "input"},
     {"GYRO_AUTO_BIAS", "0", "0|1", LIVE, "input"},
     {"GYRO_ROLL_FREE", "0", "0|1", LIVE, "input"},
@@ -186,6 +187,8 @@ const CfgMeta cfg_rows[] = {
     {"RUMBLE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"RUMBLE_HD", "1", "0|1", LIVE, "input"},
     {"GAMEPAD_ONLY", "0", "0|1", LIVE, "input"},
+    {"TAP_GUARD", "0", "0|1", LIVE, "input"},   // tap_hold.c
+    {"TAP_AIM", "0", "0|1", LIVE, "input"},
     {"TAP_SPRINT", "0", "0|1", LIVE, "input"},   // tap_sprint.c
     {"ACHIEVEMENTS", "0", "0|1", LIVE, "achievements"},   // achievements.c, as the next four
     {"ACH_SOUND", "1", "0|1", LIVE, "achievements"},
@@ -194,7 +197,7 @@ const CfgMeta cfg_rows[] = {
     {"ACH_REPORT", "0", "0|1", LIVE, "achievements"},   // launcher_report.c
     {"DUALSENSE_TRIGGERS", "0", "0|1", LIVE, "input"},
     {"DUALSENSE_TRIGGER_STRENGTH", "70", "0..100", LIVE, "input"},
-    {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson", LIVE, "input"},
+    {"DUALSENSE_LED", "default", "default|off|green|blue|gold|crimson|hearts", LIVE, "input"},
     {"PAD_LAYOUT", "auto", "auto|nintendo|xbox|western", LIVE, "input"},
     {"PAD_BACKGROUND", "auto", "auto|0|1", RESTART, "input"},   // gamepad.c set_background_hint: does the gamepad work while another window is in front
     {"PROMPTS", "nintendo", "nintendo|xbox|playstation|pc", RESTART, "input"},
@@ -202,6 +205,7 @@ const CfgMeta cfg_rows[] = {
     {"STICK_SENS", "1", "0.1..3", RESTART, "input"},
     {"CAM_SPEED_X", "1", "0.1..3", LIVE, "input"},   // world_tune.c, with the two below
     {"CAM_SPEED_Y", "1", "0.1..3", LIVE, "input"},
+    {"MENU_CURSOR_SPEED", "1", "1..2", LIVE, "input"},   // menu_repeat.c
     {"MAP_CURSOR_SPEED", "1", "0.25..4", LIVE, "input"},
     {"LSTICK_DEADZONE", "", "0..50", LIVE, "input"},
     {"RSTICK_DEADZONE", "", "0..50", LIVE, "input"},
@@ -797,6 +801,8 @@ const CfgMeta cfg_rows[] = {
     {"DOF_BOKEH_GAIN", "35", "0..100", LOOK, "display"},
     {"CHEAT_ARROWS", "0", "0|1", LIVE, "cheats"},
     {"DREAM_HOME", "0", "0|1", RESTART, "cheats"},
+    {"FULL_POUCH_SWAP", "0", "0|1", RESTART, "cheats"},   // full_pouch.c: the swap screen for things on the ground
+    {"SORT_KEEPS_ITEM", "0", "0|1", LIVE, "cheats"},   // sort_cursor.c: the quick menu's cursor follows its item in a sort
     {"POUCH_SLOTS", "0", "0|1", RESTART, "cheats"},   // pouch_slots.c: 100 places each for weapons, bows and shields
     {"RANDOM_ENEMIES", "0", "0|1", RESTART, "cheats"},
     {"RANDOM_BOSSES", "0", "0|1", RESTART, "cheats"},
@@ -824,9 +830,12 @@ const CfgMeta cfg_rows[] = {
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
     {"DURABILITY_HUD", "0", "0|1", LIVE, "cheats"},   // ui/game_hud.cpp gear_draw
     {"STAMINA_BAR", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp stamina_draw
+    {"HEALTH_BAR", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp life_draw
     {"DAMAGE_METER", "0", "0|1", LIVE, "cheats"},   // damage_meter.c
     {"ENEMY_HEALTH", "0", "0|bar|number|both", LIVE, "cheats"},   // ui/game_hud.cpp health_draw
     {"ENEMY_HEALTH_RANGE", "40", "10..150", LIVE, "cheats"},
+    {"OUTLINE_ENEMIES", "0", "0|red|orange|yellow|green|lightblue|blue|pink|white", LIVE, "cheats"},   // vk_outline.c: a coloured line around them
+    {"OUTLINE_ITEMS", "0", "0|red|orange|yellow|green|lightblue|blue|pink|white", LIVE, "cheats"},
     {"ACTOR_WATCHER", "0", "0|1", LIVE, "cheats"},   // ui/actor_page.cpp
     {"AUTO_ATTACH", "0", "0|1", LIVE, "cheats"},   // auto_attach.c: the last material goes on the next arrow
     {"ARMOR_PREVIEW", "0", "0|1", LIVE, "cheats"},
@@ -849,12 +858,17 @@ const CfgMeta cfg_rows[] = {
     {"MAP_HINTS_CAVES", "1", "0|1", LIVE, "cheats"},
     {"MAP_HINTS_BOSSES", "1", "0|1", LIVE, "cheats"},
     {"MAP_HINTS_CHESTS", "0", "0|1", LIVE, "cheats"},   // about 1,300, more than all the rest: off until asked for
+    {"SENSOR_KOROKS", "off", "off|also|only", LIVE, "cheats"},   // sensor_targets.c: the sensor reacts to Koroks not found yet
+    {"SENSOR_SHRINES", "0", "0|1", LIVE, "cheats"},   // sensor_targets.c: and to shrines while it is set to something else
     {"MIRROR_WORLD", "0", "0|1", LIVE, "cheats"},   // mirror_world.c: the 3D picture left for right, and the controls with it
     {"DESCEND", "1", "0|1", LIVE, "cheats"},   // the built-in Descend (QOL tab; menu.cpp qol_apply, mods_exefs.c descend_apply)
     {"DESCEND_OWN", "0", "0|1", RESTART, "cheats"},   // the port's own Descend, in development (descend.c descend_init)
     {"TEXT_SPEED", "1", "1|2|4|instant", LIVE, "cheats"},   // world_tune.c: the patch sets text_speed and text_instant
+    {"TEXT_SIZE", "100", "85..150", LIVE, "cheats"},   // ui_layout.c: the dialogue box with its text, percent
     {"HIDE_DIALOGUE_HINT", "0", "0|1", RESTART, "cheats"},
     // rom_made.c hidden_elements (hud_elements.h): single HUD elements hidden in the served UI layout archive
+    {"DYNAMIC_HUD", "0", "0|1", LIVE, "display"},   // hud_fade.c: hearts, minimap and corner icons fade while nothing happens
+    {"DYNAMIC_HUD_DELAY", "5", "1..60", LIVE, "display"},   // seconds until they do
     {"HUD_HIDE_CLOCK", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_WEATHER", "0", "0|1", RESTART, "display"},
     {"HUD_HIDE_MINIMAP", "0", "0|1", RESTART, "display"},
@@ -888,6 +902,9 @@ const CfgMeta cfg_rows[] = {
     // player_cheats.c, the Cheats tab's Link and enemies group; CHEAT_DAMAGE 0 is the game's own too, as before it was a slider
     {"CHEAT_DAMAGE", "1", "0..100", LIVE, "cheats"},
     {"DAMAGE_TAKEN", "1", "0..10", LIVE, "cheats"},
+    {"DODGE_WINDOW", "100", "0..500", LIVE, "cheats"},   // dodge_window.c: per cent of the game's
+    {"DODGE_SLOWDOWN", "1", "0|1", LIVE, "cheats"},
+    {"PARRY_WINDOW", "100", "100..3000", LIVE, "cheats"},   // parry_window.c: per cent of the game's
     {"HEALTH_REGEN", "0", "0..40", LIVE, "cheats"},   // quarter hearts a second
     {"HEALTH_REGEN_DELAY", "5", "0..60", LIVE, "cheats"},   // seconds since the last hit
     {"DROP_COPIES", "0", "0..20", LIVE, "cheats"},

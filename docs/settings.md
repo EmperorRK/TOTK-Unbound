@@ -168,7 +168,9 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `fuse_hide_weapon`, `fuse_hide_shield` (default `0`) | `1`: what is fused to the weapon or the shield Link carries is not drawn, so it keeps its own look; the fuse still works (Gear page). [More](#fuse_hide_weapon-fuse_hide_shield) | Off: fuses show as in the game. | Safe |
 | `actor_watcher` (default `0`) | `1` turns on the Actors page's live list of everything loaded around Link: search, sort, follow one on the screen, freeze, hide, move or delete it (Actors page). [More](#actor_watcher) | Off: nothing is read and the page is empty. | Risky: a deleted or moved actor can matter to a quest; save first. |
 | `enemy_health` (default `0`), `enemy_health_range` (default `40`) | Health above the enemies near Link: `bar`, `number` or `both`, up to that many metres away (HUD page). [More](#enemy_health-enemy_health_range) | `0`: nothing is drawn or read. | Safe |
+| `outline_enemies`, `outline_items` (default `0`) | A coloured line around the enemies in view, and around materials and weapons to pick up: `red`, `orange`, `yellow`, `green`, `lightblue`, `blue`, `pink` or `white` (HUD page). [More](#outline_enemies-outline_items) | `0`: nothing is marked or drawn. | Safe |
 | `damage_meter` (default `0`) | `1` shows the damage per second of the fight going on, with the total and the last hit (HUD page). [More](#damage_meter) | Off: nothing is drawn or read. | Safe |
+| `health_bar` (default `0`) | Link's exact health always at the left of the screen: `bar`, `number` or `both` (HUD page). [More](#health_bar) | `0`: nothing is drawn or read. | Safe |
 | `stamina_bar` (default `0`) | Link's stamina always at the left of the screen: `bar`, `number` or `both` (HUD page). [More](#stamina_bar) | `0`: nothing is drawn or read. | Safe |
 | `durability_hud` (default `0`) | `1` keeps the uses left on Link's weapon, bow and shield on the screen (HUD page). [More](#durability_hud) | Off: nothing is drawn or read. | Safe |
 | `full_set_bonus` (default `0`) | How far each of the three worn pieces of a series must be upgraded for its set bonus: `0` the game's rule (two stars on each), `star1` one star, `any` no upgrade (QOL tab). [More](#full_set_bonus) | `0`: the game's rule. | Safe |
@@ -188,6 +190,8 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
 | `map_hints` (default `off`) | `fuzzy` or `exact`: holding D-pad Down on the Purah Pad's map shows the places not found yet, as circles around them or as dots on them, with a count for the region. [More](#map_hints) | Off: the map alone, and D-pad Down goes to the game at once. | Safe |
 | `map_hints_koroks`, `map_hints_shrines`, `map_hints_caves`, `map_hints_bosses` (default `1`), `map_hints_chests` (default `0`) | `1`: the map hints show and count this kind of place; `map_hints_caves` stands for caves and wells. | `0`: that kind stays out of the hints and the count. | Safe |
+| `sensor_koroks` (default `off`) | `also` or `only`: the Purah Pad's sensor reacts to the nearest Korok not found yet, beside the target chosen in the game or in its place. [More](#sensor_koroks) | Off: the game's own targets. Nothing is written to the save either way. | Safe |
+| `sensor_shrines` (default `0`) | `1`: the sensor also reacts to shrines not found yet while it is set to something else. [More](#sensor_koroks) | Off: shrines only while they are the chosen target. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
 | `mirror_world` (default `0`) | `1`: the whole world is shown left for right, with the map, the minimap and the marks over the world, and the controls match it (QOL tab). [More](#mirror_world) | Off: the game's picture. Nothing is written to the save either way. | Safe |
@@ -280,11 +284,23 @@ Draws the health of every enemy within `enemy_health_range` metres of Link (`10`
 
 **Effect of changing it.** `0`: nothing is drawn or read. A change takes effect at once.
 
+#### `outline_enemies`, `outline_items`
+
+Draws a line around what is hard to see against grass, rocks or the dark: `outline_enemies` around every enemy, `outline_items` around materials and weapons that can be picked up. Each has its own colour: `red`, `orange`, `yellow`, `green`, `lightblue`, `blue`, `pink` or `white`. What stands in front stays as it is, so nothing shows through a wall. Weapons in the hands of enemies and other people count as items; Link and his gear never get a line, and neither do chests, animals and plants still growing. What a thing is comes from the names of its textures, as for the gloss per type of item, so a mod's model with textures named otherwise gets none, nor does a surface with a gloss of its own from the gloss key. `runtime/vk_itemtype.c` marks the pixels while the game draws them and `runtime/vk_outline.c` draws the line before the game's fog and tone mapping, as bright as the scene calls for. It needs a picture without MSAA. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `0`: nothing is marked or drawn. A change takes effect at once.
+
 #### `damage_meter`
 
 `1` shows, at the right of the screen, the damage per second of the fight going on, its total and the last hit. A fight starts with the first health an enemy within 150 m loses and ends five seconds after the last; the rate is the total divided by the time from the first hit to the last, at least one second. The time is the game's own, so a pause or slow motion does not change it. `runtime/damage_meter.c` reads the enemies' health every frame and does not know who dealt the hit: fire, falls, sages and other enemies count too, and damage beyond an enemy's last health does not. Game versions 1.2.1 and 1.4.3.
 
 **Effect of changing it.** Off: nothing is drawn or read. A change takes effect at once.
+
+#### `health_bar`
+
+Shows Link's health at the left of the screen all the time, above the stamina: `bar` (hearts broken by gloom are its dark end, extra yellow hearts a second, thin bar), `number` (health left and the most he can have now) or `both`. It counts in the game's own unit, a quarter heart, as `enemy_health` does, so a heart is 4. The values are read each frame (`runtime/actors.c`); the game's hearts stay as they are. Game versions 1.2.1 and 1.4.3.
+
+**Effect of changing it.** `0`: nothing is drawn or read. A change takes effect at once.
 
 #### `stamina_bar`
 
@@ -333,6 +349,15 @@ While the Purah Pad's world map is open, holding D-pad Down for a moment fades i
 What is found comes from the loaded save, read each second while the map is open; nothing is written to it. The list of places comes from the companion: when its Map tab opens, it writes `build-cache/map-hints.txt` in the install (`installer/companion/api_map.py` `write_game_hints`). The row stays greyed until that list exists.
 
 **Effect of changing it.** Off: the game's map alone. Live.
+
+#### `sensor_koroks`
+
+With `also`, the sensor picks whichever is closer: the nearest Korok the save has not found, or the target chosen in the game. With `only`, it leaves that target out. `sensor_shrines` adds the shrines not found yet while the sensor is set to something else; the game looks for them only while they are its target. The beeping, the glow, the sound for a new target and the reach of 300 m are the game's own (`runtime/sensor_targets.c`, patch set `sensor_targets`). The icon beside the minimap keeps showing the target chosen in the game.
+
+The sensor has to be unlocked and switched on, and works where the game lets it: not inside shrines. A Korok who wants to go to his friend counts at the friend's place. The list of places is the one of [`map_hints`](#map_hints), written by the companion when its Map tab opens; `map_hints` itself may stay off. Without the list the rows are greyed and the sensor is the game's.
+
+**Effect of changing it.** Off: the game's sensor; the patch set is off while both settings are. Live.
+
 #### `map_fog`
 
 A Skyview Tower reveals its whole region of the map at once. With `map_fog` above 0, everything on the Purah Pad's world map that Link has not been near stays shaded: clear within 110 m of his way, fading out to 190 m. The value is the darkness in percent; around 60 the terrain under it stays readable. The sky, the surface and the Depths each have their own fog, icons and names are not dimmed, and a shrine's floor map and the minimap are left alone.
@@ -939,6 +964,9 @@ offsets below are the ones that version's patch table patches.
 | `glider_float` (default `0`) | runtime/movement.c, patch set `move_speed`: Link's gravity scale is zero while he glides. | `1` keeps the paraglider at its height. | Safe |
 | `link_size` (default `1`) | runtime/movement.c, patch set `move_speed`: the scale of Link's actor, set by the function OneShotChangeScale calls, 1.2.1 main+0xE4D1F4 (1.4.3 main+0x2AF599C). | `0.2`-`5` times his size. | Safe |
 | `damage_taken` (default `1`) | Patch set `player_life` (runtime/player_cheats.c), 1.2.1 main+0x64B490 (1.4.3 main+0x4403A0): the damage of the frame is multiplied before Link's life component takes it. Parts under a quarter heart add up over hits. | `0`-`10` times the damage Link takes; at `0` hits still knock him back. | Safe |
+| `dodge_window` (default `100`) | runtime/dodge_window.c: the attack manager's record of who attacks Link (1.2.1 main+0x46AF328, 1.4.3 main+0x3A64670). Above `100` a hop that began a little before the game's window does what the hop's own behaviour node does when the window opens (1.2.1 main+0x1D83660 and 0x1D2D4E8, 1.4.3 main+0x240ECB8 and 0x23BA3B8); below it the manager's own switch keeps the first part of the window shut. Counted in the world's time, so the same at every frame rate. | `0`-`500` per cent of the game's window; at `0` no hop counts. | Safe |
+| `dodge_slowdown` (default `1`) | runtime/dodge_window.c: the slow motion after a perfect dodge, which the game needs for its flurry rush. | `0` lets its steps run at 0.999 of the normal speed: the flurry rush is still offered, but its button prompt stays for about 0.25 s instead of 2 s. | Safe |
+| `parry_window` (default `100`) | Patch set `parry_window` (runtime/parry_window.c), 1.2.1 main+0x835028 and 0x1F86384 (1.4.3 main+0x27FE4C and 0x25D2D1C): the two reads of the animation event that makes a guard a perfect one go on answering yes until this share of the event's length has passed in the world's time, while Link guards. | `100`-`3000` per cent of the game's window. | Safe |
 | `health_regen` (default `0`) | runtime/player_cheats.c, the same site: out of combat, Link's life grows by this many quarter hearts a second of play. | `0` off, up to `40`; hearts broken by gloom stay broken. | Safe |
 | `health_regen_delay` (default `5`) | runtime/player_cheats.c: how many seconds after the last hit on Link or on an enemy `health_regen` starts. | `0`-`60`. | Safe |
 | `drop_copies` (default `0`) | Patch set `player_drop`, 1.2.1 main+0xCD74E8, 0x1A66454, 0x1A66D4C and 0x1A674E0 (1.4.3 main+0x8998DC, 0x20A57F4, 0x20A6190 and 0x20A69BC): when you drop the materials Link holds, or a weapon, bow or shield from the inventory, the actor spawner makes this many more in front of him. Copied gear is new, with the same material fused to it and without its bonus. | `0`-`20`. | Safe |
@@ -980,10 +1008,10 @@ Patch set `native_durability`, 1.2.1 main+0x835F58, main+0x836440 and main+0x1B7
 
 ## DualSense
 
-Options for a PlayStation 5 DualSense controller over USB or Bluetooth (`runtime/gamepad_dualsense.c`). All are off or untouched by default and have no effect on Xbox, Switch or other controllers. Game audio is never routed to the controller speaker.
+Options for a PlayStation 5 DualSense controller over USB or Bluetooth (`runtime/gamepad_dualsense.c`). All are off or untouched by default and have no effect on Xbox, Switch or other controllers; only `dualsense_led` also works with a PlayStation 4 controller. Game audio is never routed to the controller speaker.
 
 | Setting | What it does | Effect of changing it | Safety |
 | --- | --- | --- | --- |
 | `dualsense_triggers` (default `0`) | `1` enables DualSense adaptive trigger resistance via `SDL_SendGamepadEffect`: bow-draw section resistance on ZR (R2) and lighter continuous resistance on ZL (L2) whenever those triggers are pressed (not gated on equipped gear). Resistance clears while the F1 menu or text entry is open. | Applies at once; `0` clears both trigger motors. No effect on non-DualSense controllers. | Safe |
 | `dualsense_trigger_strength` (default `70`) | Scales DualSense adaptive trigger force from `0` to `100` percent (`0` disables resistance). | Applies at once while `dualsense_triggers = 1`. | Safe |
-| `dualsense_led` (default `default`) | Sets the DualSense lightbar via `SDL_SetGamepadLED`: `default` leaves the controller LED untouched, `off` sets RGB `(0, 0, 0)`, and `green`, `blue`, `gold` or `crimson` sets that colour. | Applies at once on a connected DualSense; no effect on other controllers. | Safe |
+| `dualsense_led` (default `default`) | Sets the lightbar via `SDL_SetGamepadLED`: `default` leaves the controller LED untouched, `off` sets RGB `(0, 0, 0)`, `green`, `blue`, `gold` or `crimson` sets that colour, and `hearts` follows Link's hearts: green when full, yellow at half, then red, pulsing once a second at a quarter or less; dark blue while no world is loaded. | Applies at once on a connected DualSense or PlayStation 4 controller; no effect on other controllers. | Safe |

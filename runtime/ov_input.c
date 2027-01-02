@@ -13,6 +13,7 @@
 #include "animals_calm.h"
 #include "bench_flight.h"
 #include "cfg.h"
+#include "dodge_window.h"
 #include "fps_scene.h"
 #include "gfx.h"
 #include "glue_hide.h"
@@ -86,6 +87,20 @@ static void disconnect(Cpu *c) {   // in handheld mode the game does this to pla
     if (*(uint32_t *)need(c, 0, "DisconnectNpad") == our_id()) plat_xchg32(&wanted, 0);
 }
 
+int game_player_life(int *quarters, int *most);   // player_read.c
+
+// Link's hearts for a light bar that shows them (gamepad_dualsense.c). Just after a blow the game's two copies of them
+// differ and there is nothing to read: only after a second without any is he taken to be gone.
+static void hearts_for_light(void) {
+    static uint64_t next, seen;
+    uint64_t now = plat_now_ns();
+    if (!input_light_hearts_wanted() || now < next) return;
+    next = now + 100000000;
+    int life, most;
+    if (game_player_life(&life, &most)) input_light_hearts(life, most), seen = now;
+    else if (now - seen > 1000000000) input_light_hearts(0, 0);
+}
+
 // Most of what the port does to the running game it does here: the game's own thread stands between two of its calls,
 // at a moment that comes at every step of the world.
 static void read_and_work(Cpu *c, PadState *s) {
@@ -103,12 +118,14 @@ static void read_and_work(Cpu *c, PadState *s) {
     bench_flight_guest(c);      // the benchmark flight, which moves Link and the camera
     world_env_guest(c);         // the World group's time, weather and sky
     world_state_poll();         // the hour, the weather and the menus, for the particles
+    hearts_for_light();         // for the controller's light bar
     look_auto_guest(c);         // where Link is, for the look presets
     spawner_guest(c);           // actors to spawn and to remove
     actor_path_guest(c);        // actors that travel along a path
     actors_guest(c);            // the list of loaded actors, while something shows it
     animals_calm_guest();       // animals that do not notice Link
     glue_hide_guest();          // the green glue of Ultrahand builds, drawn or not
+    dodge_window_guest(c);      // how close to a hit a hop counts as a perfect dodge
     actor_tools_guest(c);       // what the actor watcher does to one
     vk_reflex_marker(6, vk_reflex_frame());   // VK_LATENCY_MARKER_INPUT_SAMPLE_NV
 }

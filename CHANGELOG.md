@@ -89,6 +89,9 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Motion over the network:** aim with a phone whose app serves its motion, or with a handheld whose gyro another
+  program reads (Cemuhook protocol, also called DSU). Type the address on *F1 › Controls › Motion and rumble*
+  (`motion_server`, off by default); calibration works on it too.
 - **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
   your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
   death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
@@ -98,6 +101,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
   you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
   active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
+- **Koroks for the sensor:** the Purah Pad's sensor can react to the nearest Korok you have not found, beside your own
+  target or alone, and can keep reacting to shrines while it is set to something else. Open the Companion's Map tab once
+  first. Off by default. *F1 › Game › Quality of life* (`sensor_koroks`, `sensor_shrines`)
 - **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
   The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
   follow the picture, and texts stay readable.
@@ -127,6 +133,11 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Room for 100 weapons, bows and shields:** 80 more places for weapons and shields and 86 more for bows, at once, on 1.2.1
   and 1.4.3; sorting keeps them all. Off by default (*F1 › Game › Gear › Weapons*, `pouch_slots`, restart). A save with items
   in the extra places loses them on a Switch, in an emulator or in an older version; a copy from before is kept (#555).
+- **Swap when the pouch is full:** pick up a weapon, bow or shield from the ground with a full pouch, and the game asks which
+  one to drop for it, as it does at a treasure chest. Off by default (*F1 › Game › Gear › Weapons*, `full_pouch_swap`, restart).
+  On 1.2.1 and 1.4.3.
+- **Sorting keeps the cursor on the item:** `Y` in the quick menu for weapons, bows or shields no longer jumps to the first
+  one. Off by default (*F1 › Game › Gear › Weapons*, `sort_keeps_item`). On 1.2.1 and 1.4.3.
 - **Shadows of bracelets, collars and anklets:** with ray tracing and *Detailed character shadows* on, they now start right
   at the jewellery. Before, the skin beside it stayed lit and the shadow could look like a loose stroke.
 - **Normal effects beside ray tracing** (*F1 › Graphics › Ray tracing*; `hwrt_ao_mix`, `hwrt_bounce_mix`,
@@ -212,6 +223,28 @@ The latest setup includes the features below. Each dated entry records what chan
 - **ZGW headgear without the mask:** 15 new switches in *F1 › Mods › ZGW patches › Take masks off* leave the mask out of the Rubber
   Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
   applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
+- **Lightbar that follows Link's hearts:** *Lightbar colour › Hearts* on *F1 › Controls › Controller* turns a DualSense's
+  light from green over yellow to red, and pulses when few hearts are left. The row now also works with a PS4 controller.
+  The default still leaves the light as it is (`dualsense_led = hearts`).
+- **Tap to guard and tap to aim:** tap ZL and the shield stays up, tap ZR and the bow stays drawn, until you press again;
+  that second press lowers the shield or shoots. Holding works as before (*F1 › Controls › Controller*, `tap_guard` and
+  `tap_aim`, off by default). On 1.2.1 and 1.4.3.
+- **Menu cursor speed:** the cursor moves up to twice as fast through the game's menus while you hold a direction
+  (*F1 › Controls › Controller*, `menu_cursor_speed`, 1 by default).
+- **Your health in numbers:** a bar, a number exact to a quarter heart, or both at the left of the screen (*F1 › Game › HUD*,
+  `health_bar`, off by default). On 1.2.1 and 1.4.3.
+- **Dynamic HUD:** the hearts, the minimap and the icons in the corners fade out while nothing happens and come back when
+  something does (*F1 › Game › HUD*, `dynamic_hud`, off by default). On 1.2.1 and 1.4.3.
+- **Outlines:** a line around every enemy in view, and one around materials and weapons to pick up, each in one of eight
+  colours (*F1 › Game › HUD*, `outline_enemies` and `outline_items`, off by default). On 1.2.1 and 1.4.3.
+- **Dialogue text size:** the text when someone speaks, its box and the subtitles of cutscenes from 85 to 150 % of the
+  game's size (*F1 › Game › Quality of life*, `text_size`, 100 by default). On 1.2.1 and 1.4.3.
+- **Perfect dodge window:** choose how long before a hit a hop still counts as a perfect dodge, from 0 to 500 % of the
+  game's own time, and switch its slow motion off (*F1 › Game › Cheats*, `dodge_window`, `dodge_slowdown`). Without the slow
+  motion the flurry rush is still offered, but its button prompt stays for only about 0.25 s instead of 2 s. The window is the
+  same at every frame rate. On 1.2.1 and 1.4.3.
+- **Perfect guard window:** choose how long a parry wards off attacks, from 100 to 3000 % of the game's own time
+  (*F1 › Game › Cheats*, `parry_window`). The same at every frame rate. On 1.2.1 and 1.4.3.
 
 ## 2.0.3 — 2027-01-01
 

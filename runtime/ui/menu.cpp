@@ -96,8 +96,10 @@ extern "C" {
 #include "inv_bg.h"
 #include "map_chests.h"
 #include "map_hints.h"
+#include "sensor_targets.h"
 #include "menu_cam.h"
 #include "mods.h"
+#include "motion_server.h"
 #include "texpacks.h"
 #include "native_cheats.h"
 #include "perfmon.h"
@@ -3436,6 +3438,9 @@ static void tab_controls(float scale) {
                                       UI_MENU_PAD_LAYOUT_WESTERN};
     opt_toggle("TOTK_GAMEPAD_ONLY", UI_MENU_GAMEPAD_ONLY, UI_MENU_GAMEPAD_ONLY_DESC);
     opt_toggle("TOTK_TAP_SPRINT", UI_MENU_TAP_SPRINT, UI_MENU_TAP_SPRINT_DESC);
+    opt_toggle("TOTK_TAP_GUARD", UI_MENU_TAP_GUARD, UI_MENU_TAP_GUARD_DESC);
+    opt_toggle("TOTK_TAP_AIM", UI_MENU_TAP_AIM, UI_MENU_TAP_AIM_DESC);
+    opt_slider("TOTK_MENU_CURSOR_SPEED", UI_MENU_CURSOR_SPEED, 1, 2, UI_MENU_CURSOR_SPEED_DESC, 0.25f, "%.2fx");
     opt_choice("TOTK_PAD_LAYOUT", UI_MENU_PAD_LAYOUT, layout, 4, UI_MENU_PAD_LAYOUT_DESC, pad_layout_note());
     static const UiTextId prompts[] = {UI_MENU_PROMPTS_NINTENDO, UI_MENU_PROMPTS_XBOX, UI_MENU_PROMPTS_PLAYSTATION,
                                        UI_MENU_PROMPTS_PC};
@@ -3460,6 +3465,20 @@ static void tab_controls(float scale) {
     }
     opt_toggle("TOTK_GYRO_AUTO_BIAS", UI_MENU_GYRO_AUTO_BIAS, UI_MENU_GYRO_AUTO_BIAS_DESC);
     opt_toggle("TOTK_GYRO_ROLL_FREE", UI_MENU_GYRO_ROLL_FREE, UI_MENU_GYRO_ROLL_FREE_DESC);
+    {   // motion_server.c
+        const char *server = cfg_value("TOTK_MOTION_SERVER");
+        const int state = *server ? motion_server_state() : MOTION_SERVER_OFF;
+        char typed[144];
+        // the description says what is wrong: the pages that list their rows by key show no free text
+        if (opt_typed_row("TOTK_MOTION_SERVER", UI_MENU_MOTION_SERVER,
+                          state == MOTION_SERVER_WAITING ? UI_MENU_MOTION_SERVER_WAITING
+                          : state == MOTION_SERVER_BAD   ? UI_MENU_MOTION_SERVER_BAD
+                                                         : UI_MENU_MOTION_SERVER_DESC,
+                          *server ? server : menu_text(UI_MENU_OFF), ".:/", typed, sizeof typed)) {
+            cfg_set("TOTK_MOTION_SERVER", typed);
+            opt_save_soon();
+        }
+    }
     opt_slider("TOTK_RUMBLE_STRENGTH", UI_MENU_RUMBLE_STRENGTH, 0, 300, UI_MENU_RUMBLE_STRENGTH_DESC, 10, "%.0f %%");
     opt_slider("TOTK_RUMBLE_CURVE", UI_MENU_RUMBLE_CURVE, 0.2f, 1.5f, UI_MENU_RUMBLE_CURVE_DESC, 0.05f, "%.2f");
     opt_toggle("TOTK_RUMBLE_TRIGGERS", UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC);
@@ -3512,8 +3531,9 @@ static void tab_controls(float scale) {
     static const UiTextId ds_led[] = {
         UI_MENU_DUALSENSE_LED_DEFAULT, UI_MENU_DUALSENSE_LED_OFF, UI_MENU_DUALSENSE_LED_GREEN,
         UI_MENU_DUALSENSE_LED_BLUE, UI_MENU_DUALSENSE_LED_GOLD, UI_MENU_DUALSENSE_LED_CRIMSON,
+        UI_MENU_LE_P_HEARTS,
     };
-    opt_choice("TOTK_DUALSENSE_LED", UI_MENU_DUALSENSE_LED, ds_led, 6, UI_MENU_DUALSENSE_LED_DESC);
+    opt_choice("TOTK_DUALSENSE_LED", UI_MENU_DUALSENSE_LED, ds_led, 7, UI_MENU_DUALSENSE_LED_DESC);
     opt_end();
     if (ask) ask_popup("##restart_confirm");   // drawn by layout_dock, at the level BeginPopupModal looks it up
 }
@@ -3785,9 +3805,11 @@ static void qol_apply(void) {
         {"sword_recharge", "TOTK_SWORD_RECHARGE"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
+        {"sensor_targets", "TOTK_SENSOR_KOROKS"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
+        {"sort_cursor", "TOTK_SORT_KEEPS_ITEM"},
         {"descend", "TOTK_DESCEND"}};
-    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    static int applied[sizeof owned / sizeof *owned] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     for (size_t i = 0; i < sizeof owned / sizeof *owned; i++) {
         // the built-in Descend runs only where mods.c could store its data and no enabled mod replaces it
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
@@ -3797,6 +3819,7 @@ static void qol_apply(void) {
         // Sword's 600 seconds are the game's wait
         const bool on = !strcmp(owned[i].set, "durability_mult")  ? cfg_double(owned[i].key) > 1.0
                         : !strcmp(owned[i].set, "sword_recharge") ? cfg_double(owned[i].key) < 600.0
+                        : !strcmp(owned[i].set, "sensor_targets") ? sensor_targets_on() != 0   // two settings share it
                                                                   : cfg_bool(owned[i].key) != 0;
         const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
@@ -4257,6 +4280,10 @@ static void tab_gameplay(float scale) {
     } else if (rt_patch_set("pouch_slots") >= 0) {
         opt_toggle("TOTK_POUCH_SLOTS", UI_MENU_POUCH_SLOTS, UI_MENU_POUCH_SLOTS_DESC);
     }
+    if (rt_patch_set("full_pouch") >= 0)   // runtime/full_pouch.c; the event it needs is made at start
+        opt_toggle("TOTK_FULL_POUCH_SWAP", UI_MENU_FULL_POUCH_SWAP, UI_MENU_FULL_POUCH_SWAP_DESC);
+    if (rt_patch_set("sort_cursor") >= 0)   // runtime/sort_cursor.c
+        opt_toggle("TOTK_SORT_KEEPS_ITEM", UI_MENU_SORT_KEEPS_ITEM, UI_MENU_SORT_KEEPS_ITEM_DESC);
     if (rt_patch_set("auto_attach") >= 0)   // runtime/auto_attach.c; not on a table without the set (1.1.0)
         opt_toggle("TOTK_AUTO_ATTACH", UI_MENU_AUTO_ATTACH, UI_MENU_AUTO_ATTACH_DESC);
     if (rt_patch_set("armor_sets") >= 0) {   // runtime/fuse_hide.c runs from that set's site
@@ -4362,6 +4389,9 @@ static void rows_teleport(void) {
     }
 }
 static const UiTextId kReadoutLooks[] = {UI_MENU_OFF, UI_MENU_READOUT_BAR, UI_MENU_READOUT_NUMBER, UI_MENU_READOUT_BOTH};
+// The names of the values of outline_enemies and outline_items: red, orange, yellow, green, light blue, blue, pink, white.
+static const UiTextId kOutlineColors[] = {UI_MENU_OFF, UI_MENU_DYE_2, UI_MENU_DYE_10, UI_MENU_DYE_3, UI_MENU_DYE_7,
+                                          UI_MENU_DYE_8, UI_MENU_DYE_1, UI_MENU_DYE_11, UI_MENU_DYE_4};
 
 static void tab_qol(float scale) {
     opt_begin("##qol", scale);
@@ -4415,6 +4445,17 @@ static void tab_qol(float scale) {
         opt_disable_next_text("");
         opt_toggle_text("##map_hints_off", menu_text(UI_MENU_MAP_HINTS), menu_text(UI_MENU_MAP_HINTS_NO_LIST), false);
     }
+    // The sensor reacts to places of the same list (runtime/sensor_targets.c)
+    if (rt_patch_set("sensor_targets") >= 0) {
+        if (map_hints_available()) {
+            static const UiTextId modes[] = {UI_MENU_OFF, UI_MENU_SENSOR_KOROKS_ALSO, UI_MENU_SENSOR_KOROKS_ONLY};   // in cfg_table.c's order
+            opt_choice("TOTK_SENSOR_KOROKS", UI_MENU_SENSOR_KOROKS, modes, 3, UI_MENU_SENSOR_KOROKS_DESC);
+            opt_toggle("TOTK_SENSOR_SHRINES", UI_MENU_SENSOR_SHRINES, UI_MENU_SENSOR_SHRINES_DESC);
+        } else {
+            opt_disable_next_text("");
+            opt_toggle_text("##sensor_targets_off", menu_text(UI_MENU_SENSOR_KOROKS), menu_text(UI_MENU_MAP_HINTS_NO_LIST), false);
+        }
+    }
 
     rows_teleport();
 
@@ -4443,6 +4484,8 @@ static void tab_qol(float scale) {
     opt_toggle("TOTK_EXIT_BUTTONS", UI_MENU_EXIT_BUTTONS, UI_MENU_EXIT_BUTTONS_DESC);
     static const UiTextId text_speed[] = {UI_MENU_TEXT_SPEED_GAME, UI_MENU_TEXT_SPEED_2X, UI_MENU_TEXT_SPEED_4X, UI_MENU_TEXT_SPEED_INSTANT};
     opt_choice("TOTK_TEXT_SPEED", UI_MENU_TEXT_SPEED, text_speed, 4, UI_MENU_TEXT_SPEED_DESC);
+    if (ui_layout_available())
+        opt_slider("TOTK_TEXT_SIZE", UI_MENU_TEXT_SIZE, 85, 150, UI_MENU_TEXT_SIZE_DESC, 5, "%.0f %%");
 
     opt_group(UI_MENU_GRP_QOL_VISUAL_CLUTTER);
     opt_toggle("TOTK_HIDE_DIALOGUE_HINT", UI_MENU_HIDE_DIALOGUE_HINT, UI_MENU_HIDE_DIALOGUE_HINT_DESC);
@@ -4450,6 +4493,11 @@ static void tab_qol(float scale) {
 
     // single HUD elements (rom_made.c hidden_elements), applied to the UI layout archive at the next start
     opt_group(UI_MENU_GRP_HUD_ELEMENTS);
+    if (actors_supported()) {   // live, by hud_fade.c
+        opt_toggle("TOTK_DYNAMIC_HUD", UI_MENU_DYNAMIC_HUD, UI_MENU_DYNAMIC_HUD_DESC);
+        if (cfg_bool("TOTK_DYNAMIC_HUD"))
+            opt_slider("TOTK_DYNAMIC_HUD_DELAY", UI_MENU_DYNAMIC_HUD_DELAY, 1, 60, UI_MENU_DYNAMIC_HUD_DELAY_DESC, 1, "%.0f s");
+    }
     opt_toggle("TOTK_HUD_HIDE_CLOCK", UI_MENU_HUD_HIDE_CLOCK, UI_MENU_HUD_HIDE_CLOCK_DESC);
     opt_toggle("TOTK_HUD_HIDE_WEATHER", UI_MENU_HUD_HIDE_WEATHER, UI_MENU_HUD_HIDE_WEATHER_DESC);
     opt_toggle("TOTK_HUD_HIDE_MINIMAP", UI_MENU_HUD_HIDE_MINIMAP, UI_MENU_HUD_HIDE_MINIMAP_DESC);
@@ -4465,7 +4513,10 @@ static void tab_qol(float scale) {
         opt_choice("TOTK_ENEMY_HEALTH", UI_MENU_ENEMY_HEALTH, kReadoutLooks, 4, UI_MENU_ENEMY_HEALTH_DESC);
         if (strcmp(cfg_value("TOTK_ENEMY_HEALTH"), "0"))
             opt_slider("TOTK_ENEMY_HEALTH_RANGE", UI_MENU_ENEMY_HEALTH_RANGE, 10, 150, UI_MENU_ENEMY_HEALTH_RANGE_DESC, 5, "%.0f m");
+        opt_choice("TOTK_OUTLINE_ENEMIES", UI_MENU_OUTLINE_ENEMIES, kOutlineColors, 9, UI_MENU_OUTLINE_ENEMIES_DESC);
+        opt_choice("TOTK_OUTLINE_ITEMS", UI_MENU_OUTLINE_ITEMS, kOutlineColors, 9, UI_MENU_OUTLINE_ITEMS_DESC);
         opt_toggle("TOTK_DAMAGE_METER", UI_MENU_DAMAGE_METER, UI_MENU_DAMAGE_METER_DESC);
+        opt_choice("TOTK_HEALTH_BAR", UI_MENU_HEALTH_BAR, kReadoutLooks, 4, UI_MENU_HEALTH_BAR_DESC);
         opt_choice("TOTK_STAMINA_BAR", UI_MENU_STAMINA_BAR, kReadoutLooks, 4, UI_MENU_STAMINA_BAR_DESC);
         opt_toggle("TOTK_DURABILITY_HUD", UI_MENU_DURABILITY_HUD, UI_MENU_DURABILITY_HUD_DESC);
         opt_toggle("TOTK_ACTOR_WATCHER", UI_MENU_ACTOR_WATCHER, UI_MENU_ACTOR_WATCHER_DESC);

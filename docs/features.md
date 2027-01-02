@@ -124,6 +124,7 @@ Press **F1** to open settings; *Where* names the tab and page. “Both” means 
 | [Room for 100 weapons, bows and shields](mods.md#room-for-100-weapons-bows-and-shields) | Game › Gear | both | off |
 | [ZGW chests on the game's map](settings-menu/game.md#quality-of-life) | Game › Quality of life | both, ZGW | off |
 | [Map hints](settings-menu/game.md#quality-of-life): Koroks, shrines, caves and more you have not found, on the Purah Pad's map | Game › Quality of life | both | off |
+| [Koroks and shrines for the sensor](settings.md#sensor_koroks): it reacts to those you have not found, beside your own target | Game › Quality of life | both | off |
 | [Mirrored world](settings-menu/game.md#quality-of-life): all of Hyrule left for right | Game › Quality of life | both | off |
 | [Start settings, safe start and a new look](companion.md) | Companion → Play | both | — |
 
@@ -338,8 +339,8 @@ warns about conflicts, resets to defaults and lists the fixed shortcuts.
   the free camera by default.
 - **Cursor key (F9):** frees the mouse cursor without opening the menu, so the mouse can go to another window.
 - **DualSense (PS5):** adaptive trigger resistance (off by default; the bow's draw on ZR, lighter shield resistance on
-  ZL) with a strength slider, the lightbar colour, and the battery level on *Controls › Controller*. Other controllers are
-  unaffected.
+  ZL) with a strength slider, the lightbar colour, and the battery level on *Controls › Controller*. The lightbar can
+  follow Link's hearts, also on a PS4 controller. Other controllers are unaffected.
 - **Restart now:** a button at the bottom of every page once a changed setting needs a restart.
 - **Frame rate limit:** a list on *Graphics › Frame rate* with the usual rates (72 and 80 fps included) and the monitor's
   rate, and an *Exact frame rate* box under it that takes any rate from 30 to 360 fps (240 at most without frame generation).
