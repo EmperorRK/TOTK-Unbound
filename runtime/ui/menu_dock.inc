@@ -101,7 +101,7 @@ static std::vector<DockPage> kDock = {
         {kNoText, "##tp_place ##tp_east ##tp_north ##tp_height ##tp_go ##tp_back", false},
         {UI_MENU_GRP_TP_PLACES, "##tp_save ##tp_name ##tp_delete", false}}},
     {UI_MENU_TAB_GAME, UI_MENU_DOCK_PAGE_GEAR, {
-        {UI_MENU_SPAWN_CAT_WEAPONS, "POUCH_SLOTS ##pouch_slots_off DURABILITY_MULT DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
+        {UI_MENU_SPAWN_CAT_WEAPONS, "POUCH_SLOTS ##pouch_slots_off DURABILITY_MULT SWORD_RECHARGE DURABILITY_NUMBERS AUTO_ATTACH FUSE_HIDE_WEAPON FUSE_HIDE_SHIELD", false},
         {UI_MENU_GRP_DYE, "##dye_all ##dye_head ##dye_body ##dye_legs", false},
         {UI_MENU_GRP_ZGW_COLORS, "##zgwc_scope ##zgwc_skin ##zgwc_hair ##zgwc_eyes ##zgwc_nails ##zgwc_shared", false},
         {UI_MENU_GRP_ARMOR_LOOK, "", false, TAB_INVENTORY, "TOTK_ARMOR_LOOK", "TOTK_ARMOR_BROWSER"},
@@ -142,7 +142,7 @@ static std::vector<DockPage> kDock = {
         {UI_MENU_COOP_GRP_LISTENING, "COOP_OUTPUT COOP_PROXIMITY", false}}},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TOGETHER, {
         {UI_MENU_COOP_GRP_SHARED, "COOP_PROGRESS COOP_RESCUE", false},
-        {UI_MENU_COOP_GRP_BETWEEN, "COOP_TEAM COOP_DUEL COOP_BUMP", false},
+        {UI_MENU_COOP_GRP_BETWEEN, "COOP_TEAM COOP_DUEL COOP_DUEL_END COOP_BUMP", false},
         {UI_MENU_DOCK_GRP_ON_SCREEN, "COOP_PARTY_HUD COOP_ARROWS", false}}},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_TRADING, {{kNoText, "COOP_TRADING", false}, {kNoText, "", false, TAB_TRADE}}},
     {UI_MENU_TAB_ONLINE, UI_MENU_COOP_PAGE_CONNECTION, {

@@ -1443,6 +1443,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                      "game's wear. Each item keeps its own count: at 1.5× it loses two uses every three "
                                      "hits, at 3× one. Applies at the next hit; the maximum uses stay the game's. Game "
                                      "versions 1.2.1 and 1.4.3; hidden with infinite durability on.",
+    [UI_MENU_SWORD_RECHARGE] = "Master Sword recharge",
+    [UI_MENU_SWORD_RECHARGE_DESC] = "How many seconds the Master Sword needs to get its energy back after it runs out. "
+                                     "600 is the game's ten minutes. Move the slider, or type the exact number of "
+                                     "seconds. A shorter time also applies to a recharge that is already running. Game "
+                                     "versions 1.2.1 and 1.4.3.",
     [UI_MENU_ARMOR_SETS] = "Armor sets",
     [UI_MENU_FULL_SET_BONUS] = "Set bonus needs",
     [UI_MENU_FULL_SET_BONUS_DESC] = "How far each of the three pieces of a set must be upgraded for its set bonus. The "
@@ -1740,7 +1745,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COOP_TRADING] = "Material trading (experimental)",
     [UI_MENU_COOP_TRADING_DESC] = "Everyone who trades must enable this. Offer stackable materials from your pouch, review the offer, and both players confirm before items move. Keep backups until this has been tested in your setup.",
     [UI_MENU_COOP_DUEL] = "Player duels (experimental)",
-    [UI_MENU_COOP_DUEL_DESC] = "Other players' melee strikes and arrows hurt and knock back this Link; shields block and nobody dies. Both players must enable it to hit each other.",
+    [UI_MENU_COOP_DUEL_DESC] = "Other players' melee strikes and arrows hurt and knock back this Link; shields block. When you lose decides whether you can die. Both players must enable it to hit each other.",
+    [UI_MENU_COOP_DUEL_END] = "When you lose",
+    [UI_MENU_COOP_DUEL_END_DESC] = "What happens when another player takes your last heart. Hearts come back: nobody dies. Respawn: you fall, and stand up on the spot with full hearts. Death screen: you die, and Continue brings you to your last save's place with everything you found. This is your own choice: another player may have picked something else.",
+    [UI_MENU_COOP_DUEL_END_HEARTS] = "Hearts come back",
+    [UI_MENU_COOP_DUEL_END_RESPAWN] = "Respawn on the spot",
+    [UI_MENU_COOP_DUEL_END_GAMEOVER] = "Death screen",
+    [UI_COOP_YOU_LOST] = "YOU LOST",
     [UI_MENU_COOP_BUMP] = "Player bumping (experimental)",
     [UI_MENU_COOP_BUMP_DESC] = "Other players' copies block this Link so you can bump into each other. Both players must enable it for mutual bumping.",
     [UI_MENU_COOP_ARROWS] = "Arrows to other players",
@@ -3133,6 +3144,12 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_MODS_NEW_CLOTHES] = "People notice the Princess' New Clothes",
     [UI_MENU_MODS_NEW_CLOTHES_DESC] = "People react to ZGW's Princess' New Clothes as if you wore nothing, in passing and in "
                                       "conversations. The set keeps its defense, effects and set bonus. Applies at once.",
+    [UI_MENU_MODS_MASKS] = "Take masks off",
+    [UI_MENU_MODS_MASKS_DESC] = "Headgear of ZGW whose mask can be left out, so that the face and the hair show. Each one has its own "
+                                "switch, all off by default. The number says how many are on.",
+    [UI_MENU_MODS_NO_MASK] = "%s without the mask",
+    [UI_MENU_MODS_NO_MASK_DESC] = "Zelda wears this headgear without its mask, at every upgrade level. Its defense and effects stay, "
+                                  "and its picture in the inventory still shows the mask. Applies at the next start.",
     [UI_MENU_ZGW_MIMICS] = "Chest mimics",
     [UI_MENU_ZGW_MIMICS_DESC] = "How many of ZGW's treasure chests turn out to be monsters. Fewer takes out about half. More also turns "
                                 "some plain crates and barrels in the same areas into mimics; real chests are never touched. Off takes out all of them. "

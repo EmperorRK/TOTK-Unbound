@@ -44,7 +44,6 @@ int draw_distance_preset(void) {
 }
 
 uint64_t draw_distance_actor_heap_extra_kib(void) { return (uint64_t)presets[draw_distance_preset()].heap_mib << 10; }
-uint64_t draw_distance_actor_heap_extra_bytes(void) { return draw_distance_actor_heap_extra_kib() << 10; }
 
 static int open_table(Byml *b, const uint8_t *p, size_t n) { return byml_open(b, p, n) && !b->big && p[2] == 7 && !p[3]; }
 

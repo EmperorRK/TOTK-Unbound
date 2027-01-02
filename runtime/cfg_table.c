@@ -126,6 +126,7 @@ const CfgMeta cfg_rows[] = {
     {"COOP_RESCUE", "0", "0|1", LIVE, NULL},
     {"COOP_TRADING", "0", "0|1", LIVE, NULL},
     {"COOP_DUEL", "0", "0|1", LIVE, NULL},
+    {"COOP_DUEL_END", "hearts", "hearts|respawn|gameover", LIVE, NULL},   // coop_lost.c
     {"COOP_TEAM", "none", "none|red|blue|green|yellow", LIVE, NULL},
     {"COOP_BUMP", "0", "0|1", LIVE, NULL},
     {"COOP_PARTY_HUD", "1", "0|1", LIVE, NULL},
@@ -814,6 +815,7 @@ const CfgMeta cfg_rows[] = {
     {"INV_BG", "off", NULL, LIVE, "cheats"},   // a file in backgrounds/, behind Link on those screens (vk_inv_bg.c)
     {"INV_BG_FADE", "60", "0..90", LIVE, "cheats"},
     {"DURABILITY_MULT", "1", "1..10", LIVE, "cheats"},   // durability_mult.c: weapons wear N times slower; 1 the game's wear
+    {"SWORD_RECHARGE", "600", "5..600", LIVE, "cheats"},   // sword_recharge.c: seconds until the Master Sword is back
     {"FUSE_HIDE_WEAPON", "0", "0|1", LIVE, "cheats"},   // fuse_hide.c: what is fused to it is not drawn
     {"FUSE_HIDE_SHIELD", "0", "0|1", LIVE, "cheats"},
     {"DURABILITY_HUD", "0", "0|1", LIVE, "cheats"},   // ui/game_hud.cpp gear_draw

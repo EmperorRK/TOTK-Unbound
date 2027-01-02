@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "imgui.h"
+#include "ui/game_art.h"
 #include "ui/menu.h"
 
 extern "C" {
@@ -17,6 +18,7 @@ extern "C" {
 #include "coop_player.h"
 #include "coop_core.h"
 #include "coop_death.h"
+#include "coop_lost.h"
 // of host.h and coop_game.h, which only C can include
 int gfx_world_to_screen(const float world[3], float out[2], float *dist);
 void coop_view_hidden(const float (*world)[3], int n, uint8_t *hidden);
@@ -35,8 +37,8 @@ struct Frame {   // what _begin found, for _draw
     CoopChat chat;
     CoopNet net;
     int players, labels, travelling;
-    float feet[3], travel_s;
-    bool net_trouble;
+    float feet[3], travel_s, lost;
+    bool net_trouble, may_lose;
 } now;
 
 struct Paper {   // the window, in pixels
@@ -394,27 +396,46 @@ void emote_wheel(Paper p) {
 
 // Test switch TOTK_COOP_SHOT=<folder>: pictures of the window with what is drawn here, which the game's own ones lack.
 void test_picture(const char **shot) {
-    static int frames[2];
+    static int frames[3];
     static char path[512];
     const char *folder = cfg_get("TOTK_COOP_SHOT");
     if (!folder || !*folder || (!now.labels && !now.players)) return;
-    bool map = now.labels > 0;
-    int n = ++frames[map], every = map ? 120 : 600;
+    const int what = now.labels > 0 ? 1 : now.lost >= 1 ? 2 : 0;   // the map, YOU LOST, the players' names
+    int n = ++frames[what], every = what ? 120 : 600;
     if (n % every != every / 2) return;
-    snprintf(path, sizeof path, "%s/%s-%d.png", folder, map ? "map" : "tags", n);
+    snprintf(path, sizeof path, "%s/%s-%d.png", folder, what == 1 ? "map" : what ? "lost" : "tags", n);
     *shot = path;
+}
+
+// YOU LOST over the darkened world, as the game says Game Over: its font and its red, a glow behind the letters. Its letters are read ahead.
+void lost(const Paper &p) {
+    const MenuTarget *t = menu_target();
+    if (!t || (!now.may_lose && now.lost <= 0)) return;
+    const char *words = coop_lost_text();
+    const float unit = fminf(p.w / 1280, p.h / 720);
+    std::set<unsigned> letters;
+    game_art::letters(letters, words);
+    game_art::wanted(t, unit, letters);
+    if (now.lost <= 0) return;
+    p.list->AddRectFilled(ImVec2(0, 0), ImVec2(p.w, p.h), IM_COL32(0, 0, 0, (int)(130 * now.lost)));
+    float y = p.h * .46f;
+    for (int i = 0; i < 12; i++)
+        game_art::text(p.list, p.w / 2 + 3 * unit * cosf(kTurn * i / 12), y + 3 * unit * sinf(kTurn * i / 12), game_art::TITLE, IM_COL32(190, 20, 0, (int)(22 * now.lost)), words, false, .5f);
+    game_art::text(p.list, p.w / 2, y, game_art::TITLE, with_alpha(IM_COL32(212, 42, 0, 255), now.lost), words, false, .5f);
 }
 
 }   // namespace
 
 extern "C" int coop_menu_overlay_begin(void) {
+    now.lost = coop_lost_words();
     now.players = coop_player_tags(now.player, COOP_PLAYERS);
     now.labels = coop_map_labels(now.label, 2 * COOP_PLAYERS);
     now.travelling = coop_teleport_fx(now.feet, &now.travel_s);
     now.net = coop_net_own();
     now.net_trouble = coop_netstat_grade(&now.net) >= COOP_NET_FAIR;   // with nobody about, only this is worth a panel
     int talk = coop_chat_frame(&now.chat);
-    return talk || now.players || now.labels || now.travelling || now.net_trouble;
+    now.may_lose = now.players && cfg_bool("TOTK_COOP_DUEL") && coop_lost_respawns();
+    return talk || now.players || now.labels || now.travelling || now.net_trouble || now.lost > 0;
 }
 
 extern "C" void coop_menu_overlay_draw(uint32_t width, uint32_t height, float scale, const char **shot) {
@@ -429,6 +450,7 @@ extern "C" void coop_menu_overlay_draw(uint32_t width, uint32_t height, float sc
         if (now.players) names(p);
         if (!menu_is_open() && (now.players || now.net_trouble)) panel(p, cfg_bool("TOTK_COOP_PARTY_HUD"));
     }
+    lost(p);
     messages(p);
     typing_line(p);
     quick_list(p);

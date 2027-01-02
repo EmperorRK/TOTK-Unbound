@@ -57,7 +57,7 @@ These are under **F1 › Online**, on the pages **Playing together** and **Tradi
 | **Shared progress** | **The biggest change.** Quests, shrines, Lightroots, Koroks, story items, abilities, Sage's Wills, map stamps and pins of all players become one, with the rewards. When someone mines an ore deposit, everyone gets the ores. It starts the moment you join: if a friend is further, their finished quests and shrines become finished in your save, and you miss playing them yourself. Everyone has to turn it on | **No.** Only by loading a copy of your save from before. Turning it off later keeps everything you got |
 | **Material trading** | Takes the materials you give out of your pouch and adds what you get. If a game closes in the middle of a trade, or you load an older save after one, materials can be lost or doubled | No, but only materials can change |
 | **Teammate rescue** | Nothing. A teammate can help you up instead of a Game Over. Everyone has to turn it on | Not needed |
-| **Player duels**, **Team** | Nothing lasting. Other players can hurt you, but not kill you | Not needed |
+| **Player duels**, **Team** | Nothing lasting. Other players can hurt you, but not kill you, unless you set **When you lose** to **Death screen** | Not needed |
 | **Player bumping** | Nothing | Not needed |
 | Character, name, color, chat, voice, arrows, Party HUD, ping | Nothing | Not needed |
 
@@ -215,7 +215,17 @@ Dying shows the game's own Game Over. Continue brings Link back to the last save
 
 A plugin or patch-version difference is shown as a warning in Online and prevents rescue in that room.
 
-Player duels (experimental, off by default) lets other players hurt this Link: melee weapon strikes within reach and arrows from another player pass through the game's own damage reaction, with raised shields blocking melee strikes and no deaths (a lethal blow or arrow leaves one quarter heart and refills the hearts 1.2 seconds later). A one-handed weapon, a spear and an arrow take one heart, a two-handed weapon one and a half; armour does not change that. How far a strike reaches is measured along the weapon that is really held, with what is fused to it: a spear hits from farther than a sword, a long fused weapon farther still. Both players must enable it to hit each other; with it off, other players' melee strikes and arrows are ignored. Team, above Player duels, puts you in the red, blue, green or yellow team, at once and without a restart. Members of a team cannot hurt each other with weapon strikes or arrows, everyone else still can; their names, arrows and map dots take the team's colour in place of their own, and Who is here on the Room page names the team. Each player picks their own.
+Player duels (experimental, off by default) lets other players hurt this Link: melee weapon strikes within reach and arrows from another player pass through the game's own damage reaction, with raised shields blocking melee strikes. A one-handed weapon, a spear and an arrow take one heart, a two-handed weapon one and a half; armour does not change that. How far a strike reaches is measured along the weapon that is really held, with what is fused to it: a spear hits from farther than a sword, a long fused weapon farther still. Both players must enable it to hit each other; with it off, other players' melee strikes and arrows are ignored.
+
+When you lose (`coop_duel_end`, below Player duels) says what happens when another player takes this Link's last heart:
+
+- **Hearts come back** (default): nobody dies. A quarter heart stays, and all hearts are back 1.2 seconds later.
+- **Respawn on the spot**: Link falls, *YOU LOST* shows for four seconds, and he stands up where he is with full hearts. For two more seconds other players cannot hurt him.
+- **Death screen**: Link dies, and the game's own Game Over screen says *YOU LOST*. Continue brings him to the last save's place with everything he found since, as after any death online. With `TOTK_COOP_GAME_OVER=1` the game loads the save instead, and what came after it is lost. With Teammate rescue on for everyone, he first lies down for 30 seconds and a teammate can help him up.
+
+Each player picks this for their own Link, so the one you fight may have picked something else. The choice counts at once, without a restart.
+
+Team, above Player duels, puts you in the red, blue, green or yellow team, at once and without a restart. Members of a team cannot hurt each other with weapon strikes or arrows, everyone else still can; their names, arrows and map dots take the team's colour in place of their own, and Who is here on the Room page names the team. Each player picks their own.
 
 Player bumping (experimental, off by default) makes other players' copies block this Link at about 0.7 metres, pushing him aside instead of walking through; both players enable it for mutual bumping.
 

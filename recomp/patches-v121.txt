@@ -1554,6 +1554,12 @@ site native_durability main 1b73a14 1b09a148 1b09a3e8   # msub w8, w10, w9, w8 -
 set durability_mult TOTK_DURABILITY_MULT 0
 site durability_mult main 64b48c 0b090109 @host:ef0   # add w9, w8, w9 -> bl page+0xef0
 
+# Master Sword recharge time (TOTK_SWORD_RECHARGE, the Gear row "Master Sword recharge"; runtime/sword_recharge.c): the
+# timer manager's update takes the frame's length (s8) from the frames the sword still sleeps (s0); the call to
+# page+0xde0 lowers a longer wait to the setting first.
+set sword_recharge TOTK_SWORD_RECHARGE 0
+site sword_recharge main 198c3b4 1e283800 @host:de0   # fsub s0, s0, s8 -> bl page+0xde0
+
 # M1 durability probe (PLAN-ADDITIONS.md, Phase 3 M1): the wear site calls runtime/m1_wear.c at page+0xf40, logs the
 # registers and runs the original msub. A hidden research switch (TOTK_M1_WEAR=1), off by default, kept for the M10
 # surf-drain hunt. The native durability set above patches the same sites and wins while it is on (first in the file).

@@ -1999,6 +1999,11 @@
 # takes two uses every three hits. The maximum uses stay the game's. Changes while the game runs take effect at the
 # next hit. Game versions 1.2.1 and 1.4.3; hidden, and without effect, while cheat_durability is on.
 # durability_mult = 1
+# Master Sword recharge: the seconds the Master Sword needs to get its energy back after it runs out (5 to 600; the menu
+# slider moves in steps of 5, and takes any whole number typed). 600 is the game's ten minutes. A shorter time also
+# applies to a recharge that is already running; a longer one starts with the next. Changes while the game runs take
+# effect at once. Game versions 1.2.1 and 1.4.3.
+# sword_recharge = 600
 # Room for 100 weapons, bows and shields: 80 more places for weapons and shields and 86 more for bows than the save has, up
 # to 100 each. Restart required. While a save has items in the extra places, do not load it on a Switch, in an emulator or
 # in an older version of this game: they would lose those items. The save backups keep a copy from before (pre-slots). Off:

@@ -22,6 +22,7 @@
 #include "coop_items.h"
 #include "coop_keys.h"
 #include "coop_load.h"
+#include "coop_lost.h"
 #include "coop_made.h"
 #include "coop_menus.h"
 #include "coop_moves.h"
@@ -107,6 +108,7 @@ static void frame(Cpu *c) {
     uint64_t link = game_player_actor();
     // these also run behind a loading screen
     coop_player_present();
+    coop_lost_tick(t >= 0);
     coop_rescue_tick(t >= 0);
     coop_emote_tick();
     game_player_pose_note();

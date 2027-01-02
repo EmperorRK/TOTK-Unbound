@@ -37,6 +37,7 @@ TESTS = {
     'save_live': (['sha256.c', 'dirtree.c', 'save_backup.c', 'save_store.c', 'save_history.c'], True),
     'zgw_armor': ([], False),
     'armor_table': (['sarc.c'], False),
+    'zgw_masks': (['zgw_masks.c'], False),
 }
 
 

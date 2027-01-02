@@ -77,6 +77,7 @@ extern "C" {
 #include "anim_player.h"
 #include "glue_hide.h"
 #include "zgw_play.h"
+#include "zgw_masks.h"
 #include "inv_cam.h"
 #include "inv_look.h"
 #include "fs.h"
@@ -3957,6 +3958,7 @@ static void qol_apply(void) {
         {"autobuild_look", "TOTK_AUTOBUILD_NORMAL_LOOK"},
         {"durability_numbers", "TOTK_DURABILITY_NUMBERS"},
         {"durability_mult", "TOTK_DURABILITY_MULT"},
+        {"sword_recharge", "TOTK_SWORD_RECHARGE"},
         {"full_set_bonus", "TOTK_FULL_SET_BONUS"},
         {"map_travel", "TOTK_MAP_TRAVEL"},
         {"auto_attach", "TOTK_AUTO_ATTACH"},
@@ -3967,9 +3969,11 @@ static void qol_apply(void) {
         // (mods_exefs.c descend_apply) and the port's own Descend is off (descend.c descend_init, DESCEND_OWN); otherwise its
         // set stays off whatever the row says
         const bool usable = strcmp(owned[i].set, "descend") || (mods_descend_usable() && !descend_own_on());
-        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it
-        const bool on = strcmp(owned[i].set, "durability_mult") ? cfg_bool(owned[i].key) != 0
-                                                                 : cfg_double(owned[i].key) > 1.0;
+        // the durability slider's 1 (and an older 0) is the game's wear: its set is off below 1x and at it. The Master
+        // Sword's 600 seconds are the game's wait
+        const bool on = !strcmp(owned[i].set, "durability_mult")  ? cfg_double(owned[i].key) > 1.0
+                        : !strcmp(owned[i].set, "sword_recharge") ? cfg_double(owned[i].key) < 600.0
+                                                                  : cfg_bool(owned[i].key) != 0;
         const int set = rt_patch_set(owned[i].set), want = usable && on ? 1 : 0;
         if (set >= 0 && applied[i] != want) {
             rt_patch_switch(set, want);
@@ -4419,6 +4423,9 @@ static void tab_gameplay(float scale) {
     if (rt_patch_set("durability_mult") >= 0 && !cfg_bool("TOTK_CHEAT_DURABILITY"))
         opt_slider("TOTK_DURABILITY_MULT", UI_MENU_DURABILITY_MULT, 1, 10, UI_MENU_DURABILITY_MULT_DESC, 0.5f,
                    "%g×");   // U+00D7
+    // Master Sword recharge (runtime/sword_recharge.c): the slider moves in steps of 5, a typed value is any whole second
+    if (rt_patch_set("sword_recharge") >= 0)
+        opt_slider("TOTK_SWORD_RECHARGE", UI_MENU_SWORD_RECHARGE, 5, 600, UI_MENU_SWORD_RECHARGE_DESC, 5, "%.0f s");
     // The save's pouches get their length at start (pouch_slots.c), so this never switches in a running world.
     if (pouch_slots_refused()) {
         opt_disable_next_text("");
@@ -4795,7 +4802,7 @@ static const struct { UiTextId label, desc; } code_patch_texts[] = {
     {UI_MENU_MODS_ZORA_WATERFALL, UI_MENU_MODS_ZORA_WATERFALL_DESC},
     {UI_MENU_MODS_NEW_CLOTHES, UI_MENU_MODS_NEW_CLOTHES_DESC},
 };
-static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_NEW_CLOTHES + 1);
+static_assert(sizeof code_patch_texts / sizeof *code_patch_texts == MOD_PATCH_MASKS);
 
 // The switch of patch k of mod i. prefix: "Patch: " before its name, as the mods list shows it; the ZGW page, all
 // patches, leaves it out.
@@ -4844,6 +4851,32 @@ static void zgw_arm_row(int i) {
     }
 }
 
+// ZGW's headgear without its masks (zgw_masks.c): many switches, so they are listed under a row that opens
+static void zgw_mask_rows(int i) {
+    static bool open;
+    const ModInfo *m = mods_at(i);
+    int masks = 0, on = 0;
+    for (int k = 0; k < m->patch_count; k++)
+        if (m->patches[k].code >= MOD_PATCH_MASKS) masks++, on += m->patches[k].state == MOD_PATCH_ON;
+    if (!masks) return;
+    char count[32];
+    snprintf(count, sizeof count, "%d / %d", on, masks);
+    int s = opt_text_row("##modmasks", menu_text(UI_MENU_MODS_MASKS), count, nullptr, menu_text(UI_MENU_MODS_MASKS_DESC), false);
+    if (s == 2 || (s == 1 && !open) || (s == -1 && open)) open = !open;
+    for (int k = 0; open && k < m->patch_count; k++) {
+        const ModPatch *p = &m->patches[k];
+        if (p->code < MOD_PATCH_MASKS) continue;
+        char pid[32], name[200], row[220];
+        snprintf(pid, sizeof pid, "##modpatch%d_%d", i, k);
+        snprintf(name, sizeof name, menu_text(UI_MENU_MODS_NO_MASK), zgw_masks[p->code - MOD_PATCH_MASKS].name);
+        snprintf(row, sizeof row, "    %s", name);
+        if (opt_toggle_text(pid, row, menu_text(UI_MENU_MODS_NO_MASK_DESC), p->state == MOD_PATCH_ON)) {
+            mods_set_patch(i, k, p->state != MOD_PATCH_ON);
+            opt_save_soon();
+        }
+    }
+}
+
 static void tab_zgw(float scale) {
     opt_begin("##zgw", scale);
     const int i = mods_code_patch_row();
@@ -4865,6 +4898,7 @@ static void tab_zgw(float scale) {
         for (int code : g.codes)
             for (int k = 0; code && k < m->patch_count; k++)
                 if (m->patches[k].code == code) patch_row(i, k, false);
+        if (g.title == UI_MENU_ZGW_GRP_GEAR) zgw_mask_rows(i);
     }
     // World and look, continued: the other patches the setup made from ZGW (its Zelda for cel shading off), the
     // winning one first, and the mimic chests

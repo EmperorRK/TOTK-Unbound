@@ -24,7 +24,8 @@ uint64_t coop_actor_heap_kib(uint64_t shipped);
 
 // ---- while playing
 int coop_quicksave_want(int want);  // quicksave.c: want, or 0 in a session, whose players a loaded save would leave behind
-unsigned coop_down_token(void);     // input.c: not 0 while Link lies down and waits for help; he takes no buttons then
+unsigned coop_down_token(void);     // input.c: not 0 while Link lies down and waits for help; he takes no buttons then,
+int coop_lost_down(void);           // nor after a duel he lost, until he is up again
 
 // ---- the menu (menu.cpp)
 void coop_menu_tab(float scale);         // coop_menu.cpp: the rows of the Online tab,

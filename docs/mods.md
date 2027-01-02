@@ -208,6 +208,15 @@ These are listed in the same places, off by default, and work at once unless not
 - **People notice the Princess' New Clothes** (`zgw-new-clothes`): people react to ZGW's Princess' New Clothes as if you wore
   nothing: they look and step back when you come near, and mention it where they would in conversation. Both halves count, at
   every upgrade, also one of them with the other half bare. The set keeps its defense, effects, set bonus and dyes.
+- **Take masks off** (`zgw-no-mask-...`, applies at the next start): opens a list with a switch for each headgear whose mask
+  can be left out, so that the face and the hair show. In brackets the end of its name in `mod_patches_on`: Rubber Mask (`rubber`),
+  Sheikah Noble Kanzashi (`sheikah-noble`), Sheikah Mask (`sheikah`), Kunoichi Mask (`kunoichi`), Yiga Mask (`yiga`),
+  Glide Mask (`glide`), Miner's Mask (`miner`, its goggles and lamps stay), Mask of the Depths (`depths`), Mystic Headpiece (`mystic`), Ancient
+  Scholar's Aspect (`scholar`), Majora's Mask (`majora`), Korok Mask (`korok`), Evil Spirit Mask (`evil-spirit`), Vah
+  Naboris Divine Helm (`naboris`, the whole helm) and Hornet Mask (`hornet`). Every upgrade level
+  follows, defense and effects stay, and the inventory's picture still shows the mask. The monster masks, the Mask of
+  Awakening, the Zonaite Helm and the helms of Vah Ruta, Vah Medoh and Vah Rudania are not listed: ZGW's models have no hair or
+  no head under them. Shipped is only the change: the game makes it at start in the models of your own ZGW.
 - **Chest mimics** (`zgw_mimics` in `totk.ini`, applies at the next start): *Fewer* takes out about half of ZGW's chests
   that turn out to be monsters, *Off* all of them. *More* also turns some plain crates and barrels in the areas that already have
   mimics into them, about a third more in all. Real chests are never touched, so no treasure is lost. Which ones change is the same at every start.

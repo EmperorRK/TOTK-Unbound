@@ -278,6 +278,8 @@ const char *search_aliases(const char *key) {
         {"COOP_LOCAL_KEY#0", "online local chat voice near proximity toggle key"},
         {"COOP_TEAM_KEY#0", "online team chat voice group toggle key"},
         {"TOTK_COOP_TEAM", "online team teams red blue green yellow pvp friendly fire side"},
+        {"TOTK_COOP_DUEL", "online pvp player versus fight hurt kill friendly fire"},
+        {"TOTK_COOP_DUEL_END", "online pvp duel lost lose death die kill respawn game over you lost"},
         {"COOP_PRIVATE_KEY#0", "online private chat voice whisper toggle key"},
         {"TOTK_COOP_QUICK_PAD", "online chat quick ready-made message list controller gamepad button combo help"},
         {"RAGDOLL_KEY#0", "ragdoll rag doll limp fall tumble flop trip silly key hotkey button"},

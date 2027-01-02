@@ -100,10 +100,6 @@ bool opt_slider(const char *key, UiTextId label, float lo, float hi, UiTextId de
 // typing; marks "default" when *val matches def_val.
 bool opt_slider_text(const char *id, const char *label, float *val, float def_val, float lo, float hi,
                      const char *desc, float step = 0.01f, const char *fmt = "%.2f", const char *note = nullptr);
-// The same slider with its top end named instead of numbered: at hi the key stores word (e.g. "display") and the row
-// shows word_text (e.g. "Monitor rate (240 Hz)"); below it cur is the value shown (negative reads the key).
-bool opt_slider_word(const char *key, UiTextId label, float lo, float hi, float cur, UiTextId desc, float step = 1,
-                     const char *fmt = "%g", const char *word = "display", const char *word_text = nullptr);
 
 // A whole number typed in for key (id: the row's own name, unique on the page; the key may have another row too). A,
 // Enter or a click starts typing: the digit keys write the number, Backspace deletes, Enter / A, moving off the row or a

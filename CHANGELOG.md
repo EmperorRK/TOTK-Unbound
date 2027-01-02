@@ -89,6 +89,12 @@ The latest setup includes the features below. Each dated entry records what chan
 
 ## Unreleased
 
+- **Duels that can kill (online co-op):** *When you lose*, below *Player duels*, picks what happens when another player takes
+  your last heart: hearts come back as before, a respawn on the spot, or a real death with *YOU LOST* on the game's own
+  death screen. Each player picks their own (`coop_duel_end`). Suggested by kaido981.
+- **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
+  slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
+  and 1.4.3. Suggested by insan1tytest.
 - **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
   you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
   active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
@@ -194,6 +200,9 @@ The latest setup includes the features below. Each dated entry records what chan
   default. On 1.2.1 and 1.4.3. The idea comes from Savage Wind Recomp.
 - **Amiibo rewards for achievements:** 35 achievements can put amiibo items into your inventory, each once per playthrough and
   without an amiibo (*F1 › Game › Achievements › Amiibo rewards*, off by default). On 1.2.1 and 1.4.3.
+- **ZGW headgear without the mask:** 15 new switches in *F1 › Mods › ZGW patches › Take masks off* leave the mask out of the Rubber
+  Mask, Sheikah Mask, Majora's Mask, Yiga Mask and others, so that Zelda's face and hair show. Each is off by default and
+  applies at the next start. The models are the ZGW team's work, changed on your PC. Suggested by kaido981 on Discord.
 
 ## 2.0.3 — 2027-01-01
 

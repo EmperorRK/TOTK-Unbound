@@ -13,7 +13,7 @@
 //                                                  (coop_lists.h) in the save
 //   TOTK_COOP_VISIT=<ask|yes|no>@<s>[,..]          asks the first other player for a visit, or answers whoever asks
 //   TOTK_COOP_QUEST=<quest, 8 hex digits>@<s>     finishes that quest as the world's logic does (shared progress and its rewards)
-//   TOTK_COOP_KILL_SELF=@<s>[,<s>..]               strikes Link by the game's own damage, until he falls
+//   TOTK_COOP_KILL_SELF=[duel]@<s>[,<s>..]         strikes Link by the game's own damage, until he falls; duel: as another player's
 //   TOTK_COOP_EMOTE_TEST=<1-5>@<s>, TOTK_COOP_TRADE_TEST=<offer|accept|confirm|decline>@<s>[,..]
 //   TOTK_COOP_CHAT_TEST=<open|local|private|team|quick|text>@<s>[,..]   presses that chat key, or sends the text to whoever is spoken to
 //   TOTK_COOP_LINKS_TEST=<microseconds>            holds the way from references to actors open that long every frame (coop_actors.c)
@@ -34,6 +34,7 @@
 #include "coop_death.h"
 #include "coop_foes.h"
 #include "coop_game.h"
+#include "coop_lost.h"
 #include "coop_made.h"
 #include "coop_moves.h"
 #include "coop_places.h"
@@ -170,12 +171,13 @@ static void kill_self(double t) {
     static double at = -1;
     static int strikes;
     static unsigned before;
-    if (at < 0) next = when("TOTK_COOP_KILL_SELF", NULL, 0), at = next ? atof(next) : 0;
+    static char whose[8];
+    if (at < 0) next = when("TOTK_COOP_KILL_SELF", whose, sizeof whose), at = next ? atof(next) : 0;
     if (!at || t < at) return;
-    int life = 0, most = 0, fell = strikes && (coop_deaths() != before || coop_down_token());
+    int life = 0, most = 0, fell = strikes && (coop_deaths() != before || coop_down_token() || coop_lost_down());
     float from[3];
     if (!strikes) before = coop_deaths();
-    if (!fell && strikes < STRIKES && ahead(from, 1.5f) && game_player_life(&life, &most) && coop_strike(from, 4 * (most > life ? most : life))) {
+    if (!fell && strikes < STRIKES && ahead(from, 1.5f) && game_player_life(&life, &most) && (*whose ? coop_strike_duel : coop_strike)(from, 4 * (most > life ? most : life))) {
         strikes++, at = t + 1.5;
         return;
     }
