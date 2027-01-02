@@ -34,6 +34,7 @@
 #include "inv_cam.h"
 #include "map_chests.h"
 #include "map_fog.h"
+#include "map_hints.h"
 #include "nvn_api.h"
 #include "platform/platform.h"
 #include "problem_report.h"
@@ -386,6 +387,7 @@ void input_poll(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_
     map_fog_poll();
     int loading = quicksave_busy();   // quick load goes through the game's menus with presses of its own
     if (!is_set(&only_gamepad) && !input_off_limits() && !loading) menu_cursor_poll(&m.buttons);
+    if (!input_off_limits() && !loading) m.buttons = map_hints_buttons(m.buttons, plat_now_ms());
     ui_layout_frame();
     menu_ui_over_poll();
     if (!input_off_limits()) descend_input(&m.buttons);

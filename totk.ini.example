@@ -2115,6 +2115,17 @@
 # your ZGW (build-cache/map-chests.txt). Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default.
 # Changes while the game runs take effect at once.
 # map_zgw_chests = 0
+# Map hints: hold D-pad Down on the Purah Pad's map to see the places not found yet: fuzzy (a circle around each) or exact
+# (a dot on it), with a count for the region under the cursor. Only regions whose Skyview Tower is active. A short press of
+# D-pad Down still changes the layer. Needs the list the companion writes when its Map tab opens (build-cache/map-hints.txt).
+# Nothing is written to the save. Game versions 1.2.1 and 1.4.3. Off by default. The kinds shown are switched one by one.
+# Changes while the game runs take effect at once.
+# map_hints = off
+# map_hints_koroks = 1
+# map_hints_shrines = 1
+# map_hints_caves = 1
+# map_hints_bosses = 1
+# map_hints_chests = 0
 # For tests: travel to places in turn, as a ground stamp does: x,z or x,z,y in the game's coordinates (the placement
 # data's, e.g. the Gerudo Desert -3763,2534 or a Hebra snowfield -2830,-2416), several separated by ";". The first
 # trip starts ten seconds after a save is loaded, each next one two minutes after the one before. Link is set down on

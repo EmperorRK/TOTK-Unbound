@@ -95,6 +95,9 @@ The latest setup includes the features below. Each dated entry records what chan
 - **Master Sword recharge:** choose how many seconds the Master Sword needs after it runs out, from 5 to 600, with a
   slider or a typed number (*F1 › Game › Gear*, `sword_recharge`). The default stays the game's ten minutes. On 1.2.1
   and 1.4.3. Suggested by insan1tytest.
+- **Map hints:** hold D-pad Down on the Purah Pad's map to see the Koroks, shrines, caves, wells, mini-bosses and chests
+  you have not found yet, as areas or exact spots, with a count for the region. Only regions whose Skyview Tower is
+  active are shown. Open the Companion's Map tab once first. Off by default. *F1 › Game › Quality of life* (`map_hints`)
 - **Mirrored world:** play all of Hyrule left for right (*F1 › Game › Quality of life*, `mirror_world`, off by default).
   The map, the minimap and the marks over enemies and items are mirrored too, the sticks, mouse and motion aiming
   follow the picture, and texts stay readable.

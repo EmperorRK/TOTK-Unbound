@@ -186,6 +186,8 @@ Leaves out every draw whose fragment shader it names, in the form `skip_cs` take
 | `map_travel` (default `0`) | `1`: on the map, the left stick click (Left Ctrl) held with A on a stamp or pin fast-travels there with the game's own warp (QOL tab). [More](#map_travel) | Off: A on a stamp opens the stamp menu only. | Safe |
 | `map_fog` (default `0`) | 1 to 100: fog of war on the Purah Pad's map, in percent of darkness, over the parts the player has never been near (QOL tab). [More](#map_fog) | 0: the game's map alone. Nothing is written to the save either way. | Safe |
 | `map_zgw_chests` (default `0`) | `1`: while the Purah Pad's world map is open, a chest is drawn at each of ZGW's own chests the save has opened, on the layer the map shows (QOL tab, offered with ZGW on). [More](#map_zgw_chests) | Off: the game's map alone. Nothing is written to the save either way. | Safe |
+| `map_hints` (default `off`) | `fuzzy` or `exact`: holding D-pad Down on the Purah Pad's map shows the places not found yet, as circles around them or as dots on them, with a count for the region. [More](#map_hints) | Off: the map alone, and D-pad Down goes to the game at once. | Safe |
+| `map_hints_koroks`, `map_hints_shrines`, `map_hints_caves`, `map_hints_bosses` (default `1`), `map_hints_chests` (default `0`) | `1`: the map hints show and count this kind of place; `map_hints_caves` stands for caves and wells. | `0`: that kind stays out of the hints and the count. | Safe |
 | `quick_travel` (default `0`) | `1`: quick fast travel (QOL tab). The animations before and after a fast travel's load play about five times shorter; the load is the same. [More](#quick_travel) | Off: the game's animations. Read at start. | Safe |
 | `skip_blood_moon` (default `0`) | `1`: the movie of a Blood Moon ends right after it starts (QOL tab). [More](#skip_blood_moon) | Off: the game's cutscene. The Blood Moon comes either way. | Safe |
 | `mirror_world` (default `0`) | `1`: the whole world is shown left for right, with the map, the minimap and the marks over the world, and the controls match it (QOL tab). [More](#mirror_world) | Off: the game's picture. Nothing is written to the save either way. | Safe |
@@ -324,6 +326,13 @@ A stamp has only x and z, so the warp lands at a height by the stamp's map layer
 
 **Effect of changing it.** Off: A on a stamp opens the stamp menu only; the patch set is off.
 
+#### `map_hints`
+
+While the Purah Pad's world map is open, holding D-pad Down for a moment fades in the places the save has not found yet, on the layer the map shows (`runtime/map_hints.c`). `fuzzy` draws a circle that holds the place somewhere off its middle, `exact` a dot on it. The name of the one under the map's cursor stands beside it, and the top right counts what is found in the region under the cursor. A region is the ground nearest to one Skyview Tower, and it stays empty until that tower is active. D-pad Down also changes the map's layer: the game gets it when the button is let go within a fifth of a second.
+
+What is found comes from the loaded save, read each second while the map is open; nothing is written to it. The list of places comes from the companion: when its Map tab opens, it writes `build-cache/map-hints.txt` in the install (`installer/companion/api_map.py` `write_game_hints`). The row stays greyed until that list exists.
+
+**Effect of changing it.** Off: the game's map alone. Live.
 #### `map_fog`
 
 A Skyview Tower reveals its whole region of the map at once. With `map_fog` above 0, everything on the Purah Pad's world map that Link has not been near stays shaded: clear within 110 m of his way, fading out to 190 m. The value is the darkness in percent; around 60 the terrain under it stays readable. The sky, the surface and the Depths each have their own fog, icons and names are not dimmed, and a shrine's floor map and the minimap are left alone.

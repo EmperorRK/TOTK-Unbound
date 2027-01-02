@@ -1546,6 +1546,22 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                     "to your save.",
     [UI_MENU_MAP_ZGW_CHESTS_NO_LIST] = "Needs the ZGW chest list from the companion: open the companion's Map tab once "
                                        "with your ZGW chosen as its source, then come back here.",
+    [UI_MENU_MAP_HINTS] = "Map hints",
+    [UI_MENU_MAP_HINTS_DESC] = "Hold D-pad Down on the Purah Pad's map to see what you have not found yet, with a count for "
+                               "the region. Areas: a circle around each place. Exact: a dot on it. Only regions whose "
+                               "Skyview Tower is active are shown. A short press of D-pad Down still changes the layer.",
+    [UI_MENU_MAP_HINTS_NO_LIST] = "Needs the list of places from the companion: open the companion's Map tab once, then "
+                                  "come back here.",
+    [UI_MENU_MAP_HINTS_OFF] = "Off",
+    [UI_MENU_MAP_HINTS_FUZZY] = "Areas",
+    [UI_MENU_MAP_HINTS_EXACT] = "Exact",
+    [UI_MENU_MAP_HINTS_KOROKS] = "Koroks",
+    [UI_MENU_MAP_HINTS_SHRINES] = "Shrines",
+    [UI_MENU_MAP_HINTS_CAVES] = "Caves and wells",
+    [UI_MENU_MAP_HINTS_BOSSES] = "Mini-bosses",
+    [UI_MENU_MAP_HINTS_CHESTS] = "Chests",
+    [UI_MENU_MAP_HINTS_KIND_DESC] = "Whether the map hints show these places and count them.",
+    [UI_MENU_MAP_HINTS_COMPLETE] = "All found",
     [UI_MENU_QUICK_TRAVEL] = "Quick fast travel",
     [UI_MENU_QUICK_TRAVEL_DESC] = "Shortens the animations of a fast travel: Link leaves and arrives in about a second "
                                   "each instead of about five. The loading in between stays the same.",

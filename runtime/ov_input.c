@@ -19,6 +19,7 @@
 #include "host.h"
 #include "input.h"
 #include "look_presets.h"
+#include "map_hints.h"
 #include "menu_cam.h"
 #include "mirror_world.h"
 #include "ov.h"
@@ -95,6 +96,7 @@ static void read_and_work(Cpu *c, PadState *s) {
     quicksave_guest(c);         // quick save and load
     m1_durability_guest(c);     // the item under the cursor, for the durability numbers
     map_travel_guest(c);        // the landing after a jump on the map
+    map_hints_guest(c);         // hints for places not found yet on the Purah Pad map
     freecam_subject_guest(c);   // who the free camera locks on to
     freecam_warp_guest(c);      // the free camera's teleport of Link
     menu_cam_guest(c);          // how far the settings menu's camera is free of walls
