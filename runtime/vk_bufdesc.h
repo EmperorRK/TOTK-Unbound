@@ -23,6 +23,9 @@ int vkbf_take_groups(VkbfTable *t, VkBuffer *buf, VkDeviceSize *off);
 VkDescriptorBufferInfo vkbf_uniform(VkbfTable *t, VkExec *ex, int stage, int slot, int *lasting);
 VkDescriptorBufferInfo vkbf_storage(VkbfTable *t, VkExec *ex, int stage, const GfxShaderRes *r, int written, int *lasting);
 
+// The memory at addr as a storage buffer that the port's own shader writes. 0: no GPU memory, or none a descriptor can name.
+int vkbf_written(VkExec *ex, uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out);
+
 typedef struct { uint64_t uniform_max, uniform_align, storage_max, storage_align; } VkbfLimits;
 const VkbfLimits *vkbf_limits(void);
 

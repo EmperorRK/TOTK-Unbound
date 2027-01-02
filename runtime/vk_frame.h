@@ -19,6 +19,7 @@ enum {
     VK_C4_SHADOW = 42,     // rows 42..57: four rows (x, y, depth, w) for each of the four shadow cascades, taking the
                            // view-space point (x, y, -depth, 1) to the cascade's map; uv = row 0 and 1 over w
     VK_C4_SHADOW_SPLIT = 58,   // xyz: the view depths where cascades 1, 2 and 3 begin
+    VK_C4_TILES = 146,        // the lighting's screen tiles: xy tiles per half-size pixel, zw (integers) how many across and down
 };
 // The light block's rows (c9), measured on game 1.2.1
 enum {
@@ -91,6 +92,8 @@ typedef struct VkFrame {
     uint8_t char_amb_ok;
     float shadow_m[64];    // VK_C4_SHADOW, row-major, 16 floats a cascade
     float shadow_split[3]; // VK_C4_SHADOW_SPLIT
+    float tile_scale[2];   // VK_C4_TILES
+    int32_t tiles[2];
 } VkFrame;
 
 // Reads the blocks at the guest addresses c4 and c9 (c9 0: none bound). 0, with f->ok 0, when the camera block is not

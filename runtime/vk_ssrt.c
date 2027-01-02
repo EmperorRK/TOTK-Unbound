@@ -17,6 +17,7 @@
 #include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_fxutil.h"
+#include "vk_hwrt.h"
 #include "vk_matlayer.h"
 #include "vk_scene.h"
 
@@ -62,6 +63,11 @@ static SsrtSnap read_snap(void) {
         plat_mutex_unlock(&P.lock);
     }
     return P.snap[__atomic_load_n(&P.cur, __ATOMIC_ACQUIRE)];
+}
+
+int vk_ssrt_bounce_wanted(void) {
+    SsrtSnap s = read_snap();
+    return s.ssgi_q > 0 && s.ssgi_bounce > 0.0f;
 }
 
 int vk_ssrt_wanted(void) {
@@ -346,7 +352,8 @@ void vk_ssrt_exec(VkExec *ex, const VkExecJob *j) {
 
     SsrtSnap s = read_snap();
     int do_ssr = s.ssr_q > 0 && (s.ssr_str > 0.0f || s.debug == 1 || s.debug == 3 || s.debug == 4);
-    int do_gi  = s.ssgi_q > 0 && (s.ssgi_bounce > 0.0f || s.debug == 2 || s.debug == 3);
+    // Without the screen's bounce light where the player wants the ray-traced one alone (hwrt_bounce_mix)
+    int do_gi  = s.ssgi_q > 0 && (s.ssgi_bounce > 0.0f || s.debug == 2 || s.debug == 3) && !vk_hwrt_bounce_alone();
     // Only sample a matching, resolved G-buffer. Without material data leave the game's reflections alone; SSGI then
     // takes its normals from the depth.
     VkImageView normal_v = vk_scene_normal_view(&j->normal, &j->scene);

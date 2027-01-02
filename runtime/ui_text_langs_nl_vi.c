@@ -767,8 +767,6 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC] = "Discord Rich Presence",
     [UI_MENU_DISCORD_RPC_DESC] = "Toont \"Speelt TOTK: Unbound\" met de speeltijd in je Discord-status terwijl het spel "
                                  "draait. discord_app_id en discord_image in totk.ini kiezen de applicatie.",
-    [UI_MENU_ADV_WARNING] = "Deze instellingen zijn voor testen en probleemoplossing. Wijzig ze alleen als je weet "
-                            "waarom.",
     [UI_MENU_GROUP_SCHED] = "Planning",
     [UI_MENU_GROUP_SHADERS] = "Shaders en pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Texturen en geheugen",
@@ -3942,6 +3940,12 @@ const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_WLIGHT_NAME_SPOT] = "%d: spot, op %.0f meter afstand",
     [UI_MENU_TAP_SPRINT] = "Tikken om te sprinten",
     [UI_MENU_TAP_SPRINT_DESC] = "Tik op de sprintknop en Link blijft sprinten tot je de linkerstick loslaat of de knop nog eens indrukt. Ingedrukt houden werkt ook nog.",
+    [UI_MENU_TAP_GUARD] = "Tikken om te blokken",
+    [UI_MENU_TAP_GUARD_DESC] = "Tik op ZL en Link houdt zijn schild omhoog en kijkt naar zijn doelwit tot je weer op ZL drukt. Een menu openen, klimmen, zweven of zwemmen stopt het ook. Ingedrukt houden werkt ook nog.",
+    [UI_MENU_TAP_AIM] = "Tikken om te richten",
+    [UI_MENU_TAP_AIM_DESC] = "Tik op ZR en Link houdt de boog gespannen. Druk weer op ZR om te schieten, of op B om de pijl weg te doen. Ingedrukt houden werkt ook nog.",
+    [UI_MENU_CURSOR_SPEED] = "Snelheid van de menucursor",
+    [UI_MENU_CURSOR_SPEED_DESC] = "Hoe snel de cursor door de menu's van het spel gaat terwijl je een richting vasthoudt. 1 is de snelheid van het spel zelf.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Bloedmaanfilmpje overslaan",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "De Bloedmaan brengt nog steeds vijanden terug, maar het filmpje valt weg. Het scherm wordt wel zwart terwijl het spel de wereld opnieuw laadt, net als na het filmpje.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "Meer gevallen voorwerpen",
@@ -4007,6 +4011,12 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_ACTORS_KILL_EYE] = "Chỉ có thể đánh bại kẻ này bằng cách phá hủy con mắt của nó.",
     [UI_MENU_TAP_SPRINT] = "Nhấn để chạy nước rút",
     [UI_MENU_TAP_SPRINT_DESC] = "Nhấn nút chạy nước rút một lần, Link sẽ chạy nước rút cho đến khi bạn thả cần trái hoặc nhấn lại nút đó. Giữ nút vẫn dùng được như cũ.",
+    [UI_MENU_TAP_GUARD] = "Nhấn để đỡ đòn",
+    [UI_MENU_TAP_GUARD_DESC] = "Nhấn ZL một lần, Link sẽ giơ khiên và hướng về mục tiêu cho đến khi bạn nhấn lại ZL. Mở menu, leo trèo, lượn hoặc bơi cũng kết thúc việc này. Giữ nút vẫn dùng được như cũ.",
+    [UI_MENU_TAP_AIM] = "Nhấn để ngắm",
+    [UI_MENU_TAP_AIM_DESC] = "Nhấn ZR một lần, Link sẽ giữ cung giương sẵn. Nhấn lại ZR để bắn, hoặc B để cất tên. Giữ nút vẫn dùng được như cũ.",
+    [UI_MENU_CURSOR_SPEED] = "Tốc độ con trỏ trong menu",
+    [UI_MENU_CURSOR_SPEED_DESC] = "Con trỏ di chuyển nhanh thế nào trong các menu của game khi bạn giữ một hướng. 1 là tốc độ gốc của game.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Bỏ qua đoạn phim Trăng Máu",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "Trăng Máu vẫn hồi sinh kẻ địch, nhưng đoạn phim được bỏ qua. Màn hình vẫn tối đen trong lúc trò chơi tải lại thế giới, giống như sau đoạn phim.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "Nhiều vật phẩm rơi hơn",
@@ -4663,7 +4673,6 @@ const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Hiện \"Playing TOTK: Unbound\" cùng thời gian chơi trong trạng thái Discord của bạn khi game "
                                  "chạy. discord_app_id và discord_image trong totk.ini chọn ứng dụng.",
 
-    [UI_MENU_ADV_WARNING] = "Các cài đặt này dành cho kiểm thử và khắc phục sự cố. Chỉ đổi khi bạn biết lý do.",
     [UI_MENU_GROUP_SCHED] = "Lập lịch", [UI_MENU_GROUP_SHADERS] = "Bộ đổ bóng và đường ống đồ họa",
     [UI_MENU_GROUP_TEXMEM] = "Họa tiết và bộ nhớ", [UI_MENU_GROUP_FIXES] = "Sửa lỗi kết xuất",
     [UI_MENU_GROUP_VULKAN] = "Vulkan", [UI_MENU_GROUP_DIAG] = "Chẩn đoán",

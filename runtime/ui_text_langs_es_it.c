@@ -760,8 +760,6 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Muestra \"Jugando a TOTK: Unbound\" con el tiempo de juego en tu estado de Discord "
                                  "mientras el juego está abierto. discord_app_id y discord_image en totk.ini eligen "
                                  "la aplicación.",
-    [UI_MENU_ADV_WARNING] = "Estos ajustes son para pruebas y resolución de problemas. Cámbialos solo si sabes por "
-                            "qué.",
     [UI_MENU_GROUP_SCHED] = "Planificación",
     [UI_MENU_GROUP_SHADERS] = "Shaders y pipelines",
     [UI_MENU_GROUP_TEXMEM] = "Texturas y memoria",
@@ -3948,6 +3946,12 @@ const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_INV_CAM_AUTO_DESC] = "La cámara se desplaza hacia cada objeto en cuanto el cursor lo alcanza, sin necesidad de esperar.",
     [UI_MENU_TAP_SPRINT] = "Tocar para esprintar",
     [UI_MENU_TAP_SPRINT_DESC] = "Toca el botón de esprintar y Link seguirá corriendo hasta que sueltes el stick izquierdo o vuelvas a pulsarlo. Mantener el botón sigue funcionando.",
+    [UI_MENU_TAP_GUARD] = "Tocar para cubrirse",
+    [UI_MENU_TAP_GUARD_DESC] = "Toca ZL y Link mantendrá el escudo en alto y mirará a su objetivo hasta que vuelvas a pulsar ZL. Abrir un menú, escalar, planear o nadar también lo termina. Mantener el botón sigue funcionando.",
+    [UI_MENU_TAP_AIM] = "Tocar para apuntar",
+    [UI_MENU_TAP_AIM_DESC] = "Toca ZR y Link mantendrá el arco tensado. Pulsa ZR otra vez para disparar o B para guardar la flecha. Mantener el botón sigue funcionando.",
+    [UI_MENU_CURSOR_SPEED] = "Velocidad del cursor en los menús",
+    [UI_MENU_CURSOR_SPEED_DESC] = "Lo rápido que avanza el cursor por los menús del juego mientras mantienes una dirección. 1 es la velocidad del propio juego.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Omitir la escena de la luna carmesí",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "La luna carmesí sigue trayendo de vuelta a los enemigos, pero sin su escena. La pantalla se pone negra igualmente mientras el juego recarga el mundo, como después de la escena.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "Más objetos en el suelo",
@@ -4763,8 +4767,6 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_DISCORD_RPC_DESC] = "Mostra \"Sta giocando a TOTK: Unbound\" con il tempo di gioco nel tuo stato Discord "
                                  "mentre il gioco è in esecuzione. discord_app_id e discord_image in totk.ini "
                                  "scelgono l'applicazione.",
-    [UI_MENU_ADV_WARNING] = "Queste impostazioni servono per test e risoluzione dei problemi. Cambiale solo se sai "
-                            "perché.",
     [UI_MENU_GROUP_SCHED] = "Pianificazione",
     [UI_MENU_GROUP_SHADERS] = "Shader e pipeline",
     [UI_MENU_GROUP_TEXMEM] = "Texture e memoria",
@@ -7952,6 +7954,12 @@ const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_INV_CAM_AUTO_DESC] = "La telecamera inquadra ogni elemento non appena il cursore lo raggiunge, senza attendere.",
     [UI_MENU_TAP_SPRINT] = "Tocca per scattare",
     [UI_MENU_TAP_SPRINT_DESC] = "Tocca il pulsante dello scatto e Link continua a scattare finché non lasci la levetta sinistra o lo premi di nuovo. Tenerlo premuto funziona ancora.",
+    [UI_MENU_TAP_GUARD] = "Tocca per parare",
+    [UI_MENU_TAP_GUARD_DESC] = "Tocca ZL e Link tiene alto lo scudo e guarda il bersaglio finché non premi di nuovo ZL. Anche aprire un menu, scalare, planare o nuotare lo interrompe. Tenere premuto il pulsante funziona ancora.",
+    [UI_MENU_TAP_AIM] = "Tocca per mirare",
+    [UI_MENU_TAP_AIM_DESC] = "Tocca ZR e Link tiene teso l'arco. Premi di nuovo ZR per tirare o B per riporre la freccia. Tenere premuto il pulsante funziona ancora.",
+    [UI_MENU_CURSOR_SPEED] = "Velocità del cursore nei menu",
+    [UI_MENU_CURSOR_SPEED_DESC] = "Quanto velocemente il cursore avanza nei menu del gioco mentre tieni premuta una direzione. 1 è la velocità del gioco.",
     [UI_MENU_SKIP_BLOOD_MOON] = "Salta la scena della luna rossa",
     [UI_MENU_SKIP_BLOOD_MOON_DESC] = "La luna rossa riporta ancora i nemici, ma senza la sua scena. Lo schermo diventa comunque nero mentre il gioco ricarica il mondo, come dopo la scena.",
     [UI_MENU_QOL_DROPPED_ITEMS] = "Più oggetti a terra",
